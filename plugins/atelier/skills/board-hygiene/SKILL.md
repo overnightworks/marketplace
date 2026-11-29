@@ -24,8 +24,9 @@ applies what is clear under the coordination contract.
    `container.open_children` is a `close` candidate (fold into its document)
    unless it is in `uncut`, or waiting (`wait`, or an `actionable_reason` that
    says it waits, as for a container whose only `container.foreign_children`
-   are open), or blocked (`open_blockers`, `foreign_blockers`). Step 4 still
-   gates every `close` candidate and wins.
+   are open), or blocked (`open_blockers`, `foreign_blockers`), or a
+   distributor container whose next step is to dispatch its findings. Step 4
+   still gates every `close` candidate and wins.
 4. Before any `close`, test the item's `Done when` against evidence; an unmet
    `Done when` is never a clear `close`.
 5. `aco check <number>` only when an `aco` block looks broken, or for a
@@ -129,8 +130,10 @@ bracketed field.
   `… — step current|stale|breaks the step rule — <evidence or part> — keep|take back|rewrite as one paste`.
 - A wait's verdict is appended likewise:
   `… — wait holds|fired|weaker — <fact read>`. For a fired or weaker wait the
-  line's verdict becomes `body stale` and the segment follows it, clear when
-  the fact settles it.
+  line's verdict becomes `body stale`, except an idea, which keeps `idea`; the
+  segment follows it, clear when the fact settles it.
+- An ordering that is no wait gets the same segment: `… keep <reason> — wait
+  holds — ruling orders plumbing ahead of vision; this item stays pullable`.
 - Evidence: the merged PR or sha, the overtaking ruling or landing with its
   link, or the false sentence and why it is false. Terse references
   (file:line, PR, sha) suffice. Empty `recovery`/`uncut` lists give no line.

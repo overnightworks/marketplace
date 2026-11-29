@@ -314,7 +314,7 @@ still names the old repository refuses a cross-repository read until step 5 re-p
 5. Local move (agent), while nothing runs inside the clone: the repository's own sessions
    end first and the move runs from a session outside it. The block stops at the first
    failure and `-x` shows where; it stops before moving anything when a target exists; a
-   missing worktrees or Claude project directory is skipped. Each `origin`
+   missing worktrees, kept-files (`~/git/tmp/$OLD`) or Claude project directory is skipped. Each `origin`
    keeps its URL form and changes only the repository name. Claude project directories
    of worktrees (`<P>-OLD-worktrees-*`) stay: with no worktree open they belong to
    removed worktrees. If auto mode refuses a part, the operator takes that part (#586):
@@ -323,11 +323,12 @@ still names the old repository refuses a cross-repository read until step 5 re-p
    shopt -s nullglob
    P=~/.claude/projects/${HOME//\//-}-git
    cd ~/git
-   for target in $NEW $NEW-worktrees $P-$NEW; do
+   for target in $NEW $NEW-worktrees $P-$NEW tmp/$NEW; do
      if [ -e $target ]; then echo "$target exists, nothing moved" >&2; exit 1; fi
    done
    mv $OLD $NEW
    if [ -d $OLD-worktrees ]; then mv $OLD-worktrees $NEW-worktrees; fi
+   if [ -d tmp/$OLD ]; then mv tmp/$OLD tmp/$NEW; fi
    dirs=($NEW $NEW-worktrees/*)
    for d in "${dirs[@]}"; do
      url=$(git -C "$d" remote get-url origin)

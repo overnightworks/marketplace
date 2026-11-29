@@ -1,7 +1,0 @@
-claim_id = "82ec3f79844440578e4698820b2e0522"
-agent = "Claude 9969e8da-82b1-45ae-9a37-4cfce2b8a274"
-role = "builder"
-base = "c65b9244cfe0b31f3f1379dfc26fb0dd14ef48b6"
-branch = "claude/issue-1137-takeover-reads-less"
-scope = ["instructions/HEAD.md"]
-opened_commit = "0ab695290c2d2e94d0093175fce55f83bce911c9"

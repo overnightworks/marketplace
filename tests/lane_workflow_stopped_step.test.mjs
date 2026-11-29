@@ -30,7 +30,7 @@ test('the paragraph\'s command lists a commit past the start ref and an uncommit
   git(repository, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
   fs.writeFileSync(path.join(repository, 'kept.txt'), 'a')
   git(repository, 'add', 'kept.txt')
-  git(repository, 'commit', '-q', '-m', 'checkpointed goal')
+  git(repository, 'commit', '-q', '-m', "'checkpointed goal'")
   fs.writeFileSync(path.join(repository, 'half.txt'), 'b')
   const listed = runCommandLine(commandOf(agentCalls.build.prompt), { cwd: repository, env: process.env })
   assert.match(listed, /checkpointed goal/)

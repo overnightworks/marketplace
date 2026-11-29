@@ -219,6 +219,27 @@ The design skill is advice and never blocks a landing:
   first. A refused ordinary review, a login error, an unknown model, a capacity line, a usage
   limit and any other failed run keep their ends.
 
+## The same run again
+
+A run whose session stopped inside a step (a usage limit, a crash) goes on as
+the same run again, not as a new run with `pr` and `tip`: a resume there means a
+new run's arguments, here the stopped run itself continues.
+
+1. Commit the worktree's uncommitted edits as a checkpoint.
+2. Take over the claim.
+3. Copy the run's directory and recreate the scratch path.
+4. Run with the script the run started from and its original arguments. A
+   script that is gone is restored from the commit it was copied from. A wrong
+   script shows as finished steps starting again: stop the run.
+
+A new run is only for when that cannot work.
+
+The same run again starts the stopped step as a fresh agent on its routed model
+and carries nothing of the stopped agent's context. Steps after the stopped one
+may replay from the run's cache. A build or fix step is told the commits since
+its start ref and the uncommitted edits, so it judges and continues them; a run
+started before a change to the lane source gains nothing from it.
+
 ## Awaiting-head results
 
 A lane approved at its head that ends awaiting-head at `ci` for the operator's merge door

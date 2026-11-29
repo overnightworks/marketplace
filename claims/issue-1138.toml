@@ -1,0 +1,7 @@
+claim_id = "ef587ed428f840858d7248d3160a0924"
+agent = "Claude 9969e8da-82b1-45ae-9a37-4cfce2b8a274"
+role = "builder"
+base = "0373612f898c759df9edc3daf30257c3e63f9654"
+branch = "claude/issue-1138-question-check-fable-opus"
+scope = ["instructions/HEAD.md"]
+opened_commit = "de9a2c0c37fb0fb2319e4de41124ffe6b31ade0a"

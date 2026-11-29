@@ -1,0 +1,7 @@
+claim_id = "fcd1dc19afb049ccb97bcaf9c8e0066b"
+agent = "Claude 9969e8da-82b1-45ae-9a37-4cfce2b8a274"
+role = "builder"
+base = "7b1f9eac3ab1cd766a0c3e3266794620acd04ccd"
+branch = "claude/issue-1103-probe-run-memory-cap"
+scope = ["scripts/probe_run.sh"]
+opened_commit = "bcfc3842408899d3e29c6f0ecbb262b9e9b0fd64"

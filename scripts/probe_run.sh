@@ -11,6 +11,8 @@
 # --wait-only takes no command: it runs the same wait alone and exits 0 once the load has room.
 # K is the seconds a stack gets to tear down after TERM (default 30), CAP the seconds
 # it may run (default 1800); CAP + K stays within 1830.
+# A memory cap, a systemd-run --user --scope unit, wraps probe-run and never runs inside it: the
+# drive's own user and network namespace cannot reach the systemd user bus.
 #
 # While it waits it watches the process that started it and ends without starting the
 # command once that process is gone. It then executes itself under setpriv --pdeathsig TERM,

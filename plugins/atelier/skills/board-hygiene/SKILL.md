@@ -105,7 +105,8 @@ rest and say so in the report.
 
   Verdict `wait holds`, `wait fired` (the item is actionable or its wait is
   stale) or `wait weaker` (it holds less, or less strictly, than the body says).
-  An idea given a wait verdict keeps the Bounds rule otherwise.
+  An idea given a wait verdict keeps the verdict `idea` (not `body stale`); the
+  wait segment carries the finding, and the Bounds rule applies otherwise.
 
 A nearly empty board (two open items or fewer, claimed or not) skips Pass 1 detail: run
 both aco commands, apply Pass 2 to each item, and report in under five

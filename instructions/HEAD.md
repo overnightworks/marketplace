@@ -40,11 +40,12 @@ After asking, run `aco wait` on the card's line in the background; it ends when
 the card is settled. The session-start list and expectation lists follow their
 own rules below.
 
-Every question for the operator first goes to a fresh agent, Opus 5.5 at
-xhigh or Fable 5.2 at high or more. It checks whether the question is needed,
-whether its concept holds and whether something else is wrong, and only if the
-question stands writes and posts the card itself. While both are at their usage
-limit, the question waits and the head tells the operator.
+Every question for the operator first goes to a fresh, unbiased agent on Fable
+5.2 at xhigh: whether the head can solve it itself, which solution is best
+across repositories, whether its concept holds and whether something else is
+wrong. A fresh Opus 5.5 at xhigh counter-checks that verdict, and only a
+question both let stand is written and posted as a card. While Fable is at its
+usage limit, the question waits and the head tells the operator.
 
 A step the operator must run is one paste (a command line with its `cd`, one
 shipped script or one link) and at most one short action, answered yes or no;
@@ -421,8 +422,8 @@ high.
   work.
 - Effort is capped per model, for routine work and overrides: Opus at medium
   (a plan review, an architecture, security or product decision and the final
-  gate at high, the question check in Role at xhigh), every other model at
-  high. An architecture decision, its plan review or research the operator
+  gate at high), every other model at high; the question check in Role runs at
+  xhigh. An architecture decision, its plan review or research the operator
   ordered runs at xhigh on Fable 5.2, or on Opus 5.5 while Fable is at its
   usage limit, unless he names another model or effort; a re-check after a
   revision keeps its row in the table. Other work above the cap needs his word,

@@ -1,7 +1,0 @@
-claim_id = "629cf966076d4c65adc4cc6ab6ca72ff"
-agent = "Claude 9969e8da-82b1-45ae-9a37-4cfce2b8a274"
-role = "builder"
-base = "3ac8fef61707eb8ba96d2c4625aa4ecca8cb11db"
-branch = "claude/issue-1136-kept-files-git-tmp"
-scope = ["instructions/HEAD.md", "plugins/atelier/skills/aco/SKILL.md"]
-opened_commit = "eb94bee8e13987220825b0bc32f019c03d5b15e8"

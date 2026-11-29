@@ -351,6 +351,29 @@ def test_check_mode_reports_in_sync_when_generated_files_current(
     assert output.strip() == "Generated Codex agents are in sync."
 
 
+def test_claude_only_agent_has_no_codex_mirror_and_check_stays_green(
+    agent_tree: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source_dir, target_dir = agent_tree
+    write_source_agent(source_dir, agent_markdown())
+    write_source_agent(
+        source_dir,
+        agent_markdown(
+            frontmatter_lines=["name: demo-relay", 'description: "Claude-only agent."'],
+            tools=["Bash"],
+            metadata={"codex_name": "demo_relay", "codex": False},
+        ),
+        filename="demo-relay.md",
+    )
+
+    generation_exit_code = run_main(monkeypatch)
+    check_exit_code = run_main(monkeypatch, "--check")
+    capsys.readouterr()
+
+    assert (generation_exit_code, check_exit_code) == (0, 0)
+    assert sorted(path.name for path in target_dir.glob("*.toml")) == ["demo-agent.toml"]
+
+
 def test_check_mode_detects_drift_without_writing(
     agent_tree: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

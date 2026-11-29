@@ -2080,9 +2080,9 @@ const DEFAULT_ROUTING = {
 const routingProblem = A.routing === undefined ? null : routingRefusal(A.routing)
 if (routingProblem) return { status: 'failed', stage: 'input', reason: routingProblem }
 const ROUTING = Object.fromEntries(Object.entries(DEFAULT_ROUTING).map(([role, chosen]) => [role, { ...chosen, ...A.routing?.[role] }]))
-const MECHANICAL = { agentType: 'general-purpose', ...ROUTING.mechanical }
+const MECHANICAL = { agentType: 'atelier:relay', ...ROUTING.mechanical }
 // The relay re-read copies a line of about 500 characters, which the mechanical tier garbles.
-const COPY = { agentType: 'general-purpose', ...ROUTING.copy }
+const COPY = { agentType: 'atelier:relay', ...ROUTING.copy }
 const claudeRole = (role) => ({ model: ROUTING[role].model, effort: ROUTING[role].effort })
 
 // Every prompt opens with the delegated line, as do the parts'.

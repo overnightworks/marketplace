@@ -175,7 +175,7 @@ test('AC-gate-standin: a normal lane starts no gate even when routing.gate names
 
 test('AC-gate-standin: without the override the gate stays the Codex courier and the result shows it', async () => {
   const { agentCalls, result } = await runLane({ ...resumedLane, risk: 'material' })
-  assert.deepEqual(agentCalls['r0-gate'].options.agentType, 'general-purpose')
+  assert.equal(agentCalls['r0-gate'].options.agentType, agentCalls.sync.options.agentType)
   assert.deepEqual(result.routing.gate, { model: 'gpt-6-astra', effort: 'high' })
 })
 

@@ -323,11 +323,12 @@ still names the old repository refuses a cross-repository read until step 5 re-p
    shopt -s nullglob
    P=~/.claude/projects/${HOME//\//-}-git
    cd ~/git
-   for target in $NEW $NEW-worktrees $P-$NEW; do
+   for target in $NEW $NEW-worktrees $P-$NEW tmp/$NEW; do
      if [ -e $target ]; then echo "$target exists, nothing moved" >&2; exit 1; fi
    done
    mv $OLD $NEW
    if [ -d $OLD-worktrees ]; then mv $OLD-worktrees $NEW-worktrees; fi
+   if [ -d tmp/$OLD ]; then mv tmp/$OLD tmp/$NEW; fi
    dirs=($NEW $NEW-worktrees/*)
    for d in "${dirs[@]}"; do
      url=$(git -C "$d" remote get-url origin)

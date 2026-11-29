@@ -1,0 +1,8 @@
+claim_id = "f6c58d31dbf243ca9507d406a0025f4c"
+agent = "Claude 9969e8da-82b1-45ae-9a37-4cfce2b8a274"
+role = "builder"
+base = "8ed4b371dbe92039e9145047135e5b7cdb27a9f7"
+branch = "claude/issue-1133-stopped-step-git-state"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows", "tests"]
+opened_commit = "cb5d28b61f7fa36ced753d78b706592df5a9eacd"
+whole_reason = "One shared paragraph for the build and fix prompts, its bundle and harness case, and the lane.md section on a stopped run."

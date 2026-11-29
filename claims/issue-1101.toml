@@ -1,0 +1,8 @@
+claim_id = "069c14d8797045fd8b6dc116521dad71"
+agent = "Claude 9969e8da-82b1-45ae-9a37-4cfce2b8a274"
+role = "builder"
+base = "7b1f9eac3ab1cd766a0c3e3266794620acd04ccd"
+branch = "claude/issue-1101-install-names"
+scope = [".github/workflows/ci.yml", "AGENTS.md", "README.md", "docs/ARCHITECTURE.md", "quality/config.toml", "scripts/claude-managed.json", "scripts/install.py", "scripts/install_marketplace.py", "settings/claude-managed.json", "tests/test_install.py"]
+opened_commit = "01085a82756ebda0306d8f145b615bc600841152"
+whole_reason = "One rename and one move of the installer's own files, with every reference and both quality entries they end."

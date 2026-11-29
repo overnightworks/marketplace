@@ -197,7 +197,11 @@ it from its branch and claims after adoption.
   dump. Comments hold only transient "changed because" notes and questions
   during the build. A ruling given in a comment moves into the body. More than
   about twenty comments before the build means the item must be sliced.
-- **Kept files.** What must outlive its step but belongs in no repository (run evidence, a draft for him) lives in `~/git/tmp/<repository>/<item>/`, never a repository copy or dependency install; the brief and each open item that needs it name it, and an entry no open item names is his to clear. Model weights a service needs live where the platform declares them.
+- **Kept files.** What must outlive its step but belongs in no repository (run
+  evidence, a draft for him) lives in `~/git/tmp/<repository>/<item>/`, never a
+  repository copy or dependency install; the brief and each open item that needs
+  it name it, and an entry no open item names is his to clear. Model weights a
+  service needs live where the platform declares them.
 - **Findings.** A review or audit yields one distributor issue holding the
   numbered findings with evidence. A finding becomes its own item only when
   dispatched, or sharpens an existing one; residual gaps a pull request names go

@@ -21,8 +21,8 @@ applies what is clear under the coordination contract.
 3. An `uncut` entry is the next slice to dispatch: `keep`, whether or not the
    item is a container. `re-cut` is only for an item whose body no longer
    matches its slices. A container (`items[].container` not null) with no
-   `container.open_children` that is not in `uncut` is a `close` candidate (fold
-   into its document). Step 4 still gates every `close` candidate and wins.
+   `container.open_children` that is neither in `uncut` nor waiting nor blocked
+   is a `close` candidate (fold into its document). Step 4 still gates every `close` candidate and wins.
 4. Before any `close`, test the item's `Done when` against evidence; an unmet
    `Done when` is never a clear `close`.
 5. `aco check <number>` only when an `aco` block looks broken, or for a
@@ -79,12 +79,26 @@ rest and say so in the report.
   prove. Mark nothing "unverified".
 - Waiting operator step (an item whose body's `aco` block holds
   `wait = { operator = ... }`; `aco board --json` shows only a flat `wait`
-  string and `actionable_reason` "waiting on operator", and a date or trigger
-  wait is no step): `current`, `stale` with its evidence (the landed change,
+  string and `actionable_reason` "waiting on operator"; a date or trigger wait
+  is no step and gets the wait test below): `current`, `stale` with its evidence (the landed change,
   the moved item, the outdated command or an answer already recorded), or
   `breaks the step rule` naming the part (`HEAD.md`, Role); a step `read_inbox`
   shows as old form (`form` `old`) is `breaks the step rule`. The head's action:
   keep, take the step back, or rewrite it as one paste.
+- Wait test: every item whose `aco` block holds a `wait` with a trigger or a
+  date, and every item with an open GitHub `blocked_by` blocker. Read the fact
+  live; an open blocker alone is no verdict.
+  - Trigger: read what it names (run, release, changelog, issue, landing) and
+    quote what it shows.
+  - Date: past or not, and whether the reason the body gives still holds.
+  - Blocker: closed is `fired`; open and claimed or actionable is `holds`; open
+    and itself waiting (trigger, date, operator step or blocker) is tested the
+    same way along the chain, at most three hops; say where it stopped.
+  - Ordering a ruling sets ("until X and Y close"): how far X and Y are, and
+    whether the ruling's own words bind this item at all.
+
+  Verdict `wait holds`, `wait fired` (the item is actionable or its wait is
+  stale) or `wait weaker` (it holds less, or less strictly, than the body says).
 
 A nearly empty board (two open items or fewer, claimed or not) skips Pass 1 detail: run
 both aco commands, apply Pass 2 to each item, and report in under five
@@ -105,6 +119,9 @@ bracketed field.
 
 - A waiting step's verdict is appended to its item's one line as a segment:
   `… — step current|stale|breaks the step rule — <evidence or part> — keep|take back|rewrite as one paste`.
+- A wait's verdict is appended likewise:
+  `… — wait holds|fired|weaker — <fact read>`. A fired or weaker wait is `body
+  stale`, clear when the fact settles it.
 - Evidence: the merged PR or sha, the overtaking ruling or landing with its
   link, or the false sentence and why it is false. Terse references
   (file:line, PR, sha) suffice. Empty `recovery`/`uncut` lists give no line.
@@ -131,7 +148,8 @@ bracketed field.
   pull"). A deferred or blocked item with a projection is judged on its merits.
 - Never flag: a container with open children, anything the operator touched
   recently unless independently proven landed, or a real dependency from
-  GitHub's `blocked_by` relation. Idle age alone is never proof of completion.
+  GitHub's `blocked_by` relation for `close` and `merge` (its wait is still
+  tested). Idle age alone is never proof of completion.
 - One pass, one report. No loops, no fixes, no persistent marker, tracking
   issue, or state-ref write.
 - In doubt between keep and close, the line is `unclear`, recommends close with

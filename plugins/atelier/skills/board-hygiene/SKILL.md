@@ -21,8 +21,11 @@ applies what is clear under the coordination contract.
 3. An `uncut` entry is the next slice to dispatch: `keep`, whether or not the
    item is a container. `re-cut` is only for an item whose body no longer
    matches its slices. A container (`items[].container` not null) with no
-   `container.open_children` that is neither in `uncut` nor waiting nor blocked
-   is a `close` candidate (fold into its document). Step 4 still gates every `close` candidate and wins.
+   `container.open_children` is a `close` candidate (fold into its document)
+   unless it is in `uncut`, or waiting (`wait`, or an `actionable_reason` that
+   says it waits, as for a container whose only `container.foreign_children`
+   are open), or blocked (`open_blockers`, `foreign_blockers`). Step 4 still
+   gates every `close` candidate and wins.
 4. Before any `close`, test the item's `Done when` against evidence; an unmet
    `Done when` is never a clear `close`.
 5. `aco check <number>` only when an `aco` block looks broken, or for a
@@ -80,25 +83,29 @@ rest and say so in the report.
 - Waiting operator step (an item whose body's `aco` block holds
   `wait = { operator = ... }`; `aco board --json` shows only a flat `wait`
   string and `actionable_reason` "waiting on operator"; a date or trigger wait
-  is no step and gets the wait test below): `current`, `stale` with its evidence (the landed change,
-  the moved item, the outdated command or an answer already recorded), or
+  is no step and gets the wait test below): `current`, `stale` with its
+  evidence (the landed change, the moved item, the outdated command or an
+  answer already recorded), or
   `breaks the step rule` naming the part (`HEAD.md`, Role); a step `read_inbox`
   shows as old form (`form` `old`) is `breaks the step rule`. The head's action:
   keep, take the step back, or rewrite it as one paste.
 - Wait test: every item whose `aco` block holds a `wait` with a trigger or a
-  date, and every item with an open GitHub `blocked_by` blocker. Read the fact
-  live; an open blocker alone is no verdict.
+  date, every item with an open GitHub `blocked_by` blocker, and every item,
+  an idea included, whose body or ruling names an ordering (last bullet below).
+  Read the fact live; an open blocker alone is no verdict.
   - Trigger: read what it names (run, release, changelog, issue, landing) and
     quote what it shows.
   - Date: past or not, and whether the reason the body gives still holds.
   - Blocker: closed is `fired`; open and claimed or actionable is `holds`; open
     and itself waiting (trigger, date, operator step or blocker) is tested the
     same way along the chain, at most three hops; say where it stopped.
-  - Ordering a ruling sets ("until X and Y close"): how far X and Y are, and
-    whether the ruling's own words bind this item at all.
+  - Ordering a ruling sets ("until X and Y close"), named in the item's body
+    or by a ruling it points at, whatever its `wait` or blockers say: how far
+    X and Y are, and whether the ruling's own words bind this item at all.
 
   Verdict `wait holds`, `wait fired` (the item is actionable or its wait is
   stale) or `wait weaker` (it holds less, or less strictly, than the body says).
+  An idea given a wait verdict keeps the Bounds rule otherwise.
 
 A nearly empty board (two open items or fewer, claimed or not) skips Pass 1 detail: run
 both aco commands, apply Pass 2 to each item, and report in under five
@@ -120,8 +127,9 @@ bracketed field.
 - A waiting step's verdict is appended to its item's one line as a segment:
   `… — step current|stale|breaks the step rule — <evidence or part> — keep|take back|rewrite as one paste`.
 - A wait's verdict is appended likewise:
-  `… — wait holds|fired|weaker — <fact read>`. A fired or weaker wait is `body
-  stale`, clear when the fact settles it.
+  `… — wait holds|fired|weaker — <fact read>`. For a fired or weaker wait the
+  line's verdict becomes `body stale` and the segment follows it, clear when
+  the fact settles it.
 - Evidence: the merged PR or sha, the overtaking ruling or landing with its
   link, or the false sentence and why it is false. Terse references
   (file:line, PR, sha) suffice. Empty `recovery`/`uncut` lists give no line.
@@ -137,7 +145,9 @@ bracketed field.
 - Read-only and report-only. Git is limited to fetch, log, show, grep,
   ls-tree, cat-file, rev-parse, and status. Cross-repository work uses `gh search issues`,
   `gh issue view`, `gh pr list`, and read-only `gh search code` (to test a claim about
-  consumers) only; list the `gh` calls you made.
+  consumers) only. The wait test adds the read-only reads of the fact a trigger
+  names: `gh run list`, `gh run view`, `gh release view` and `npm view`. List
+  the `gh` and `npm` calls you made.
 - An active claim is never flagged `close` or `merge`; its false sentence is
   still reported as `body stale` for its lane.
 - An idea (it carries the board's idea label; `aco next` lists it under

@@ -8,7 +8,7 @@ effort: low
 maxTurns: 80
 ---
 
-<!-- atelier-agent {"codex_name":"relay","codex":false} -->
+<!-- atelier-agent {"codex":false} -->
 
 Purpose:
 - Run the commands the brief names, exactly as written, and return what they print in the answer the brief asks for.

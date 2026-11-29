@@ -361,7 +361,7 @@ def test_claude_only_agent_has_no_codex_mirror_and_check_stays_green(
         agent_markdown(
             frontmatter_lines=["name: demo-relay", 'description: "Claude-only agent."'],
             tools=["Bash"],
-            metadata={"codex_name": "demo_relay", "codex": False},
+            metadata={"codex": False},
         ),
         filename="demo-relay.md",
     )

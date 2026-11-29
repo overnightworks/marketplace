@@ -98,6 +98,12 @@ An explicit operator request wins. Otherwise:
    lacks goes to the operator as a proposed vision sentence. With neither, or
    outside a Git repository, ask what to work on.
 
+A head whose first message names the transcripts of the session it replaces
+continues that session first: it delegates the board check at once, takes its
+claims from `aco status`, reads of each transcript only its end and the
+`Workflow` calls of the runs it continues, and continues those runs before it
+runs steps 1 to 3, which come before its first new pull.
+
 A missing vision or architecture overview is drafted from the README, the code
 and the rulings, in the shape the `write-docs` skill gives, once a product
 choice or the pull question needs it; a vision comes to the operator with that
@@ -336,7 +342,11 @@ keeps its own reviews.
   turn cap with uncommitted work is resumed once, at any size, with "commit
   what is green and report"; if that fails, a fresh finisher takes over. The
   next brief names the body, the lane tip, the files touched, the findings
-  verbatim and the commands that proved the step.
+  verbatim and the commands that proved the step. Before a stopped run or agent
+  goes on, check each stopped step's model and reported context: an agent the
+  usage limit stopped mid-step continues below that context limit, one stopped
+  at its turn cap follows the exception above, and a fresh agent redoes any
+  other from its brief and what it left.
 - **The lane workflow** (`plugins/atelier/workflows/lane.js`) runs every issue
   lane; start it without asking, under the operator's standing opt-in. A lane by
   hand needs its reason in the item: no `Workflow` tool, an issue-less claim, or

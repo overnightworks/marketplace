@@ -27,7 +27,7 @@ PLUGIN = "atelier@atelier"
 
 PROBE_RUN = REPO_ROOT / "scripts" / "probe_run.sh"
 
-SHIPPED_SETTINGS = REPO_ROOT / "settings" / "claude-managed.json"
+SHIPPED_SETTINGS = REPO_ROOT / "scripts" / "claude-managed.json"
 MANAGED_SETTINGS_COPY = Path(".local") / "share" / "marketplace" / "claude-managed.json"
 USER_SETTINGS = Path(".claude") / "settings.json"
 MANAGED_DROP_IN = Path("/etc/claude-code/managed-settings.d/50-marketplace.json")
@@ -96,7 +96,7 @@ def main(argv: list[str] | None = None) -> int:
         for provider in (install_claude, install_codex):
             provider(from_checkout=args.from_checkout)
     except InstallError as error:
-        print(f"install.py: {error}", file=sys.stderr)
+        print(f"install_marketplace.py: {error}", file=sys.stderr)
         return error.exit_status
     print(RELOAD_STEP)
     return 0
@@ -148,7 +148,7 @@ def install_managed_settings(home: Path) -> None:
     write_atomically(copy, SHIPPED_SETTINGS.read_text(encoding="utf-8"))
     print(f"copied {SHIPPED_SETTINGS.name} to {copy}")
     if not is_link_to(MANAGED_DROP_IN, copy):
-        print("One-time step, run it yourself (install.py never runs sudo):")
+        print("One-time step, run it yourself (install_marketplace.py never runs sudo):")
         quoted_copy, quoted_drop_in = shlex.quote(str(copy)), shlex.quote(str(MANAGED_DROP_IN))
         print(f"  sudo mkdir -p {shlex.quote(str(MANAGED_DROP_IN.parent))} && sudo ln -sfn {quoted_copy} {quoted_drop_in}")
         print("Recovery if Claude Code stops starting:")

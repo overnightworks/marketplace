@@ -26,6 +26,8 @@ Licensed under the [MIT License](LICENSE).
 - `plugins/atelier/.codex/agents/` is generated from `agents/`; change the
   Markdown source and run `python3 scripts/sync_agents.py`, never edit the
   generated files.
+  An agent whose `atelier-agent` comment carries `{"codex":false}` (today `relay`) is
+  Claude-only and gets no Codex mirror.
 - `.agents/plugins/marketplace.json` and `.claude-plugin/marketplace.json` are
   the Codex and Claude Code marketplace catalogs.
 - `docs/contract/CONTRACT.md` is the operator's contract and code policy for every

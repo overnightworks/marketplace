@@ -1,7 +1,0 @@
-claim_id = "fb7bb88cefa5451bbb8d7836dc20793b"
-agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
-role = "builder"
-base = "924781608cf66d8b0c8ddfbd68fb211fe4c5521e"
-branch = "claude/issue-1181-gate-currency-standard"
-scope = ["docs/standards.md"]
-opened_commit = "bfef16046affb029713dfb8ff59599a12ec32637"

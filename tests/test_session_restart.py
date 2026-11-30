@@ -87,11 +87,11 @@ class Machine:
         return path
 
     def session(self, pid: int, name: str, cwd: Path, *, start: int | None = None, record_start: int | None = None,
-                namespace: str = OWN_NAMESPACE, kind: str = "interactive", shell: str = "zsh") -> Path:
+                namespace: str = OWN_NAMESPACE, kind: str = "interactive", entrypoint: str = "cli", shell: str = "zsh") -> Path:
         start = pid * 100 if start is None else start
         self.process(pid, start, parent=pid + 5000, shell=shell)
         record = {"pid": pid, "name": name, "sessionId": f"id{pid}", "cwd": str(cwd), "kind": kind,
-                  "entrypoint": "cli", "procStart": str(start if record_start is None else record_start),
+                  "entrypoint": entrypoint, "procStart": str(start if record_start is None else record_start),
                   "pidDomain": f"linux:machine:{namespace}"}
         (self.sessions / f"{pid}.json").write_text(json.dumps(record))
         return self.transcript(cwd, f"id{pid}")
@@ -125,13 +125,14 @@ def test_a_dry_run_lists_the_live_sessions_and_signals_nothing(machine, capsys):
     machine.session(20, "alpha-1", machine.checkout("alpha"))
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     machine.session(30, "helper", machine.checkout("helper"), kind="bg")
+    machine.session(31, "sdk-run", machine.checkout("sdk"), entrypoint="sdk-cli")
 
     status, printed = machine.run(capsys=capsys)
 
     assert status == 0
     assert "alpha: replaces alpha-1 (pid 20)" in printed
-    assert "keeper" not in printed and "helper" not in printed
-    assert machine.signals == [] and machine.tabs == []
+    assert "keeper" not in printed and "helper" not in printed and "sdk" not in printed
+    assert machine.signals == [] and machine.tabs == [] and machine.boards == 0
 
 
 @pytest.mark.parametrize(
@@ -284,33 +285,46 @@ def test_a_proc_without_boot_time_fails_loud(machine, capsys):
         machine.run("--after-reboot", capsys=capsys)
 
 
+def fake_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **scripts: str) -> Path:
+    """Put executables on PATH that record their arguments, one per line, in `<name>.arguments`."""
+    bin_directory = tmp_path / "bin"
+    bin_directory.mkdir()
+    for name, body in scripts.items():
+        fake = bin_directory / name
+        fake.write_text(f'#!/bin/sh\nprintf \'%s\\n\' "$@" > "{bin_directory}/{name}.arguments"\n{body}\n')
+        fake.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_directory))
+    return bin_directory
+
+
+def recorded(bin_directory: Path, name: str) -> list[str] | None:
+    path = bin_directory / f"{name}.arguments"
+    return path.read_text().splitlines() if path.exists() else None
+
+
 @pytest.mark.parametrize(
-    ("returncode", "printed"),
+    ("aco", "printed", "opened"),
     [
-        pytest.param(0, "opened the aco board in the browser", id="board-opened"),
-        pytest.param(1, "board not opened: no aco", id="board-unavailable"),
+        pytest.param("echo http://board", "opened the aco board in the browser", ["http://board"], id="board-opened"),
+        pytest.param("echo 'no aco' >&2; exit 1", "board not opened: no aco", None, id="board-unavailable"),
     ],
 )
-def test_the_board_opens_in_the_browser_when_aco_names_its_address(monkeypatch, capsys, returncode, printed):
-    commands = []
-
-    def fake_run(command, **options):
-        commands.append(command)
-        return subprocess.CompletedProcess(command, returncode, stdout="http://board\n", stderr="no aco\n")
-
-    monkeypatch.setattr(restart.subprocess, "run", fake_run)
+def test_the_board_opens_in_the_browser_when_aco_names_its_address(
+    tmp_path, monkeypatch, capsys, aco, printed, opened
+):
+    bin_directory = fake_commands(tmp_path, monkeypatch, aco=aco, **{"xdg-open": "true"})
 
     restart.open_board()
 
     assert printed in capsys.readouterr().out
-    assert (["xdg-open", "http://board"] in commands) == (returncode == 0)
+    assert recorded(bin_directory, "xdg-open") == opened
 
 
-def test_a_tab_opens_in_the_directory_with_the_message_quoted(monkeypatch):
-    commands = []
-    monkeypatch.setattr(restart.subprocess, "run", lambda command, **options: commands.append(command))
+def test_a_tab_opens_in_the_directory_with_the_message_quoted(tmp_path, monkeypatch):
+    bin_directory = fake_commands(tmp_path, monkeypatch, **{"gnome-terminal": "true"})
 
     restart.open_tab(Path("/work/alpha"), "it's the order")
 
-    assert "--working-directory=/work/alpha" in commands[0]
-    assert commands[0][-1] == "claude 'it'\"'\"'s the order'; exec bash"
+    arguments = recorded(bin_directory, "gnome-terminal")
+    assert "--working-directory=/work/alpha" in arguments
+    assert arguments[-1] == "claude 'it'\"'\"'s the order'; exec bash"

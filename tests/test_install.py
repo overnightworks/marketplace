@@ -300,7 +300,8 @@ def test_stops_and_changes_nothing_when_a_contract_path_holds_something_else(
     if existing == "regular-file":
         assert path.read_text() == "mine"
     elif existing == "directory":
-        assert path.is_dir() and not path.is_symlink()
+        assert path.is_dir()
+        assert not path.is_symlink()
     else:
         assert path.readlink() == elsewhere
 

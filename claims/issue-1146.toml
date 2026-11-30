@@ -1,8 +1,0 @@
-claim_id = "1bb9873715af46059a0c6e452c684c9a"
-agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
-role = "builder"
-base = "86ce8afca354ae31c9d00428970f2eeeebc5ad4e"
-branch = "claude/issue-1146-split-the-lane-fix-and-review-tests-by-c"
-scope = ["tests"]
-opened_commit = "4d550d12212b7d2815454d6e757a3b9d2a1064c9"
-whole_reason = "The split moves tests out of two lane test files into new or existing lane test files under tests/, and nothing outside it."

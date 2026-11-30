@@ -2,8 +2,8 @@
 """The reference gate: every reference to a contract section or sentence must still resolve.
 
 A reference is `(<file>, <target>)`: the file is a Markdown file of `docs/contract/` or the
-root `AGENTS.md`, spelled with or without `docs/contract/` and backticks, and the target is a
-section name, plain or in double quotes, or `sections "A" and "B"`. It resolves when the
+root `AGENTS.md`, spelled with or without backticks (a contract file also with or without
+`docs/contract/`), and the target is a section name, plain or in double quotes, or `sections "A" and "B"`. It resolves when the
 contract file has a heading of that name or a paragraph whose bold lead starts with it. A
 quote in single or double quotes right after the reference, as in
 `(CONTRACT.md`, a comma, a section name and then `('a sentence')`, resolves when the contract file holds it verbatim, line
@@ -15,9 +15,8 @@ prose, a bare section name with no contract file beside it, a plain target that 
 case, a second or later target of a list that is not `sections "A" and "B"`, or a quote that does
 not follow its reference directly passes unseen.
 
-Usage: check_references.py [CHECKOUT]. A reference spelled with `docs/contract/` resolves against
-this repository's contract; one spelled bare resolves against the scanned checkout's own root file,
-which is its AGENTS.md and, in this repository, also the contract files beside it.
+Usage: check_references.py [CHECKOUT]. A bare `AGENTS.md` means the scanned checkout's root file;
+in this repository a bare contract file name also resolves against `docs/contract/`.
 CHECKOUT (default: this repository) names a directory of the checkout whose tracked text files to scan.
 """
 # ruff: noqa: T201 - the reference gate reports its findings

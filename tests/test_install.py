@@ -328,7 +328,7 @@ def test_repoints_a_contract_link_that_points_into_this_checkout(machine, relati
     assert sorted(path.name for path in link.parent.iterdir()) == [link.name]
 
 
-def test_still_refuses_a_probe_run_link_that_points_into_this_checkout(machine, capsys):
+def test_refuses_a_probe_run_link_that_points_into_this_checkout(machine, capsys):
     link = machine.contract_link(".local/bin/probe-run")
     link.parent.mkdir(parents=True)
     other_file = install.REPO_ROOT / "README.md"

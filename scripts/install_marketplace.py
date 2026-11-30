@@ -17,6 +17,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -69,11 +70,18 @@ LOCAL_BIN = Path(".local") / "bin"
 NEW_FILE_MODE = 0o644
 ABSENT = object()  # distinguishes a missing key from one holding null or false
 
-# The third field: a link of the contract may be re-pointed when it points into this checkout.
+
+
+class SharedLink(NamedTuple):
+    relative: Path
+    target: Path
+    relinkable_into_checkout: bool
+
+
 LINKS = (
-    (Path(".claude") / "CLAUDE.md", CONTRACT, True),
-    (Path(".codex") / "AGENTS.md", CONTRACT, True),
-    (LOCAL_BIN / "probe-run", PROBE_RUN, False),
+    SharedLink(Path(".claude") / "CLAUDE.md", CONTRACT, True),
+    SharedLink(Path(".codex") / "AGENTS.md", CONTRACT, True),
+    SharedLink(LOCAL_BIN / "probe-run", PROBE_RUN, False),
 )
 
 RELOAD_STEP = "Reload: run /reload-plugins in Claude Code, and start a new Codex thread."
@@ -121,12 +129,12 @@ class InstallError(Exception):
 
 def link_shared_files(home: Path) -> None:
     """Link the contract and probe-run where missing; refuse before touching anything else."""
-    links = {home / relative: (target, relinkable) for relative, target, relinkable in LINKS}
-    missing = {link: entry for link, entry in links.items() if not is_link_to(link, entry[0])}
-    for link, (target, relinkable) in missing.items():
-        if (link.is_symlink() or link.exists()) and not (relinkable and points_into_checkout(link)):
-            raise InstallError(f"{link} exists and is not a link to {target}; leaving it unchanged")
-    for link, (target, _) in missing.items():
+    links = {home / shared.relative: shared for shared in LINKS}
+    missing = {link: shared for link, shared in links.items() if not is_link_to(link, shared.target)}
+    for link, shared in missing.items():
+        if (link.is_symlink() or link.exists()) and not (shared.relinkable_into_checkout and points_into_checkout(link)):
+            raise InstallError(f"{link} exists and is not a link to {shared.target}; leaving it unchanged")
+    for link, (_, target, _) in missing.items():
         if link.is_symlink():
             replace_link(link, target)
             print(f"relinked {link} -> {target}")
@@ -134,7 +142,7 @@ def link_shared_files(home: Path) -> None:
             link.parent.mkdir(parents=True, exist_ok=True)
             link.symlink_to(target)
             print(f"linked {link} -> {target}")
-    for link, (target, _) in links.items():
+    for link, (_, target, _) in links.items():
         if link not in missing:
             print(f"{link} already links {target.name}")
 

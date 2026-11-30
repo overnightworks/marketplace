@@ -18,6 +18,7 @@ import argparse
 import json
 import os
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -240,21 +241,25 @@ def close(host: Host, sessions: tuple[LiveSession, ...]) -> None:
         host.sleep(POLL_SECONDS)
 
 
+def run_tool(argv: list[str], **options: bool) -> subprocess.CompletedProcess[str]:
+    resolved = [shutil.which(argv[0]) or argv[0], *argv[1:]]
+    return subprocess.run(resolved, **options)  # noqa: S603 - the program is resolved from the operator's PATH, the arguments are fixed words, a repository directory and quoted text
+
+
 def open_tab(cwd: Path, message: str) -> None:
     command = f"claude {shlex.quote(message)}; exec bash"
-    subprocess.run(  # noqa: S603 - argv is fixed words plus the repository directory and the quoted message
-        ["gnome-terminal", "--tab", f"--title={cwd.name}", f"--working-directory={cwd}",  # noqa: S607 - gnome-terminal is found on PATH
-         "--", "bash", "-c", command],
+    run_tool(
+        ["gnome-terminal", "--tab", f"--title={cwd.name}", f"--working-directory={cwd}", "--", "bash", "-c", command],
         check=True,
     )
 
 
 def open_board() -> None:
-    address = subprocess.run(["aco", "board", "--url"], capture_output=True, text=True)  # noqa: S603, S607 - fixed argv, aco is found on PATH
+    address = run_tool(["aco", "board", "--url"], capture_output=True, text=True)
     if address.returncode != 0:
         print(f"board not opened: {address.stderr.strip()}")
         return
-    subprocess.run(["xdg-open", address.stdout.strip()], check=False)  # noqa: S603, S607 - xdg-open is found on PATH, the argument is aco's own board URL
+    run_tool(["xdg-open", address.stdout.strip()], check=False)
     print("opened the aco board in the browser")
 
 

@@ -12,7 +12,7 @@ import pytest
 from script_under_test import REPOSITORY_ROOT, load_script
 
 
-restart = load_script("restart_sessions", REPOSITORY_ROOT / "plugins" / "atelier" / "skills" / "session-restart")
+restart = load_script("restart_sessions", REPOSITORY_ROOT / "plugins" / "atelier" / "skills" / "session-restart" / "scripts")
 
 OWN_NAMESPACE = "pid:[4026531836]"
 OTHER_NAMESPACE = "pid:[4026539999]"

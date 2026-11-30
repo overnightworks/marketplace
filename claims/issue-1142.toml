@@ -1,8 +1,0 @@
-claim_id = "787d6f709b534772b19775ae79afcb82"
-agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
-role = "builder"
-base = "7b1f9eac3ab1cd766a0c3e3266794620acd04ccd"
-branch = "claude/issue-1142-relay-agent-type"
-scope = ["plugins/atelier/agents/relay.md", "plugins/atelier/lane/main.js", "plugins/atelier/workflows/lane.js", "scripts/sync_agents.py", "tests/lane_workflow.test.mjs", "tests/test_sync_agents.py"]
-opened_commit = "f72b2f14c93ef960ee112b260ee402994f8da5f2"
-whole_reason = "One agent type and its two callers, its generated lane script, and the mirror script that must skip it, with their tests."

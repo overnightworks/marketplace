@@ -1,7 +1,0 @@
-claim_id = "0a6449775913426bbcc04f5398a9f31c"
-agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
-role = "builder"
-base = "b29e7786eb10025e69e0296f40e04000b9ee2a4c"
-branch = "claude/issue-1107-probe-run-status-past-pasta"
-scope = ["scripts/probe_run.sh", "tests/test_probe_run.py"]
-opened_commit = "c473927d542bb598589339bace99f0ac6e85a5fb"

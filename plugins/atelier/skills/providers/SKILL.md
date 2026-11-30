@@ -12,7 +12,7 @@ output file; `$BRIEF` and `$OUT` are absolute paths, because Grok resolves a
 relative `--prompt-file` against `--cwd`.
 
 Every `$BRIEF` a head writes for Codex or Grok opens with the delegated line
-the global contract gives (`instructions/AGENTS.md`, "Head or helper"), so the
+the global contract gives (`docs/contract/CONTRACT.md`, "Head or helper"), so the
 agent does not take itself for a head and run the session-start routine.
 
 ## Version check and smoke check
@@ -33,7 +33,7 @@ to a tracked file in the worktree fails; it needs no commit, merge or network te
 ## Codex reviewer (read-only)
 
 Model and effort come from the head contract's section "Model routing"
-(`instructions/HEAD.md`) if installed (the row for the work, the Codex column;
+(`docs/contract/HEAD.md`) if installed (the row for the work, the Codex column;
 the effort the cell gives); otherwise use the operator's stated model and effort, or
 ask. Never guess. `$MODEL` and `$EFFORT` below are those values.
 
@@ -102,7 +102,7 @@ jq -r .text "$OUT"
 - Always pass `--effort`: `~/.grok/config.toml` defaults to `xhigh` and
   `permission_mode = "always-approve"`. `grok --help` lists no valid values for
   `--effort` (alias `--reasoning-effort`), so the values are unverified: take the
-  level from `instructions/HEAD.md`'s "Model routing" table if installed, default
+  level from `docs/contract/HEAD.md`'s "Model routing" table if installed, default
   `high`.
 - `--sandbox` takes a profile name (`grok --help` shows a free-form `<PROFILE>`);
   `read-only` and `workspace` are unverified as built-ins beyond the smoke check

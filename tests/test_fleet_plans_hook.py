@@ -63,8 +63,8 @@ class Machine:
         (self.bin / "git").symlink_to(shutil.which("git"))
         install_fake(self.bin, "aco", ACO_STAND_IN)
         subprocess.run(["git", "-C", str(checkout), "init", "-q"], check=True)
-        (checkout / "AGENTS.md").write_text(contract_text())
-        (home / ".claude" / "CLAUDE.md").symlink_to(checkout / "AGENTS.md")
+        (checkout / "CONTRACT.md").write_text(contract_text())
+        (home / ".claude" / "CLAUDE.md").symlink_to(checkout / "CONTRACT.md")
         monkeypatch.setenv("HOME", str(home))
         monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(self.data))
         monkeypatch.setenv("PATH", str(self.bin))
@@ -230,7 +230,7 @@ def test_a_session_without_a_contract_link_gets_nothing(machine: Machine) -> Non
 def test_a_session_whose_role_cannot_be_decided_is_treated_as_a_head_as_the_contract_hook_does(
     machine: Machine,
 ) -> None:
-    (machine.root / "checkout" / "AGENTS.md").write_text("# Contract with no delegated line\n")
+    (machine.root / "checkout" / "CONTRACT.md").write_text("# Contract with no delegated line\n")
     machine.aco_says([plan()])
 
     assert "acme/there#2" in machine.prompt()

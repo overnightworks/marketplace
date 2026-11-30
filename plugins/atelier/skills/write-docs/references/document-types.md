@@ -140,7 +140,7 @@ template headings.
 
 Use for: what one product does and should be able to do, explained on its own.
 It binds once the operator has ruled its text; the commit landing it names where
-(`AGENTS.md`, Rulings bind). One that no commit traces to his words is a draft,
+(`CONTRACT.md`, Rulings bind). One that no commit traces to his words is a draft,
 brought to him as a card with the decision that needs it.
 
 What it should be able to do is its end state as if built anew, unbounded by
@@ -156,7 +156,7 @@ Skeleton:
 ```
 
 "Who uses it today" names people and products, not a list of dependent
-repositories: those are read from manifests (`instructions/HEAD.md`, Product),
+repositories: those are read from manifests (`docs/contract/HEAD.md`, Product),
 and only a dependency no manifest shows stands here. When nobody uses the
 product yet, the section says so in one line.
 
@@ -221,7 +221,7 @@ Rule form: a rule is a Markdown list item that opens with its ID and a colon, as
 A word budget counts every word of the file, split at white space, fenced code and diagrams included.
 
 `AGENTS.md` has one shape, at the repository root only (the marketplace's
-`instructions/AGENTS.md` is the contract, not a repository file):
+`docs/contract/CONTRACT.md` is the contract, not a repository file):
 
 1. Line 1 is `# <repository name>`, the GitHub repository's name; nothing stands
    between it and the first section.

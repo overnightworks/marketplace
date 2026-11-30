@@ -17,10 +17,11 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-CONTRACT = REPO_ROOT / "instructions" / "AGENTS.md"
+CONTRACT = REPO_ROOT / "docs" / "contract" / "CONTRACT.md"
 GITHUB_URL = "git@github.com:overnightworks/marketplace.git"
 MARKETPLACE = "atelier"
 PLUGIN = "atelier@atelier"
@@ -69,10 +70,17 @@ LOCAL_BIN = Path(".local") / "bin"
 NEW_FILE_MODE = 0o644
 ABSENT = object()  # distinguishes a missing key from one holding null or false
 
+
+class SharedLink(NamedTuple):
+    relative: Path
+    target: Path
+    relinkable_into_checkout: bool
+
+
 LINKS = (
-    (Path(".claude") / "CLAUDE.md", CONTRACT),
-    (Path(".codex") / "AGENTS.md", CONTRACT),
-    (LOCAL_BIN / "probe-run", PROBE_RUN),
+    SharedLink(Path(".claude") / "CLAUDE.md", CONTRACT, True),
+    SharedLink(Path(".codex") / "AGENTS.md", CONTRACT, True),
+    SharedLink(LOCAL_BIN / "probe-run", PROBE_RUN, False),
 )
 
 RELOAD_STEP = "Reload: run /reload-plugins in Claude Code, and start a new Codex thread."
@@ -120,18 +128,42 @@ class InstallError(Exception):
 
 def link_shared_files(home: Path) -> None:
     """Link the contract and probe-run where missing; refuse before touching anything else."""
-    links = {home / relative: target for relative, target in LINKS}
-    missing = {link: target for link, target in links.items() if not is_link_to(link, target)}
-    for link, target in missing.items():
-        if link.is_symlink() or link.exists():
-            raise InstallError(f"{link} exists and is not a link to {target}; leaving it unchanged")
-    for link, target in missing.items():
-        link.parent.mkdir(parents=True, exist_ok=True)
-        link.symlink_to(target)
-        print(f"linked {link} -> {target}")
-    for link, target in links.items():
+    links = {home / shared.relative: shared for shared in LINKS}
+    missing = {link: shared for link, shared in links.items() if not is_link_to(link, shared.target)}
+    for link, shared in missing.items():
+        if (link.is_symlink() or link.exists()) and not (shared.relinkable_into_checkout and points_into_checkout(link)):
+            raise InstallError(f"{link} exists and is not a link to {shared.target}; leaving it unchanged")
+    for link, shared in missing.items():
+        if link.is_symlink():
+            replace_link(link, shared.target)
+            print(f"relinked {link} -> {shared.target}")
+        else:
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(shared.target)
+            print(f"linked {link} -> {shared.target}")
+    for link, shared in links.items():
         if link not in missing:
-            print(f"{link} already links {target.name}")
+            print(f"{link} already links {shared.target.name}")
+
+
+def points_into_checkout(link: Path) -> bool:
+    """Whether the link's stored target, read against the link's directory and not followed, lies inside this checkout."""
+    if not link.is_symlink():
+        return False
+    stored_target = Path(os.path.normpath(link.parent / os.readlink(link)))
+    return stored_target.is_relative_to(REPO_ROOT)
+
+
+def replace_link(link: Path, target: Path) -> None:
+    """Point an existing link at target in one step, so a reader sees the old or the new target and never none."""
+    temporary = link.with_name(f".{link.name}.{os.getpid()}.tmp")
+    temporary.unlink(missing_ok=True)
+    temporary.symlink_to(target)
+    try:
+        temporary.replace(link)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def install_managed_settings(home: Path) -> None:

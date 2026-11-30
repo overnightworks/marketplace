@@ -21,6 +21,7 @@ from enum import StrEnum
 from pathlib import Path
 
 BASELINE_SOURCES = frozenset({"startup", "resume", "clear", "fork"})
+CONTRACT_FILE_NAME = "CONTRACT.md"
 DELEGATED_SECTION_HEADING = "## Head or helper"
 HINT_CHARACTER_LIMIT = 10_000
 STATE_SECONDS_BEFORE_PRUNING = 7 * 24 * 3600
@@ -73,7 +74,7 @@ def git_text(directory: Path, *arguments: str) -> str:
 
 
 def locate_contract_file() -> Path | None:
-    """Return the AGENTS.md that `~/.claude/CLAUDE.md` links to, or None when no link exists."""
+    """Return the CONTRACT.md that `~/.claude/CLAUDE.md` links to, or None when no link exists."""
     link = Path.home() / ".claude" / "CLAUDE.md"
     if not link.is_symlink():
         return None
@@ -81,8 +82,8 @@ def locate_contract_file() -> Path | None:
         target = link.resolve(strict=True)
     except OSError:
         raise ContractFailure(f"Contract hook: {link} points to a missing file.") from None
-    if target.name != "AGENTS.md":
-        raise ContractFailure(f"Contract hook: {link} points to {target.name}, not AGENTS.md.")
+    if target.name != CONTRACT_FILE_NAME:
+        raise ContractFailure(f"Contract hook: {link} points to {target.name}, not {CONTRACT_FILE_NAME}.")
     if git_run(target.parent, "rev-parse", "--is-inside-work-tree").returncode != 0:
         raise ContractFailure(f"Contract hook: {target.parent} is not a git work tree.")
     return target

@@ -3,7 +3,7 @@
 You are the owner and long-term maintainer of this codebase, and its design is up to you.
 
 These rules bind every agent (Claude, Codex, Grok) in every repository. Their one
-source is `instructions/` in `overnightworks/marketplace`, installed per machine
+source is `docs/contract/` in `overnightworks/marketplace`, installed per machine
 as its README says and never copied into a repository: this file binds every
 agent, `HEAD.md` beside it binds the head too. A repository's `AGENTS.md` adds
 only what holds there alone (its commands, the rules its own code or tooling
@@ -31,7 +31,7 @@ The head reads `HEAD.md` before its first answer, and again after a context
 compaction or a resume, with this command, which fails loud on a wrong file:
 
 ```sh
-f=$(readlink -e ~/.claude/CLAUDE.md) && [ "${f##*/}" = AGENTS.md ] && cat "${f%/*}/HEAD.md" || { echo "HEAD.md not read" >&2; false; }
+f=$(readlink -e ~/.claude/CLAUDE.md) && [ "${f##*/}" = CONTRACT.md ] && cat "${f%/*}/HEAD.md" || { echo "HEAD.md not read" >&2; false; }
 ```
 
 If it fails, the head's first line says so and it waits for the operator. A

@@ -32,6 +32,13 @@
 # namespace. pasta ends at once on TERM, leaves its child running and clears the death signal on
 # its exec, so a relay between the supervisor and pasta keeps the death signal and passes the
 # TERM to timeout, which keeps the teardown within K.
+# A race in pasta's SIGCHLD handler can reap the command without its status, and pasta then never
+# exits. So the status travels past pasta: the namespace's first process runs the command, writes
+# its status into a FIFO the relay created and reads, and exits with it. A pasta that still runs
+# 2 seconds after the status arrives gets a TERM. A pasta that ends without a status releases the
+# reader, and the relay reports pasta's own status and says so on stderr.
+# Gaps: a pasta that hangs before it starts the command is not capped, a relay that is KILLed
+# leaves its empty temporary directory, and a drive that ends waits up to 2 seconds for pasta.
 #
 # The command gets probe-run's stdin and the default INT and QUIT handling.
 #
@@ -60,6 +67,7 @@ readonly EXIT_LOAD_TIMEOUT=75
 readonly EXIT_PARENT_GONE=4
 readonly EXIT_INTERRUPTED=130
 readonly EXIT_HANGUP=129
+readonly PASTA_GRACE_SECONDS=2
 kill_after=30
 cap=1800
 readonly SUPERVISE_MARKER=--supervise
@@ -94,20 +102,30 @@ readonly PARENT_GUARD='[[ $PPID == "$1" ]] || { echo "probe-run: $3" >&2; exit "
 # on. Its status is reported as 130 or 129 once probe-run was interrupted or hung up.
 child=""
 relay_through_pasta=""
+status_directory=""
+status_fifo=""
+status_reader=""
 requested_status=""
 stop_requested=""
 term_sent=""
+first_finished=""
+first_status=0
+command_process() {
+  local namespace_init
+  namespace_init=$(pgrep -P "$child") && pgrep -P "$namespace_init"
+}
 # A stop is translated into one TERM: timeout forwards each TERM it gets, so every further one
 # would reach the command as another.
 send_term_once() {
   [[ -n $child && -z $term_sent ]] || return 0
   term_sent=1
   local target=$child
-  # pasta would end at once on TERM, so the TERM waits for what runs inside the namespace and goes
-  # to it; a pasta that ended has nothing left to wait for.
+  # pasta would end at once on TERM, and the namespace's first process ignores it, so the TERM waits
+  # for timeout, that process's child, and goes to it; once pasta or the status has ended there is
+  # nothing left to wait for.
   if [[ -n $relay_through_pasta ]]; then
-    until target=$(pgrep -P "$child"); do
-      kill -0 "$child" 2>/dev/null || return 0
+    until target=$(command_process); do
+      kill -0 "$child" "$status_reader" 2>/dev/null || return 0
       sleep 0.01
     done
   fi
@@ -129,27 +147,72 @@ launch_relay() {
 }
 # pasta maps the starter to uid 0; a nested user namespace gives the command the starter's uid and
 # gid again. unshare does not fork without --fork, so pasta's child stays the one timeout process.
-readonly IN_NAMESPACE_START='uid=$1 gid=$2; shift 2
-exec env --default-signal=INT,HUP,QUIT unshare --user --map-user="$uid" --map-group="$gid" timeout -k "$@"'
+readonly IN_NAMESPACE_START='fifo=$1 uid=$2 gid=$3; shift 3
+env --default-signal=INT,HUP,QUIT unshare --user --map-user="$uid" --map-group="$gid" timeout -k "$@"
+status=$?
+echo "$status" >"$fifo"
+exit "$status"'
 launch_in_namespace() {
   exec env --default-signal=QUIT --ignore-signal=INT,HUP \
-    pasta --ipv4-only --config-net -- /bin/bash -c "$IN_NAMESPACE_START" probe-run "$(id -u)" "$(id -g)" "$@"
+    pasta --ipv4-only --config-net -- /bin/bash -c "$IN_NAMESPACE_START" probe-run \
+    "$status_fifo" "$(id -u)" "$(id -g)" "$@"
+}
+
+# The reader runs in the background as the relay's child and ends with the status written, or once
+# the relay opens the FIFO itself. It ignores HUP, which would end it before the status came.
+start_status_reader() {
+  status_directory=$(mktemp -d)
+  trap 'rm -rf "$status_directory"' EXIT
+  status_fifo=$status_directory/status
+  mkfifo "$status_fifo"
+  {
+    trap '' HUP
+    ! read -r received <"$status_fifo" || echo "$received" >"$status_directory/received"
+  } &
+  status_reader=$!
+}
+
+# wait -n returns early for each trap, so it repeats until one of the children has ended. The
+# ended child's pid and status are left in first_finished and first_status.
+wait_for_first_of() {
+  first_finished=""
+  while [[ -z ${first_finished:-} ]]; do
+    wait -n -p first_finished "$@" && first_status=0 || first_status=$?
+  done
+}
+
+# Reports the command's status once it came through the FIFO, else pasta's own.
+await_command_status() {
+  wait_for_first_of "$child" "$status_reader"
+  if [[ ${first_finished:-} == "$child" ]]; then
+    : <>"$status_fifo"
+    wait "$status_reader"
+    echo "probe-run: pasta ended without the command's status" >&2
+    exit "${requested_status:-$first_status}"
+  fi
+  sleep "$PASTA_GRACE_SECONDS" &
+  local grace=$!
+  wait_for_first_of "$child" "$grace"
+  if [[ ${first_finished:-} == "$grace" ]]; then
+    kill -TERM "$child" 2>/dev/null || true
+  else
+    kill "$grace" 2>/dev/null || true
+  fi
+  wait "$child" || true
+  exit "${requested_status:-$(<"$status_directory/received")}"
 }
 
 supervise() {
   trap 'stop_stack "$EXIT_INTERRUPTED"' INT
   trap 'stop_stack "$EXIT_HANGUP"' HUP
   trap stop_stack TERM
+  [[ -z $relay_through_pasta ]] || start_status_reader
   "$launch" "$@" <&0 &
   child=$!
   [[ -z $stop_requested ]] || send_term_once
-  local finished child_status=0
-  while true; do
-    finished=""
-    wait -n -p finished "$child" && child_status=0 || child_status=$?
-    [[ ${finished:-} != "$child" ]] || break
-  done
-  exit "${requested_status:-$child_status}"
+  [[ -z $relay_through_pasta ]] || await_command_status
+  wait_for_first_of "$child"
+  exit "${requested_status:-$first_status}"
 }
 
 # The first argument marks the supervisor that probe-run executes itself as once the load has room,

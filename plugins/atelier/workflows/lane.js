@@ -202,9 +202,6 @@ async function fixRoundStop(blocking, budgetKey) {
   return repeated.length ? openResult('unresolved', budgetKey, { reason: 'a finding came back unchanged after its fix', lastBlocking: repeated }) : null
 }
 
-const folded = new Map()  // follow-up key -> the follow-up, with the tip of the accepted fix that folded it in
-const declined = new Map()  // follow-up key -> the reason the fixer gave for leaving it; it stays open and no fixer is handed it again
-
 // The fixer's returned tip becomes the lane tip; it is unreviewed when the fixer committed anything. Returns whether it did.
 function adoptFixerTip(fixed) {
   moveTip(fixed.tip)
@@ -329,6 +326,8 @@ async function fixAnswerStop(answered, blocking, foldIn, tipBeforeFix) {
 // A fold-in counts as folded only once the fix that carries it is accepted; until then it stays open.
 // The criterion the briefs and the schemas state for a follow-up the fixer resolves in place; the contract's section "Reviews" owns it.
 const IN_PLACE_RULE = 'it sits in a file the lane already changed, its fix cannot change behaviour outside the reviewed diff and it takes about ten lines'
+const folded = new Map()  // follow-up key -> the follow-up, with the tip of the accepted fix that folded it in
+const declined = new Map()  // follow-up key -> the reason the fixer gave for leaving it; it stays open and no fixer is handed it again
 const inPlaceFollowups = () => {
   const namedByHead = new Set((A.foldIn || []).map(findingKey))
   return openFollowups().filter(f => !declined.has(findingKey(f)) && (namedByHead.has(findingKey(f)) || f.inPlace === true))

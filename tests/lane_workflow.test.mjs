@@ -302,7 +302,7 @@ const BUILT_IN_AGENT_TYPES = ['general-purpose']
 test('agent-types: every agent type a lane call names is a built-in or has a file in plugins/atelier/agents', async () => {
   const { agentCalls } = await runLane(agentProvidersReplay.args, agentProvidersReplay.answers)
   const agentTypes = new Set(Object.values(agentCalls).map(call => call.options.agentType))
-  assert.ok(agentTypes.has('atelier:relay'))
+  for (const reached of ['relay', 'code-worker', 'code-reviewer', 'code-fixer', 'explorative-tester']) assert.ok(agentTypes.has(`atelier:${reached}`), reached)
   for (const agentType of agentTypes) {
     if (BUILT_IN_AGENT_TYPES.includes(agentType)) continue
     assert.match(agentType, /^atelier:[a-z-]+$/)

@@ -362,6 +362,42 @@ def test_a_run_under_the_machine_fixture_never_waits_on_the_systems_pasta(machin
     assert timeout_arguments(result)[-1] == "my-stack"
 
 
+# The real pasta, which also gives the command its user namespace, followed by the lingering.
+LINGERS_AFTER_THE_REAL_PASTA = '#!/bin/sh\nPATH=${PATH#*:}\npasta "$@"\nexec /bin/sleep 3600\n'
+
+
+def with_system_tool_ahead(real_machine: dict[str, str], tmp_path: Path, name: str, script: str) -> dict[str, str]:
+    bin_directory = tmp_path / "bin"
+    bin_directory.mkdir()
+    install_fake(bin_directory, name, script)
+    return {**real_machine, "PATH": f"{bin_directory}:{real_machine['PATH']}"}
+
+
+def test_reports_the_commands_status_when_pasta_outlives_its_command(real_machine, tmp_path):
+    machine = with_system_tool_ahead(real_machine, tmp_path, "pasta", LINGERS_AFTER_THE_REAL_PASTA)
+
+    probe = subprocess.Popen(
+        [str(PROBE_RUN), "sh", "-c", "exit 7"], env=machine, stderr=subprocess.PIPE, text=True, start_new_session=True
+    )
+    try:
+        probe.communicate(timeout=30)
+        left_running = live_session_members(probe.pid)
+    finally:
+        end_probe_run(probe)
+
+    assert probe.returncode == 7
+    assert left_running == []
+
+
+def test_reports_pastas_own_status_when_it_ends_without_the_commands_status(real_machine, tmp_path):
+    machine = with_system_tool_ahead(real_machine, tmp_path, "pasta", "#!/bin/sh\nexit 1\n")
+
+    result = probe_run(machine, "sh", "-c", "exit 7")
+
+    assert result.returncode == 1
+    assert "pasta ended without the command's status" in result.stderr
+
+
 @pytest.mark.parametrize("name", ["PROBE_RUN_POLL_SECONDS", "PROBE_RUN_WAIT_SECONDS"])
 @pytest.mark.parametrize(
     "value",

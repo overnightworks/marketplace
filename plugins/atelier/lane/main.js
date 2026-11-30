@@ -737,7 +737,7 @@ while (true) {
   }
   if (ci.operatorDoor && testBlocking.length === 0) {
     if (needTest) continue
-    return await openResult('awaiting-head', 'ci', { reason: `the only red check is the quality verdict, red because the diff holds only declared loosenings, which only the operator merges, so no fixer was launched. It waits at the operator's merge door: run \`${ci.operatorDoor}\`.` })
+    return await openResult('awaiting-head', 'ci', { reason: `the only red check is the quality verdict, red because the diff holds only declared loosenings, which quality's merge door alone merges, so no fixer was launched. It waits at that door: run \`${ci.operatorDoor}\`.` })
   }
   const taken = takeTestBlocking()
   const ciBlocking = ci.green || sharedOnly ? [] : ownRed

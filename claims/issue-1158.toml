@@ -1,0 +1,7 @@
+claim_id = "4ca993745d3940f185cf433db64bab8b"
+agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
+role = "builder"
+base = "78edeb67b617e6e14e25c846a680c1949022c4f1"
+branch = "claude/issue-1158-review-loosenings"
+scope = ["plugins/atelier/.codex/agents/code-reviewer.toml", "plugins/atelier/agents/code-reviewer.md"]
+opened_commit = "fabd70456e13466ce539b21a8d9e52f735c3c34b"

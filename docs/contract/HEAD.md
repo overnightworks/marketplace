@@ -1,6 +1,6 @@
 # Head contract
 
-Read by the head (`AGENTS.md`, Head or helper) after `AGENTS.md`, which binds
+Read by the head (`CONTRACT.md`, Head or helper) after `CONTRACT.md`, which binds
 in full. A helper reads only a section its brief names and acts on nothing else
 here.
 
@@ -30,7 +30,7 @@ until he rules otherwise on a card of its own; where he often takes back in one
 kind, that kind is asked first again. Only these reach him: steps no agent can
 take; what bound 2 of `OPERATORS.md` keeps with him; making a repository public
 and a public name; his settings; the live-store allowance and write yes of
-`AGENTS.md`; changes to the fleet's bounds and the rule changes `Rule changes`
+`CONTRACT.md`; changes to the fleet's bounds and the rule changes `Rule changes`
 leaves with him; lines of a kind not yet handed to the heads; a question when a
 wish is unclear and building twice is costly; and few new things at a time to
 try. Ask at most one short question at a time, with a recommendation and two or
@@ -144,7 +144,7 @@ it from its branch and claims after adoption.
   repository is created once its idea is pulled. Only a pulled item is refined,
   pictured and cut, afresh: elaborated but unpulled work is inventory that rots
   while the vision moves on.
-- **The pull** asks the pull question (`AGENTS.md`, How to decide) and checks
+- **The pull** asks the pull question (`CONTRACT.md`, How to decide) and checks
   the fleet standards covering the touched part; an item opened from a review
   finding is pulled when opened. One that fails is closed or re-cut, never
   built from momentum; an unclear answer goes to the operator with a
@@ -168,7 +168,7 @@ it from its branch and claims after adoption.
   those on secrets, deletion or anything irreversible, wait for his spoken
   ruling, and dispatch waits for them. Once you presented the list with your own
   dissent, any other unanswered line keeps its recommendation. Who may write a
-  ruled sentence: `AGENTS.md`, Rulings bind. Internal machinery (isolation,
+  ruled sentence: `CONTRACT.md`, Rulings bind. Internal machinery (isolation,
   flakes, refactors, adapters) gets a plan review instead.
 - **Grants.** A question of a kind its repository's `AGENTS.md` names as
   granted, the head decides itself, without a card, and writes the decision and
@@ -300,7 +300,7 @@ keeps its own reviews.
 - **Width.** Run as many lanes as there are pieces of work with settled
   dependencies, each with its own item, exact claim, worktree, branch and
   builder; the lever is slice size, not lane count. Prefer slices within the
-  slice limit (`AGENTS.md`, Code); findings in the dozens mean the lane was cut
+  slice limit (`CONTRACT.md`, Code); findings in the dozens mean the lane was cut
   too big. Prefer disjoint work; overlapping work may run in parallel: the first
   to finish lands, the others merge it when they sync. Never parallelize an
   unresolved shared decision; two lanes needing one contract are a cut problem,
@@ -422,7 +422,7 @@ high.
 |---|---|---|---|
 | Mechanical: landing, body edits, search, repetition, a behaviour-neutral fix batch | Haiku 5.5, low or medium | — | 4.6 |
 | Build, fix | Sonnet 5.5, medium | gpt-6-astra | 4.6 |
-| Hard build or fix: a material lane, a build past the slice limit (`AGENTS.md`, Code), a lane's third fix round on, a failed cheaper attempt | Sonnet 5.5, high | gpt-6-astra | 4.6 |
+| Hard build or fix: a material lane, a build past the slice limit (`CONTRACT.md`, Code), a lane's third fix round on, a failed cheaper attempt | Sonnet 5.5, high | gpt-6-astra | 4.6 |
 | Fact finding, test | Sonnet 5.5, medium; a material lane's test at high | gpt-6-astra | 4.6 |
 | Ordinary code, test or diff review | Sonnet 5.5, high | gpt-6-astra | — |
 | Material review; the hardest proof | Opus 5.5, medium | gpt-6-astra | 4.6 (no reviews) |

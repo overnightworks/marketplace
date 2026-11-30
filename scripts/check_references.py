@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """The reference gate: every reference to a contract section or sentence must still resolve.
 
-A reference is `(<contract file>, <target>)`: the file is a Markdown file of
-`instructions/`, spelled with or without `instructions/` and backticks, and the target is a
+A reference is `(<file>, <target>)`: the file is a Markdown file of `docs/contract/` or the
+root `AGENTS.md`, spelled with or without `docs/contract/` and backticks, and the target is a
 section name, plain or in double quotes, or `sections "A" and "B"`. It resolves when the
 contract file has a heading of that name or a paragraph whose bold lead starts with it. A
 quote in single or double quotes right after the reference, as in
-`(AGENTS.md`, a comma, a section name and then `('a sentence')`, resolves when the contract file holds it verbatim, line
+`(CONTRACT.md`, a comma, a section name and then `('a sentence')`, resolves when the contract file holds it verbatim, line
 breaks and Markdown emphasis ignored. A target that names another file is no reference.
 
 The accepted forms are the patterns in TARGET_FORMS and QUOTE_FORM, so a new form is an
@@ -15,9 +15,9 @@ prose, a bare section name with no contract file beside it, a plain target that 
 case, a second or later target of a list that is not `sections "A" and "B"`, or a quote that does
 not follow its reference directly passes unseen.
 
-Usage: check_references.py [CHECKOUT]. A reference spelled with `instructions/` resolves against
-this repository's contract; one spelled bare resolves against the contract here and against the
-checkout's own root file in another checkout, where it means that repository's own AGENTS.md.
+Usage: check_references.py [CHECKOUT]. A reference spelled with `docs/contract/` resolves against
+this repository's contract; one spelled bare resolves against the scanned checkout's own root file,
+which is its AGENTS.md and, in this repository, also the contract files beside it.
 CHECKOUT (default: this repository) names a directory of the checkout whose tracked text files to scan.
 """
 # ruff: noqa: T201 - the reference gate reports its findings
@@ -32,7 +32,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
-CONTRACT_DIRECTORY = "instructions"
+CONTRACT_DIRECTORY = "docs/contract"
+CONTRACT_FILE = "CONTRACT.md"
+ROOT_GUIDE = "AGENTS.md"
 
 
 # Each form captures the whole target text as `target`; the first matching form wins.
@@ -68,7 +70,7 @@ class Section:
 
 def reference_opening(names: Iterable[str]) -> re.Pattern[str]:
     files = "|".join(map(re.escape, sorted(names)))
-    explicit = rf"{CONTRACT_DIRECTORY}/(?P<explicit_file>{files}|[A-Z][A-Z0-9_-]*\.md)"
+    explicit = rf"{re.escape(CONTRACT_DIRECTORY)}/(?P<explicit_file>{files}|[A-Z][A-Z0-9_-]*\.md)"
     return re.compile(rf"\(\s*`?(?:(?P<explicit>{explicit})|(?P<file>{files}))`?\s*[,:]\s*")
 
 
@@ -133,7 +135,7 @@ def resolve(reference: Reference, contract: dict[str, Section], local: dict[str,
 def check_text(path: str, text: str, contract: dict[str, Section], local: dict[str, Section]) -> list[str]:
     return [
         f"{path}:{reference.line}: {problem}"
-        for reference in find_references(text, contract)
+        for reference in find_references(text, [*contract, ROOT_GUIDE])
         for problem in resolve(reference, contract, local)
     ]
 
@@ -163,13 +165,12 @@ def tracked_text_files(checkout: Path) -> list[Path]:
 def check_checkout(checkout: Path, contract_root: Path = REPOSITORY_ROOT) -> list[str]:
     contract_directory = contract_root / CONTRACT_DIRECTORY
     contract = load_sections(sorted(contract_directory.glob("*.md")))
-    if "AGENTS.md" not in contract:
-        raise FileNotFoundError(f"{contract_directory} holds no AGENTS.md")
+    if CONTRACT_FILE not in contract:
+        raise FileNotFoundError(f"{contract_directory} holds no {CONTRACT_FILE}")
+    local_paths = [checkout / name for name in (*contract, ROOT_GUIDE) if (checkout / name).is_file()]
+    local = load_sections(local_paths)
     if checkout.resolve() == contract_root.resolve():
-        local = contract
-    else:
-        local_paths = [checkout / name for name in contract if (checkout / name).is_file()]
-        local = load_sections(local_paths)
+        local = {**contract, **local}
     problems = []
     for path in tracked_text_files(checkout):
         try:

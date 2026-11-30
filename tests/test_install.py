@@ -274,7 +274,7 @@ def test_stays_quiet_when_the_local_bin_directory_is_on_path(machine, monkeypatc
     assert "not on PATH" not in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("existing", ["regular-file", "link-elsewhere", "dangling-link"])
+@pytest.mark.parametrize("existing", ["regular-file", "directory", "link-elsewhere", "dangling-link"])
 def test_stops_and_changes_nothing_when_a_contract_path_holds_something_else(
     machine, capsys, tmp_path, existing
 ):
@@ -284,6 +284,8 @@ def test_stops_and_changes_nothing_when_a_contract_path_holds_something_else(
     elsewhere = tmp_path / "elsewhere.md"
     if existing == "regular-file":
         path.write_text("mine")
+    elif existing == "directory":
+        path.mkdir()
     elif existing == "link-elsewhere":
         elsewhere.write_text("mine")
         path.symlink_to(elsewhere)
@@ -297,8 +299,62 @@ def test_stops_and_changes_nothing_when_a_contract_path_holds_something_else(
     assert not machine.contract_link(".claude/CLAUDE.md").exists()
     if existing == "regular-file":
         assert path.read_text() == "mine"
+    elif existing == "directory":
+        assert path.is_dir() and not path.is_symlink()
     else:
         assert path.readlink() == elsewhere
+
+
+@pytest.mark.parametrize("relative", [".claude/CLAUDE.md", ".codex/AGENTS.md"])
+@pytest.mark.parametrize("stored", ["dangling-old-contract-path", "other-file-in-checkout", "relative-path-into-checkout"])
+def test_repoints_a_contract_link_that_points_into_this_checkout(machine, relative, stored):
+    link = machine.contract_link(relative)
+    link.parent.mkdir()
+    old_contract = install.REPO_ROOT / "instructions" / "AGENTS.md"
+    other_file = install.REPO_ROOT / "README.md"
+    link.symlink_to(
+        {
+            "dangling-old-contract-path": old_contract,
+            "other-file-in-checkout": other_file,
+            "relative-path-into-checkout": Path(os.path.relpath(other_file, link.parent)),
+        }[stored]
+    )
+
+    assert install.main([]) == 0
+    assert install.main([]) == 0
+
+    assert link.readlink() == install.CONTRACT
+    assert link.resolve() == install.CONTRACT.resolve()
+    assert sorted(path.name for path in link.parent.iterdir()) == [link.name]
+
+
+def test_still_refuses_a_probe_run_link_that_points_into_this_checkout(machine, capsys):
+    link = machine.contract_link(".local/bin/probe-run")
+    link.parent.mkdir(parents=True)
+    other_file = install.REPO_ROOT / "README.md"
+    link.symlink_to(other_file)
+
+    assert install.main([]) == 1
+
+    assert str(link) in capsys.readouterr().err
+    assert link.readlink() == other_file
+    assert not machine.contract_link(".claude/CLAUDE.md").exists()
+
+
+def test_leaves_the_old_link_in_place_and_no_temporary_link_when_the_atomic_replace_fails(machine, monkeypatch):
+    link = machine.contract_link(".claude/CLAUDE.md")
+    link.parent.mkdir()
+    link.symlink_to(install.REPO_ROOT / "README.md")
+
+    def refuse(self, target):
+        raise OSError("replace refused")
+
+    monkeypatch.setattr(Path, "replace", refuse)
+    with pytest.raises(OSError, match="replace refused"):
+        install.main([])
+
+    assert link.readlink() == install.REPO_ROOT / "README.md"
+    assert [path.name for path in link.parent.iterdir()] == [link.name]
 
 
 def test_waits_for_a_gap_between_codex_jobs_before_updating_codex(machine, codex_jobs, capsys):

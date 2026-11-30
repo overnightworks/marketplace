@@ -11,7 +11,7 @@ transcripts.
 
 Dry run by default; --apply closes and starts.
 
-    restart-sessions.py --keep <pid> --order "<operator's words>" [--after-reboot] [--apply]
+    restart_sessions.py --keep <pid> --order "<operator's words>" [--after-reboot] [--apply]
 """
 # ruff: noqa: T201 - this script's job is printing its plan
 import argparse
@@ -81,6 +81,10 @@ class Repository:
     summary: str
     sessions: tuple[LiveSession, ...]
     transcripts: tuple[Path, ...]
+
+    @property
+    def has_directory(self) -> bool:
+        return self.cwd.is_dir()
 
 
 def process_start(host: Host, pid: int) -> int | None:
@@ -238,19 +242,19 @@ def close(host: Host, sessions: tuple[LiveSession, ...]) -> None:
 
 def open_tab(cwd: Path, message: str) -> None:
     command = f"claude {shlex.quote(message)}; exec bash"
-    subprocess.run(
-        ["gnome-terminal", "--tab", f"--title={cwd.name}", f"--working-directory={cwd}",
+    subprocess.run(  # noqa: S603 - argv is fixed words plus the repository directory and the quoted message
+        ["gnome-terminal", "--tab", f"--title={cwd.name}", f"--working-directory={cwd}",  # noqa: S607 - gnome-terminal is found on PATH
          "--", "bash", "-c", command],
         check=True,
     )
 
 
 def open_board() -> None:
-    address = subprocess.run(["aco", "board", "--url"], capture_output=True, text=True)
+    address = subprocess.run(["aco", "board", "--url"], capture_output=True, text=True)  # noqa: S603, S607 - fixed argv, aco is found on PATH
     if address.returncode != 0:
         print(f"board not opened: {address.stderr.strip()}")
         return
-    subprocess.run(["xdg-open", address.stdout.strip()], check=False)
+    subprocess.run(["xdg-open", address.stdout.strip()], check=False)  # noqa: S603, S607 - xdg-open is found on PATH, the argument is aco's own board URL
     print("opened the aco board in the browser")
 
 
@@ -296,14 +300,14 @@ def print_plan(repositories: list[Repository]) -> None:
     for repository in repositories:
         missing = [path for path in repository.transcripts if not path.exists()]
         notes = (f"  MISSING {missing}" if missing else "") + (
-            "" if repository.cwd.is_dir() else "  DIRECTORY GONE: no new tab"
+            "" if repository.has_directory else "  DIRECTORY GONE: no new tab"
         )
         print(f"{repository.cwd.name}: {repository.summary}{notes}")
 
 
 def reopen_hint(repository: Repository) -> str:
     transcripts = ", ".join(str(path) for path in repository.transcripts)
-    if not repository.cwd.is_dir():
+    if not repository.has_directory:
         return f"the directory is gone; the old transcripts are {transcripts}"
     return f"cd {shlex.quote(str(repository.cwd))} && claude, then ask it to take over from {transcripts}"
 
@@ -312,7 +316,7 @@ def restart_repository(host: Host, repository: Repository, order: str) -> str | 
     """Close the repository's sessions, then open its new head. Returns why a step failed, if one did."""
     try:
         close(host, repository.sessions)
-        if repository.cwd.is_dir():
+        if repository.has_directory:
             host.open_tab(repository.cwd, first_message(repository.cwd, order, list(repository.transcripts)))
             host.sleep(POLL_SECONDS)
     except (OSError, subprocess.SubprocessError, SessionStillRunning) as failure:
@@ -353,7 +357,7 @@ def main(argv: list[str] | None = None, host: Host = REAL_HOST) -> int:
             print(f"FAILED {repository.cwd}: {reason}; old transcripts: "
                   + ", ".join(str(path) for path in repository.transcripts))
             failed.append(repository)
-    headless = [repository for repository in plan if repository in failed or not repository.cwd.is_dir()]
+    headless = [repository for repository in plan if repository in failed or not repository.has_directory]
     print(f"restarted {len(plan) - len(headless)} of {len(plan)} repositories")
     for repository in headless:
         print(f"no new head for {repository.cwd.name}: {reopen_hint(repository)}")

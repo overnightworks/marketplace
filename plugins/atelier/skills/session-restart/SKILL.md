@@ -15,7 +15,7 @@ nothing is lost, because the transcript and the items hold everything.
 1. Dry run from the coordinating session, keeping its own pid:
 
    ```sh
-   python3 ${CLAUDE_SKILL_DIR}/restart-sessions.py --keep $PPID --order "<the operator's words, verbatim>"
+   python3 ${CLAUDE_SKILL_DIR}/restart_sessions.py --keep $PPID --order "<the operator's words, verbatim>"
    ```
 
    `$PPID` of a Bash tool call is the running Claude process. The script lists

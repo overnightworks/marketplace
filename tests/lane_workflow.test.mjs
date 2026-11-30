@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { BRIEF_CRC_PRINTER } from '../plugins/atelier/lane/review.js'
-import { runLane, storedLane, partReplaced, courierBriefOf, resumedLane, APPROVE, PASS, resumeFixedTip, greenCi, finding, webauthTips, webauthReplay, agentProvidersReplay, answersWith, resumeTip, olderTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, secondFix, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, delegatedLineOfContract, noWait, gateRaises } from './lane_workflow_harness.mjs'
+import { laneSource, keepsBundleLength, runLane, storedLane, partReplaced, courierBriefOf, resumedLane, APPROVE, PASS, resumeFixedTip, greenCi, finding, webauthTips, webauthReplay, agentProvidersReplay, answersWith, resumeTip, olderTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, secondFix, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, delegatedLineOfContract, noWait, gateRaises } from './lane_workflow_harness.mjs'
 
 const misspelledChoices = [
   ['risk', 'Material'], ['risk', 'MATERIAL'], ['risk', 'high'],
@@ -758,4 +758,9 @@ test('lane-record: the relayed line of the record step carries the exit code and
 test('lane-record: a lane that ends once writes one record per proven point and one for its end', async () => {
   const { agentCalls } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE })
   assert.deepEqual(Object.keys(agentCalls).filter(label => label.startsWith('record-')), ['record-1', 'record-2', 'record-3'])
+})
+
+test('harness-names-only-length-keeping-runs: a constant change keeps the bundle length and a part replacement does not', () => {
+  assert.equal(keepsBundleLength(noWait.transform(laneSource())), true)
+  assert.equal(keepsBundleLength(partReplaced('laneRouting', 'one();')(laneSource())), false)
 })

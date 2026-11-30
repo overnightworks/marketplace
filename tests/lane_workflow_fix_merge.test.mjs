@@ -1,7 +1,8 @@
-// Drives the atelier lane workflow script through a fixer that only merged main, with a stub agent runner.
+// Drives the atelier lane workflow script through the merge shape of a fixer's report, with a stub agent runner.
+import fs from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, APPROVE, PASS, greenCi, conflictsWithMain, mergedOnlyTip, resumeArgs, mergeOnlyFix, defectWithoutDraft, resumeTip, reachesTheEnd, bundleConstant } from './lane_workflow_harness.mjs'
+import { runLane, APPROVE, PASS, greenCi, conflictsWithMain, mergedOnlyTip, resumeArgs, mergeOnlyFix, defectWithoutDraft, resumeTip, reachesTheEnd, bundleConstant, finding, mainMovedTip, resumeFixedTip, resumeFix, built } from './lane_workflow_harness.mjs'
 
 // The relay reads the merge commit's tree and the tree git itself produces for its parents; only equal trees are a clean merge.
 const mergeShapes = [
@@ -58,3 +59,76 @@ test('the CI round fixer brief merges main only for a mergeable finding and disp
   }
 })
 
+
+// The fix step's tip and merge shape come only from the printer line the fixer runs last: HEAD and its parents.
+const fixerShapes = [
+  ['a fix commit followed by a merge of main', { head: mergedOnlyTip, parents: [resumeFixedTip, mainMovedTip] }],
+  ['a merge of main followed by a fix commit', { head: resumeFixedTip, parents: [mergedOnlyTip] }],
+  ['a fix commit with no merge of main', { head: resumeFixedTip }],
+]
+
+for (const [what, shape] of fixerShapes) {
+  test(`${what} reaches the delta review over the fixer's own commits from the held tip`, async () => {
+    const { result, agentCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': { ...resumeFix, ...shape, regression: [] }, ...reachesTheEnd, 'ci-0': greenCi(shape.head) })
+    assert.equal(result.status, 'ready-to-land')
+    assert.ok(agentCalls['r1-review'].prompt.includes(`git log -p --first-parent --remerge-diff ${resumeTip}..${shape.head}`), agentCalls['r1-review'].prompt)
+  })
+}
+
+test('a CI finding that stays red after a fixer commit stops the lane', async () => {
+  const red = { green: false, failing: [defectWithoutDraft] }
+  const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': { head: resumeTip, ...red }, 'fix-1': resumeFix, 'r1-review': APPROVE, 'ci-1': { head: resumeFixedTip, ...red } })
+  assert.notEqual(result.status, 'ready-to-land')
+  assert.equal(result.stage, 'ci')
+})
+
+test('the fixer is handed the relay line to run last and returns its report with it', async () => {
+  const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': resumeFix })
+  const { prompt, options } = agentCalls['fix-1']
+  assert.match(prompt, /Last, whatever happened, run this one command line exactly as written[^]*' fix 'c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0' '[^']*' 'fix-1-c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0'$/)
+  assert.deepEqual(options.schema.required.slice(0, 1), ['printed'])
+  assert.equal(options.agentType, 'atelier:code-fixer')
+  for (const gone of ['oldTip', 'mergedBase', 'tip']) assert.ok(!(gone in options.schema.properties), gone)
+})
+
+const fixRelayFailures = [
+  ['a CRC edit', { edit: (line) => line.replace(resumeFixedTip, resumeTip) }, /fails its CRC check/],
+  ['a foreign nonce', { nonce: 'fix-1-e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5' }, /carries the nonce fix-1-e5e5/],
+  ['no line', { printed: 'fatal: not a git repository' }, /is not a relay line/],
+  ['a failed rev-parse', { head_code: 128 }, /reports a failed git command/],
+  ['a failed merge-base', { main_code: 128 }, /reports a failed git command/],
+]
+
+for (const [what, shape, problem] of fixRelayFailures) {
+  test(`a fix relay line with ${what} stops at fix quoting the printed line, and no review starts`, async () => {
+    const { result, launchedAgents } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': { ...resumeFix, ...shape, regression: [] } })
+    assert.deepEqual([result.status, result.stage], ['failed', 'fix'])
+    assert.match(result.reason, problem)
+    assert.match(result.reason, /the printed line: /)
+    assert.ok(!launchedAgents.some(label => label.includes('review')))
+  })
+}
+
+test('a blocked fixer that ran out of turns before the relay line stays escalated with its reason', async () => {
+  const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': { ...resumeFix, printed: '', blocked: true, blockedReason: 'out of turns' } })
+  assert.deepEqual([result.status, result.stage], ['escalated', 'fix'])
+  assert.ok(result.reason.startsWith('out of turns'))
+})
+
+test('the builder and the fixer are told to run the targeted tests and fast static checks and to use their turn budget, the reviewer is not', async () => {
+  const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': resumeFix })
+  const { agentCalls: buildCalls } = await runLane({ item: 358, worktree: '/w', branch: 'b', contract: 'c', e2e: 'e', scratch: '/s', build: 'recorded' }, { build: built })
+  const localChecks = /After your last merge of the default branch, run the targeted tests of your change and the fast static checks the repository names, and fix what they report; the quality gate and the end-to-end tests run in CI/
+  const turnsOf = (agent) => Number(fs.readFileSync(new URL(`../plugins/atelier/agents/${agent}.md`, import.meta.url), 'utf8').match(/^maxTurns: (\d+)$/m)[1])
+  assert.match(buildCalls.build.prompt, localChecks)
+  assert.match(buildCalls.build.prompt, new RegExp(`You have ${turnsOf('code-worker')} turns`))
+  assert.match(agentCalls['fix-1'].prompt, localChecks)
+  assert.match(agentCalls['fix-1'].prompt, new RegExp(`You have ${turnsOf('code-fixer')} turns`))
+  assert.match(agentCalls['fix-1'].prompt, /resolve conflicts so both sides' behaviour holds, and set mergeResolvedLaneConflict true/)
+  assert.doesNotMatch(agentCalls['r1-review'].prompt, localChecks)
+})
+
+test('the fixer prompt says a finding whose message covers the whole file is fixed at every occurrence in that file', async () => {
+  const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': resumeFix })
+  assert.match(agentCalls['fix-1'].prompt, /message covers the whole file[^.]*every occurrence in that file, not only at the reported line/)
+})

@@ -1,4 +1,5 @@
 // Drives the atelier lane workflow script with a stub agent runner; shared by the lane workflow tests.
+import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -530,3 +531,15 @@ export const gateRaises = { verdict: 'REVISE', blocking: [defectWithoutDraft], f
 
 // Labels of the agents that judge a lane (review, tester, stand-in, gate) or fix it.
 export const judgingAgent = (label) => /^(r\d|e2e|standin|gate|fix)/.test(label)
+
+// A lane whose review reads the item body and the pull request through gh.
+export const bodyLane = { ...resumedLane, item: 7, pr: 9, repo: 'o/r' }
+
+// What a Codex run that hit its usage limit answers.
+export const limitLine = 'You’ve hit your usage limit. Upgrade to Pro or try again at Nov 4th, 2026 7:57 AM.'
+export const limited = (line = limitLine, resetsAt = 'Nov 4th, 2026 7:57 AM', codexExit = 1) => ({ verdict: 'failed', blocking: [], followups: [], codexExit, note: 'tail', limit: { line, resetsAt } })
+
+export const materialLane = { ...resumedLane, risk: 'material', productionPaths: ['src/'] }
+export const failedAtReview = (result) => assert.deepEqual([result.status, result.stage], ['failed', 'review'])
+export const reviewFinding = finding('a.py:1', 'review finding')
+export const gateFinding = finding('b.py:2', 'gate finding')

@@ -23,3 +23,6 @@ dev = [
     "pytest-randomly>=5.1.0",
     "check-jsonschema>=0.37.0",
 ]
+
+[tool.pytest.ini_options]
+addopts = ["--durations=0", "--durations-min=1"]

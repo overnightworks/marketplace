@@ -27,7 +27,7 @@ class Machine:
         self.checkout = root / "checkout"
         self.data = root / "data"
         (self.home / ".claude").mkdir(parents=True)
-        (self.checkout / "instructions").mkdir(parents=True)
+        (self.checkout / "docs" / "contract").mkdir(parents=True)
         monkeypatch.setenv("HOME", str(self.home))
         monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(self.data))
         monkeypatch.setenv("GIT_AUTHOR_NAME", "Fixture")
@@ -37,14 +37,14 @@ class Machine:
         monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
         self.git("init", "-q", "-b", "main")
         self.commit(
-            {"AGENTS.md": contract_text(), "HEAD.md": "head rule one\n", "OPERATORS.md": "operator bound one\n"},
+            {"CONTRACT.md": contract_text(), "HEAD.md": "head rule one\n", "OPERATORS.md": "operator bound one\n"},
             "Start the contract",
         )
         self.link_contract()
 
     @property
-    def instructions(self) -> Path:
-        return self.checkout / "instructions"
+    def contract_directory(self) -> Path:
+        return self.checkout / "docs" / "contract"
 
     @property
     def state_files(self) -> list[Path]:
@@ -57,15 +57,15 @@ class Machine:
 
     def commit(self, files: dict[str, str], subject: str) -> None:
         for name, text in files.items():
-            (self.instructions / name).parent.mkdir(parents=True, exist_ok=True)
-            (self.instructions / name).write_text(text)
+            (self.contract_directory / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.contract_directory / name).write_text(text)
         self.git("add", "-A")
         self.git("commit", "-q", "-m", subject)
 
     def link_contract(self, target: Path | None = None) -> None:
         link = self.home / ".claude" / "CLAUDE.md"
         link.unlink(missing_ok=True)
-        link.symlink_to(target or self.instructions / "AGENTS.md")
+        link.symlink_to(target or self.contract_directory / "CONTRACT.md")
 
     def fire(self, event: str, session: str = "head-session", **fields: object) -> str:
         """Run the hook once as the host does and return the context it injected, or an empty string."""
@@ -95,7 +95,7 @@ def read_events(machine: Machine) -> dict[str, object]:
 
 
 @pytest.mark.parametrize("event", ["prompt", "batch"])
-@pytest.mark.parametrize("file_name", ["AGENTS.md", "HEAD.md", "OPERATORS.md"])
+@pytest.mark.parametrize("file_name", ["CONTRACT.md", "HEAD.md", "OPERATORS.md"])
 def test_running_head_gets_the_diff_and_the_subject_of_a_changed_contract_file(
     machine: Machine, event: str, file_name: str
 ) -> None:
@@ -104,7 +104,7 @@ def test_running_head_gets_the_diff_and_the_subject_of_a_changed_contract_file(
 
     hint = read_events(machine)[event]()
 
-    assert f"diff --git a/instructions/{file_name} b/instructions/{file_name}" in hint
+    assert f"diff --git a/docs/contract/{file_name} b/docs/contract/{file_name}" in hint
     assert "+a changed line" in hint
     assert "Tighten the changed rule" in hint
 
@@ -138,7 +138,7 @@ def test_a_change_inside_a_directory_named_like_a_markdown_file_is_not_told(mach
 
 def test_a_contract_file_removed_from_the_directory_is_told(machine: Machine) -> None:
     machine.running_head()
-    machine.git("rm", "-q", "instructions/HEAD.md")
+    machine.git("rm", "-q", "docs/contract/HEAD.md")
     machine.git("commit", "-q", "-m", "Remove the head file")
 
     assert "-head rule one" in machine.batch()
@@ -170,7 +170,7 @@ def test_a_commit_that_leaves_the_contract_files_alone_prints_nothing(machine: M
 )
 def test_a_subagent_gets_nothing_and_leaves_the_head_baseline_alone(machine: Machine, helper_event) -> None:
     machine.running_head("shared-session")
-    machine.commit({"AGENTS.md": contract_text("rule two")}, "Change the rule")
+    machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change the rule")
 
     assert helper_event(machine) == ""
     assert "+" + CONTRACT_MARKER + " rule two" in machine.batch("shared-session")
@@ -191,7 +191,7 @@ def test_a_session_whose_first_prompt_opens_with_the_delegated_line_gets_nothing
 ) -> None:
     machine.start("helper-session")
     assert machine.prompt(first_prompt, "helper-session") == ""
-    machine.commit({"AGENTS.md": contract_text("rule two")}, "Change the rule")
+    machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change the rule")
 
     assert machine.batch("helper-session") == ""
     assert machine.prompt("More work.", "helper-session") == ""
@@ -199,11 +199,11 @@ def test_a_session_whose_first_prompt_opens_with_the_delegated_line_gets_nothing
 
 def test_a_resumed_head_keeps_its_role_and_only_moves_the_baseline(machine: Machine) -> None:
     machine.running_head()
-    machine.commit({"AGENTS.md": contract_text("rule two")}, "Change while away")
+    machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change while away")
 
     assert machine.start(source="resume") == ""
     assert machine.batch() == ""
-    machine.commit({"AGENTS.md": contract_text("rule three")}, "Change after resume")
+    machine.commit({"CONTRACT.md": contract_text("rule three")}, "Change after resume")
     hint = machine.batch()
 
     assert "Change after resume" in hint
@@ -214,31 +214,31 @@ def test_a_resumed_helper_stays_a_helper(machine: Machine) -> None:
     machine.start("helper-session")
     machine.prompt(DELEGATED_LINE, "helper-session")
     machine.start("helper-session", source="resume")
-    machine.commit({"AGENTS.md": contract_text("rule two")}, "Change the rule")
+    machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change the rule")
 
     assert machine.prompt("Continue.", "helper-session") == ""
 
 
 def test_a_session_with_no_role_hears_nothing_until_its_first_prompt_decides(machine: Machine) -> None:
     machine.start()
-    machine.commit({"AGENTS.md": contract_text("rule two")}, "Change the rule")
+    machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change the rule")
 
     assert machine.batch() == ""
     assert "Change the rule" in machine.prompt()
 
 
 def test_a_session_with_no_state_file_takes_a_new_baseline_silently(machine: Machine) -> None:
-    machine.commit({"AGENTS.md": contract_text("rule two")}, "Change before the hook saw the session")
+    machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change before the hook saw the session")
 
     assert machine.prompt() == ""
-    machine.commit({"AGENTS.md": contract_text("rule three")}, "Change after the baseline")
+    machine.commit({"CONTRACT.md": contract_text("rule three")}, "Change after the baseline")
     assert "Change after the baseline" in machine.batch()
 
 
 def test_an_unreadable_state_file_means_a_new_baseline_silently(machine: Machine) -> None:
     machine.running_head()
     machine.state_files[0].write_text("{not json")
-    machine.commit({"AGENTS.md": contract_text("rule two")}, "Change the rule")
+    machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change the rule")
 
     assert machine.batch() == ""
     assert json.loads(machine.state_files[0].read_text())["role"] is None
@@ -248,14 +248,14 @@ def test_a_stored_baseline_gone_from_history_is_said_once_and_taken_again(machin
     machine.running_head()
     state_file = machine.state_files[0]
     state = json.loads(state_file.read_text())
-    state["seen"] = {"commit": "deadbeef", "blobs": {"AGENTS.md": "aaaa", "HEAD.md": "bbbb", "OPERATORS.md": "cccc"}}
+    state["seen"] = {"commit": "deadbeef", "blobs": {"CONTRACT.md": "aaaa", "HEAD.md": "bbbb", "OPERATORS.md": "cccc"}}
     state_file.write_text(json.dumps(state))
-    machine.commit({"AGENTS.md": contract_text("rule two")}, "Change the rule")
+    machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change the rule")
 
     told = machine.batch()
 
     assert "is gone from" in told
-    assert str(machine.instructions) in told
+    assert str(machine.contract_directory) in told
     assert "history was rewritten" in told
     assert "baseline is taken again" in told
     assert "\n" not in told
@@ -285,7 +285,7 @@ def test_a_session_start_tolerates_a_state_file_that_vanishes_before_pruning(mac
 @pytest.mark.parametrize("event", ["prompt", "batch"])
 def test_compaction_does_nothing(machine: Machine, event: str) -> None:
     machine.running_head()
-    machine.commit({"AGENTS.md": contract_text("rule two")}, "Change the rule")
+    machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change the rule")
 
     assert machine.start(source="compact") == ""
     assert "Change the rule" in read_events(machine)[event]()
@@ -293,11 +293,11 @@ def test_compaction_does_nothing(machine: Machine, event: str) -> None:
 
 def test_a_change_is_told_once_and_the_next_change_only_by_its_own_lines(machine: Machine) -> None:
     machine.running_head()
-    machine.commit({"AGENTS.md": contract_text("rule two")}, "First change")
+    machine.commit({"CONTRACT.md": contract_text("rule two")}, "First change")
     assert "First change" in machine.batch()
     assert machine.batch() == ""
 
-    machine.commit({"AGENTS.md": contract_text("rule three")}, "Second change")
+    machine.commit({"CONTRACT.md": contract_text("rule three")}, "Second change")
     hint = machine.batch()
 
     assert "Second change" in hint
@@ -308,7 +308,7 @@ def test_a_hint_over_the_host_limit_gives_the_subjects_and_the_command_that_show
     machine: Machine,
 ) -> None:
     machine.running_head()
-    machine.commit({"AGENTS.md": contract_text("long\n" * 4000)}, "Rewrite the whole contract")
+    machine.commit({"CONTRACT.md": contract_text("long\n" * 4000)}, "Rewrite the whole contract")
 
     hint = machine.batch()
 
@@ -317,12 +317,12 @@ def test_a_hint_over_the_host_limit_gives_the_subjects_and_the_command_that_show
     assert "+long" not in hint
     command = next(line for line in hint.splitlines() if line.startswith("git -C "))
     shown = subprocess.run(shlex.split(command), capture_output=True, text=True, check=True).stdout
-    assert "diff --git a/instructions/AGENTS.md b/instructions/AGENTS.md" in shown
+    assert "diff --git a/docs/contract/CONTRACT.md b/docs/contract/CONTRACT.md" in shown
 
 
 def test_uncommitted_edits_are_never_told(machine: Machine) -> None:
     machine.running_head()
-    (machine.instructions / "AGENTS.md").write_text(contract_text("edited but not committed"))
+    (machine.contract_directory / "CONTRACT.md").write_text(contract_text("edited but not committed"))
 
     assert machine.batch() == ""
 
@@ -330,9 +330,9 @@ def test_uncommitted_edits_are_never_told(machine: Machine) -> None:
 def test_an_unfinished_merge_is_never_told(machine: Machine) -> None:
     machine.running_head()
     machine.git("checkout", "-q", "-b", "side")
-    machine.commit({"AGENTS.md": contract_text("side rule")}, "Side change")
+    machine.commit({"CONTRACT.md": contract_text("side rule")}, "Side change")
     machine.git("checkout", "-q", "main")
-    machine.commit({"AGENTS.md": contract_text("main rule")}, "Main change")
+    machine.commit({"CONTRACT.md": contract_text("main rule")}, "Main change")
     machine.start(source="resume")
     subprocess.run(["git", "-C", str(machine.checkout), "merge", "side"], capture_output=True, check=False)
 
@@ -345,7 +345,7 @@ def test_a_checkout_moved_to_a_commit_without_the_old_one_says_so_and_gives_the_
 ) -> None:
     machine.running_head()
     machine.git("checkout", "-q", "--orphan", "unrelated")
-    machine.commit({"AGENTS.md": contract_text("unrelated rule")}, "Unrelated history")
+    machine.commit({"CONTRACT.md": contract_text("unrelated rule")}, "Unrelated history")
 
     hint = machine.batch()
 
@@ -356,7 +356,7 @@ def test_a_checkout_moved_to_a_commit_without_the_old_one_says_so_and_gives_the_
 
 def test_a_missing_or_regular_contract_file_keeps_the_hook_silent(machine: Machine) -> None:
     machine.running_head()
-    machine.commit({"AGENTS.md": contract_text("rule two")}, "Change the rule")
+    machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change the rule")
     link = machine.home / ".claude" / "CLAUDE.md"
     link.unlink()
     assert machine.batch() == ""
@@ -367,22 +367,22 @@ def test_a_missing_or_regular_contract_file_keeps_the_hook_silent(machine: Machi
 
 
 def break_the_link(machine: Machine) -> None:
-    machine.link_contract(machine.root / "missing" / "AGENTS.md")
+    machine.link_contract(machine.root / "missing" / "CONTRACT.md")
 
 
 def link_another_file_name(machine: Machine) -> None:
-    machine.link_contract(machine.instructions / "HEAD.md")
+    machine.link_contract(machine.contract_directory / "HEAD.md")
 
 
 def link_outside_a_work_tree(machine: Machine) -> None:
     plain = machine.root / "plain"
     plain.mkdir()
-    (plain / "AGENTS.md").write_text(contract_text())
-    machine.link_contract(plain / "AGENTS.md")
+    (plain / "CONTRACT.md").write_text(contract_text())
+    machine.link_contract(plain / "CONTRACT.md")
 
 
 def drop_the_delegated_line(machine: Machine) -> None:
-    (machine.instructions / "AGENTS.md").write_text("# Contract without the section\n")
+    (machine.contract_directory / "CONTRACT.md").write_text("# Contract without the section\n")
 
 
 def unborn_the_contract_branch(machine: Machine) -> None:
@@ -427,7 +427,7 @@ def test_a_recovered_contract_takes_a_new_baseline_after_a_failure(machine: Mach
     assert machine.batch() != ""
     machine.link_contract()
     assert machine.batch() == ""
-    machine.commit({"AGENTS.md": contract_text("rule two")}, "Change the rule")
+    machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change the rule")
 
     assert "Change the rule" in machine.batch()
 
@@ -435,7 +435,7 @@ def test_a_recovered_contract_takes_a_new_baseline_after_a_failure(machine: Mach
 def test_state_holds_one_file_per_session_with_no_contract_text(machine: Machine) -> None:
     machine.running_head("first-session")
     machine.running_head("second-session")
-    machine.commit({"AGENTS.md": contract_text("rule two")}, "Change the rule")
+    machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change the rule")
     machine.batch("first-session")
 
     files = machine.state_files

@@ -1,4 +1,4 @@
-// One normal lane in ten also gets the final gate (instructions/HEAD.md, Re-measurement): the gate reviews the tip the review approved, on its own, so the blocking findings it raises
+// One normal lane in ten also gets the final gate (docs/contract/HEAD.md, Re-measurement): the gate reviews the tip the review approved, on its own, so the blocking findings it raises
 // are the ones one review let through. The look is a measurement, so one that ends without a verdict is skipped and leaves nothing in the record; a re-check it owes is never skipped.
 const SAMPLE_EVERY = 10
 // The round states in which the gate gave no verdict.

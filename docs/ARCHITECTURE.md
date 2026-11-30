@@ -2,9 +2,9 @@
 
 Reader: a human operator or engineer asking where agent guidance lives and why
 it is never copied. Install and verification commands live in the
-[README](../README.md), rules in the [contract](../instructions/AGENTS.md),
-its [head part](../instructions/HEAD.md) and the operator's
-[bounds](../instructions/OPERATORS.md), and
+[README](../README.md), rules in the [contract](contract/CONTRACT.md),
+its [head part](contract/HEAD.md) and the operator's
+[bounds](contract/OPERATORS.md), and
 the list of documents a repository carries in the
 [write-docs skill](../plugins/atelier/skills/write-docs/references/document-types.md#repository-document-set).
 The [fleet standards](standards.md) index names each standard that covers
@@ -22,9 +22,9 @@ the operator's machine, and every repository the operator's agents work in.
 ```mermaid
 flowchart LR
     subgraph marketplace["overnightworks/marketplace"]
-        contract["instructions/AGENTS.md<br/>contract + code policy"]
-        headfile["instructions/HEAD.md<br/>head contract"]
-        bounds["instructions/OPERATORS.md<br/>operator's bounds"]
+        contract["docs/contract/CONTRACT.md<br/>contract + code policy"]
+        headfile["docs/contract/HEAD.md<br/>head contract"]
+        bounds["docs/contract/OPERATORS.md<br/>operator's bounds"]
         plugin["plugins/atelier<br/>skills, agents, workflows"]
         codexagents["plugins/atelier/.codex/agents<br/>generated from agents/"]
     end
@@ -47,7 +47,7 @@ flowchart LR
 
 ## 2. Building Block View
 
-- `instructions/` holds the contract and code policy (`AGENTS.md`, for every
+- `docs/contract/` holds the contract and code policy (`CONTRACT.md`, for every
   agent), the head contract (`HEAD.md`, for the head alone) and the operator's
   bounds (`OPERATORS.md`).
 - `plugins/atelier/` is the plugin: skills shared by both hosts, the Markdown
@@ -70,7 +70,7 @@ sequenceDiagram
     participant Home as ~/.claude, ~/.codex
     participant Hosts as claude, codex CLIs
     Operator->>Installer: run
-    Installer->>Home: link instructions/AGENTS.md
+    Installer->>Home: link docs/contract/CONTRACT.md
     Installer->>Hosts: marketplace add or update, plugin install or update
     Operator->>Hosts: new session or /reload-plugins
 ```
@@ -78,7 +78,7 @@ sequenceDiagram
 Grok reads `~/.claude/CLAUDE.md` through its Claude compatibility
 (`compat.claude.agents`, on by default).
 
-No provider loads `instructions/HEAD.md` by itself. `AGENTS.md` tells the head
+No provider loads `docs/contract/HEAD.md` by itself. `CONTRACT.md` tells the head
 to read it before its first answer, and again after a compaction or a resume,
 with one command that resolves the link and prints "HEAD.md not read" when it
 fails. A helper is told apart by its first message, another agent's brief that
@@ -88,7 +88,7 @@ names.
 A Claude Code head that is running when the contract changes learns of it
 through the plugin's hook, `plugins/atelier/hooks/contract_change.py`. The host
 runs it at session start, at each prompt and after each tool batch. It compares
-the committed `AGENTS.md` and `HEAD.md` of the checkout the contract link points
+the committed Markdown files of the contract directory the contract link points
 into with the blobs the session last saw, and injects the changed lines with
 the subjects of the commits that changed them, once per change. A subagent, a
 workflow agent and a session whose first prompt opens with the delegated line
@@ -130,7 +130,8 @@ change to a contract rule lands only with the operator's ruling, and the
 [README](../README.md) names the check that protects `main`. The installer is
 trusted with the operator's home directory: it creates only the two contract
 links and the `probe-run` link in `~/.local/bin`, and their parent directories,
-where they are missing; it refuses before touching anything when any of the
+where they are missing; it re-points a contract link whose stored target lies
+inside this checkout in one atomic replace, and refuses before touching anything when any of the
 three paths holds something else; it writes the managed-settings copy and,
 once the drop-in links it, removes the shipped keys from `~/.claude/settings.json`; and it runs the
 `claude` and `codex` CLIs with fixed arguments, nothing built from external
@@ -175,7 +176,7 @@ Documentation is proven by review.
   installed on the machine reaches every repository at once and cannot diverge.
 - **Generated agents are never edited.** The Markdown source is the only
   owner; the Codex files follow it, and CI fails when they differ.
-- **One file per audience.** `HEAD.md` stays apart from `AGENTS.md` so helpers
+- **One file per audience.** `HEAD.md` stays apart from `CONTRACT.md` so helpers
   do not carry the head's coordination rules; the contract stays under the
   Codex size limit.
 
@@ -212,7 +213,7 @@ Documentation is proven by review.
   threshold's sample outlasts the change it judges, so measurement may warn or
   take back, and the operator's reaction judges. Pointer:
   overnightworks/atelier-2#106. Reopen if a trial (a rule change landed on
-  probation, `instructions/HEAD.md`, Rule changes) reaches the measure it named
+  probation, `docs/contract/HEAD.md`, Rule changes) reaches the measure it named
   before it began within a few weeks.
 
 ## 8. Risks and Technical Debt

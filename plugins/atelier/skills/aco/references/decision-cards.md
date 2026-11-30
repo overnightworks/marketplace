@@ -75,16 +75,16 @@ verbatim and dated. It carries no process talk ("die Zeile wartet auf dein
 gesprochenes Wort"); the reader decides the card, they do not need to hear how the
 board works.
 
-The recommendation is the cleanest option ([contract, Cleanest solution](https://github.com/overnightworks/marketplace/blob/main/instructions/AGENTS.md#how-to-decide)); a cheaper one
+The recommendation is the cleanest option ([contract, Cleanest solution](https://github.com/overnightworks/marketplace/blob/main/docs/contract/CONTRACT.md#how-to-decide)); a cheaper one
 is recommended only with its limit named. One principle that answers several lines is
 asked once, in one line.
 
 ## 6. What a head never guesses
 
 The lines that reach the operator, and the ones that wait for his spoken word, are listed in the contract's
-[How to work](https://github.com/overnightworks/marketplace/blob/main/instructions/AGENTS.md#how-to-work),
-[Role](https://github.com/overnightworks/marketplace/blob/main/instructions/HEAD.md#role)
-and [Items](https://github.com/overnightworks/marketplace/blob/main/instructions/HEAD.md#items). A card never states them again, and a head never fills such a line itself; every other line it decides at once. A release of
+[How to work](https://github.com/overnightworks/marketplace/blob/main/docs/contract/CONTRACT.md#how-to-work),
+[Role](https://github.com/overnightworks/marketplace/blob/main/docs/contract/HEAD.md#role)
+and [Items](https://github.com/overnightworks/marketplace/blob/main/docs/contract/HEAD.md#items). A card never states them again, and a head never fills such a line itself; every other line it decides at once. A release of
 reviewed, green work and a landing's hour are never a card: the contract gives them to
 an agent.
 

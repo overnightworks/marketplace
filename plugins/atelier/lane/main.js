@@ -37,7 +37,7 @@ const LEDGERS = A.ledgers || []
 // Only the newest scope check counts: a path a later fixer reverted is no longer outside.
 let passedOutsidePaths = []
 const GENERATED = Object.entries(A.generated || {})
-// The one table of every role's model and effort (instructions/HEAD.md, "Model routing"), by the lane's risk: the models and the efforts each provider accepts,
+// The one table of every role's model and effort (docs/contract/HEAD.md, "Model routing"), by the lane's risk: the models and the efforts each provider accepts,
 // with what the operator's word adds, and the effort cap per model that the word lifts (opus medium, others high).
 const LANE_MODEL_PROVIDER = { haiku: 'claude', sonnet: 'claude', opus: 'claude', 'gpt-6-astra': 'codex' }
 const OPERATOR_WORD_MODEL_PROVIDER = { fable: 'claude' }
@@ -47,7 +47,7 @@ const MODEL_PROVIDER = OPERATOR_WORD ? { ...LANE_MODEL_PROVIDER, ...OPERATOR_WOR
 const PROVIDER_EFFORTS = OPERATOR_WORD ? { ...LANE_PROVIDER_EFFORTS, ...OPERATOR_WORD_PROVIDER_EFFORTS } : LANE_PROVIDER_EFFORTS
 const EFFORT_CAP = { opus: 'medium' }
 const WORD_HINT = OPERATOR_WORD ? '' : '; more needs the operator\'s word, passed as operatorWord and quoted in the item'
-// The one Claude gate: opus at high stands in while Codex is at its usage limit or refuses the gate model (instructions/HEAD.md, Reviews and gates); it is the one effort above medium opus may have.
+// The one Claude gate: opus at high stands in while Codex is at its usage limit or refuses the gate model (docs/contract/HEAD.md, Reviews and gates); it is the one effort above medium opus may have.
 const GATE_STAND_IN = { model: 'opus', effort: 'high' }
 const isGateStandIn = (role, model, effort) => role === 'gate' && model === GATE_STAND_IN.model && effort === GATE_STAND_IN.effort
 const REVIEWER_PROVIDER = A.reviewer || 'claude'

@@ -57,7 +57,7 @@ jobs:
       # Codex reads an instruction file only up to project_doc_max_bytes (default 32,768 bytes).
       - name: Hold the global contract under the Codex size limit
         run: |
-          file=instructions/AGENTS.md
+          file=docs/contract/CONTRACT.md
           limit=30000
           size=$(wc -c < "$file")
           echo "$file: $size bytes, limit $limit"
@@ -65,8 +65,8 @@ jobs:
       # The contract files carry no dates or issue numbers.
       - name: Hold the global contract free of dates and issue numbers
         run: |
-          hits=$(grep -nE '[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{4}|[0-9]{4}-[0-9]{2}-[0-9]{2}|#[0-9]+' instructions/*.md || [ $? -eq 1 ])
-          [ -z "$hits" ] || { printf '%s\n' "$hits" >&2; echo "::error::instructions/ carries a date or an issue number" >&2; exit 1; }
+          hits=$(grep -nE '[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{4}|[0-9]{4}-[0-9]{2}-[0-9]{2}|#[0-9]+' docs/contract/*.md || [ $? -eq 1 ])
+          [ -z "$hits" ] || { printf '%s\n' "$hits" >&2; echo "::error::docs/contract/ carries a date or an issue number" >&2; exit 1; }
       # The lane runs as one script bundled from plugins/atelier/lane/, so a
       # session reload cannot swap a part of a running lane; an empty
       # regeneration diff proves the committed script.

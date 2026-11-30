@@ -15,7 +15,7 @@ Licensed under the [MIT License](LICENSE).
   Code), and `workflows/` holds the Claude Code workflows.
 - `plugins/atelier/hooks/` holds the Claude Code hooks, registered by
   `claude-hooks.json`: `contract_change.py` tells a running head the changed
-  lines of the Markdown files of `instructions/` at its next prompt or tool batch, and
+  lines of the Markdown files of `docs/contract/` at its next prompt or tool batch, and
   `fleet_plans.py` shows it the open fleet-wide plans (`aco fleet-plans`) when
   its prompt names a repository action such as a rename or a publication.
   `oom_first.py` raises the session's `oom_score_adj` to 1000 at its start, so
@@ -28,9 +28,9 @@ Licensed under the [MIT License](LICENSE).
   generated files.
 - `.agents/plugins/marketplace.json` and `.claude-plugin/marketplace.json` are
   the Codex and Claude Code marketplace catalogs.
-- `instructions/AGENTS.md` is the operator's contract and code policy for every
-  agent; `instructions/HEAD.md` beside it is the part only the head reads, and
-  `instructions/OPERATORS.md` his bounds.
+- `docs/contract/CONTRACT.md` is the operator's contract and code policy for every
+  agent; `docs/contract/HEAD.md` beside it is the part only the head reads, and
+  `docs/contract/OPERATORS.md` his bounds.
 - `scripts/claude-managed.json` holds the Claude Code settings every session
   shares: the contract's test-worker count, the auto-mode allow rules and
   auto-compact. It never holds private repository names or machine values; those
@@ -54,7 +54,7 @@ python3 scripts/install_marketplace.py
 The same command serves a first install and every later update;
 `--from-checkout` adds the marketplace from this checkout, for developing it.
 It also links the contract into each provider's user-level instructions (see
-[Architecture](docs/ARCHITECTURE.md)) and `scripts/probe_run.sh` as `probe-run`, which starts a
+[Architecture](docs/ARCHITECTURE.md)); a contract link that points into this checkout is re-pointed, any other existing path is refused. It links `scripts/probe_run.sh` as `probe-run`, which starts a
 probe stack once the machine's load allows (`probe-run --wait-only` waits for that room alone), into `~/.local/bin`, which must be on your `PATH`
 (the script warns when it is not). `probe-run` runs the stack in a network namespace of its own, so the
 bridge and veth changes other sessions' containers cause never reach a browser proof; host ports on `127.0.0.1` stay reachable on `localhost` (the namespace is IPv4 only, so a host listener on `::1` alone is not), the stack keeps the starter's uid and gid, and a container that calls back to a server inside the namespace is not reached; the namespace needs
@@ -86,9 +86,9 @@ Code) or `local` (Codex).
   it deliberately is not.
 - [Architecture](docs/ARCHITECTURE.md): where agent guidance lives and why it
   is never copied.
-- [Contract and code policy](instructions/AGENTS.md): the rules every agent
-  follows; [head contract](instructions/HEAD.md): the rules the head adds;
-  [bounds](instructions/OPERATORS.md): the bounds the operator sets.
+- [Contract and code policy](docs/contract/CONTRACT.md): the rules every agent
+  follows; [head contract](docs/contract/HEAD.md): the rules the head adds;
+  [bounds](docs/contract/OPERATORS.md): the bounds the operator sets.
 
 ## Verify
 

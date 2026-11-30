@@ -110,16 +110,18 @@ def claude_name(codex_name: str) -> str:
 
 
 def build_expected_codex_agents() -> dict[Path, str]:
-    agents = [load_markdown_agent(path) for path in sorted(SOURCE_DIR.glob("*.md"))]
-    if not agents:
+    loaded = [load_markdown_agent(path) for path in sorted(SOURCE_DIR.glob("*.md"))]
+    if not loaded:
         raise SystemExit(f"No source agents found in {relative(SOURCE_DIR)}")
+    agents = [agent for agent in loaded if agent is not None]
     return {
         CODEX_TARGET_DIR / f"{claude_name(agent.codex_name)}.toml": render_codex_toml(agent)
         for agent in agents
     }
 
 
-def load_markdown_agent(path: Path) -> Agent:
+def load_markdown_agent(path: Path) -> Agent | None:
+    """Return the agent, or None when its metadata sets `"codex": false` (no Codex caller runs it)."""
     frontmatter, body = split_frontmatter(path)
     name = require_frontmatter_string(frontmatter, "name", path)
     description = require_frontmatter_string(frontmatter, "description", path)
@@ -135,6 +137,8 @@ def load_markdown_agent(path: Path) -> Agent:
         raise SystemExit(f"{relative(path)} field `tools` must be a list of strings.")
 
     metadata, instructions = split_metadata(body, path)
+    if metadata.get("codex") is False:
+        return None
     codex_name = require_metadata_string(metadata, "codex_name", path)
     codex_sandbox_mode = require_metadata_string(metadata, "codex_sandbox_mode", path)
     codex_effort = (

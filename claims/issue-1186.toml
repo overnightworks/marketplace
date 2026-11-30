@@ -1,0 +1,7 @@
+claim_id = "b5375cbf03e14cc99d17015da40adb9e"
+agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
+role = "builder"
+base = "c0b579c7b555290edfbf0bfa9b583f85f413037a"
+branch = "claude/issue-1186-skill-aco-outcome"
+scope = ["plugins/atelier/skills/aco/SKILL.md"]
+opened_commit = "8483ccc0b605c56ebe8749fe82006890094fc17f"

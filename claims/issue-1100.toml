@@ -1,0 +1,8 @@
+claim_id = "371e93e651fa487792827d3cf0bc1060"
+agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
+role = "builder"
+base = "7ebae81e25ad9e19c8a92cb91bff687300a79e82"
+branch = "claude/issue-1100-contract-docs-place"
+scope = [".github/workflows/ci.yml", "AGENTS.md", "README.md", "docs/ARCHITECTURE.md", "docs/contract", "docs/standards.md", "instructions", "plugins/atelier/.codex/agents", "plugins/atelier/agents/phase-planner.md", "plugins/atelier/hooks/contract_change.py", "plugins/atelier/lane/main.js", "plugins/atelier/lane/sampled.js", "plugins/atelier/skills/aco/SKILL.md", "plugins/atelier/skills/aco/references/decision-cards.md", "plugins/atelier/skills/agent-documentation/SKILL.md", "plugins/atelier/skills/agent-documentation/references/skill-audit.md", "plugins/atelier/skills/audit/SKILL.md", "plugins/atelier/skills/docs-cleanup/SKILL.md", "plugins/atelier/skills/providers/SKILL.md", "plugins/atelier/skills/write-docs/references/document-types.md", "plugins/atelier/workflows/lane.js", "quality/config.toml", "scripts/check_references.py", "scripts/install_marketplace.py", "tests/lane_workflow_harness.mjs", "tests/test_check_references.py", "tests/test_contract_change_hook.py", "tests/test_fleet_plans_hook.py", "tests/test_install.py"]
+opened_commit = "2eb66f296b533879026d6216c859a6192b8d9911"
+whole_reason = "The contract moves in one commit, because every reader and both quality entries fail CI at the commit that moves the files."

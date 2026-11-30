@@ -243,7 +243,7 @@ def close(host: Host, sessions: tuple[LiveSession, ...]) -> None:
 
 def run_tool(argv: list[str], **options: bool) -> subprocess.CompletedProcess[str]:
     resolved = [shutil.which(argv[0]) or argv[0], *argv[1:]]
-    return subprocess.run(resolved, **options)  # noqa: S603 - the program is resolved from the operator's PATH, the arguments are fixed words, a repository directory and quoted text
+    return subprocess.run(resolved, **options)  # noqa: S603 - the program is resolved from the operator's PATH and the arguments are fixed
 
 
 def open_tab(cwd: Path, message: str) -> None:

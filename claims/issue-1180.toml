@@ -1,0 +1,8 @@
+claim_id = "b66285bc354840088b800637e0bfe353"
+agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
+role = "builder"
+base = "924781608cf66d8b0c8ddfbd68fb211fe4c5521e"
+branch = "claude/issue-1180-lane-small-modules-branches"
+scope = [".github/workflows/ci.yml", "plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "tests"]
+opened_commit = "e8949d06d484e3edc79e28035f0d45c345fde970"
+whole_reason = "The small lane modules' uncovered branches, their harness cases, the regenerated lane.js and the floor in ci.yml move together, since the floor is the measurement of the rest."

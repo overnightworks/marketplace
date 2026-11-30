@@ -297,6 +297,20 @@ test('delegated-line: every agent prompt the lane starts opens with the delegate
   assert.equal(courierBriefOf(agentCalls['r0-gate'].prompt).brief.split('\n')[0], line)
 })
 
+const BUILT_IN_AGENT_TYPES = ['general-purpose']
+
+test('agent-types: every agent type a lane call names is a built-in or has a file in plugins/atelier/agents', async () => {
+  const { agentCalls } = await runLane(agentProvidersReplay.args, agentProvidersReplay.answers)
+  const agentTypes = new Set(Object.values(agentCalls).map(call => call.options.agentType))
+  assert.ok(agentTypes.has('atelier:relay'))
+  for (const agentType of agentTypes) {
+    if (BUILT_IN_AGENT_TYPES.includes(agentType)) continue
+    assert.match(agentType, /^atelier:[a-z-]+$/)
+    const file = new URL(`../plugins/atelier/agents/${agentType.slice('atelier:'.length)}.md`, import.meta.url)
+    assert.ok(fs.existsSync(file), `${agentType} has no agent file`)
+  }
+})
+
 // The recorded answers as a reviewer and fixer briefed with finding kinds would give them: the test-gap finding
 // carries the kind its reviewer gives it, and its proof the mutation its fixer reported. The other options vary
 // that proof: whether it passes after the fix, whether it names the finding's where exactly, a near match of it,

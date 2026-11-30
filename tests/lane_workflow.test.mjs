@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { BRIEF_CRC_PRINTER } from '../plugins/atelier/lane/review.js'
-import { laneSource, runLane, storedLane, partReplaced, courierBriefOf, resumedLane, APPROVE, PASS, resumeFixedTip, greenCi, finding, webauthTips, webauthReplay, agentProvidersReplay, answersWith, resumeTip, olderTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, secondFix, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, delegatedLineOfContract, noWait, gateRaises } from './lane_workflow_harness.mjs'
+import { laneSource, keepsBundleLength, runLane, storedLane, partReplaced, courierBriefOf, resumedLane, APPROVE, PASS, resumeFixedTip, greenCi, finding, webauthTips, webauthReplay, agentProvidersReplay, answersWith, resumeTip, olderTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, secondFix, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, delegatedLineOfContract, noWait, gateRaises } from './lane_workflow_harness.mjs'
 
 const misspelledChoices = [
   ['risk', 'Material'], ['risk', 'MATERIAL'], ['risk', 'high'],
@@ -760,8 +760,7 @@ test('lane-record: a lane that ends once writes one record per proven point and 
   assert.deepEqual(Object.keys(agentCalls).filter(label => label.startsWith('record-')), ['record-1', 'record-2', 'record-3'])
 })
 
-test('harness-transform-keeps-lines: a transform that moves a line of the bundle makes the run throw', async () => {
-  assert.throws(() => partReplaced('laneRouting', 'one();\ntwo();')(laneSource()), /one line/)
-  const movingTransform = (source) => `\n${source}`
-  await assert.rejects(runLane(resumeArgs, {}, { transform: movingTransform }), /moved lines/)
+test('harness-names-only-length-keeping-runs: a constant change keeps the bundle length and a part replacement does not', () => {
+  assert.equal(keepsBundleLength(noWait.transform(laneSource())), true)
+  assert.equal(keepsBundleLength(partReplaced('laneRouting', 'one();')(laneSource())), false)
 })

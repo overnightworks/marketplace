@@ -22,7 +22,7 @@ function rethrowClaudeUsageLimit(error) {
 // The runtime does not throw at a usage limit too far out to wait for: agent() returns null and only the runtime's own log names the limit, which no script reads.
 // A null answer is therefore probed once with a trivial agent of the same model; an account that cannot start it either is at its limit, which is thrown as one with no reset time.
 async function rethrowWhenAccountLimited(opts) {
-  const probe = await agent('Reply with the word ok.', { label: `limit-probe-${opts?.label || 'agent'}`, model: opts?.model, effort: 'low' }).catch(error => {
+  const probe = await agent('Reply with the word ok.', { label: `limit-probe-${opts.label}`, model: opts.model, effort: 'low' }).catch(error => {
     rethrowClaudeUsageLimit(error)
     return 'ok'
   })
@@ -38,7 +38,7 @@ async function settledAgent(prompt, opts) {
     return { answer, error: null }
   } catch (error) {
     rethrowClaudeUsageLimit(error)
-    log(`${opts?.label || 'agent'} ended without a result: ${String(error).slice(0, 160)}`)
+    log(`${opts.label} ended without a result: ${String(error).slice(0, 160)}`)
     return { answer: null, error }
   }
 }

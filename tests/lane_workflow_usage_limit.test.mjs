@@ -61,6 +61,12 @@ for (const [wording, resetsAt] of limitWordings) {
   })
 }
 
+test('a usage limit thrown as a bare string is a usage limit with its reset text', async () => {
+  const { result } = await runLane(resumedLane, { 'r0-review': () => { throw weeklyLimit } })
+  assert.equal(result.status, 'awaiting-head')
+  assert.equal(result.claudeLimit.resetsAt, 'Nov 20')
+})
+
 const ordinaryFailures = [
   ['review', { 'r0-review': failing('socket hang up') }],
   ['review (rate limit)', { 'r0-review': failing('HTTP 429: rate limit exceeded') }],

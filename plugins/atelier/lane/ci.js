@@ -4,7 +4,7 @@ const CI_CHECK_RULE_PREFIX = 'CI check '
 // The `where` of a finding about the merge state and of the one about a missing CI run.
 const MERGEABLE_WHERE = 'mergeable'
 const CHECKS_WHERE = 'checks'
-const isCiCheckFinding = (f) => (f.rule || '').startsWith(CI_CHECK_RULE_PREFIX)
+const isCiCheckFinding = (f) => f.rule.startsWith(CI_CHECK_RULE_PREFIX)
 const CI_MISSING_RULE = 'CI must run on head'
 const CI_CONFLICT_RULE = 'GitHub runs no CI on a conflicting pull request'
 export async function laneCi(A) {

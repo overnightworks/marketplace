@@ -486,7 +486,7 @@ export const mergeOnlyFix = { ...resumeFix, head: mergedOnlyTip, parents: [resum
 
 // The contract's 'Head or helper' blockquote owns the delegated line; lane.js keeps a copy no script can read from it.
 export const delegatedLineOfContract = () => {
-  const contract = fs.readFileSync(new URL('../instructions/AGENTS.md', import.meta.url), 'utf8')
+  const contract = fs.readFileSync(new URL('../docs/contract/CONTRACT.md', import.meta.url), 'utf8')
   const section = contract.split('\n## ').find((part) => part.startsWith('Head or helper'))
   const quoted = section.split('\n').filter((row) => row.startsWith('>')).map((row) => row.slice(1).trim())
   return quoted.join(' ')

@@ -53,7 +53,7 @@ names the call and its reason.
   because other sessions edit it, and never `git fetch`.
 - **Guidance lookup.** Judge against the global contract's code policy
   (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` for Codex, or
-  `instructions/AGENTS.md` "# Code policy" in the marketplace repository),
+  `docs/contract/CONTRACT.md` "# Code policy" in the marketplace repository),
   then the repository's `AGENTS.md`, `CLAUDE.md` and `README.md` for its
   facts, and `docs/ARCHITECTURE.md` (its Trust paragraph) for the trust
   model. Default when none exists: the conventions the code itself follows.

@@ -22,7 +22,7 @@ repository kind, and a link to the owner's standard document.
 
 ## How a standard works
 
-This section holds contract rules: they bind like `instructions/AGENTS.md`
+This section holds contract rules: they bind like `docs/contract/CONTRACT.md`
 and change only as its preamble says.
 
 - After a plan review, the operator rules each standard: its owning repository,

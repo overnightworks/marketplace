@@ -12,7 +12,7 @@ repository (github.com/overnightworks/aco; a local checkout may carry another
 directory name, so find it with `git -C <candidate> remote get-url origin`, and
 read the spec on the forge when none exists). Read the spec of a command before
 using it the first time; this file copies none of it. The head contract
-(`instructions/HEAD.md`, sections "Lanes" and "Landing") says *that* a lane is
+(`docs/contract/HEAD.md`, sections "Lanes" and "Landing") says *that* a lane is
 claimed, reviewed and landed; this says *how*.
 
 ## Session start

@@ -17,7 +17,7 @@ for (const record of fs.readFileSync(report, 'utf8').split(/^SF:/m).slice(1)) {
   totals.found += Number(/^BRF:(\d+)$/m.exec(record)[1])
   totals.hit += Number(/^BRH:(\d+)$/m.exec(record)[1])
   const lines = new Map()
-  for (const [, line] of record.matchAll(/^BRDA:(\d+),\d+,\d+,(?:0|-)$/gm)) lines.set(Number(line), (lines.get(Number(line)) ?? 0) + 1)
+  for (const [, line] of record.matchAll(/^BRDA:(\d+),\d+,\d+,[0-]$/gm)) lines.set(Number(line), (lines.get(Number(line)) ?? 0) + 1)
   untaken.set(path.relative(process.cwd(), file), lines)
 }
 if (totals.found === 0) {
@@ -27,7 +27,8 @@ if (totals.found === 0) {
 if (totals.hit < totals.found) {
   for (const [file, lines] of [...untaken].sort(([a], [b]) => (a < b ? -1 : 1))) {
     for (const [line, count] of [...lines].sort(([a], [b]) => a - b)) {
-      console.log(`${file}:${line}${count > 1 ? ` (${count} branches)` : ''}`)
+      const branches = count > 1 ? ` (${count} branches)` : ''
+      console.log(`${file}:${line}${branches}`)
     }
   }
 }

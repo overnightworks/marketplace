@@ -1,0 +1,8 @@
+claim_id = "d57634768bb44f08b06d317f6bc8a4ba"
+agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
+role = "builder"
+base = "29af23d85e43746d0a5762309c9a4ea06080d743"
+branch = "claude/issue-1147-lane-main-module-split"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js"]
+opened_commit = "404a9cc4609b50f6e78975567ff2dab4cd0efb79"
+whole_reason = "One part moves from main.js into a new lane module, and the generated lane script follows."

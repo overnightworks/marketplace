@@ -345,6 +345,19 @@ test('ci-operator-door: a verdict red by declared loosenings alone ends the lane
   assert.match(fs.readFileSync(gh.calls, 'utf8'), /run view --job 22 .*--log/)
 })
 
+for (const [what, closing] of [
+  ['the closing line that says only the operator merges it', '! red · only declared loosenings · only the operator merges it · 3s'],
+  ['the closing line that says only the door merges it', '! red · only declared loosenings · only the door merges it · 3s'],
+]) {
+  test(`ci-operator-door: ${what} ends awaiting-head at ci with the quality merge command and no fixer`, async (t) => {
+    const gh = harnessGhWithRunLog(t, { logLines: [loosenLine(closing), loosened[1]] })
+    const { result, launchedAgents } = await driveCi(verdictRedCi, lane, printingWith(gh, redVerdict))
+    assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
+    assert.match(result.reason, door)
+    assert.ok(!launchedAgents.includes('fix-2'))
+  })
+}
+
 test('ci-operator-door: a syncOnly run ends awaiting-head at ci with the quality merge command and starts no review, gate or tester agent', async (t) => {
   const gh = harnessGhWithRunLog(t, { logLines: loosened })
   const { result, launchedAgents } = await runLane({ ...lane, syncOnly: true, risk: 'material' }, { sync: { head: mergedOnlyTip, parents: [tip, mainMovedTip] }, 'ci-0': { ...verdictRedCi, head: mergedOnlyTip }, 'ci-read-0': printingWith(gh, redVerdict, mergedOnlyTip) })
@@ -370,6 +383,7 @@ test('ci-operator-door: the relay line carries neither log text nor escape bytes
 const notTheDoor = [
   ['a verdict log without the loosenings line', { logLines: [loosenLine('! red · 2 findings · 3s')] }, redVerdict],
   ['a verdict log whose read failed', { logLines: [], logCode: 1 }, redVerdict],
+  ['a mixed red closing line with a separate reason line holding only declared loosenings', { logLines: [loosenLine('reason: only declared loosenings'), loosenLine('! red · 1 undeclared loosening · 2 declared loosenings · 3s'), loosened[1]] }, redVerdict],
   ['a loosenings log without a merge command', { logLines: [loosened[0]] }, redVerdict],
   ['another red check next to the verdict', { logLines: loosened }, [...redVerdict, { name: 'Python: tests', bucket: 'fail', link: 'https://github.com/o/n/actions/runs/11/job/24' }]],
   ['a merge line whose owner is shell text, not a command shape', { logLines: [loosened[0], loosenLine('next: quality merge o/r$(id);`x`#9')] }, redVerdict],

@@ -202,12 +202,12 @@ async function fixRoundStop(blocking, budgetKey) {
   return repeated.length ? openResult('unresolved', budgetKey, { reason: 'a finding came back unchanged after its fix', lastBlocking: repeated }) : null
 }
 
-// A batch of CI findings only, every one disputed with counter-evidence and nothing committed, is a flake the lane re-runs once before the head sees it.
-let flakeRerunUsed = false
+const folded = new Map()  // follow-up key -> the follow-up, with the tip of the accepted fix that folded it in
+const declined = new Map()  // follow-up key -> the reason the fixer gave for leaving it; it stays open and no fixer is handed it again
 
 // The fixer's returned tip becomes the lane tip; it is unreviewed when the fixer committed anything. Returns whether it did.
 function adoptFixerTip(fixed) {
-  tip = fixed.tip
+  moveTip(fixed.tip)
   const committed = !fixed.unchanged
   history.push({ after: spent.total, by: 'fix', tip: fixed.tip, reviewed: !committed })
   return committed
@@ -216,7 +216,7 @@ function adoptFixerTip(fixed) {
 // An answer given outside the tree commits nothing, and its re-check judges a new round, so it is not read as the same round's split verdict.
 function takeFixerTip(fixed) {
   if (fixed.answeredOutside && fixed.unchanged) adoptFixerTip(fixed)
-  else tip = fixed.tip
+  else moveTip(fixed.tip)
 }
 
 // Takes the fixer's tip and names the delta the reviewers see next, or none when a clean merge of main was the whole fix.
@@ -225,8 +225,7 @@ async function acceptFix(fixed, blocking, foldIn) {
   if (fixed.outsidePaths.length) return { stop: await openResult('failed', 'fix', { reason: `the fixer reported paths outside the worktree: ${fixed.outsidePaths.join(', ')}` }) }
   takeFixerTip(fixed)
   if (fixed.touchesProduction) {
-    productionSinceTest = true
-    productionSinceGate = true
+    markProductionTouched()
   }
   if ((fixed.unchanged && !fixed.answeredOutside) || (fixed.mergeOnly && !fixed.mergeResolvedLaneConflict)) {  // nothing of the lane changed to review: a clean merge of main answered the mergeable finding
     log(`fix ${spent.total}: no lane change to review`)
@@ -2289,6 +2288,7 @@ const followups = []
 const disputed = []
 let pr = A.pr || null
 let tip = A.tip || null
+const moveTip = (next) => { tip = next }
 let buildReuse = null
 const spent = { review: 0, test: 0, ci: 0, total: 0 }
 const fixRolesRun = []  // the role of each fixer that ran, in order
@@ -2298,10 +2298,11 @@ const fixRoundsByStage = zeroCounts()  // the stage whose findings each fix roun
 const seen = new Map()  // finding key -> how often it came back after a fix
 let productionSinceTest = false  // any fix since the last end-to-end test touched production
 let productionSinceGate = false  // any fix since the last unlimited gate result touched production
+const markProductionTouched = () => { productionSinceTest = true; productionSinceGate = true }
+// A batch of CI findings only, every one disputed with counter-evidence and nothing committed, is a flake the lane re-runs once before the head sees it.
+let flakeRerunUsed = false
 let gateRefused = false  // a Codex gate refused its model in this run, so the stand-in ran for that reason
 let gateUnseen = null  // the range a stand-in reviewer re-checked for a gate at its usage limit: {seenTip, findings, limit}, and every result adds tip
-const folded = new Map()  // follow-up key -> the follow-up, with the tip of the accepted fix that folded it in
-const declined = new Map()  // follow-up key -> the reason the fixer gave for leaving it; it stays open and no fixer is handed it again
 const REVIEW = { key: 'review', provider: REVIEWER_PROVIDER, role: 'independent reviewer' }
 // The provider follows the routed gate, which a refused Codex gate changes to the stand-in for the rest of the run.
 const GATE = { key: 'gate', get provider() { return MODEL_PROVIDER[ROUTING.gate.model] }, role: 'final gate (architecture, data safety, public contract)' }

@@ -159,6 +159,7 @@ const followups = []
 const disputed = []
 let pr = A.pr || null
 let tip = A.tip || null
+const moveTip = (next) => { tip = next }
 let buildReuse = null
 const spent = { review: 0, test: 0, ci: 0, total: 0 }
 const fixRolesRun = []  // the role of each fixer that ran, in order
@@ -168,10 +169,11 @@ const fixRoundsByStage = zeroCounts()  // the stage whose findings each fix roun
 const seen = new Map()  // finding key -> how often it came back after a fix
 let productionSinceTest = false  // any fix since the last end-to-end test touched production
 let productionSinceGate = false  // any fix since the last unlimited gate result touched production
+const markProductionTouched = () => { productionSinceTest = true; productionSinceGate = true }
+// A batch of CI findings only, every one disputed with counter-evidence and nothing committed, is a flake the lane re-runs once before the head sees it.
+let flakeRerunUsed = false
 let gateRefused = false  // a Codex gate refused its model in this run, so the stand-in ran for that reason
 let gateUnseen = null  // the range a stand-in reviewer re-checked for a gate at its usage limit: {seenTip, findings, limit}, and every result adds tip
-const folded = new Map()  // follow-up key -> the follow-up, with the tip of the accepted fix that folded it in
-const declined = new Map()  // follow-up key -> the reason the fixer gave for leaving it; it stays open and no fixer is handed it again
 const REVIEW = { key: 'review', provider: REVIEWER_PROVIDER, role: 'independent reviewer' }
 // The provider follows the routed gate, which a refused Codex gate changes to the stand-in for the rest of the run.
 const GATE = { key: 'gate', get provider() { return MODEL_PROVIDER[ROUTING.gate.model] }, role: 'final gate (architecture, data safety, public contract)' }

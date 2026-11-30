@@ -22,12 +22,12 @@ async function fixRoundStop(blocking, budgetKey) {
   return repeated.length ? openResult('unresolved', budgetKey, { reason: 'a finding came back unchanged after its fix', lastBlocking: repeated }) : null
 }
 
-// A batch of CI findings only, every one disputed with counter-evidence and nothing committed, is a flake the lane re-runs once before the head sees it.
-let flakeRerunUsed = false
+const folded = new Map()  // follow-up key -> the follow-up, with the tip of the accepted fix that folded it in
+const declined = new Map()  // follow-up key -> the reason the fixer gave for leaving it; it stays open and no fixer is handed it again
 
 // The fixer's returned tip becomes the lane tip; it is unreviewed when the fixer committed anything. Returns whether it did.
 function adoptFixerTip(fixed) {
-  tip = fixed.tip
+  moveTip(fixed.tip)
   const committed = !fixed.unchanged
   history.push({ after: spent.total, by: 'fix', tip: fixed.tip, reviewed: !committed })
   return committed
@@ -36,7 +36,7 @@ function adoptFixerTip(fixed) {
 // An answer given outside the tree commits nothing, and its re-check judges a new round, so it is not read as the same round's split verdict.
 function takeFixerTip(fixed) {
   if (fixed.answeredOutside && fixed.unchanged) adoptFixerTip(fixed)
-  else tip = fixed.tip
+  else moveTip(fixed.tip)
 }
 
 // Takes the fixer's tip and names the delta the reviewers see next, or none when a clean merge of main was the whole fix.
@@ -45,8 +45,7 @@ async function acceptFix(fixed, blocking, foldIn) {
   if (fixed.outsidePaths.length) return { stop: await openResult('failed', 'fix', { reason: `the fixer reported paths outside the worktree: ${fixed.outsidePaths.join(', ')}` }) }
   takeFixerTip(fixed)
   if (fixed.touchesProduction) {
-    productionSinceTest = true
-    productionSinceGate = true
+    markProductionTouched()
   }
   if ((fixed.unchanged && !fixed.answeredOutside) || (fixed.mergeOnly && !fixed.mergeResolvedLaneConflict)) {  // nothing of the lane changed to review: a clean merge of main answered the mergeable finding
     log(`fix ${spent.total}: no lane change to review`)

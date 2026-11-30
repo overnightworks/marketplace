@@ -71,7 +71,6 @@ NEW_FILE_MODE = 0o644
 ABSENT = object()  # distinguishes a missing key from one holding null or false
 
 
-
 class SharedLink(NamedTuple):
     relative: Path
     target: Path
@@ -134,17 +133,17 @@ def link_shared_files(home: Path) -> None:
     for link, shared in missing.items():
         if (link.is_symlink() or link.exists()) and not (shared.relinkable_into_checkout and points_into_checkout(link)):
             raise InstallError(f"{link} exists and is not a link to {shared.target}; leaving it unchanged")
-    for link, (_, target, _) in missing.items():
+    for link, shared in missing.items():
         if link.is_symlink():
-            replace_link(link, target)
-            print(f"relinked {link} -> {target}")
+            replace_link(link, shared.target)
+            print(f"relinked {link} -> {shared.target}")
         else:
             link.parent.mkdir(parents=True, exist_ok=True)
-            link.symlink_to(target)
-            print(f"linked {link} -> {target}")
-    for link, (_, target, _) in links.items():
+            link.symlink_to(shared.target)
+            print(f"linked {link} -> {shared.target}")
+    for link, shared in links.items():
         if link not in missing:
-            print(f"{link} already links {target.name}")
+            print(f"{link} already links {shared.target.name}")
 
 
 def points_into_checkout(link: Path) -> bool:

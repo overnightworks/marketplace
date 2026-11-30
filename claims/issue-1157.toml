@@ -1,0 +1,8 @@
+claim_id = "fd1cd9a9dbd74f4ea26fddd6c3e620df"
+agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
+role = "builder"
+base = "7ebae81e25ad9e19c8a92cb91bff687300a79e82"
+branch = "claude/issue-1157-door-closing-line"
+scope = ["plugins/atelier/lane/main.js", "plugins/atelier/lane/relay.js", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests/lane_workflow_ci.test.mjs"]
+opened_commit = "7bba9dcb1b0fe29d1a2aca9b01fe908836a500ad"
+whole_reason = "One relay match, the reason and reference that name the door, the generated script and the CI test."

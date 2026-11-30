@@ -1,7 +1,0 @@
-claim_id = "c178e96b402a454dbce8a38c0ca15496"
-agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
-role = "builder"
-base = "924781608cf66d8b0c8ddfbd68fb211fe4c5521e"
-branch = "claude/issue-1183-no-build-waits-on-a-picture"
-scope = ["docs/contract/HEAD.md"]
-opened_commit = "e11e21f046b10fdce52d83f858d6c6539a340fd5"

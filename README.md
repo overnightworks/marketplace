@@ -31,7 +31,7 @@ Licensed under the [MIT License](LICENSE).
 - `instructions/AGENTS.md` is the operator's contract and code policy for every
   agent; `instructions/HEAD.md` beside it is the part only the head reads, and
   `instructions/OPERATORS.md` his bounds.
-- `settings/claude-managed.json` holds the Claude Code settings every session
+- `scripts/claude-managed.json` holds the Claude Code settings every session
   shares: the contract's test-worker count, the auto-mode allow rules and
   auto-compact. It never holds private repository names or machine values; those
   stay in `~/.claude/settings.json`.
@@ -42,13 +42,13 @@ Licensed under the [MIT License](LICENSE).
   from `plugins/atelier/lane/` into `plugins/atelier/workflows/lane.js` by
   `node scripts/build_lane.mjs` and snapshotted when a run starts, so a
   `/reload-plugins` cannot swap a part of a running lane. A run from a checkout
-  first installs the checkout with `python3 scripts/install.py --from-checkout`;
+  first installs the checkout with `python3 scripts/install_marketplace.py --from-checkout`;
   without that flag the published copy runs.
 
 ## Install And Update
 
 ```bash
-python3 scripts/install.py
+python3 scripts/install_marketplace.py
 ```
 
 The same command serves a first install and every later update;
@@ -60,7 +60,7 @@ probe stack once the machine's load allows (`probe-run --wait-only` waits for th
 bridge and veth changes other sessions' containers cause never reach a browser proof; host ports on `127.0.0.1` stay reachable on `localhost` (the namespace is IPv4 only, so a host listener on `::1` alone is not), the stack keeps the starter's uid and gid, and a container that calls back to a server inside the namespace is not reached; the namespace needs
 `pasta` from the `passt` package (`sudo apt install passt`) and an `unshare` with `--map-user` (util-linux 2.38 or newer), and `probe-run` fails without them.
 
-The install also validates `settings/claude-managed.json` and copies it to
+The install also validates `scripts/claude-managed.json` and copies it to
 `~/.local/share/marketplace/claude-managed.json`; a file that is not valid
 leaves the previous copy in place and fails the install. Claude Code reads that
 copy as a managed-settings drop-in, which only you can link, once: while
@@ -77,7 +77,7 @@ script waits until no Codex job runs before it updates Codex. Afterwards start
 a new Codex thread or run `/reload-plugins` in Claude Code.
 
 No manifest carries a `version`: updates reach Codex only through
-`scripts/install.py`, and each host shows the version as a commit SHA (Claude
+`scripts/install_marketplace.py`, and each host shows the version as a commit SHA (Claude
 Code) or `local` (Codex).
 
 ## Read On

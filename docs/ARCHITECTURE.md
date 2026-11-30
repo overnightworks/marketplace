@@ -53,7 +53,7 @@ flowchart LR
 - `plugins/atelier/` is the plugin: skills shared by both hosts, the Markdown
   source of every agent, and the Claude Code workflows. The Codex agent files
   are generated from that source.
-- `scripts/install.py` is the one installer: it links the contract and has one
+- `scripts/install_marketplace.py` is the one installer: it links the contract and has one
   branch per host (link, marketplace and plugin commands). The Codex agents
   come from `scripts/sync_agents.py`; the other scripts check the sources. The
   [README](../README.md) owns the layout and commands.
@@ -66,7 +66,7 @@ front of every host on the machine.
 ```mermaid
 sequenceDiagram
     actor Operator
-    participant Installer as scripts/install.py
+    participant Installer as scripts/install_marketplace.py
     participant Home as ~/.claude, ~/.codex
     participant Hosts as claude, codex CLIs
     Operator->>Installer: run
@@ -144,8 +144,8 @@ SHA, `uv` and Python by version, test dependencies in `uv.lock`; Dependabot
 proposes monthly bumps that are reviewed like any change. No narrower trust
 model than the audit skill's default is declared.
 
-**Shipped Claude Code settings.** `settings/claude-managed.json` is the only
-owner of the keys it holds, and `scripts/install.py` is the only owner of which
+**Shipped Claude Code settings.** `scripts/claude-managed.json` is the only
+owner of the keys it holds, and `scripts/install_marketplace.py` is the only owner of which
 keys that may be. Claude Code reads the managed layer above the user file and
 no `/config` write reaches it, so a shipped value is changed here, never
 locally. The installer validates the file and writes a copy under

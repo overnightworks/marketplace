@@ -14,7 +14,7 @@ from hook_fixtures import install_fake
 from script_under_test import load_script
 
 
-install = load_script("install")
+install = load_script("install_marketplace")
 
 FAKE_PROVIDER = f"""#!{sys.executable}
 import json, os, sys

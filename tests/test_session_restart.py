@@ -1,0 +1,347 @@
+from __future__ import annotations
+
+import json
+import os
+import signal
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+
+from script_under_test import REPOSITORY_ROOT, load_script
+
+
+restart = load_script("restart_sessions", REPOSITORY_ROOT / "plugins" / "atelier" / "skills" / "session-restart" / "scripts")
+
+OWN_NAMESPACE = "pid:[4026531836]"
+OTHER_NAMESPACE = "pid:[4026539999]"
+BOOT = 2_000_000
+KEEPER_PID = 10
+
+
+class Machine:
+    """A fake host: a /proc tree, session records, transcripts and recorded side effects."""
+
+    def __init__(self, root: Path):
+        self.root = root
+        self.proc = root / "proc"
+        self.sessions = root / "sessions"
+        self.projects = root / "projects"
+        self.checkouts = root / "checkouts"
+        self.signals: list[tuple[int, int]] = []
+        self.tabs: list[tuple[Path, str]] = []
+        self.boards = 0
+        self.now = 0.0
+        self.exit_delay: dict[int, float | None] = {}
+        self.failing_signal: set[int] = set()
+        self.failing_tab: set[str] = set()
+        self.deaths: dict[int, float] = {}
+        (self.proc / "self" / "ns").mkdir(parents=True)
+        (self.proc / "self" / "ns" / "pid").symlink_to(OWN_NAMESPACE)
+        (self.proc / "stat").write_text(f"cpu 1 2 3\nbtime {BOOT}\n")
+        self.sessions.mkdir()
+        self.projects.mkdir()
+        self.checkouts.mkdir()
+
+    def host(self):
+        return restart.Host(self.proc, self.sessions, self.projects, self.signal, self.open_tab,
+                            self.open_board, self.sleep, lambda: self.now)
+
+    def signal(self, pid: int, number: int) -> None:
+        if pid in self.failing_signal:
+            raise PermissionError(f"no right to signal {pid}")
+        self.signals.append((pid, number))
+        delay = self.exit_delay.get(pid, 0.0)
+        if number == signal.SIGTERM and delay is not None:
+            self.deaths[pid] = self.now + delay
+            self.sleep(0)
+
+    def open_tab(self, cwd: Path, message: str) -> None:
+        if cwd.name in self.failing_tab:
+            raise subprocess.CalledProcessError(1, ["gnome-terminal"])
+        self.tabs.append((cwd, message))
+
+    def open_board(self) -> None:
+        self.boards += 1
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+        for pid, due in list(self.deaths.items()):
+            if due <= self.now:
+                (self.proc / str(pid) / "stat").unlink(missing_ok=True)
+                del self.deaths[pid]
+
+    def process(self, pid: int, start: int, parent: int = 1, tab_command: str = "zsh") -> None:
+        directory = self.proc / str(pid)
+        directory.mkdir(exist_ok=True)
+        fillers = " ".join(["0"] * 17)
+        (directory / "stat").write_text(f"{pid} (claude code) S {parent} {fillers} {start} 0\n")
+        if parent != 1:
+            self.process(parent, 1)
+            (self.proc / str(parent) / "cmdline").write_bytes(b"bash\0-c\0" + tab_command.encode() + b"\0")
+
+    def checkout(self, name: str) -> Path:
+        path = self.checkouts / name
+        path.mkdir(exist_ok=True)
+        return path
+
+    def session(self, pid: int, name: str, cwd: Path, *, start: int | None = None, record_start: int | None = None,
+                namespace: str = OWN_NAMESPACE, kind: str = "interactive", entrypoint: str = "cli", tab_command: str = "zsh") -> Path:
+        start = pid * 100 if start is None else start
+        self.process(pid, start, parent=pid + 5000, tab_command=tab_command)
+        record = {"pid": pid, "name": name, "sessionId": f"id{pid}", "cwd": str(cwd), "kind": kind,
+                  "entrypoint": entrypoint, "procStart": str(start if record_start is None else record_start),
+                  "pidDomain": f"linux:machine:{namespace}"}
+        (self.sessions / f"{pid}.json").write_text(json.dumps(record))
+        return self.transcript(cwd, f"id{pid}")
+
+    def transcript(self, cwd: Path, session_id: str, *, written: int = BOOT - 100, user: dict | None = None,
+                   content: object = "hello") -> Path:
+        directory = self.projects / str(cwd).replace("/", "-")
+        directory.mkdir(parents=True, exist_ok=True)
+        path = directory / f"{session_id}.jsonl"
+        first = {"type": "user", "entrypoint": "cli", "cwd": str(cwd), "message": {"content": content},
+                 "timestamp": datetime.fromtimestamp(written - 50, timezone.utc).isoformat()} | (user or {})
+        path.write_text(json.dumps({"type": "system"}) + "\n" + json.dumps(first) + "\n")
+        os.utime(path, (written, written))
+        return path
+
+    def run(self, *arguments: str, capsys: pytest.CaptureFixture[str]) -> tuple[int, str]:
+        status = restart.main(["--keep", str(KEEPER_PID), "--order", "restart all", *arguments], self.host())
+        return status, capsys.readouterr().out
+
+
+@pytest.fixture
+def machine(tmp_path: Path) -> Machine:
+    return Machine(tmp_path)
+
+
+def tabbed(machine: Machine) -> set[str]:
+    return {cwd.name for cwd, _ in machine.tabs}
+
+
+def test_a_dry_run_lists_the_live_sessions_and_signals_nothing(machine, capsys):
+    machine.session(20, "alpha-1", machine.checkout("alpha"))
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    machine.session(30, "helper", machine.checkout("helper"), kind="bg")
+    machine.session(31, "sdk-run", machine.checkout("sdk"), entrypoint="sdk-cli")
+
+    status, printed = machine.run(capsys=capsys)
+
+    assert status == 0
+    assert "alpha: replaces alpha-1 (pid 20)" in printed
+    assert "keeper" not in printed
+    assert "helper" not in printed
+    assert "sdk" not in printed
+    assert machine.signals == []
+    assert machine.tabs == []
+    assert machine.boards == 0
+
+
+@pytest.mark.parametrize(
+    "stale",
+    [
+        pytest.param({"record_start": 897}, id="another-start-time-on-the-pid"),
+        pytest.param({"namespace": OTHER_NAMESPACE}, id="another-pid-namespace"),
+    ],
+)
+def test_a_record_whose_process_is_not_that_session_is_named_stale_and_never_signalled(machine, capsys, stale):
+    machine.session(20, "alpha-1", machine.checkout("alpha"))
+    machine.session(412, "leftover", machine.checkout("zeta"), **stale)
+
+    status, printed = machine.run("--apply", capsys=capsys)
+
+    assert status == 0
+    assert "stale record 412.json (leftover" in printed
+    assert "zeta: replaces" not in printed
+    assert [pid for pid, _ in machine.signals] == [20]
+    assert tabbed(machine) == {"alpha"}
+
+
+def test_a_record_without_a_process_is_stale(machine, capsys):
+    machine.session(412, "gone", machine.checkout("zeta"))
+    (machine.proc / "412" / "stat").unlink()
+
+    _, printed = machine.run(capsys=capsys)
+
+    assert "stale record 412.json" in printed
+    assert "no live session; after a reboot or power-off, run with --after-reboot" in printed
+
+
+def test_apply_closes_a_tab_shell_and_the_session_then_opens_one_head_per_repository(machine, capsys):
+    machine.session(20, "alpha-1", machine.checkout("alpha"), tab_command="claude 'x'; exec bash")
+    machine.session(21, "alpha-2", machine.checkout("alpha"), tab_command="other command")
+    machine.session(22, "beta-1", machine.checkout("beta"))
+
+    status, printed = machine.run("--apply", capsys=capsys)
+
+    assert status == 0
+    assert (5020, signal.SIGHUP) in machine.signals
+    assert (5021, signal.SIGHUP) not in machine.signals
+    assert {pid for pid, number in machine.signals if number == signal.SIGTERM} == {20, 21, 22}
+    assert tabbed(machine) == {"alpha", "beta"}
+    alpha_message = next(message for cwd, message in machine.tabs if cwd.name == "alpha")
+    assert "restart all" in alpha_message
+    assert "id20.jsonl" in alpha_message
+    assert "id21.jsonl" in alpha_message
+    assert "restarted 2 of 2 repositories" in printed
+    assert machine.boards == 1
+
+
+def test_a_session_that_needs_a_moment_to_exit_is_waited_for(machine, capsys):
+    machine.session(20, "alpha-1", machine.checkout("alpha"))
+    machine.exit_delay[20] = 2.0
+
+    status, _ = machine.run("--apply", capsys=capsys)
+
+    assert status == 0
+    assert tabbed(machine) == {"alpha"}
+
+
+def test_a_transcript_that_does_not_exist_is_marked_missing(machine, capsys):
+    machine.session(20, "alpha-1", machine.checkout("alpha")).unlink()
+
+    _, printed = machine.run(capsys=capsys)
+
+    assert "MISSING" in printed
+    assert "id20.jsonl" in printed
+
+
+def test_a_live_session_without_a_directory_is_marked_closed_and_gets_no_tab(machine, capsys):
+    machine.session(20, "alpha-1", machine.checkouts / "deleted")
+    machine.session(21, "beta-1", machine.checkout("beta"))
+
+    _, dry = machine.run(capsys=capsys)
+    status, applied = machine.run("--apply", capsys=capsys)
+
+    assert "deleted: replaces alpha-1 (pid 20)  DIRECTORY GONE: no new tab" in dry
+    assert {pid for pid, _ in machine.signals} == {20, 21}
+    assert tabbed(machine) == {"beta"}
+    assert status == 0
+    assert "restarted 1 of 2 repositories" in applied
+    assert "FAILED" not in applied
+    assert "no new head for deleted: the directory is gone; the old transcripts are" in applied
+
+
+FAILURES = [
+    pytest.param(lambda machine: machine.failing_signal.add(20), "PermissionError", id="failed-signal"),
+    pytest.param(lambda machine: machine.exit_delay.update({20: None}), "SessionStillRunning", id="session-does-not-exit"),
+    pytest.param(lambda machine: (machine.proc / "5020" / "cmdline").unlink(), "FileNotFoundError", id="tab-shell-unreadable"),
+    pytest.param(lambda machine: machine.failing_tab.add("alpha"), "CalledProcessError", id="failed-open"),
+]
+
+
+@pytest.mark.parametrize(("break_it", "named"), FAILURES)
+def test_a_failure_in_one_repository_leaves_the_others_restarted_and_names_how_to_reopen_it(machine, capsys, break_it, named):
+    machine.session(20, "alpha-1", machine.checkout("alpha"), tab_command="claude 'x'; exec bash")
+    transcript = machine.session(21, "beta-1", machine.checkout("beta"))
+    machine.session(22, "gamma-1", machine.checkout("gamma"))
+    break_it(machine)
+
+    status, printed = machine.run("--apply", capsys=capsys)
+
+    assert status == 1
+    assert tabbed(machine) == {"beta", "gamma"}
+    assert f"FAILED {machine.checkouts / 'alpha'}: {named}" in printed
+    assert "id20.jsonl" in printed.split("FAILED")[1]
+    assert "restarted 2 of 3 repositories" in printed
+    assert f"no new head for alpha: cd {machine.checkouts / 'alpha'} && claude" in printed
+    assert machine.boards == 1
+    assert transcript.name not in printed.split("restarted 2 of 3")[1]
+
+
+def stopped(machine: Machine, name: str, session_id: str, **options) -> Path:
+    return machine.transcript(machine.checkout(name), session_id, **options)
+
+
+def test_after_reboot_reopens_per_repository_the_sessions_that_ran_at_the_shutdown(machine, capsys):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    stopped(machine, "keeper", "own")
+    stopped(machine, "alpha", "alpha-old", written=BOOT - 120)
+    stopped(machine, "alpha", "alpha-new", written=BOOT - 100, content=[{"text": "hi"}, "plain"])
+    stopped(machine, "long-ago", "ancient-1", written=BOOT - 3 * 24 * 3600)
+    stopped(machine, "running-again", "after-1", written=BOOT + 50)
+    stopped(machine, "helper", "delegated", content="This is a delegated step started by a head: x")
+    stopped(machine, "sdk", "sdk", user={"entrypoint": "sdk-cli"})
+    stopped(machine, "deleted", "deleted-1")
+    (machine.checkouts / "deleted").rmdir()
+    (machine.projects / "empty").mkdir()
+    (machine.projects / "empty" / "no-user.jsonl").write_text(json.dumps({"type": "system"}) + "\n")
+
+    status, printed = machine.run("--after-reboot", "--apply", capsys=capsys)
+
+    assert status == 0
+    assert tabbed(machine) == {"alpha"}
+    assert "keeper: stays with this session, which reads own.jsonl" in printed
+    assert "alpha: reopens alpha-old.jsonl" in printed
+    assert "alpha-new.jsonl" in printed
+    assert "deleted: reopens deleted-1.jsonl" in printed
+    assert "DIRECTORY GONE" in printed
+    assert machine.signals == []
+    assert "long-ago" not in printed
+    assert "running-again" not in printed
+    assert "helper" not in printed
+
+
+def test_after_reboot_finds_nothing_when_no_transcript_predates_the_boot(machine, capsys):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    stopped(machine, "alpha", "after-1", written=BOOT + 50)
+
+    status, printed = machine.run("--after-reboot", capsys=capsys)
+
+    assert status == 0
+    assert "alpha" not in printed
+
+
+def test_a_proc_without_boot_time_fails_loud(machine, capsys):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    (machine.proc / "stat").write_text("cpu 1 2 3\n")
+
+    with pytest.raises(RuntimeError, match="btime"):
+        machine.run("--after-reboot", capsys=capsys)
+
+
+def fake_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **scripts: str) -> Path:
+    """Put executables on PATH that record their arguments, one per line, in `<name>.arguments`."""
+    bin_directory = tmp_path / "bin"
+    bin_directory.mkdir()
+    for name, body in scripts.items():
+        fake = bin_directory / name
+        fake.write_text(f'#!/bin/sh\nprintf \'%s\\n\' "$@" > "{bin_directory}/{name}.arguments"\n{body}\n')
+        fake.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_directory))
+    return bin_directory
+
+
+def recorded(bin_directory: Path, name: str) -> list[str] | None:
+    path = bin_directory / f"{name}.arguments"
+    return path.read_text().splitlines() if path.exists() else None
+
+
+@pytest.mark.parametrize(
+    ("aco", "printed", "opened"),
+    [
+        pytest.param("echo http://board", "opened the aco board in the browser", ["http://board"], id="board-opened"),
+        pytest.param("echo 'no aco' >&2; exit 1", "board not opened: no aco", None, id="board-unavailable"),
+    ],
+)
+def test_the_board_opens_in_the_browser_when_aco_names_its_address(
+    tmp_path, monkeypatch, capsys, aco, printed, opened
+):
+    bin_directory = fake_commands(tmp_path, monkeypatch, aco=aco, **{"xdg-open": "true"})
+
+    restart.open_board()
+
+    assert printed in capsys.readouterr().out
+    assert recorded(bin_directory, "xdg-open") == opened
+
+
+def test_a_tab_opens_in_the_directory_with_the_message_quoted(tmp_path, monkeypatch):
+    bin_directory = fake_commands(tmp_path, monkeypatch, **{"gnome-terminal": "true"})
+
+    restart.open_tab(Path("/work/alpha"), "it's the order")
+
+    arguments = recorded(bin_directory, "gnome-terminal")
+    assert "--working-directory=/work/alpha" in arguments
+    assert arguments[-1] == "claude 'it'\"'\"'s the order'; exec bash"

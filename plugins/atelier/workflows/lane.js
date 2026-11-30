@@ -252,13 +252,6 @@ function scopeOrigin(carried, tipBeforeFix) {
   return { deltaFrom: tipBeforeFix, note: 'The tip carries fix commits no reviewer has seen.' }
 }
 
-function recordFoldIns(foldIn, answered) {
-  for (const f of foldIn) {
-    if (Object.hasOwn(answered.foldInDeclined, f.where)) declined.set(findingKey(f), answered.foldInDeclined[f.where])
-    else folded.set(findingKey(f), { ...f, tip: answered.tip, ...(answered.foldInEvidence[f.where] && { evidence: answered.foldInEvidence[f.where] }) })
-  }
-}
-
 async function fixRound(blocking, source, round, budgetKey, carried, stage = budgetKey) {
   const tipBeforeFix = tip
   const stop = await fixRoundStop(blocking, budgetKey)
@@ -332,6 +325,14 @@ const inPlaceFollowups = () => {
   const namedByHead = new Set((A.foldIn || []).map(findingKey))
   return openFollowups().filter(f => !declined.has(findingKey(f)) && (namedByHead.has(findingKey(f)) || f.inPlace === true))
 }
+// Both maps are written and read here, so a scanner reading this file alone sees each collection used both ways.
+function recordFoldIns(foldIn, answered) {
+  for (const f of foldIn) {
+    if (Object.hasOwn(answered.foldInDeclined, f.where)) declined.set(findingKey(f), answered.foldInDeclined[f.where])
+    else folded.set(findingKey(f), { ...f, tip: answered.tip, ...(answered.foldInEvidence[f.where] && { evidence: answered.foldInEvidence[f.where] }) })
+  }
+}
+const foldedFollowups = () => [...folded.values()]
 const listFoldIns = (foldIn) => foldIn.map(f => `- ${f.where} — ${f.text}`).join('\n')
 // The fixer names a fold-in by its number in this list; the "fold-in" label keeps it apart from a blocking finding's number.
 const numberFoldIns = (foldIn) => foldIn.map((f, index) => `- fold-in ${index + 1}: ${f.where} — ${f.text}`).join('\n')
@@ -2341,7 +2342,7 @@ const openResult = async (status, stage, extra = {}) => {
   const open = openFollowups()
   return {
     status: endStatus, stage: endStage, pr, tip, spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), routingLine: line, ...recordView(written, began), history,
-    followups: open, raisedBeforeTip: raisedBeforeTip(open), folded: [...folded.values()], disputed, ...gateUnseenView(), ...sampledView(), ...tester, ...endExtra,
+    followups: open, raisedBeforeTip: raisedBeforeTip(open), folded: foldedFollowups(), disputed, ...gateUnseenView(), ...sampledView(), ...tester, ...endExtra,
     ...(unusable && { reason: [endExtra.reason, unusable].filter(Boolean).join('; ') }),
   }
 }
@@ -2797,7 +2798,7 @@ if (finalRecord.problem) return await openResult('awaiting-head', 'record', { re
 const refusedAdd = await addRecord(finalRecord)
 if (refusedAdd) return await openResult('awaiting-head', 'record', { reason: refusedAddReason(refusedAdd, 'ready-to-land') })
 return {
-  status: 'ready-to-land', pr, tip, spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), routingLine: finalRoutingLine, ...recordView(finalRecord, began), history, followups: stillOpen, raisedBeforeTip: raisedBeforeTip(stillOpen), folded: [...folded.values()], disputed,
+  status: 'ready-to-land', pr, tip, spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), routingLine: finalRoutingLine, ...recordView(finalRecord, began), history, followups: stillOpen, raisedBeforeTip: raisedBeforeTip(stillOpen), folded: foldedFollowups(), disputed,
   ...gateUnseenView(), ...sampledView(), pathsOutsideClaim: passedOutsidePaths,
   requiredHeadActions: [
     ...(passedOutsidePaths.length ? [`write these paths into the scope of item #${A.item}'s body (and a one-sentence whole there when the combined scope is wide), then run \`${rescopeCommand}\` from ${A.worktree} before landing: these paths are outside the claim and passed the scope check`] : []),

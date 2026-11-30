@@ -72,6 +72,7 @@ cap=1800
 readonly SUPERVISE_MARKER=--supervise
 readonly RELAY_MARKER=--relay
 readonly EXIT_NO_NAMESPACE_TOOL=69
+readonly PASTA_GRACE_SECONDS=2
 starter=$PPID
 starter_ended_message="the process that started probe-run ended during the wait"
 guard_refused_message="probe-run or the process that started it ended before the command started; no probe stack was started"
@@ -101,11 +102,14 @@ readonly PARENT_GUARD='[[ $PPID == "$1" ]] || { echo "probe-run: $3" >&2; exit "
 # on. Its status is reported as 130 or 129 once probe-run was interrupted or hung up.
 child=""
 relay_through_pasta=""
+status_directory=""
 status_fifo=""
 status_reader=""
 requested_status=""
 stop_requested=""
 term_sent=""
+first_finished=""
+first_status=0
 command_process() {
   local namespace_init
   namespace_init=$(pgrep -P "$child") && pgrep -P "$namespace_init"
@@ -154,8 +158,6 @@ launch_in_namespace() {
     "$status_fifo" "$(id -u)" "$(id -g)" "$@"
 }
 
-readonly PASTA_GRACE_SECONDS=2
-status_directory=""
 # The reader runs in the background as the relay's child and ends with the status written, or once
 # the relay opens the FIFO itself. It ignores HUP, which would end it before the status came.
 start_status_reader() {
@@ -170,19 +172,19 @@ start_status_reader() {
   status_reader=$!
 }
 
-# wait -n returns early for each trap, so it repeats until one of the children has ended.
+# wait -n returns early for each trap, so it repeats until one of the children has ended. The
+# ended child's pid and status are left in first_finished and first_status.
 wait_for_first_of() {
-  finished=""
-  while [[ -z ${finished:-} ]]; do
-    wait -n -p finished "$@" && first_status=0 || first_status=$?
+  first_finished=""
+  while [[ -z ${first_finished:-} ]]; do
+    wait -n -p first_finished "$@" && first_status=0 || first_status=$?
   done
 }
 
 # Reports the command's status once it came through the FIFO, else pasta's own.
 await_command_status() {
-  local finished="" first_status=0
   wait_for_first_of "$child" "$status_reader"
-  if [[ ${finished:-} == "$child" ]]; then
+  if [[ ${first_finished:-} == "$child" ]]; then
     : <>"$status_fifo"
     wait "$status_reader"
     echo "probe-run: pasta ended without the command's status" >&2
@@ -191,7 +193,7 @@ await_command_status() {
   sleep "$PASTA_GRACE_SECONDS" &
   local grace=$!
   wait_for_first_of "$child" "$grace"
-  if [[ ${finished:-} == "$grace" ]]; then
+  if [[ ${first_finished:-} == "$grace" ]]; then
     kill -TERM "$child" 2>/dev/null || true
   else
     kill "$grace" 2>/dev/null || true
@@ -209,13 +211,8 @@ supervise() {
   child=$!
   [[ -z $stop_requested ]] || send_term_once
   [[ -z $relay_through_pasta ]] || await_command_status
-  local finished child_status=0
-  while true; do
-    finished=""
-    wait -n -p finished "$child" && child_status=0 || child_status=$?
-    [[ ${finished:-} != "$child" ]] || break
-  done
-  exit "${requested_status:-$child_status}"
+  wait_for_first_of "$child"
+  exit "${requested_status:-$first_status}"
 }
 
 # The first argument marks the supervisor that probe-run executes itself as once the load has room,

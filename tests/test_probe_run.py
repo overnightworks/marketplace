@@ -389,6 +389,17 @@ def test_reports_the_commands_status_when_pasta_outlives_its_command(real_machin
     assert left_running == []
 
 
+def test_removes_the_status_directory_after_a_run_with_a_lingering_pasta(real_machine, tmp_path):
+    temporary_directory = tmp_path / "tmp"
+    temporary_directory.mkdir()
+    machine = with_system_tool_ahead(real_machine, tmp_path, "pasta", LINGERS_AFTER_THE_REAL_PASTA)
+
+    result = probe_run({**machine, "TMPDIR": str(temporary_directory)}, "sh", "-c", "exit 0")
+
+    assert result.returncode == 0
+    assert list(temporary_directory.iterdir()) == []
+
+
 def test_reports_pastas_own_status_when_it_ends_without_the_commands_status(real_machine, tmp_path):
     machine = with_system_tool_ahead(real_machine, tmp_path, "pasta", "#!/bin/sh\nexit 1\n")
 
@@ -650,10 +661,10 @@ def test_a_term_before_pasta_has_a_visible_child_still_reaches_the_command(real_
     stack = Stack(tmp_path, TEARS_DOWN_ON_EXIT_AND_TERM)
     visible = tmp_path / "children-visible"
     asked = tmp_path / "relay-asked-for-children"
-    bin_directory = tmp_path / "bin"
-    bin_directory.mkdir()
-    install_fake(bin_directory, "pgrep", HIDES_CHILDREN_UNTIL_VISIBLE.format(visible=visible, asked=asked))
-    probe = start_stack_under_probe_run({**real_machine, "PATH": f"{bin_directory}:{real_machine['PATH']}"}, stack)
+    machine = with_system_tool_ahead(
+        real_machine, tmp_path, "pgrep", HIDES_CHILDREN_UNTIL_VISIBLE.format(visible=visible, asked=asked)
+    )
+    probe = start_stack_under_probe_run(machine, stack)
 
     try:
         probe.send_signal(signal.SIGTERM)
@@ -673,10 +684,8 @@ def test_a_term_before_pasta_has_a_visible_child_still_reaches_the_command(real_
 def test_sends_one_term_however_many_stop_signals_arrive(real_machine, tmp_path):
     """A timeout forwards every TERM it gets, so the one it is sent must stay one."""
     stack = Stack(tmp_path, COUNTS_TERM_FOR_TWO_SECONDS)
-    bin_directory = tmp_path / "bin"
-    bin_directory.mkdir()
-    install_fake(bin_directory, "timeout", stack.script.read_text())
-    probe = start_stack_under_probe_run({**real_machine, "PATH": f"{bin_directory}:{real_machine['PATH']}"}, stack)
+    machine = with_system_tool_ahead(real_machine, tmp_path, "timeout", stack.script.read_text())
+    probe = start_stack_under_probe_run(machine, stack)
 
     try:
         probe.send_signal(signal.SIGINT)

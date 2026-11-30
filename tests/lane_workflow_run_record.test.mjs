@@ -186,6 +186,7 @@ for (const answer of ['BEGAN', 'ALREADY BEGUN']) {
 for (const [name, scenario] of [
   ['exits non-zero', { show_code: 1, show_error: 'aco: boom' }],
   ['prints runs the lane cannot read', { stored_runs: [] }],
+  ['prints no relay line', () => ({ printed: 'aco shows nothing' })],
   ['ends without a result', null],
 ]) {
   test(`run-record: a bare BEGAN line whose read-back ${name} ends the run awaiting-head at record`, async () => {

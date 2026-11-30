@@ -468,7 +468,7 @@ function missPredicate(history, index, stage, approvedBefore) {
   const following = history.slice(index + 1)
   const nextWatch = following.findIndex(next => stageOf(next.by) === 'ci')
   const proofs = (nextWatch < 0 ? following : following.slice(0, nextWatch)).filter(next => next.by === 'fix-proof')
-  return (where) => !((entry.deterministic ?? []).includes(where) && proofs.some(proof => proof.unchanged.includes(where)))
+  return (where) => !(entry.deterministic.includes(where) && proofs.some(proof => proof.unchanged.includes(where)))
 }
 
 // Distinct findings of one round that share a text each count; a finding that comes back in a later round counts once, as often as the most it was raised in one round, and misses likewise.
@@ -611,8 +611,7 @@ function storeProblem(verb, relayed, printedLine, { item, runId }) {
 // What the begin step relayed of `aco lane-record show`: whether this run follows, the shas the earlier runs' stored review verdicts approve, whether an earlier run ran the gate with its last gate verdict and whether a run is lost,
 // or the gap that a failed or unreadable read leaves.
 function storedRunsRead(values) {
-  const { code, err, follows, approved, gateRan, lastGate, lost } = values.lane ?? {}
-  if (code === undefined) return { gap: 'the begin step relayed no read of the stored runs' }
+  const { code, err, follows, approved, gateRan, lastGate, lost } = values.lane
   if (code !== 0) return { gap: `aco lane-record show exited ${code}: ${err}` }
   if (typeof follows !== 'boolean' || !Array.isArray(approved) || typeof gateRan !== 'boolean' || typeof lost !== 'boolean' || ![null, 'approve', 'revise'].includes(lastGate)) return { gap: 'aco lane-record show printed stored runs the lane cannot read' }
   return { follows, approved, gateRan, lastGate, lost }
@@ -1800,7 +1799,7 @@ async function sampledLook() {
   }
   const approval = history.findLast(approvesRange)
   sampled = true
-  return await reviewUntilClean([GATE], WHOLE_LANE, undefined, { after: approval?.after ?? spent.total })
+  return await reviewUntilClean([GATE], WHOLE_LANE, undefined, { after: approval.after })
 }
 
 // A look that ended without a verdict is skipped and leaves nothing in the record.

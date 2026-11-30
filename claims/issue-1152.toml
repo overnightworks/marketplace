@@ -1,7 +1,0 @@
-claim_id = "07c329245bdb460b9c43da5bb8babd89"
-agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
-role = "builder"
-base = "b29e7786eb10025e69e0296f40e04000b9ee2a4c"
-branch = "claude/issue-1152-relay-follow-ups"
-scope = ["README.md", "docs/ARCHITECTURE.md", "tests/lane_workflow.test.mjs"]
-opened_commit = "3fac6ca03b75777e73ac79cbd48a9ae32f9c36f3"

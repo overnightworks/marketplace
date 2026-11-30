@@ -1,8 +1,0 @@
-claim_id = "4fcdfd35c0ee4060aade69b84cc0d9f6"
-agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
-role = "builder"
-base = "c67d53b240b35d5914fd52a438603a459fbbaa87"
-branch = "claude/issue-1093-session-restart-liveness"
-scope = [".github/workflows/ci.yml", "README.md", "plugins/atelier/skills/session-restart", "tests/test_session_restart.py"]
-opened_commit = "78cc4fec38159a49c7687265e653def9a398ec7c"
-whole_reason = "One skill moved into the plugin with its script, its test, its coverage entry and the README line naming it."

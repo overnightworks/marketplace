@@ -10,10 +10,12 @@ import { fileURLToPath } from 'node:url'
 const LANE_BUNDLE = new URL('../plugins/atelier/workflows/lane.js', import.meta.url)
 export const laneSource = () => fs.readFileSync(LANE_BUNDLE, 'utf8').replace(/^export const meta/m, 'const meta')
 // Makes the named part of the bundle (laneBuild, laneCi, laneRelay, laneReview, laneRouting, laneTest) run the given statements first, so a test can break one part.
+// The statements stay on the declaration's line, so every other line of the bundle keeps its number for the coverage run.
 export const partReplaced = (part, statements) => (source) => {
+  if (statements.includes('\n')) throw new Error('the statements of partReplaced must be one line, so no line of the bundle moves')
   const declaration = `async function ${part}(A) {`
   if (!source.includes(declaration)) throw new Error(`the bundle has no part ${part}`)
-  return source.replace(declaration, `${declaration}\n${statements}\n`)
+  return source.replace(declaration, `${declaration} ${statements}`)
 }
 
 // Stand-ins for the three programs the printer runs, steered by environment variables the harness sets for the child only.
@@ -116,8 +118,11 @@ const callsOf = (fakeBin) => Object.fromEntries(['aco', 'gh'].map(program => [pr
 const typedLine = (scenario, reread, line) => scenario.typedCommand && (!reread || scenario.typedAlways) ? scenario.typedCommand(line) : line
 
 // A fresh context holds only the ECMAScript built-ins, so a script naming a Node or web global fails with a ReferenceError as in the Workflow runtime.
-// An unmodified bundle is named after its file and the wrapper's first line is cut off, so the coverage run attributes lines to the bundle.
-const compileLane = (body, transformed) => new vm.Script(`(async function (args, agent, parallel, pipeline, phase, log) {\n${body}\n})`, transformed ? {} : { filename: fileURLToPath(LANE_BUNDLE), lineOffset: -1 }).runInContext(vm.createContext({}))
+// The script is named after the bundle and the wrapper's first line is cut off, so the coverage run attributes lines to the bundle; a transform keeps every line on its line, which the line count proves.
+const compileLane = (body) => {
+  if (body.split('\n').length !== laneSource().split('\n').length) throw new Error('a transform moved lines of the bundle, so coverage would be attributed to the wrong lines')
+  return new vm.Script(`(async function (args, agent, parallel, pipeline, phase, log) {\n${body}\n})`, { filename: fileURLToPath(LANE_BUNDLE), lineOffset: -1 }).runInContext(vm.createContext({}))
+}
 
 // answers holds each agent's result by its label; an agent without one ends without a result. Without answers only
 // the sync step answers (an up-to-date lane), so a run gets as far as starting its first review round.
@@ -237,7 +242,7 @@ export async function runLane(args, answers = {}, options = {}) {
   const parallel = async thunks => Promise.all(thunks.map(thunk => thunk().catch(() => null)))
   const ignore = () => {}
   try {
-    const result = await Promise.race([compileLane(source, options.transform)(args, agent, parallel, async () => [], ignore, ignore), runEnded])
+    const result = await Promise.race([compileLane(source)(args, agent, parallel, async () => [], ignore, ignore), runEnded])
     return { killed, result: structuredClone(result), patchedTitles: loggedLines(fakeBin, 'gh.patched'), readiedPulls: loggedLines(fakeBin, 'gh.readied'), laneRecordCalls: loggedLines(fakeBin, 'aco.lane-record').map(line => line.split(' ')), calls: callsOf(fakeBin), launchedAgents, launchedPrompts, agentCalls, writtenRecords, rateLimitSleeps }
   } finally {
     if (fakeBin) fs.rmSync(fakeBin, { recursive: true })

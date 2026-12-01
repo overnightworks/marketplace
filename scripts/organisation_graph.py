@@ -16,8 +16,9 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
+import install_marketplace
 from agent_line import AgentFile, Refusal, read_agent_file, read_line_object
-from install_marketplace import CONTRACT
+from install_marketplace import CONTRACT, InstallError
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -289,14 +290,10 @@ def check_settings_agent(root: Path, roles: list[Role]) -> None:
 
 
 def read_json_object(root: Path, relative_path: Path) -> dict[str, object]:
-    source = relative_path.as_posix()
     try:
-        value = json.loads((root / relative_path).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
-        raise Refusal(f"{source} cannot be read as JSON: {error}.") from error
-    if not isinstance(value, dict):
-        raise Refusal(f"{source} must hold a JSON object.")
-    return value
+        return install_marketplace.read_json_object(root / relative_path)
+    except InstallError as error:
+        raise Refusal(str(error)) from error
 
 
 if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own

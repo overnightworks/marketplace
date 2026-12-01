@@ -99,6 +99,10 @@ def write(root: Path, relative_path: str, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+def settings_file(**settings: object) -> str:
+    return json.dumps(settings)
+
+
 def run_reader(root: Path, capsys: pytest.CaptureFixture[str]) -> tuple[int, str, str]:
     exit_code = organisation.main(["--root", str(root)])
     captured = capsys.readouterr()
@@ -261,6 +265,23 @@ REFUSALS = [
         boss_file(frontmatter=OMIT_CLAUDE_MD),
         "omitClaudeMd",
     ),
+    (
+        "settings_agent_names_a_helper",
+        SETTINGS,
+        settings_file(agent=f"{PLUGIN}:helper"),
+        f"`agent` '{PLUGIN}:helper'",
+    ),
+    (
+        "settings_agent_names_no_role_file",
+        SETTINGS,
+        settings_file(agent=f"{PLUGIN}:ghost"),
+        f"`agent` '{PLUGIN}:ghost'",
+    ),
+    ("settings_agent_names_another_plugin", SETTINGS, settings_file(agent="other:boss"), "`agent` 'other:boss'"),
+    ("settings_agent_is_not_a_string", SETTINGS, settings_file(agent=["boss"]), "`agent` ['boss']"),
+    ("settings_agent_is_a_bare_role_name", SETTINGS, settings_file(agent="boss"), "`agent` 'boss'"),
+    ("settings_are_not_json", SETTINGS, "{not json", "cannot be read as JSON"),
+    ("settings_are_json_but_no_object", SETTINGS, "[]", "is not a JSON object"),
 ]
 
 
@@ -281,32 +302,15 @@ def test_reader_refuses_the_file_and_prints_no_graph(
     assert fragment in stderr
 
 
-def settings_file(**settings: object) -> str:
-    return json.dumps(settings)
-
-
-SETTINGS_REFUSALS = [
-    ("agent_names_a_helper", settings_file(agent=f"{PLUGIN}:helper"), MANIFEST_TEXT),
-    ("agent_names_no_role_file", settings_file(agent=f"{PLUGIN}:ghost"), MANIFEST_TEXT),
-    ("agent_names_another_plugin", settings_file(agent="other:boss"), MANIFEST_TEXT),
-    ("agent_is_not_a_string", settings_file(agent=["boss"]), MANIFEST_TEXT),
-    ("agent_is_a_bare_role_name", settings_file(agent="boss"), MANIFEST_TEXT),
-    ("settings_are_not_json", "{not json", MANIFEST_TEXT),
-    ("settings_are_json_but_no_object", "[]", MANIFEST_TEXT),
-    ("manifest_is_missing", settings_file(agent=f"{PLUGIN}:boss"), None),
-    ("manifest_names_no_plugin", settings_file(agent=f"{PLUGIN}:boss"), "{}"),
-]
-
-
 @pytest.mark.parametrize(
-    ("settings", "manifest"),
-    [case[1:] for case in SETTINGS_REFUSALS],
-    ids=[case[0] for case in SETTINGS_REFUSALS],
+    ("manifest", "fragment"),
+    [(None, "cannot be read as JSON"), ("{}", "names no plugin")],
+    ids=["manifest_is_missing", "manifest_names_no_plugin"],
 )
-def test_reader_refuses_a_settings_agent_that_names_no_session_role_and_prints_no_graph(
-    tree: Path, capsys: pytest.CaptureFixture[str], settings: str, manifest: str | None
+def test_reader_refuses_a_settings_agent_that_no_manifest_name_resolves_and_prints_no_graph(
+    tree: Path, capsys: pytest.CaptureFixture[str], manifest: str | None, fragment: str
 ) -> None:
-    write(tree, SETTINGS, settings)
+    write(tree, SETTINGS, settings_file(agent=f"{PLUGIN}:boss"))
     if manifest is None:
         (tree / MANIFEST).unlink()
     else:
@@ -315,27 +319,24 @@ def test_reader_refuses_a_settings_agent_that_names_no_session_role_and_prints_n
     exit_code, stdout, stderr = run_reader(tree, capsys)
 
     assert (exit_code, stdout) == (1, "")
-    assert SETTINGS in stderr or MANIFEST in stderr
+    assert MANIFEST in stderr
+    assert fragment in stderr
 
 
 SETTINGS_PASSES = [
     ("agent_names_a_session_role", settings_file(agent=f"{PLUGIN}:boss")),
     ("no_agent_key", settings_file(env={"ACO_ROLE": "Boss"})),
+    ("no_settings_file", None),
 ]
 
 
 @pytest.mark.parametrize("settings", [case[1] for case in SETTINGS_PASSES], ids=[case[0] for case in SETTINGS_PASSES])
-def test_reader_passes_a_settings_file_whose_agent_names_a_session_role_or_is_absent(
-    tree: Path, capsys: pytest.CaptureFixture[str], settings: str
+def test_reader_passes_a_tree_whose_settings_agent_names_a_session_role_or_is_absent(
+    tree: Path, capsys: pytest.CaptureFixture[str], settings: str | None
 ) -> None:
-    write(tree, SETTINGS, settings)
+    if settings is not None:
+        write(tree, SETTINGS, settings)
 
-    exit_code, _, stderr = run_reader(tree, capsys)
-
-    assert (exit_code, stderr) == (0, "")
-
-
-def test_reader_passes_a_tree_without_a_settings_file(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
     exit_code, _, stderr = run_reader(tree, capsys)
 
     assert (exit_code, stderr) == (0, "")

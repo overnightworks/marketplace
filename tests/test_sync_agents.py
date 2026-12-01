@@ -412,6 +412,9 @@ SESSION_ROLE_LINE = {
     "codex": False,
     "session": True,
     "starter": ["customer"],
+    "judge": ["customer"],
+    "loads": ["docs/contract/CONTRACT.md"],
+    "workflows": ["workflow:lane"],
     "mandate": "docs/contract/HEAD.md",
 }
 

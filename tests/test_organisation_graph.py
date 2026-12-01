@@ -18,25 +18,54 @@ AGENTS = "plugins/atelier/agents"
 WORKFLOWS = "plugins/atelier/workflows"
 MANDATE = "docs/mandate.md"
 BODY = "Purpose:\n- Do the work."
+DEFAULT_LOAD = organisation.DEFAULT_LOAD
+OUTSIDE_LOAD = "docs/other.md"
+SECOND_CONTRACT_FILE = "docs/contract/HEAD.md"
+HELPER_STARTER = ["workflow:flow", "role:boss"]
+NO_WORKFLOW_TOOL = "tools:\n  - Read\n"
+OMIT_CLAUDE_MD = "omitClaudeMd: true\n"
 
 
-def agent_file(line: object, *, name: str, body: str = BODY) -> str:
+def agent_file(line: object, *, name: str, body: str = BODY, frontmatter: str = "") -> str:
     raw_line = line if isinstance(line, str) else json.dumps(line)
-    return f"---\nname: {name}\ndescription: \"Demo.\"\nmodel: inherit\n# atelier-agent {raw_line}\n---\n\n{body}\n"
+    return (
+        f"---\nname: {name}\ndescription: \"Demo.\"\nmodel: inherit\n{frontmatter}"
+        f"# atelier-agent {raw_line}\n---\n\n{body}\n"
+    )
+
+
+def helper_line(**changes: object) -> dict[str, object]:
+    line = {"starter": HELPER_STARTER, "judge": HELPER_STARTER, "loads": [DEFAULT_LOAD], "workflows": []}
+    return {**line, **changes}
+
+
+def boss_line(**changes: object) -> dict[str, object]:
+    line = {
+        "codex": False,
+        "session": True,
+        "starter": ["customer"],
+        "judge": ["customer"],
+        "loads": [DEFAULT_LOAD],
+        "workflows": ["workflow:flow"],
+        "mandate": MANDATE,
+    }
+    return {**line, **changes}
+
+
+def without(line: dict[str, object], *keys: str) -> dict[str, object]:
+    return {key: value for key, value in line.items() if key not in keys}
 
 
 def workflow_file(*lines: str) -> str:
     return "\n".join([*lines, "export const meta = { name: 'flow' }", ""])
 
 
-def helper_file(line: object = None, *, name: str = "helper", body: str = BODY) -> str:
-    starter = ["workflow:flow", "role:boss"]
-    return agent_file({"starter": starter} if line is None else line, name=name, body=body)
+def helper_file(line: object = None, *, name: str = "helper", body: str = BODY, frontmatter: str = "") -> str:
+    return agent_file(helper_line() if line is None else line, name=name, body=body, frontmatter=frontmatter)
 
 
-def boss_file(line: object = None, *, body: str = "") -> str:
-    session_role = {"codex": False, "session": True, "starter": ["customer"], "mandate": MANDATE}
-    return agent_file(session_role if line is None else line, name="boss", body=body)
+def boss_file(line: object = None, *, body: str = "", frontmatter: str = "") -> str:
+    return agent_file(boss_line() if line is None else line, name="boss", body=body, frontmatter=frontmatter)
 
 
 FLOW_LINE = '// atelier-workflow {"starter":["role:boss"]}'
@@ -50,6 +79,9 @@ def tree(tmp_path: Path) -> Path:
         f"{AGENTS}/boss.md": boss_file(),
         f"{WORKFLOWS}/flow.js": workflow_file(FLOW_LINE),
         MANDATE: "The boss's mandate.\n",
+        DEFAULT_LOAD: "The contract.\n",
+        OUTSIDE_LOAD: "Not in the contract directory.\n",
+        SECOND_CONTRACT_FILE: "The head's part.\n",
     }
     for relative_path, text in files.items():
         write(root, relative_path, text)
@@ -69,31 +101,31 @@ def run_reader(root: Path, capsys: pytest.CaptureFixture[str]) -> tuple[int, str
 
 
 REFUSALS = [
-    ("no_starter", f"{AGENTS}/helper.md", helper_file({}), "starter"),
-    ("empty_starter", f"{AGENTS}/helper.md", helper_file({"starter": []}), "starter"),
+    ("no_starter", f"{AGENTS}/helper.md", helper_file(without(helper_line(), "starter")), "starter"),
+    ("empty_starter", f"{AGENTS}/helper.md", helper_file(helper_line(starter=[])), "starter"),
     ("malformed_json", f"{AGENTS}/helper.md", helper_file("{not json"), "invalid line JSON"),
     (
         "unknown_key",
         f"{AGENTS}/helper.md",
-        helper_file({"starter": ["customer"], "colour": "red"}),
+        helper_file(helper_line(colour="red")),
         "unknown keys: colour",
     ),
     (
         "unknown_reference_kind",
         f"{AGENTS}/helper.md",
-        helper_file({"starter": ["team:boss"]}),
+        helper_file(helper_line(starter=["team:boss"])),
         "team:boss",
     ),
     (
         "unresolved_role",
         f"{AGENTS}/helper.md",
-        helper_file({"starter": ["role:ghost"]}),
+        helper_file(helper_line(starter=["role:ghost"])),
         "role:ghost",
     ),
     (
         "unresolved_workflow",
         f"{AGENTS}/helper.md",
-        helper_file({"starter": ["workflow:ghost"]}),
+        helper_file(helper_line(starter=["workflow:ghost"])),
         "workflow:ghost",
     ),
     (
@@ -105,19 +137,19 @@ REFUSALS = [
     (
         "neither_body_nor_mandate",
         f"{AGENTS}/boss.md",
-        boss_file({"codex": False, "session": True, "starter": ["customer"]}),
+        boss_file(without(boss_line(), "mandate")),
         "neither a body nor a `mandate`",
     ),
     (
         "mandate_not_a_file",
         f"{AGENTS}/boss.md",
-        boss_file({"codex": False, "session": True, "starter": ["customer"], "mandate": "docs/missing.md"}),
+        boss_file(boss_line(mandate="docs/missing.md")),
         "docs/missing.md",
     ),
     (
         "session_not_boolean",
         f"{AGENTS}/boss.md",
-        boss_file({"codex": False, "session": "yes", "starter": ["customer"], "mandate": MANDATE}),
+        boss_file(boss_line(session="yes")),
         "`session` must be a boolean",
     ),
     (
@@ -138,6 +170,91 @@ REFUSALS = [
         f"{WORKFLOWS}/flow.js",
         workflow_file(FLOW_LINE, FLOW_LINE),
         "more than one `atelier-workflow` line",
+    ),
+    ("judge_missing", f"{AGENTS}/helper.md", helper_file(without(helper_line(), "judge")), "`judge`"),
+    ("judge_empty", f"{AGENTS}/helper.md", helper_file(helper_line(judge=[])), "`judge`"),
+    ("judge_names_itself", f"{AGENTS}/helper.md", helper_file(helper_line(judge=["role:helper"])), "judges itself"),
+    ("judge_unresolved", f"{AGENTS}/helper.md", helper_file(helper_line(judge=["role:ghost"])), "role:ghost"),
+    (
+        "judge_reference_kind_unknown",
+        f"{AGENTS}/helper.md",
+        helper_file(helper_line(judge=["team:boss"])),
+        "team:boss",
+    ),
+    ("loads_missing", f"{AGENTS}/helper.md", helper_file(without(helper_line(), "loads")), "`loads`"),
+    ("workflows_missing", f"{AGENTS}/helper.md", helper_file(without(helper_line(), "workflows")), "`workflows`"),
+    (
+        "workflows_entry_is_no_workflow_reference",
+        f"{AGENTS}/boss.md",
+        boss_file(boss_line(workflows=["role:helper"])),
+        "role:helper",
+    ),
+    (
+        "workflows_unresolved",
+        f"{AGENTS}/boss.md",
+        boss_file(boss_line(workflows=["workflow:flow", "workflow:ghost"])),
+        "workflow:ghost",
+    ),
+    (
+        "workflows_differ_from_starters",
+        f"{AGENTS}/helper.md",
+        helper_file(helper_line(workflows=["workflow:flow"])),
+        "`workflows` differs",
+    ),
+    (
+        "workflow_names_role_not_listing_it",
+        f"{AGENTS}/boss.md",
+        boss_file(boss_line(workflows=[])),
+        "`workflows` differs",
+    ),
+    (
+        "workflow_starter_lacks_workflow_tool",
+        f"{AGENTS}/boss.md",
+        boss_file(frontmatter=NO_WORKFLOW_TOOL),
+        "lists no `Workflow` tool",
+    ),
+    (
+        "loads_path_outside_contract_directory",
+        f"{AGENTS}/boss.md",
+        boss_file(boss_line(loads=[DEFAULT_LOAD, OUTSIDE_LOAD])),
+        OUTSIDE_LOAD,
+    ),
+    (
+        "loads_path_not_a_file",
+        f"{AGENTS}/boss.md",
+        boss_file(boss_line(loads=[DEFAULT_LOAD, f"{DEFAULT_LOAD}.missing"])),
+        f"{DEFAULT_LOAD}.missing",
+    ),
+    (
+        "helper_loads_part_beyond_default",
+        f"{AGENTS}/helper.md",
+        helper_file(helper_line(loads=[DEFAULT_LOAD, SECOND_CONTRACT_FILE])),
+        "is a helper",
+    ),
+    (
+        "helper_omit_claude_md_with_loads",
+        f"{AGENTS}/helper.md",
+        helper_file(frontmatter=OMIT_CLAUDE_MD),
+        "omitClaudeMd",
+    ),
+    (
+        "helper_loads_empty_without_omit_claude_md",
+        f"{AGENTS}/helper.md",
+        helper_file(helper_line(loads=[])),
+        "omitClaudeMd",
+    ),
+    (
+        "helper_omit_claude_md_not_true",
+        f"{AGENTS}/helper.md",
+        helper_file(helper_line(loads=[]), frontmatter="omitClaudeMd: false\n"),
+        "omitClaudeMd",
+    ),
+    ("session_role_loads_lack_default", f"{AGENTS}/boss.md", boss_file(boss_line(loads=[])), DEFAULT_LOAD),
+    (
+        "session_role_omit_claude_md",
+        f"{AGENTS}/boss.md",
+        boss_file(frontmatter=OMIT_CLAUDE_MD),
+        "omitClaudeMd",
     ),
 ]
 
@@ -170,7 +287,7 @@ def test_reader_refuses_a_mandate_outside_the_root(
     outside.parent.mkdir()
     outside.write_text("Not part of the repository.\n", encoding="utf-8")
     mandate = str(outside) if as_absolute_path else os.path.relpath(outside, tree)
-    write(tree, f"{AGENTS}/boss.md", boss_file({"codex": False, "session": True, "starter": ["customer"], "mandate": mandate}))
+    write(tree, f"{AGENTS}/boss.md", boss_file(boss_line(mandate=mandate)))
 
     exit_code, stdout, stderr = run_reader(tree, capsys)
 
@@ -178,8 +295,18 @@ def test_reader_refuses_a_mandate_outside_the_root(
     assert mandate in stderr
 
 
+def test_reader_accepts_a_helper_that_omits_the_default_file_and_loads_nothing(
+    tree: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(tree, f"{AGENTS}/helper.md", helper_file(helper_line(loads=[]), frontmatter=OMIT_CLAUDE_MD))
+
+    exit_code, _, stderr = run_reader(tree, capsys)
+
+    assert (exit_code, stderr) == (0, "")
+
+
 def test_reader_reports_every_refusal_at_once(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    write(tree, f"{AGENTS}/helper.md", helper_file({}))
+    write(tree, f"{AGENTS}/helper.md", helper_file(without(helper_line(), "starter")))
     write(tree, f"{WORKFLOWS}/flow.js", workflow_file())
 
     exit_code, stdout, stderr = run_reader(tree, capsys)

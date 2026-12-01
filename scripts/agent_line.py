@@ -20,6 +20,9 @@ AGENT_LINE_KEYS = frozenset(
         "starter",
         "session",
         "mandate",
+        "judge",
+        "loads",
+        "workflows",
     }
 )
 

@@ -10,7 +10,7 @@ tools:
 maxTurns: 80
 model: sonnet
 effort: medium
-# atelier-agent {"codex_name":"code_explorer","codex_sandbox_mode":"read-only","codex_nickname_candidates":["Atlas","Scout","Trace"],"starter":["role:hr-manager","role:product-owner"]}
+# atelier-agent {"codex_name":"code_explorer","codex_sandbox_mode":"read-only","codex_nickname_candidates":["Atlas","Scout","Trace"],"starter":["role:hr-manager","role:product-owner"],"judge":["role:hr-manager","role:product-owner"],"loads":["docs/contract/CONTRACT.md"],"workflows":[]}
 ---
 
 Purpose:

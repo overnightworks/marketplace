@@ -57,6 +57,8 @@ flowchart LR
   organisation's source, each naming its starter; `scripts/organisation_graph.py` is
   its only view, so a consumer takes the organisation from its output and never
   parses a role file.
+  A role's line also holds `judge` (who judges its work), `loads` (the contract
+  files its start delivers) and `workflows` (the workflows it may start).
 - `scripts/install_marketplace.py` is the one installer: it links the contract and has one
   branch per host (link, marketplace and plugin commands). The Codex agents
   come from `scripts/sync_agents.py`; the other scripts check the sources. The

@@ -129,13 +129,31 @@ jobs:
           path: .gate-tool
           fetch-depth: 0
           persist-credentials: false
-      # The scanner pins are the gate's own: the same mise and the same manifest, which quality locates its gitleaks by.
+      # The scanner pins are the gate's own: the mise version and its checksum are read from the gate's install step at the
+      # commit checked out above, and a `uses:` line cannot take a variable, so the mise-action pin must equal the gate's
+      # or this job fails.
+      - name: Read the mise the gate installs its scanners with
+        id: mise
+        run: |
+          gate=.gate-tool/.github/workflows/gate.yml
+          action=$(grep -oEm1 'jdx/mise-action@[0-9a-f]{40}' .github/workflows/ci.yml)
+          [[ $action == "$(grep -oEm1 'jdx/mise-action@[0-9a-f]{40}' "$gate")" ]] \
+            || { echo "::error::the mise-action pin differs from the gate's: move it to $(grep -oEm1 'jdx/mise-action@[0-9a-f]{40}' "$gate")" >&2; exit 1; }
+          read -r version sha256 < <(awk '
+            /uses: jdx\/mise-action@/ { inside = 1; next }
+            inside && /^ +version:/ { version = $2 }
+            inside && /^ +sha256:/ { sha256 = $2 }
+            inside && /^ *$/ { exit }
+            END { print version, sha256 }' "$gate")
+          [[ $version =~ ^v[0-9.]+$ && $sha256 =~ ^[0-9a-f]{64}$ ]] || { echo "::error::the gate's mise install step names no version and checksum" >&2; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
       - name: Install the scanners quality pins
         timeout-minutes: 2
         uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
-          version: v2026.10.23
-          sha256: a6ac620e73fb58cefbdfef8fb154856fbd8ae08d75ae88103e4b81daef3a836e
+          version: ${{ steps.mise.outputs.version }}
+          sha256: ${{ steps.mise.outputs.sha256 }}
           working_directory: .gate-tool/src/quality/mise
           install_args: --locked
           cache: false

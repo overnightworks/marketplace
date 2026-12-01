@@ -1,7 +1,7 @@
 // Drives the atelier lane workflow script through a sync that hits a merge conflict, with a stub agent runner.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, storedLane, storedGateRun, storedOwnRun, APPROVE, PASS, greenCi, resumeArgs, resumeFix, resumeTip, olderTip, mergedOnlyTip, mainMovedTip, defectWithoutDraft, conflictsWithMain, tidy, unchangedFix, reachesTheEnd, resumeFixedTip, judgingAgent, redOnHead, ciAnswer, check, required } from './lane_workflow_harness.mjs'
+import { runLane, storedLane, storedOwnRun, APPROVE, PASS, greenCi, resumeArgs, resumeFix, resumeTip, olderTip, mergedOnlyTip, mainMovedTip, defectWithoutDraft, conflictsWithMain, tidy, unchangedFix, reachesTheEnd, resumeFixedTip } from './lane_workflow_harness.mjs'
 
 const conflictTree = 'ab'.repeat(20)
 const conflicted = 'docs/ARCHITECTURE.md'
@@ -40,14 +40,6 @@ test('a sync conflict gets the plain merging brief with the shared resolve-confl
   assert.doesNotMatch(agentCalls['fix-1'].prompt, /Merge origin\/main only for a finding/)
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
   assert.ok(!launchedAgents.some(label => label.startsWith('ci-') || label.startsWith('r1-')), launchedAgents.join(','))
-})
-
-test('a sync-only run whose conflict fixer disputes with commits resumes as an ordinary run, never as another sync-only run', async () => {
-  const dispute = { ...resumeFix, disputed: [{ finding: 1, where: 'mergeable', text: 'the lane conflicts', counterEvidence: 'main merges cleanly' }] }
-  const { result } = await runLane({ ...resumeArgs, syncOnly: true }, { sync: conflictingSync(), 'fix-1': dispute })
-  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
-  assert.equal(result.resume.tip, resumeFixedTip)
-  assert.ok(!('syncOnly' in result.resume))
 })
 
 test('a fixer that finds the two sides contradicting escalates at fix with a resume carrying the finding and the run own deltaFrom', async () => {
@@ -144,74 +136,3 @@ test('a sync that merges main cleanly or already contains it raises no conflict 
   const { launchedAgents } = await runLane(resumeArgs, { sync: {}, ...reachesTheEnd, 'r0-review': APPROVE })
   assert.ok(!launchedAgents.includes('fix-1'))
 })
-
-const syncOnlyArgs = { ...resumeArgs, syncOnly: true }
-const cleanMerge = { head: mergedOnlyTip, parents: [resumeTip, mainMovedTip] }
-
-test('a syncOnly run merges main cleanly, watches CI and starts no review, gate or tester agent', async () => {
-  const { result, launchedAgents } = await runLane({ ...syncOnlyArgs, risk: 'material' }, { sync: cleanMerge, 'ci-0': greenCi(mergedOnlyTip) })
-  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
-  assert.equal(result.tip, mergedOnlyTip)
-  assert.ok(launchedAgents.includes('sync') && launchedAgents.includes('ci-0'), launchedAgents.join(','))
-  assert.deepEqual(launchedAgents.filter(judgingAgent), [])
-  assert.match(result.reason, /aco lane-record show 1 --json/)
-  assert.deepEqual([result.resume, typeof result.noResume], [undefined, 'string'])
-  assert.doesNotMatch(result.reason, /null|nothing/)
-})
-
-test('a syncOnly run whose tip already contains main changes nothing and says so', async () => {
-  const { result, launchedAgents } = await runLane(syncOnlyArgs, { sync: {} })
-  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'sync'])
-  assert.equal(result.tip, resumeTip)
-  assert.match(result.reason, /already contains origin\/main/)
-  assert.deepEqual([result.resume, typeof result.noResume], [undefined, 'string'])
-  assert.ok(!launchedAgents.some(label => label.startsWith('ci-') || judgingAgent(label)), launchedAgents.join(','))
-})
-
-test('a syncOnly run whose merge conflicts in the lane files goes through the fixer, the review and CI', async () => {
-  const { result, launchedAgents } = await runLane(syncOnlyArgs, { sync: conflictingSync(), 'fix-1': resolvedMerge, ...readyAfterMerge })
-  assert.equal(result.status, 'ready-to-land')
-  assert.ok(['fix-1', 'r1-review', 'e2e-0'].every(label => launchedAgents.includes(label)), launchedAgents.join(','))
-})
-
-test('a syncOnly run on a material lane reviews and gates the conflict fixer\'s merge', async () => {
-  const { result, launchedAgents } = await runLane({ ...syncOnlyArgs, risk: 'material' }, { sync: conflictingSync(), 'fix-1': resolvedMerge, ...readyAfterMerge, 'r1-gate': { ...APPROVE, codexExit: 0 } })
-  assert.equal(result.status, 'ready-to-land', result.reason)
-  assert.ok(launchedAgents.includes('r1-gate'), launchedAgents.join(','))
-})
-
-test('a syncOnly run with a red check other than the door goes to a fixer, then a delta review', async () => {
-  const failing = [redOnHead('Python: tests')]
-  const red = ciAnswer([check(required, 'pass'), check('Python: tests', 'fail')], { green: false, failing, head: mergedOnlyTip })
-  const { launchedAgents } = await runLane(syncOnlyArgs, { sync: cleanMerge, 'ci-0': red, 'fix-1': resumeFix, 'r1-review': APPROVE, 'e2e-0': PASS, 'ci-1': greenCi(resumeFixedTip) })
-  assert.ok(launchedAgents.includes('fix-1') && launchedAgents.includes('r1-review'), launchedAgents.join(','))
-})
-
-const gateRange = (result) => result.requiredHeadActions.find(action => action.includes('the final gate did not see that range'))
-for (const [what, begin, range] of [
-  ['names the range past the stored gate approval', { stored_runs: [storedGateRun(['approve', olderTip]), storedOwnRun()] }, `${olderTip}..${resumeFixedTip}`],
-  ['names no range when no stored run ran the gate', { stored_runs: [storedOwnRun()] }, undefined]
-]) {
-  test(`a material syncOnly run whose CI fix stays off production paths ${what}`, async () => {
-    const red = ciAnswer([check(required, 'pass'), check('Python: tests', 'fail')], { green: false, failing: [redOnHead('Python: tests')], head: mergedOnlyTip })
-    const { result } = await runLane({ ...syncOnlyArgs, risk: 'material' }, { sync: cleanMerge, 'ci-0': red, 'fix-1': resumeFix, 'r1-review': APPROVE, 'e2e-0': PASS, 'ci-1': greenCi(resumeFixedTip), begin })
-    assert.equal(result.status, 'ready-to-land')
-    const named = gateRange(result)
-    assert.equal(range ? named.includes(range) : named, range ? true : undefined)
-  })
-}
-
-for (const [what, extra] of [
-  ['build', { build: 'b', pr: undefined, tip: undefined }],
-  ['fixFirst', { fixFirst: [defectWithoutDraft] }],
-  ['foldIn', { foldIn: [tidy] }],
-  ['deltaFrom', { deltaFrom: olderTip }],
-  ['a value that is not true', { syncOnly: 'yes' }],
-]) {
-  test(`syncOnly beside ${what} fails at input before any agent runs`, async () => {
-    const { result, launchedAgents } = await runLane({ ...syncOnlyArgs, ...extra })
-    assert.deepEqual([result.status, result.stage], ['failed', 'input'])
-    assert.match(result.reason, /syncOnly/)
-    assert.deepEqual(launchedAgents, [])
-  })
-}

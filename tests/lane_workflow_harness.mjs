@@ -18,7 +18,7 @@ export const partReplaced = (part, statements) => (source) => {
   return source.replace(declaration, `${declaration}\n${statements}\n`)
 }
 
-// Stand-ins for the three programs the printer runs, steered by environment variables the harness sets for the child only.
+// Stand-ins for the programs the printer runs, steered by environment variables the harness sets for the child only.
 const FAKE_GIT = `#!/bin/sh
 case "$1 $2" in
   "push origin") [ -z "$FAKE_PUSH_ERROR" ] || { printf '%s\\n' "$FAKE_PUSH_ERROR" >&2; exit 1; } ;;
@@ -63,12 +63,21 @@ case "$1 $2" in
     case "$2" in
     */rules/branches/main) [ "$FAKE_RULES_CODE" = 0 ] || fail "$FAKE_RULES_CODE" "$FAKE_RULES_ERROR"; printf '%s' "$FAKE_RULES" ;;
     */pulls/*/files) [ "$FAKE_CHANGED_CODE" = 0 ] || fail "$FAKE_CHANGED_CODE" "$FAKE_CHANGED_ERROR"; printf '%s' "$FAKE_FILES" ;;
-    */pulls/[0-9]*) [ "$FAKE_VIEW_CODE" = 0 ] || fail "$FAKE_VIEW_CODE" "$FAKE_VIEW_ERROR"; printf '{"baseRefName":"main","headRefOid":"%s"}' "$FAKE_PR_HEAD" ;;
+    */pulls/[0-9]*) [ "$FAKE_VIEW_CODE" = 0 ] || fail "$FAKE_VIEW_CODE" "$FAKE_VIEW_ERROR"; printf '{"baseRefName":"main","baseRepo":"o/n","headRefOid":"%s"}' "$FAKE_PR_HEAD" ;;
     */commits/main/check-runs) printf '%s' "$FAKE_BASE_RUNS" ;;
     *) fail 1 "unexpected gh api path $2" ;;
   esac ;;
   *) fail 1 "unexpected gh call $*" ;;
 esac
+`
+// quality merge logs its argument list in a file beside the fake, prints a row on stdout, prints FAKE_DOOR_ERROR on stderr and exits FAKE_DOOR_CODE, or sleeps FAKE_DOOR_SLEEP seconds first; without --dry-run it prints REAL DOOR and exits 99, as a door that merged.
+export const FAKE_QUALITY = `#!/bin/sh
+printf '%s\\n' "$*" >> "$0.door"
+case " $* " in *" --dry-run "*) ;; *) printf 'REAL DOOR\\n'; exit 99 ;; esac
+[ -z "$FAKE_DOOR_SLEEP" ] || exec sleep "$FAKE_DOOR_SLEEP"
+printf 'row: a stdout row the lane never reads\\n'
+[ -z "$FAKE_DOOR_ERROR" ] || printf '%s\\n' "$FAKE_DOOR_ERROR" >&2
+exit "$FAKE_DOOR_CODE"
 `
 // aco lane-record reads no network: check prints the file path on success and FAKE_RECORD_ERROR makes it refuse the file, as aco does; begin and add log their arguments in a file beside the fake and
 // FAKE_BEGIN_ERROR and FAKE_ADD_ERROR make them refuse, as aco does, and FAKE_LATER_BEGIN_ERROR makes a begin refuse once FAKE_ADDS_BEFORE_REFUSAL adds are logged; show prints FAKE_SHOW_OUTPUT with the run id of the logged begin in place of @RUN@, or fails with FAKE_SHOW_CODE and FAKE_SHOW_ERROR.
@@ -131,7 +140,7 @@ const callsOf = (fakeBin) => Object.fromEntries(['aco', 'gh'].map(program => [pr
 const typedLine = (scenario, reread, line) => scenario.typedCommand && (!reread || scenario.typedAlways) ? scenario.typedCommand(line) : line
 
 // The keys of a run that a resume replaces as a whole (lane.md, Awaiting-head results).
-const RUN_FORM_KEYS = ['build', 'pr', 'tip', 'deltaFrom', 'answers', 'fixFirst', 'foldIn', 'syncOnly']
+const RUN_FORM_KEYS = ['build', 'pr', 'tip', 'deltaFrom', 'answers', 'fixFirst', 'foldIn']
 
 // The lane's own start refuses an input no run can start from before its first agent, so a start that reaches an agent has passed every input check.
 async function startsFrom(source, args) {
@@ -201,10 +210,11 @@ export async function runLane(args, answers = {}, options = {}) {
       installFake(fakeBin, 'git', FAKE_GIT)
       installFake(fakeBin, 'aco', FAKE_ACO)
       installFake(fakeBin, 'gh', FAKE_GH)
+      installFake(fakeBin, 'quality', FAKE_QUALITY)
     }
     return fakeBin
   }
-  // The gh side of a ci-read answer: pr_head, view_code/view_error, checks (the listing), checks_code/checks_error, required
+  // The gh side of a ci-read answer, and the quality merge dry run behind it (door_code, door_error): pr_head, view_code/view_error, checks (the listing), checks_code/checks_error, required
   // (the contexts of the rules), rules_code/rules_error and base_runs (the base tip's check runs, one page each).
   const ghEnv = (scenario) => ({
     FAKE_PR_HEAD: scenario.pr_head ?? newestTip, FAKE_VIEW_CODE: scenario.view_code ?? 0, FAKE_VIEW_ERROR: scenario.view_error ?? '',
@@ -215,6 +225,7 @@ export async function runLane(args, answers = {}, options = {}) {
     FAKE_CHANGED_CODE: scenario.changed_code ?? 0, FAKE_CHANGED_ERROR: scenario.changed_error ?? '',
     FAKE_RUNLIST: JSON.stringify(scenario.head_runs ?? []), FAKE_RUNLIST_CODE: scenario.runlist_code ?? 0, FAKE_RUNLIST_ERROR: scenario.runlist_error ?? '',
     FAKE_BASE_RUNS: JSON.stringify((scenario.base_runs ?? []).map(run => ({ check_runs: [run] }))),
+    FAKE_DOOR_CODE: scenario.door_code ?? 1, FAKE_DOOR_ERROR: scenario.door_error ?? '',
   })
   // A ci-read answer defaults to the world the same round's watcher answer describes with its head, checks, requiredChecks and baseChecks, which the lane must not read from the watcher.
   const ciWorldOf = (label) => {
@@ -276,7 +287,7 @@ export async function runLane(args, answers = {}, options = {}) {
     const printed = printedBy(prompt, answer, reread, label)
     if (/-wait-\d+$/.test(label)) rateLimitSleeps.push(JSON.parse(printed).v.slept)
     if (answer.head && !base.startsWith('scope-')) newestTip = answer.head
-    const { pr_title: _prTitle, item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, patch_code: _patchCode, draft: _draft, ready_code: _readyCode, ready_error: _readyError, patch_error: _patchError, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, rate_exhausted_calls: _rateExhaustedCalls, rate_exhausted_again_at: _rateExhaustedAgainAt, rate_reset_in: _rateResetIn, rate_error: _rateError, outside_claim: _outsideClaim, printed: _printed, ...report } = answer
+    const { pr_title: _prTitle, item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, patch_code: _patchCode, draft: _draft, ready_code: _readyCode, ready_error: _readyError, patch_error: _patchError, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, door_code: _doorCode, door_error: _doorError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, rate_exhausted_calls: _rateExhaustedCalls, rate_exhausted_again_at: _rateExhaustedAgainAt, rate_reset_in: _rateResetIn, rate_error: _rateError, outside_claim: _outsideClaim, printed: _printed, ...report } = answer
     return reread ? { printed } : { ...report, printed }
   }
   // The worktree check and the begin of the run come before every lane's work and the add and the record courier after every lane that leaves one, so the launch lists hold only the agents between them; agentCalls keeps both.
@@ -319,7 +330,7 @@ export const storedEarlierRun = storedVerdictsRun('review', ['build', 'review'])
 export const storedGateRun = storedVerdictsRun('gate', ['review', 'gate'])
 
 // The pattern of the continue line every awaiting-head result with a resume names right before its abandon line.
-export const goOnLine = /^to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst, foldIn and syncOnly are those in resume and no others, with every other argument as before/
+export const goOnLine = /^to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst and foldIn are those in resume and no others, with every other argument as before/
 
 export const WORKTREE_CHECK = 'branch'
 

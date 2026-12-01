@@ -1,7 +1,7 @@
 // Each run stores its record on the claim as segments through aco lane-record begin and add: the first begins right after the run's input checks, each segment is added at a proven point or at the run's end, and the next begins right before its first stage.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, goOnLine, copiedWith, withoutEmpty, partReplaced, resumedLane, built, resumeArgs, resumeTip, tidy, reachesTheEnd, APPROVE, satisfied, unchangedFix, PASS, greenCi, noWait, resumeFix, roundTip, roundRed, reviewedRoundFix, roundReviews, heldTester, defectWithoutDraft, storedLane, builtLane, gateRaises, docsFinding, olderTip, resumeFixedTip, mergedOnlyTip, mainMovedTip } from './lane_workflow_harness.mjs'
+import { runLane, goOnLine, copiedWith, withoutEmpty, partReplaced, resumedLane, built, resumeArgs, resumeTip, tidy, reachesTheEnd, APPROVE, satisfied, unchangedFix, PASS, greenCi, noWait, resumeFix, roundTip, roundRed, reviewedRoundFix, roundReviews, heldTester, defectWithoutDraft, storedLane, builtLane, gateRaises, docsFinding, olderTip, resumeFixedTip } from './lane_workflow_harness.mjs'
 
 const worktreeHead = 'ab'.repeat(20)
 const FULL_SHA = /^[0-9a-f]{40}$/
@@ -142,7 +142,6 @@ for (const [name, args, resume, answers = {}] of [
   ['a run with deltaFrom', { ...resumeArgs, deltaFrom: olderTip, answers: 'earlier findings' }, { pr: 1, tip: resumeTip, deltaFrom: olderTip, answers: 'earlier findings' }],
   ['a run that starts at a fixer', { ...resumeArgs, fixFirst: [defectWithoutDraft], deltaFrom: olderTip }, { pr: 1, tip: resumeTip, fixFirst: [defectWithoutDraft], deltaFrom: olderTip }],
   ['a build run', builtLane, { build: 'b' }],
-  ['a sync-only run', { ...resumeArgs, syncOnly: true }, { pr: 1, tip: resumeTip, syncOnly: true }, { sync: { head: mergedOnlyTip, parents: [resumeTip, mainMovedTip] } }],
 ]) {
   test(`run-record: a begin refused for a foreign holder on ${name} carries aco's refusal unchanged and the same run again`, async () => {
     const { result } = await runLane(args, { ...answers, begin: { begin_error: holderRefusal('begin a run of') } })

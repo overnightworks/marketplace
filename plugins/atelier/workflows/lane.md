@@ -433,7 +433,7 @@ its `declined` reason; `folded` holds those a fixer resolved.
 A path the newest scope check recorded outside the claim does not stop the lane: it comes back in
 `pathsOutsideClaim` with one `aco rescope` line in `requiredHeadActions`, and the review and the gate are
 told it is decided. A blocking finding of kind `claim` that names such a path is dropped from the round
-and listed in that history entry's `claimDecided`; a round it alone made REVISE becomes APPROVE.
+and listed in the review's or the gate's history entry under `claimDecided`; a round it alone made REVISE becomes APPROVE.
 Every other finding on the path, and a `claim` finding on a path the scope check did not record, stays blocking.
 The tester's history entry of a surface lane carries `design: { capture, note? }`, `capture` being `not reported` when the tester gave none.
 

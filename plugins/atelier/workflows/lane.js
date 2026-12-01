@@ -1676,9 +1676,9 @@ async function laneReview(A) {
   // A claim finding on a path the scope check recorded is decided (the head rescopes it), so it leaves the blocking findings; a round it alone made REVISE becomes APPROVE.
   function withoutDecidedClaim(answer) {
     const isDecided = f => f.kind === 'claim' && outsidePaths.has(A.findingPath(f.where))
-    const decided = answer.blocking.filter(isDecided)
+    const decided = (answer.blocking || []).filter(isDecided)
     if (!decided.length) return answer
-    const blocking = answer.blocking.filter(f => !isDecided(f))
+    const blocking = (answer.blocking || []).filter(f => !isDecided(f))
     const verdict = answer.verdict === 'REVISE' && !blocking.length ? 'APPROVE' : answer.verdict
     return { ...answer, verdict, blocking, claimDecided: decided.map(f => f.where) }
   }

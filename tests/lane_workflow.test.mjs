@@ -733,7 +733,7 @@ const coveredFunctionsOf = (scenarioFile, t) => {
 // Node's report names unnamed functions anonymous_<n>, so they are skipped; a named one is declared as `function name(`, `name = `, an object member `name:` or a getter `get name(`.
 const declaresFunction = (line, name) => {
   const bare = name.replace(/^get /, '')
-  const escaped = bare.replace(/[$]/g, '\\$&')
+  const escaped = bare.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
   return new RegExp(`(^|[{,])\\s*(export\\s+)?(async\\s+)?((function|const|let|get)\\s+)?${escaped}\\s*(\\(|=|:)`).test(line)
 }
 

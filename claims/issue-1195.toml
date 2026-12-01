@@ -1,7 +1,0 @@
-claim_id = "a529ed2d58cd4e4b9c0c85ec3ef11224"
-agent = "Claude 053e57f9-fc76-4072-bb28-7bddc36dd5c3"
-role = "builder"
-base = "e4285ce12805d2edcfc08e500417319ed1ea8086"
-branch = "claude/issue-1195-page-shell-entry"
-scope = ["docs/standards.md"]
-opened_commit = "bd821e6ae156ef351fc48109dba2ad56f9b7745c"

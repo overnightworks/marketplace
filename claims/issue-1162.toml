@@ -1,0 +1,8 @@
+claim_id = "000e198f54794ca983f8a43631667002"
+agent = "Claude 053e57f9-fc76-4072-bb28-7bddc36dd5c3"
+role = "builder"
+base = "806f7c7831a6e85137094abd547b8d80fbbf926f"
+branch = "claude/issue-1162-resume-cap-hook"
+scope = ["README.md", "docs/ARCHITECTURE.md", "docs/contract/HEAD.md", "plugins/atelier/hooks", "tests/hook_fixtures.py", "tests/test_resume_cap_hook.py"]
+opened_commit = "612cc9af4612aea0d9ca9085032f66fa379e7fa4"
+whole_reason = "One hook in the atelier plugin, its registration, its test, its declaration in the architecture overview and the contract sentence it holds change together."

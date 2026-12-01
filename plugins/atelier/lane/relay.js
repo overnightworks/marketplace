@@ -347,7 +347,7 @@ async function relayStep(A) {
   const misplacedMutationNote = ({ proof, finding }) => `\nThe fixer offered the test ${proof.test} for ${finding.where} and named no mutation in the mutation field; read its text and judge whether it names a mutation, made and reverted, under which the test fails.`
   const proofNotes = (fixed, blocking) => judgedProofs(fixed, blocking).map(entry => {
     if (!entry.gap && !isNotRun(entry.proof) && entry.proof.resolution !== 'removed' && namesNoMutationField(entry.proof, entry.finding)) return misplacedMutationNote(entry)
-    if (isNotRun(entry.proof) && needsProof(entry.finding)) return notRunNote(entry)
+    if (isNotRun(entry.proof) && needsProof(entry.finding) && entry.proof.notRun?.trim()) return notRunNote(entry)  // without its reason the proof is already refused in proofGap
     if (entry.proof.resolution === 'removed' && !entry.gap && entry.proof.removal?.size > 0) return removalNote(entry)
     return entry.gap && entry.proven ? supportingNote(entry) : ''
   }).join('')

@@ -1,8 +1,0 @@
-claim_id = "833773579d0949f98b38d0e984ce5cc1"
-agent = "Claude 053e57f9-fc76-4072-bb28-7bddc36dd5c3"
-role = "builder"
-base = "aebace5f4a04494ef80f6d41a871a0bd5c67ef67"
-branch = "claude/issue-1130-awaiting-head-resume"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "quality/baseline.toml", "tests"]
-opened_commit = "12061e5c0502715ee70111421ed78d934350dba8"
-whole_reason = "The resume owner in main.js, the stops that call it, the bundle, lane.md's Awaiting-head results and the harness cases decide one result shape together."

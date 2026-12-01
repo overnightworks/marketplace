@@ -1,8 +1,0 @@
-claim_id = "603ab79c549241b0862ca628377d62d3"
-agent = "Claude 053e57f9-fc76-4072-bb28-7bddc36dd5c3"
-role = "builder"
-base = "b8df15526e8efd520ef2e14fa02964e094f0a1db"
-branch = "claude/issue-1219-relay-lines-without-defaults"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "quality/baseline.toml", "tests"]
-opened_commit = "3441670ec172f020782797f77b2c4824f42903dc"
-whole_reason = "The per-step declaration, the printer's filter, the reader, the bundle, lane.md's relay paragraph and the harness cases decide one line format together."

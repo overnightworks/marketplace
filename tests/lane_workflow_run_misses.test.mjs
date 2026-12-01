@@ -51,7 +51,7 @@ test('run-misses: the result shows this run\'s follows and the shas the earlier 
   assert.equal(failed.result.storedRuns, undefined)
 })
 
-test('run-misses: the printer relays only the exit code, the error, this run\'s follows, the approving shas of the earlier runs and what they show of the gate and of lost runs', async () => {
+test('run-misses: the printer relays this run\'s follows, the approving shas and the last gate of the earlier runs, and no exit code 0, empty error or false flag', async () => {
   const lines = []
   const withNoise = { ...storedEarlierRun(['approve', olderTip], ['revise', resumeTip], ['approve', olderTip]), record: { ...storedEarlierRun().record, risk: 'material', note: 'free text', verdicts: [{ stage: 'review', verdict: 'approve', sha: olderTip }, { stage: 'gate', verdict: 'approve', sha: resumeTip }, { stage: 'review', verdict: 'revise', sha: resumeTip }] } }
   await runLane(materialRun, { ...gateAfterNoOwnApproval, begin: { stored_runs: [withNoise, storedOwnRun(true)], edit: (printed) => { lines.push(printed); return printed } } })

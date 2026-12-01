@@ -42,6 +42,14 @@ test('a sync conflict gets the plain merging brief with the shared resolve-confl
   assert.ok(!launchedAgents.some(label => label.startsWith('ci-') || label.startsWith('r1-')), launchedAgents.join(','))
 })
 
+test('a sync-only run whose conflict fixer disputes with commits resumes as an ordinary run, never as another sync-only run', async () => {
+  const dispute = { ...resumeFix, disputed: [{ finding: 1, where: 'mergeable', text: 'the lane conflicts', counterEvidence: 'main merges cleanly' }] }
+  const { result } = await runLane({ ...resumeArgs, syncOnly: true }, { sync: conflictingSync(), 'fix-1': dispute })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
+  assert.equal(result.resume.tip, resumeFixedTip)
+  assert.ok(!('syncOnly' in result.resume))
+})
+
 test('a fixer that finds the two sides contradicting escalates at fix with a resume carrying the finding and the run own deltaFrom', async () => {
   const hunk = `${conflicted} hunk 2: main drops the paragraph the lane extends`
   for (const [what, args, deltaFrom] of [['without deltaFrom', resumeArgs, undefined], ['with deltaFrom', { ...resumeArgs, deltaFrom: olderTip }, olderTip]]) {
@@ -147,6 +155,7 @@ test('a syncOnly run merges main cleanly, watches CI and starts no review, gate 
   assert.ok(launchedAgents.includes('sync') && launchedAgents.includes('ci-0'), launchedAgents.join(','))
   assert.deepEqual(launchedAgents.filter(judgingAgent), [])
   assert.match(result.reason, /aco lane-record show 1 --json/)
+  assert.deepEqual([result.resume, typeof result.noResume], [undefined, 'string'])
   assert.doesNotMatch(result.reason, /null|nothing/)
 })
 
@@ -155,6 +164,7 @@ test('a syncOnly run whose tip already contains main changes nothing and says so
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'sync'])
   assert.equal(result.tip, resumeTip)
   assert.match(result.reason, /already contains origin\/main/)
+  assert.deepEqual([result.resume, typeof result.noResume], [undefined, 'string'])
   assert.ok(!launchedAgents.some(label => label.startsWith('ci-') || judgingAgent(label)), launchedAgents.join(','))
 })
 

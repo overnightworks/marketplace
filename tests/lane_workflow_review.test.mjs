@@ -252,3 +252,16 @@ test('relative-where: a where under a worktree given with a trailing slash is st
   const stored = JSON.stringify(result.history)
   assert.ok(stored.includes('src/leak.py:9') && !stored.includes(resumedLane.worktree), stored)
 })
+
+// A run without a deltaFrom reviews the whole lane and still hands the reviewer the head's answers, which its commits may answer.
+for (const [name, args, answers] of [
+  ['no batch', {}, { 'r0-review': APPROVE }],
+  ['a carried batch', { fixFirst: [docsFinding] }, { 'fix-1': { ...unchangedFix, outside: [{ finding: 1, where: 'PR body' }] }, 'r1-review': APPROVE }],
+]) {
+  test(`a run with ${name} and answers but no deltaFrom hands its first review the whole lane and the answers`, async () => {
+    const { agentCalls } = await runLane({ ...resumeArgs, answers: 'the head settled a.py:1 in the commits', ...args }, answers)
+    const prompt = (agentCalls['r0-review'] ?? agentCalls['r1-review']).prompt
+    assert.ok(prompt.includes('the whole lane: git diff origin/main...HEAD'), prompt)
+    assert.ok(prompt.includes('the head settled a.py:1 in the commits'), prompt)
+  })
+}

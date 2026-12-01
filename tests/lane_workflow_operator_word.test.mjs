@@ -150,5 +150,6 @@ test('operatorWord: an item read that GitHub never answers waits for the head in
   const { result, launchedAgents } = await runLane(wordLane, { branch: { network_error: 'Could not resolve host: api.github.com', network_fails: 'always' } }, noWait)
   assert.equal(result.status, 'awaiting-head')
   assert.match(result.reason, /unreachable/)
+  assert.deepEqual(result.resume, { pr: wordLane.pr, tip: wordLane.tip })
   assert.deepEqual(launchedAgents, [])
 })

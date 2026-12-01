@@ -120,10 +120,20 @@ test('courier-brief-retry: an answer that started no Codex for a mismatching bri
   assert.deepEqual(result.history.map(round => [round.by, round.verdict]), [['review', 'APPROVE'], ['gate', 'APPROVE']])
 })
 
+// A round without a verdict resumes at its own start, with the range it read as answers; the delta and the answers sit only inside resume.
+const assertResumesRound = (result, lane) => {
+  const { answers, ...rest } = result.resume
+  assert.deepEqual(rest, { pr: lane.pr, tip: lane.tip, ...(lane.deltaFrom && { deltaFrom: lane.deltaFrom }) })
+  assert.equal(answers === undefined ? undefined : /earlier findings/.test(answers), lane.answers && true)
+  assert.deepEqual([result.deltaFrom, result.answers], [undefined, undefined])
+  assert.equal(/answers as in resume/.test(result.reason), Boolean(lane.answers))
+}
+
 // A round that ended with a second mismatch hands the head what it resumes with, in the shape of the usage-limit result.
 const resumedWith = { ...resumeArgs, risk: 'material', productionPaths: ['src/'] }
 for (const [name, lane] of [
   ['a first round', resumedWith],
+  ['a first round with answers', { ...resumedWith, answers: 'earlier findings' }],
   ['a delta round', { ...resumedWith, deltaFrom: olderTip, answers: 'earlier findings' }],
 ]) {
   test(`courier-brief-retry: a second mismatching brief on ${name} returns awaiting-head at review with the resume arguments and no further retry`, async () => {
@@ -131,8 +141,7 @@ for (const [name, lane] of [
     assert.deepEqual(gateRuns(launchedAgents), ['r0-gate', 'r0-gate-retry'])
     assert.deepEqual([result.status, result.stage, result.pr, result.tip], ['awaiting-head', 'review', lane.pr, lane.tip])
     assert.match(result.reason, /wrote a different brief/)
-    assert.equal(result.deltaFrom, lane.deltaFrom)
-    assert.equal(result.answers === undefined ? undefined : /earlier findings/.test(result.answers), lane.answers && true)
+    assertResumesRound(result, lane)
   })
 }
 
@@ -157,7 +166,7 @@ test('courier-brief-record: an answer that found no brief in its transcript is r
   assert.deepEqual(result.history.map(round => [round.by, round.verdict]), [['review', 'APPROVE'], ['gate', 'APPROVE']])
 })
 
-test('courier-brief-record: a second answer without a brief returns awaiting-head with the plugin defect to report and routing.gate to use, and offers no resume', async () => {
+test('courier-brief-record: a second answer without a brief returns awaiting-head with the plugin defect to report and routing.gate to use first, and resumes the round with its findings', async () => {
   const { result, launchedAgents } = await runLane(resumedWith, { ...gateAnswers(noBriefRecord, noBriefRecord), 'r0-review': { verdict: 'REVISE', blocking: [reviewFinding], followups: [] } })
   assert.deepEqual(gateRuns(launchedAgents), ['r0-gate', 'r0-gate-retry'])
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'review'])
@@ -165,6 +174,8 @@ test('courier-brief-record: a second answer without a brief returns awaiting-hea
   assert.doesNotMatch(result.reason, /start a new run/)
   assert.match(result.requiredHeadActions.join('\n'), /report the defect to the marketplace repository[\s\S]*routing\.gate/)
   assert.deepEqual(result.lastBlocking, [reviewFinding])
+  assert.deepEqual(result.resume, { pr: resumedWith.pr, tip: resumedWith.tip, fixFirst: [reviewFinding] })
+  assert.match(result.requiredHeadActions[0], /report the defect/)
 })
 
 test('courier-brief-record: a missing brief beside a mismatching brief fails the round', async () => {
@@ -189,6 +200,7 @@ test('courier-hang: a healthy run starts one courier and no restart', async () =
 
 for (const [name, lane] of [
   ['a first round', resumedWith],
+  ['a first round with answers', { ...resumedWith, answers: 'earlier findings' }],
   ['a delta round', { ...resumedWith, deltaFrom: olderTip, answers: 'earlier findings' }],
 ]) {
   test(`courier-hang: a second silent run on ${name} returns awaiting-head at review naming the hang and the resume arguments, with no third run and no other model`, async () => {
@@ -198,8 +210,7 @@ for (const [name, lane] of [
     assert.deepEqual([result.status, result.stage, result.pr, result.tip], ['awaiting-head', 'review', lane.pr, lane.tip])
     assert.match(result.reason, /hung twice/)
     assert.match(result.reason, /start a new run with pr and tip/)
-    assert.equal(result.deltaFrom, lane.deltaFrom)
-    assert.equal(result.answers === undefined ? undefined : /earlier findings/.test(result.answers), lane.answers && true)
+    assertResumesRound(result, lane)
   })
 }
 

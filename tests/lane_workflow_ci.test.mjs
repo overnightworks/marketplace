@@ -363,6 +363,7 @@ test('ci-operator-door: a syncOnly run ends awaiting-head at ci with the quality
   const { result, launchedAgents } = await runLane({ ...lane, syncOnly: true, risk: 'material' }, { sync: { head: mergedOnlyTip, parents: [tip, mainMovedTip] }, 'ci-0': { ...verdictRedCi, head: mergedOnlyTip }, 'ci-read-0': printingWith(gh, redVerdict, mergedOnlyTip) })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
   assert.match(result.reason, door)
+  assert.deepEqual([result.resume, typeof result.noResume], [undefined, 'string'])
   assert.deepEqual(launchedAgents.filter(judgingAgent), [])
 })
 

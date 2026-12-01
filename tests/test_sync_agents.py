@@ -106,6 +106,16 @@ MALFORMED_AGENT_CASES = [
         "frontmatter `description` must be a non-empty string",
     ),
     (
+        "single_quoted_frontmatter_value",
+        agent_markdown(frontmatter_lines=["name: demo-agent", "description: 'Demo agent for tests.'"]),
+        "has an invalid frontmatter value",
+    ),
+    (
+        "broken_json_frontmatter_value",
+        agent_markdown(frontmatter_lines=["name: demo-agent", 'description: "Demo agent']),
+        "has an invalid frontmatter value",
+    ),
+    (
         "invalid_name_case",
         agent_markdown(frontmatter_lines=["name: Bad_Name", 'description: "Demo agent for tests."']),
         "must be lower hyphen-case",
@@ -146,17 +156,17 @@ MALFORMED_AGENT_CASES = [
     (
         "invalid_metadata_json",
         agent_markdown(metadata_raw=f"{AGENT_LINE_PREFIX}{{not json}}"),
-        "has invalid agent metadata JSON",
+        "has invalid line JSON",
     ),
     (
         "metadata_not_object",
         agent_markdown(metadata_raw=f'{AGENT_LINE_PREFIX}["a", "list"]'),
-        "metadata must be a JSON object",
+        "line must be a JSON object",
     ),
     (
         "unknown_metadata_key",
         agent_markdown(metadata=metadata_overrides(codex_color="red")),
-        "metadata has unknown keys: codex_color",
+        "line has unknown keys: codex_color",
     ),
     (
         "missing_instructions",

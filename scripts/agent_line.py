@@ -63,24 +63,26 @@ def parse_simple_yaml(lines: list[str], source: str) -> dict[str, Any]:
         key = key.strip()
         raw_value = raw_value.strip()
         if raw_value:
-            payload[key] = parse_scalar(raw_value)
+            payload[key] = parse_scalar(raw_value, source)
             index += 1
             continue
         values = []
         index += 1
         while index < len(lines) and lines[index].startswith("  - "):
-            values.append(parse_scalar(lines[index][4:].strip()))
+            values.append(parse_scalar(lines[index][4:].strip(), source))
             index += 1
         payload[key] = values
     return payload
 
 
-def parse_scalar(value: str) -> str:
-    # A value starting with `"` is a JSON string literal, which json.loads can
-    # only resolve to a Python str; a leading `'` is invalid JSON and raises
-    # instead of resolving. Neither path can yield a non-string result.
+def parse_scalar(value: str, source: str) -> str:
+    # A value starting with `"` is a JSON string literal; a leading `'` is not JSON.
+    # Both refuse instead of raising, so a reader lists every file's refusal.
     if value and value[0] in {'"', "'"}:
-        return json.loads(value)
+        try:
+            return json.loads(value)
+        except json.JSONDecodeError as error:
+            raise SystemExit(f"{source} has an invalid frontmatter value {value}: {error}") from error
     return value
 
 
@@ -113,10 +115,10 @@ def read_line_object(raw_json: str, source: str, keys: frozenset[str]) -> dict[s
     try:
         metadata = json.loads(raw_json)
     except json.JSONDecodeError as error:
-        raise SystemExit(f"{source} has invalid agent metadata JSON: {error}") from error
+        raise SystemExit(f"{source} has invalid line JSON: {error}") from error
     if not isinstance(metadata, dict):
-        raise SystemExit(f"{source} metadata must be a JSON object.")
+        raise SystemExit(f"{source} line must be a JSON object.")
     unknown = sorted(set(metadata) - keys)
     if unknown:
-        raise SystemExit(f"{source} metadata has unknown keys: {', '.join(unknown)}.")
+        raise SystemExit(f"{source} line has unknown keys: {', '.join(unknown)}.")
     return metadata

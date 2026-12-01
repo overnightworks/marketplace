@@ -53,7 +53,12 @@ export function metaNameProblem(source, stem) {
   const { text } = metaLiteral(source)
   if (text === undefined) return null
   // The text holds only literals, so evaluating it runs no code and the bundle, which holds top-level returns, stays unimported.
-  const { name } = vm.runInNewContext(`(${text})`)
+  let name
+  try {
+    name = vm.runInNewContext(`(${text})`).name
+  } catch {
+    return 'meta is not a pure literal: it is not valid JavaScript'
+  }
   return name === stem ? null : `meta.name ${JSON.stringify(name)} differs from the file stem ${JSON.stringify(stem)}`
 }
 

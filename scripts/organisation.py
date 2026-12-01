@@ -120,6 +120,11 @@ def read_files[Item](
     return items
 
 
+def is_file_inside(root: Path, relative_path: str) -> bool:
+    path = (root / relative_path).resolve()
+    return path.is_file() and path.is_relative_to(root.resolve())
+
+
 def read_role(path: Path, root: Path) -> Role:
     source = path.relative_to(root).as_posix()
     agent = read_agent_file(path, source)
@@ -134,8 +139,8 @@ def read_role(path: Path, root: Path) -> Role:
         raise SystemExit(f"{source} has a body and a `mandate`; a role has one of them.")
     if not agent.body and mandate is None:
         raise SystemExit(f"{source} has neither a body nor a `mandate`; a role has one of them.")
-    if mandate is not None and not (isinstance(mandate, str) and (root / mandate).is_file()):
-        raise SystemExit(f"{source} `mandate` {mandate!r} is no file.")
+    if mandate is not None and not (isinstance(mandate, str) and is_file_inside(root, mandate)):
+        raise SystemExit(f"{source} `mandate` {mandate!r} is no file inside the repository.")
     return Role(path.stem, source, read_starter(agent.line, source), session)
 
 

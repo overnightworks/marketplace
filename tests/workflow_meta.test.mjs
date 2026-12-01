@@ -43,6 +43,7 @@ const nameProblems = [
   ['a name that differs from the file stem', `export const meta = { name: 'lane' }`, 'other', /meta\.name "lane" differs from the file stem "other"/],
   ['no name', `export const meta = { description: 'x' }`, 'lane', /differs from the file stem "lane"/],
   ['a meta that is not a pure literal, which the literal check reports', `export const meta = { name: 'a' + 'b' }`, 'lane', null],
+  ['a meta whose literal tokens are not valid JavaScript', `export const meta = { name: 'x' description: 'y' }`, 'x', /not a pure literal/],
 ]
 for (const [shape, source, stem, expected] of nameProblems) {
   test(`name check of ${shape}`, () => {

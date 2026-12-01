@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -69,7 +70,7 @@ def run_reader(root: Path, capsys: pytest.CaptureFixture[str]) -> tuple[int, str
 REFUSALS = [
     ("no_starter", f"{AGENTS}/helper.md", helper_file({}), "starter"),
     ("empty_starter", f"{AGENTS}/helper.md", helper_file({"starter": []}), "starter"),
-    ("malformed_json", f"{AGENTS}/helper.md", helper_file("{not json"), "invalid agent metadata JSON"),
+    ("malformed_json", f"{AGENTS}/helper.md", helper_file("{not json"), "invalid line JSON"),
     (
         "unknown_key",
         f"{AGENTS}/helper.md",
@@ -155,6 +156,24 @@ def test_reader_refuses_the_file_and_prints_no_graph(
     assert (exit_code, stdout) == (1, "")
     assert relative_path in stderr
     assert fragment in stderr
+
+
+@pytest.mark.parametrize("as_absolute_path", [True, False], ids=["absolute", "parent_traversal"])
+def test_reader_refuses_a_mandate_outside_the_root(
+    tree: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    capsys: pytest.CaptureFixture[str],
+    as_absolute_path: bool,
+) -> None:
+    outside = tmp_path_factory.mktemp("outside") / "mandate.md"
+    outside.write_text("Not part of the repository.\n", encoding="utf-8")
+    mandate = str(outside) if as_absolute_path else os.path.relpath(outside, tree)
+    write(tree, f"{AGENTS}/boss.md", boss_file({"codex": False, "session": True, "starter": ["customer"], "mandate": mandate}))
+
+    exit_code, stdout, stderr = run_reader(tree, capsys)
+
+    assert (exit_code, stdout) == (1, "")
+    assert mandate in stderr
 
 
 def test_reader_reports_every_refusal_at_once(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:

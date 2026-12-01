@@ -137,6 +137,15 @@ test('run-record: an add refused at a proven point ends the run awaiting-head at
   assert.deepEqual((result.requiredHeadActions ?? []).filter(action => action.includes('aco land')), [])
 })
 
+test('run-record: a record that aco lane-record check refuses at the first proven point ends the run awaiting-head at record before the tester and asks for a new run with pr and tip', async () => {
+  const refusal = 'lane record is invalid: version 2 is unknown'
+  const { result, launchedAgents } = await runLane(resumeArgs, { ...readyAnswers, 'record-1': { record_error: refusal } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.match(result.reason, new RegExp(`aco lane-record check exited 2: ${refusal}`))
+  assert.ok(result.reason.includes(`Start a new run with pr ${resumeArgs.pr} and tip ${resumeTip}.`))
+  assert.ok(!launchedAgents.includes('e2e-0'))
+})
+
 test('run-record: a refused add keeps the status and reason the run would have ended with in the reason, and the run adds once', async () => {
   const refusal = 'the stored runs of #1 were written since this command read them'
   const { result, laneRecordCalls } = await runLane(resumeArgs, { 'r0-review': { verdict: 'architectural', blocking: [], followups: [] }, add: { add_error: refusal } })

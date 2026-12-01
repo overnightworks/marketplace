@@ -3,6 +3,6 @@ agent = "Claude 788650e6-f9f0-47f7-bf09-53259cc8a671"
 role = "builder"
 base = "1e22f244a61400e92710343ed9314b1013d01e3b"
 branch = "claude/issue-1263-relay-branches"
-scope = [".github/workflows/ci.yml", "plugins/atelier/lane/relay.js", "plugins/atelier/workflows/lane.js", "tests"]
+scope = [".github/workflows/ci.yml", "plugins/atelier/lane/relay.js", "plugins/atelier/workflows/lane.js", "quality/baseline.toml", "tests"]
 opened_commit = "3b33f47fcf0b7c5a71bd6bfc40f654ba69452e06"
 whole_reason = "The cases or deletions in relay.js, the regenerated bundle and the raised floor are one measured step."

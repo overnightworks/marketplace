@@ -381,8 +381,9 @@ async function scopeStop(paths, origin, total) {
 }
 
 // The scope step pushes the branch and reads what origin and HEAD hold; the claim-scope check and the fixer-push retry differ only in label, phase and the values they read.
-const scopeRelay = (label, phaseName, nonce, requiredKeys) =>
-  relay({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, `'${A.branch}'`, `'${nonce}'`], nonce, requiredKeys, brief: `${laneFacts}\nChange nothing in the files;` })
+function scopeRelay(label, phaseName, nonce, requiredKeys) {
+  return relay({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, `'${A.branch}'`, `'${nonce}'`], nonce, requiredKeys, brief: `${laneFacts}\nChange nothing in the files;` })
+}
 
 async function pushAndCheckScope(label, origin) {
   phase('Scope')

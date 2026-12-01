@@ -33,3 +33,7 @@
 "runLane" = 122
 
 [clones]
+
+[test_twins]
+"tests/test_contract_change_hook.py" = { helpers = 2 }
+"tests/test_fleet_plans_hook.py" = { helpers = 2 }

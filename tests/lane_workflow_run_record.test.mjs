@@ -325,6 +325,7 @@ const lintRaisedAgain = {
 test('run-record: a ci finding proven unchanged in one segment and raised again in a later one leaves its miss in the later record without its blocking finding, and the records sum to the unsplit run', async () => {
   const run = await runLane(resumeArgs, lintRaisedAgain, probed)
   assert.equal(run.result.status, 'ready-to-land', run.result.reason)
+  // The two records written after the review-round segments: the ci-0 finding's segment, then the ci-1 finding's.
   const [earlier, later] = [2, 3].map(index => recordAdded(run, index))
   assert.deepEqual([earlier.blocking.ci, earlier.misses.ci], [1, 0])
   assert.deepEqual([later.blocking.ci, later.misses.ci], [0, 1])

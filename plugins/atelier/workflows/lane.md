@@ -435,7 +435,7 @@ The result carries `routingLine`, the one Routing line the head pastes as is,
 (its `specs/lane-record.spec.md` owns the schema). The script builds the record from its own
 state: per stage the model and effort, the fix rounds and blocking findings by stage
 (`review`, `gate`, `ci`, `test`; a stand-in counts as gate), the risk class (`material` or `normal`; a lane outside the workflow writes its own record as the aco skill says), the experiment tag
-the misses by stage (never above the blocking findings over the claim's stored runs, which aco judges at each add under its `specs/lane-record.spec.md`, not in one segment's record: a finding that an earlier segment raised with a fix proof and a later one raises again without one leaves its blocking count in the earlier record and its miss in the later; a gate, CI or test finding raised after a
+the misses by stage (never above the blocking findings over the claim's stored runs, which aco judges at each add under its `specs/lane-record.spec.md`, not in one segment's record; a gate, CI or test finding raised after a
 review approved the range counts, except a gate finding of the approving review's own round and a CI finding
 whose check the CI reader marks `deterministic` and whose fix the fixer reports in `noBehaviourChange`; the
 review stage counts none). The misses also see the earlier runs' approvals: right after its begin a run reads
@@ -468,7 +468,8 @@ its own slice of the run's history, its verdicts and its own fix rounds, and its
 (`build`, `review`, `fix`, `test`, `gate`; a tester counts in the segment its answer lands in); its finding counts are the
 run's counts up to now minus those up to the segment's start, judged by the first begin's read of the stored runs, so the
 stored runs sum to the figures of one unsplit run, a finding that comes back counting once; a miss that a later fix proof takes
-back stays counted in the record it was stored in. aco sums the counts and joins the verdicts over the stored runs; the
+back stays counted in the record it was stored in. A finding that an earlier segment raised with a fix proof and a later one raises again without one leaves
+its blocking count in the earlier record and its miss in the later. aco sums the counts and joins the verdicts over the stored runs; the
 approvals of the earlier segments reach a later one through the history. At every end that writes a record, the open
 segment is added once the same way (one that started no stage stores nothing, since aco takes no empty `--ran` and the lane
 claims no stage that did not run). A review or gate approval that follows another reviewer's revision of the same tip is not stored before the fixer

@@ -12,22 +12,24 @@ const aFixFor = { ...resumeFix, regression: [] }
 
 const scopeStops = [
   ['AC-scope-stop-not-bounce: a review fixer that changed board.py ends awaiting-head at scope and names the tip before its fix as deltaFrom',
-    resumeArgs, { 'r0-review': reviseOnce, 'fix-1': aFixFor, 'scope-1': outsideClaim(unjudgeableOutside) }, ['r0-review', 'fix-1', 'scope-1'], resumeFixedTip, [`deltaFrom ${resumeTip}`, /no reviewer has seen/]],
+    resumeArgs, { 'r0-review': reviseOnce, 'fix-1': aFixFor, 'scope-1': outsideClaim(unjudgeableOutside) }, ['r0-review', 'fix-1', 'scope-1'], resumeFixedTip, [`deltaFrom ${resumeTip}`, /no reviewer has seen/], { pr: 1, tip: resumeFixedTip, deltaFrom: resumeTip }, 'the code breaks the rule'],
+  ['AC-scope-stop-not-bounce: a review fixer that commits nothing and answers outside the tree, then leaves the claim scope, resumes at the same tip with no deltaFrom equal to it',
+    resumeArgs, { 'r0-review': reviseOnce, 'fix-1': { ...unchangedFix, outside: [{ finding: 1, where: 'PR body' }] }, 'scope-1': outsideClaim(unjudgeableOutside) }, ['r0-review', 'fix-1', 'scope-1'], resumeTip, [/no reviewer has seen/], { pr: 1, tip: resumeTip }, 'the code breaks the rule'],
   ['AC-scope-stop-not-bounce: a CI fix outside the claim ends at scope with no fixer after it and names the unreviewed fix commits and the tip before the fix',
-    resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': { ...redCi, head: resumeTip }, 'fix-1': aFixFor, 'scope-1': outsideClaim(unjudgeableOutside) }, ['ci-0', 'ci-read-0', 'fix-1', 'scope-1'], resumeFixedTip, [`deltaFrom ${resumeTip}`, /fix commits no reviewer has seen/]],
+    resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': { ...redCi, head: resumeTip }, 'fix-1': aFixFor, 'scope-1': outsideClaim(unjudgeableOutside) }, ['ci-0', 'ci-read-0', 'fix-1', 'scope-1'], resumeFixedTip, [`deltaFrom ${resumeTip}`, /fix commits no reviewer has seen/], { pr: 1, tip: resumeFixedTip, deltaFrom: resumeTip }, 'quality / verdict is red'],
   ['AC-scope-stop-not-bounce: a resume whose inherited commits are outside the claim ends at scope and names no deltaFrom',
-    resumeArgs, { 'scope-resume': outsideClaim(unjudgeableOutside) }, ['sync', 'scope-resume'], resumeTip, [/earlier run/]],
-  ['AC-scope-stop-not-bounce: a resume with deltaFrom alone whose inherited commits are outside the claim names no deltaFrom',
-    { ...resumeArgs, deltaFrom: olderTip }, { 'scope-resume': outsideClaim(unjudgeableOutside) }, ['sync', 'scope-resume'], resumeTip, [/earlier run/]],
+    resumeArgs, { 'scope-resume': outsideClaim(unjudgeableOutside) }, ['sync', 'scope-resume'], resumeTip, [/earlier run/], { pr: 1, tip: resumeTip }],
+  ['AC-scope-stop-not-bounce: a resume with deltaFrom alone whose inherited commits are outside the claim names the deltaFrom it holds',
+    { ...resumeArgs, deltaFrom: olderTip }, { 'scope-resume': outsideClaim(unjudgeableOutside) }, ['sync', 'scope-resume'], resumeTip, [`deltaFrom ${olderTip}`, /earlier run/], { pr: 1, tip: resumeTip, deltaFrom: olderTip }],
   ['AC-scope-stop-not-bounce: a builder that left the claim scope ends at scope and names no deltaFrom, so the new run reviews the whole lane',
-    builtLane, { build: built, 'scope-0': outsideClaim(unjudgeableOutside) }, ['build', 'scope-0'], resumeTip, [/No reviewer has seen the build/, /whole lane/]],
+    builtLane, { build: built, 'scope-0': outsideClaim(unjudgeableOutside) }, ['build', 'scope-0'], resumeTip, [/No reviewer has seen the build/, /whole lane/], { pr: built.pr, tip: resumeTip }],
   ['AC-scope-stop-not-bounce: a carried batch that ends outside the claim says the paths may come from earlier commits and names no deltaFrom',
-    { ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': aFixFor, 'scope-1': outsideClaim(unjudgeableOutside) }, ['sync', 'fix-1', 'scope-1'], resumeFixedTip, [/earlier commits/]],
+    { ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': aFixFor, 'scope-1': outsideClaim(unjudgeableOutside) }, ['sync', 'fix-1', 'scope-1'], resumeFixedTip, [/earlier commits/], { pr: 1, tip: resumeFixedTip }, 'the code breaks the rule'],
   ['AC-scope-stop-not-bounce: a carried batch with deltaFrom that ends outside the claim names the deltaFrom the run was given',
-    { ...resumeArgs, fixFirst: [defectWithoutDraft], deltaFrom: olderTip }, { 'fix-1': aFixFor, 'scope-1': outsideClaim(unjudgeableOutside) }, ['sync', 'fix-1', 'scope-1'], resumeFixedTip, [`deltaFrom ${olderTip}`, /earlier commits/]],
+    { ...resumeArgs, fixFirst: [defectWithoutDraft], deltaFrom: olderTip }, { 'fix-1': aFixFor, 'scope-1': outsideClaim(unjudgeableOutside) }, ['sync', 'fix-1', 'scope-1'], resumeFixedTip, [`deltaFrom ${olderTip}`, /earlier commits/], { pr: 1, tip: resumeFixedTip, deltaFrom: olderTip }, 'the code breaks the rule'],
 ]
 
-for (const [behaviour, args, answers, expectedAgents, expectedTip, reasonParts] of scopeStops) {
+for (const [behaviour, args, answers, expectedAgents, expectedTip, reasonParts, expectedResume, answered] of scopeStops) {
   test(behaviour, async () => {
     const { result, launchedAgents } = await runLane(args, answers)
     assert.deepEqual(launchedAgents.slice(-expectedAgents.length), expectedAgents)
@@ -38,6 +40,9 @@ for (const [behaviour, args, answers, expectedAgents, expectedTip, reasonParts] 
     for (const part of reasonParts) assert.ok(typeof part === 'string' ? result.reason.includes(part) : part.test(result.reason), `${part}: ${result.reason}`)
     if (!reasonParts.some(part => typeof part === 'string')) assert.doesNotMatch(result.reason, /deltaFrom/)
     assert.deepEqual(result.history.at(-1), { by: 'scope', outside: listedOutside, tip: expectedTip })
+    const { answers: resumeAnswers, ...resume } = result.resume
+    assert.deepEqual(resume, expectedResume)
+    assert.ok(answered === undefined ? resumeAnswers === undefined : resumeAnswers.includes(answered), `${answered}: ${resumeAnswers}`)
   })
 }
 

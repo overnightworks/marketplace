@@ -71,35 +71,35 @@ test('usage-limit: a limited review beside a gate REVISE after a fix hands back 
     'r1-review': limited(), 'r1-gate': { verdict: 'REVISE', blocking: [gateFinding], followups: [], codexExit: 0 },
   })
   assert.equal(result.status, 'awaiting-head')
-  assert.equal(result.deltaFrom, resumeTip)
+  assert.equal(result.resume.deltaFrom, resumeTip)
   assert.deepEqual(result.lastBlocking, [gateFinding])
-  assert.match(result.answers, /review finding/)
+  assert.match(result.resume.answers, /review finding/)
 })
 
 test('usage-limit: a limited gate re-check after a fix hands back the tip before the fix and the gate findings it answers', async () => {
   const { result } = await runLane({ ...resumeArgs, risk: 'material', productionPaths: ['src/'] }, {
     'r0-review': APPROVE, 'r0-gate': { verdict: 'REVISE', blocking: [gateFinding], followups: [], codexExit: 0 }, ...fixedOnce, 'r1-gate': limited(),
   })
-  assert.equal(result.deltaFrom, resumeTip)
-  assert.match(result.answers, /gate finding/)
+  assert.equal(result.resume.deltaFrom, resumeTip)
+  assert.match(result.resume.answers, /gate finding/)
 })
 
 test('usage-limit: a resumed run whose first round is limited returns the deltaFrom it was given', async () => {
   const { result } = await runLane({ ...materialLane, deltaFrom: olderTip, answers: 'earlier findings' }, limitedGate)
-  assert.equal(result.deltaFrom, olderTip)
-  assert.match(result.answers, /earlier findings/)
+  assert.equal(result.resume.deltaFrom, olderTip)
+  assert.match(result.resume.answers, /earlier findings/)
 })
 
 test('usage-limit: a limited whole-lane first round returns no deltaFrom and no answers', async () => {
   const { result } = await runLane(materialLane, limitedGate)
-  assert.ok(!('deltaFrom' in result) && !('answers' in result))
+  assert.deepEqual([result.deltaFrom, result.answers, result.resume.deltaFrom, result.resume.answers], [undefined, undefined, undefined, undefined])
 })
 
 for (const [name, extra, expected] of [['with deltaFrom', { deltaFrom: olderTip }, olderTip], ['without deltaFrom', {}, undefined]]) {
   test(`usage-limit: a limited carried-batch round ${name} returns that deltaFrom, never the carried fix tip`, async () => {
     const { result } = await runLane({ ...resumeArgs, risk: 'material', productionPaths: ['src/'], fixFirst: [reviewFinding], ...extra }, { 'fix-1': { ...resumeFix, files: ['tests/x.py'] }, 'r1-review': APPROVE, 'r1-gate': limited() })
     assert.equal(result.status, 'awaiting-head')
-    assert.equal(result.deltaFrom, expected)
+    assert.equal(result.resume.deltaFrom, expected)
   })
 }
 

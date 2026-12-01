@@ -23,6 +23,7 @@ const rejectedMerge = (result) => {
   assert.deepEqual([result.status, result.stage, result.tip], ['awaiting-head', 'fix', mergedOnlyTip])
   assert.match(result.reason, /the fixer only merged main and fixed nothing/)
   assert.ok(result.reason.includes(`tip ${mergedOnlyTip}`), result.reason)
+  assert.deepEqual(result.resume, { pr: resumeArgs.pr, tip: mergedOnlyTip })
 }
 
 test('a fixer that only merged main fixes nothing when a review finding, not the merge, was the finding, and the merged tip goes to the head', async () => {

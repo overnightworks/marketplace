@@ -87,14 +87,38 @@ test('a body-settled finding at an unchanged tip ends with an approving review a
   assert.equal(result.history.at(-1).verdict, 'GREEN')
 })
 
-test('a blocked fixer ends escalated with the resume of the carried batch, and a new run with it plus a tip is accepted', async () => {
+test('a blocked fixer ends escalated with the resume of the carried batch and the current head as tip in the continue line before the abandon line, and a new run with it plus a tip is accepted', async () => {
   const batch = [docsFinding]
   const { result } = await runLane({ ...resumeArgs, fixFirst: batch }, { 'fix-1': { ...resumeFix, printed: '', blocked: true, blockedReason: 'the body must change' } })
   assert.deepEqual([result.status, result.stage], ['escalated', 'fix'])
-  assert.deepEqual(result.resume, { pr: resumeArgs.pr, deltaFrom: resumeTip, fixFirst: batch })
-  assert.match(result.reason, /the branch's current head as tip/)
+  assert.deepEqual(result.resume, { pr: resumeArgs.pr, fixFirst: batch })
+  assert.match(result.requiredHeadActions.at(-2), /^to go on, .*branch's current head as tip/)
+  assert.match(result.requiredHeadActions.at(-1), /^to abandon the lane instead/)
+  assert.doesNotMatch(result.reason, /current head as tip/)
   const again = await runLane({ ...resumeArgs, ...result.resume, tip: resumeTip }, { 'fix-1': { ...unchangedFix, outside: [{ finding: 1, where: 'PR body' }] }, ...reachesTheEnd })
   assert.equal(again.result.status, 'ready-to-land')
+})
+
+for (const [what, args, resume] of [
+  ['without a deltaFrom', { ...resumeArgs, fixFirst: [docsFinding] }, { pr: resumeArgs.pr, fixFirst: [docsFinding] }],
+  ['with the head\'s deltaFrom and answers', { ...resumeArgs, fixFirst: [docsFinding], deltaFrom: olderTip, answers: 'earlier findings' }, { pr: resumeArgs.pr, fixFirst: [docsFinding], deltaFrom: olderTip, answers: 'earlier findings' }],
+]) {
+  test(`a blocked fixer on a carried batch ${what} resumes at the head's own delta, never the tip before the fix, and a refused add keeps that resume`, async () => {
+    const blocked = { 'fix-1': { ...resumeFix, printed: '', blocked: true, blockedReason: 'the body must change' } }
+    const { result } = await runLane(args, blocked)
+    assert.deepEqual(result.resume, resume)
+    const refused = await runLane(args, { ...blocked, add: { add_error: 'the stored runs were written since this command read them' } })
+    assert.deepEqual([refused.result.status, refused.result.stage], ['awaiting-head', 'record'])
+    assert.deepEqual(refused.result.resume, resume)
+    assert.equal(refused.result.noResume, undefined)
+    assert.ok(refused.result.requiredHeadActions.some(action => /^to go on, .*branch's current head as tip/.test(action)), refused.result.requiredHeadActions.join('\n'))
+  })
+}
+
+test('a fix checkpoint whose push fails and whose add is refused names one way to go on, not two', async () => {
+  const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': null, 'checkpoint-fix': { work: true, head: resumeFixedTip }, 'scope-checkpoint-fix-1': { push_error: pushError, remote_tip: resumeTip }, add: { add_error: 'the stored runs were written since this command read them' } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.deepEqual([result.resume, result.noResume], [{ pr: resumeArgs.pr, tip: resumeFixedTip, fixFirst: [defectWithoutDraft] }, undefined])
 })
 
 test('with repo set the re-check reads the body and the comment from that repository', async () => {
@@ -170,8 +194,19 @@ for (const [what, push, reason] of failedPushes) {
     assert.match(result.reason, reason)
     assert.equal(result.tip, resumeFixedTip)
     assert.doesNotMatch(result.reason, /changed nothing/)
+    const { answers, ...rest } = result.resume
+    assert.deepEqual(rest, { pr: resumeArgs.pr, tip: resumeFixedTip })
+    assert.ok(answers.includes(defectWithoutDraft.text), answers)
   })
 }
+
+test('a fixer commit of a fold-in batch whose push fails twice resumes at the fixer\'s tip with the fold-ins in answers', async () => {
+  const { result } = await runLane({ ...resumeArgs, foldIn: [tidy] }, { 'fix-1': unpushedFix, 'scope-push-1': { push_error: pushError, remote_tip: resumeTip } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
+  const { answers, ...rest } = result.resume
+  assert.deepEqual(rest, { pr: resumeArgs.pr, tip: resumeFixedTip })
+  assert.ok(answers.includes(tidy.text), answers)
+})
 
 test('a fixer commit whose retried push answers a garbled relay line ends failed at fix naming the retried push', async () => {
   const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': unpushedFix, 'scope-push-1': { printed: 'garbage' } })

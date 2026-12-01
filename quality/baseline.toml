@@ -1,7 +1,7 @@
 # Measured by `quality check --fix`. Entries only ever go down.
 
 [ccn."plugins/atelier/lane/main.js"]
-"checkpointOrFail" = 19
+"checkpointOrFail" = 16
 "pushAndCheckScope" = 20
 
 [ccn."plugins/atelier/lane/relay.js"]

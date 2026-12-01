@@ -84,11 +84,12 @@ test('a checkpoint outside the claim after a build stops at scope and still hand
   assert.ok(result.resume.fixFirst[0].evidence.endsWith('\nb'))
 })
 
-test('a carried fixer without a result whose checkpoint is outside the claim names the head deltaFrom as the origin of the new run', async () => {
+test('a carried fixer without a result whose checkpoint is outside the claim names the deltaFrom its resume holds, which is none', async () => {
   const { result } = await runLane({ ...resumeArgs, deltaFrom: olderTip, fixFirst: [blocking] }, { 'fix-1': null, 'checkpoint-fix': { work: true, head: resumeFixedTip }, 'scope-checkpoint-fix-1': { outside_claim: unjudgeableOutside } })
   assert.equal(result.stage, 'scope')
-  assert.match(result.reason, new RegExp(`deltaFrom ${olderTip}`))
+  assert.doesNotMatch(result.reason, /deltaFrom/)
   assert.deepEqual(result.resume.fixFirst, [blocking])
+  assert.ok(!('deltaFrom' in result.resume))
 })
 
 // The resume the lane hands out after a build checkpoint carries the lane's own finding.
@@ -190,6 +191,13 @@ for (const [behaviour, scenario, named, unnamed] of unreachableWrites) {
     assert.ok(!result.requiredHeadActions.some(action => unnamed.test(action)))
   })
 }
+
+// A retitle line that fails its CRC check leaves both writes unknown, and each head action still names the line the printer printed.
+test('before ready-to-land a retitle line that fails its CRC names the printed line in both head actions', async () => {
+  const { result } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, retitle: { printed: 'not a relay line' } })
+  assert.equal(result.status, 'ready-to-land')
+  for (const action of [/rename pull request #1/, /gh pr ready 1/]) assert.ok(result.requiredHeadActions.some(entry => action.test(entry) && entry.includes('the printed line: not a relay line')), result.requiredHeadActions.join('\n'))
+})
 
 // A builder may report an abbreviated sha; the lane expands it once, so the verdicts that name the full sha count for it.
 test('a build reported with a short tip whose review approves ends ready-to-land at the full sha', async () => {

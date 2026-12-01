@@ -66,8 +66,8 @@ test('sampled-gate: a gate on the builder\'s provider gives no independent look 
 test('sampled-gate: a re-check that ends without a verdict awaits the head at review with resume arguments, never skipped', async () => {
   const { result, launchedAgents } = await runLane(sampledLane, { 'r0-review': APPROVE, 'r0-gate': gateRevise, 'fix-1': fixedForGate, 'r1-gate': limitedCourier })
   assert.deepEqual([result.status, result.stage, result.sampled], ['awaiting-head', 'review', true])
-  assert.equal(result.deltaFrom, resumeTip)
-  assert.match(result.reason, /start a new run with pr and tip, deltaFrom and answers as returned/)
+  assert.equal(result.resume.deltaFrom, resumeTip)
+  assert.match(result.reason, /start a new run with pr and tip, deltaFrom and answers as in resume/)
   assert.ok(!launchedAgents.some(label => /^(e2e|ci)/.test(label)))
 })
 
@@ -91,6 +91,7 @@ const lostRun = { ...storedEarlierRun(), end_tip: null, ran: null, record: null 
 test('sampled-gate: a lane whose read of the stored runs fails awaits the head at record and starts no gate', async () => {
   const { launchedAgents, result } = await runLane(sampledLane, { 'r0-review': APPROVE, 'r0-gate': gateApprove, ...reachesTheEnd, begin: { show_code: 2, show_error: 'bad shape' } })
   assert.deepEqual([result.status, result.stage, result.sampled, gateLabels(launchedAgents)], ['awaiting-head', 'record', false, []])
+  assert.deepEqual(result.resume, { pr: sampledLane.pr, tip: sampledLane.tip })
 })
 
 for (const answer of ['BEGAN', 'ALREADY BEGUN']) {

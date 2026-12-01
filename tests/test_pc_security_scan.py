@@ -21,7 +21,7 @@ scan_home = load_script("scan_home", REPOSITORY_ROOT / "plugins" / "atelier" / "
 
 FAKE_KEY = "AK" + "IAQYLPMTYX3QZ5ABCD"  # assembled so this repository's own secret scan stays green
 PEM_BODY_LINE = "MIIEowIBAAKCAQEA7bq3" + "x" * 44
-HOSTILE_NAME = "k\x1b‮.txt"
+HOSTILE_NAME = "k\x1b\u202e.txt"
 SEGMENT_LENGTH = 8
 SPARSE_MEGABYTES = 40
 
@@ -502,7 +502,7 @@ def test_control_and_bidi_characters_in_a_name_are_escaped_on_the_page(scene):
     scene.plant(HOSTILE_NAME, f"token = {FAKE_KEY}\n")
     assert scene.run() == 1
     assert "~/k\\x1b\\u202e.txt:1" in scene.page
-    assert not {"\x1b", "‮"} & set(scene.page)
+    assert not {"\x1b", "\u202e"} & set(scene.page)
 
 
 def test_a_file_that_vanishes_during_the_walk_is_counted(scene, monkeypatch):

@@ -165,7 +165,7 @@ jobs:
           MISE_CEILING_PATHS: ${{ github.workspace }}/.gate-tool/src/quality
       - name: Install quality from its lockfile
         run: |
-          uv sync --locked --project .gate-tool
+          uv sync --locked --project .gate-tool # NOSONAR(S8541) quality builds itself from this checkout and --no-build refuses that while every dependency is a wheel in its uv.lock
           echo "$PWD/.gate-tool/.venv/bin" >> "$GITHUB_PATH"
       - name: Run tests
         run: >-

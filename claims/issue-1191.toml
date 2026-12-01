@@ -1,7 +1,0 @@
-claim_id = "da707e0cb4df4a29a468e2f75642aaf1"
-agent = "Claude 053e57f9-fc76-4072-bb28-7bddc36dd5c3"
-role = "builder"
-base = "e4285ce12805d2edcfc08e500417319ed1ea8086"
-branch = "claude/issue-1191-tripwire-class-rule"
-scope = ["docs/contract/CONTRACT.md", "docs/contract/HEAD.md"]
-opened_commit = "bbd35bfd7678e4c51207c0ef327aa40a988b8ee4"

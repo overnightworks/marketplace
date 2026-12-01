@@ -1,7 +1,7 @@
 // Drives the atelier lane workflow script through a fixer's answers given outside the tree, its unchanged tips and its unanswered batches with a stub agent runner.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, APPROVE, finding, resumeTip, olderTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, docsFinding, proofOf } from './lane_workflow_harness.mjs'
+import { runLane, APPROVE, finding, resumeTip, olderTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, greenCi, resumeFixedTip, docsFinding, proofOf } from './lane_workflow_harness.mjs'
 
 const answeredOutsideTheTree = [
   ['a pull request body edit', 'PR body, section Verification'],
@@ -146,4 +146,41 @@ test('a failed lane result that never began names the abandon release command wi
   const { result } = await runLane(resumeArgs, { sync: { head_code: 128 } })
   assert.equal(result.status, 'failed')
   assert.ok(result.requiredHeadActions.some(action => /aco release 1 --abandoned REASON --record \/s\/lane-record\.json/.test(action)))
+})
+
+// A fixer's commit the remote branch lacks: the lane pushes it once more before it judges the fix.
+const unpushedFix = { ...resumeFix, regression: [], remote_tip: resumeTip }
+
+test('a fixer commit whose first push failed and whose retry succeeds goes on as a normal fix round', async () => {
+  const { result, launchedAgents } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': unpushedFix, ...reachesTheEnd, 'ci-0': greenCi(resumeFixedTip) })
+  assert.equal(result.status, 'ready-to-land', result.reason)
+  assert.ok(launchedAgents.includes('scope-push-1'))
+})
+
+const pushError = 'remote: error: GH013 push declined'
+const failedPushes = [
+  ['names the push error', { push_error: pushError, remote_tip: resumeTip }, /^push failed.*remote: error: GH013 push declined/],
+  ['names an unreadable origin branch', { push_error: 'fatal: unable to access the remote', remote_tip: '' }, /is unreadable and lacks the fixer's tip/],
+]
+
+for (const [what, push, reason] of failedPushes) {
+  test(`a fixer commit whose push fails twice ends awaiting-head and ${what}`, async () => {
+    const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': unpushedFix, 'scope-push-1': push })
+    assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
+    assert.match(result.reason, reason)
+    assert.equal(result.tip, resumeFixedTip)
+    assert.doesNotMatch(result.reason, /changed nothing/)
+  })
+}
+
+test('a fixer commit whose retried push answers a garbled relay line ends failed at fix naming the retried push', async () => {
+  const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': unpushedFix, 'scope-push-1': { printed: 'garbage' } })
+  assert.deepEqual([result.status, result.stage], ['failed', 'fix'])
+  assert.match(result.reason, /push of the fixer's commits was retried/)
+})
+
+test('a fixer that really changed nothing still reads as no change', async () => {
+  const { result } = await runLane({ ...resumeArgs, fixFirst: [docsFinding] }, { 'fix-1': unchangedFix })
+  assert.deepEqual([result.status, result.stage], ['failed', 'fix'])
+  assert.match(result.reason, /changed nothing/)
 })

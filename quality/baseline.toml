@@ -5,8 +5,8 @@
 "pushAndCheckScope" = 20
 
 [ccn."plugins/atelier/lane/relay.js"]
-"judgeFix" = 17
-"readCi" = 27
+"judgeFix" = 15
+"readCi" = 25
 
 [ccn."plugins/atelier/lane/review.js"]
 "classify" = 16
@@ -21,7 +21,7 @@
 "laneCi" = 93
 
 [function_lines."plugins/atelier/lane/relay.js"]
-"relayStep" = 454
+"relayStep" = 452
 
 [function_lines."plugins/atelier/lane/review.js"]
 "laneReview" = 259

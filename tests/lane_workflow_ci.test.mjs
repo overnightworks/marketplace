@@ -320,19 +320,19 @@ const verdictLink = 'https://github.com/o/n/actions/runs/11/job/22'
 const loosenLine = (text) => `verdict\tUNKNOWN STEP\t2026-11-08T04:00:00.0000000Z \u001b[31m${text}\u001b[0m`
 const declaredOnly = loosenLine('! red · only declared loosenings · only the door merges it · 3s')
 const sonar = 'quality / sonar'
-const harnessGhWithRunLog = (t, { logLines, logCode = 0 }) => {
+const harnessGhWithRunLog = (t, { logLines, logCode = 0, logError }) => {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-ci-gh-'))
   t.after(() => fs.rmSync(bin, { recursive: true }))
   fs.writeFileSync(path.join(bin, 'log'), logLines.join('\n'))
   installFake(bin, 'gh', FAKE_GH)
   installFake(bin, 'quality', FAKE_QUALITY)
-  return { bin, calls: path.join(bin, 'gh.run-view'), doorCalls: path.join(bin, 'quality.door'), logCode }
+  return { bin, calls: path.join(bin, 'gh.run-view'), doorCalls: path.join(bin, 'quality.door'), logCode, logError }
 }
 // The argument lists the fake quality was called with, one per dry run.
 const doorCalls = (gh) => fs.existsSync(gh.doorCalls) ? fs.readFileSync(gh.doorCalls, 'utf8').trim().split('\n') : []
 // The printer's other gh reads (rules, changed files, runs) answer an empty list.
 const emptyGhReads = { FAKE_RULES: '[]', FAKE_RULES_CODE: 0, FAKE_FILES: '[]', FAKE_CHANGED_CODE: 0, FAKE_RUNLIST: '[]', FAKE_RUNLIST_CODE: 0, FAKE_BASE_RUNS: '[]' }
-const printerEnvironment = ({ bin, logCode = 0 }, checks, head, baseRuns, door) => ({ ...process.env, PATH: `${bin}:${process.env.PATH}`, FAKE_PR_HEAD: head, FAKE_VIEW_CODE: 0, FAKE_CHECKS: JSON.stringify(checks), FAKE_CHECKS_CODE: 0, ...emptyGhReads, FAKE_BASE_RUNS: JSON.stringify(baseRuns.map(baseRun => ({ check_runs: [baseRun] }))), FAKE_RUN_LOG: path.join(bin, 'log'), FAKE_RUN_VIEW_CODE: logCode, FAKE_DOOR_CODE: door.code ?? 1, FAKE_DOOR_ERROR: door.error ?? '', FAKE_DOOR_SLEEP: door.sleep ?? '' })
+const printerEnvironment = ({ bin, logCode = 0, logError }, checks, head, baseRuns, door) => ({ ...process.env, PATH: `${bin}:${process.env.PATH}`, FAKE_PR_HEAD: head, FAKE_VIEW_CODE: 0, FAKE_CHECKS: JSON.stringify(checks), FAKE_CHECKS_CODE: 0, ...emptyGhReads, FAKE_BASE_RUNS: JSON.stringify(baseRuns.map(baseRun => ({ check_runs: [baseRun] }))), FAKE_RUN_LOG: path.join(bin, 'log'), FAKE_RUN_VIEW_CODE: logCode, ...(logError !== undefined && { FAKE_RUN_VIEW_ERROR: logError }), FAKE_DOOR_CODE: door.code ?? 1, FAKE_DOOR_ERROR: door.error ?? '', FAKE_DOOR_SLEEP: door.sleep ?? '' })
 const printLine = (prompt, environment) => runCommandLine(prompt.split('\n').at(-1).replace(/^cd '[^']*' && /, ''), { cwd: os.tmpdir(), env: environment })
 // The ci-read answer of a scenario; the dry run exits as `door` says, refused (1) by default.
 const printingWith = (gh, checks, head = tip, baseRuns = [], door = {}) => (prompt) => ({ printed: printLine(prompt, printerEnvironment(gh, checks, head, baseRuns, door)) })
@@ -524,13 +524,21 @@ test('ci-shared-gate: a verdict red on main too with no pull-request-only count 
   assert.ok(!launchedAgents.includes('fix-2'))
 })
 
-test('ci-shared-gate: a verdict red on main too whose job log cannot be read fails the lane at ci naming the log read', async (t) => {
-  const gh = harnessGhWithRunLog(t, { logLines: [], logCode: 1 })
-  const { result, launchedAgents } = await driveCi(verdictRedCi, lane, printingWith(gh, redVerdict, tip, verdictRedOnBase))
-  assert.deepEqual([result.status, result.stage], ['failed', 'ci'])
-  assert.match(result.reason, /job log could not be read/)
-  assert.ok(!launchedAgents.includes('fix-2'))
-})
+const unreadVerdictLogs = [
+  ['whose job log read fails with an error text', { logLines: [], logCode: 1 }, redVerdict, /logs expired/],
+  ['whose job log read fails without an error text', { logLines: [], logCode: 1, logError: '' }, redVerdict, /gh run view exited 1/],
+  ['whose red check has no job link', { logLines: [] }, [{ name: required, bucket: 'fail', link: '' }], /it has no job link/],
+]
+for (const [what, log, checks, reason] of unreadVerdictLogs) {
+  test(`ci-shared-gate: a verdict red on main too ${what} fails the lane at ci naming the log read`, async (t) => {
+    const gh = harnessGhWithRunLog(t, log)
+    const { result, launchedAgents } = await driveCi(verdictRedCi, lane, printingWith(gh, checks, tip, verdictRedOnBase))
+    assert.deepEqual([result.status, result.stage], ['failed', 'ci'])
+    assert.match(result.reason, /job log could not be read/)
+    assert.match(result.reason, reason)
+    assert.ok(!launchedAgents.includes('fix-2'))
+  })
+}
 
 // The fixer starts at once when CI is red; the tester is awaited only when CI has nothing of its own to fix.
 const testerLabels = (launchedAgents) => launchedAgents.filter(label => /^e2e-\d+$/.test(label))

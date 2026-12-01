@@ -144,6 +144,7 @@ test('the relayed line of the retitle step carries the pull read title and draft
 const unwrittenTitleRuns = [
   ['a failed title write', { pr_title: `Unfinished checkpoint of #${resumedLane.item}`, patch_code: 1 }],
   ['a title that cannot be read', { pr_title: null }],
+  ['an item title that cannot be read', { pr_title: `Unfinished checkpoint of #${resumedLane.item}`, item_code: 1, item_error: 'HTTP 404: Not Found' }],
   ['a pull read that prints malformed JSON', { pull_output: '{"title":' }],
 ]
 

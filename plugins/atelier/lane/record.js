@@ -247,7 +247,7 @@ const goOnAction = ({ resume, noResume }) => {
 }
 
 // An open result ends as its caller asked, unless aco refused to store its record: then it hands the lane to the head at the record stage, without the landing actions it carried.
-// An awaiting-head end names how the head goes on (its extra already holds a resume or a noResume) after the stop's own actions, and the abandon actions close the list.
+// An awaiting-head end, or an end that carries a resume, names how the head goes on (its extra already holds a resume or a noResume) after the stop's own actions, and the abandon actions close the list.
 function openEnd({ status, stage, extra, refusedAdd, abandon }) {
   const kept = { ...extra }
   if (refusedAdd) delete kept.requiredHeadActions
@@ -255,7 +255,7 @@ function openEnd({ status, stage, extra, refusedAdd, abandon }) {
   const end = refusedAdd
     ? { status: 'awaiting-head', stage: 'record', extra: { ...kept, reason: refusedAddReason(refusedAdd, `${status} at stage ${stage}${cause}`) } }
     : { status, stage, extra }
-  const actions = [...(end.extra.requiredHeadActions ?? []), ...(end.status === 'awaiting-head' ? [goOnAction(end.extra)] : []), ...abandon]
+  const actions = [...(end.extra.requiredHeadActions ?? []), ...(end.status === 'awaiting-head' || end.extra.resume ? [goOnAction(end.extra)] : []), ...abandon]
   return { ...end, extra: { ...end.extra, ...(actions.length && { requiredHeadActions: actions }) } }
 }
 

@@ -152,7 +152,7 @@ async function assertNamesHowToGoOn(source, args, result, branchHead) {
   const { resume } = result
   assert.deepEqual(Object.keys(resume).filter(key => !RUN_FORM_KEYS.includes(key)), [], 'resume holds only the run-form keys')
   const blockedFixer = Boolean(resume.pr) && !resume.tip
-  if (blockedFixer) assert.match(result.reason, /current head as tip/)
+  if (blockedFixer) assert.ok(result.requiredHeadActions.some(action => /current head as tip/.test(action)), 'a resume without a tip names the current head as tip in the actions')
   const kept = Object.fromEntries(Object.entries(args).filter(([key]) => !RUN_FORM_KEYS.includes(key)))
   const started = await startsFrom(source, { ...kept, ...resume, ...(blockedFixer && { tip: branchHead }) })
   assert.equal(started, 'started', `the resume of the awaiting-head result at ${result.stage} is refused at input: ${started?.reason}`)

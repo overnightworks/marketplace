@@ -12,7 +12,9 @@ one fold, never reading matter).
 ## 1. Question
 
 Before writing a card, read the repository's `AGENTS.md` and the earlier
-rulings (`aco rulings <n>`), and write no card an existing sentence answers.
+rulings (the `read_rulings` tool across the boards, as the `aco` skill's Item
+bodies says, and `aco rulings <n>` on one item), and write no card an existing
+sentence answers.
 
 One plain sentence about the person's outcome, in the operator's language, short enough
 to read in one breath. It asks what the person gets or loses, never which mechanism to

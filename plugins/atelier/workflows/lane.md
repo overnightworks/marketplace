@@ -119,7 +119,7 @@ The design skill is advice and never blocks a landing:
   `.txt` or none); every other Markdown file, a prompt, skill, spec or contract, counts as production.
   Pass path prefixes to name production instead. A change to a production path re-opens the gate on a material
   lane and re-runs the end-to-end test. A material lane whose tip holds commits past its gate's last tip
-  names that range in `requiredHeadActions`.
+  (this run's own, else the last gate verdict an earlier run stored) names that range in `requiredHeadActions`.
 - `ledgers`: none by default. Files whose merge conflicts keep both sides, main's lines first.
 - `generated`: `{}`. A map from a generated file's path to the command that
   regenerates it; a merge conflict confined to such files and ledgers is resolved

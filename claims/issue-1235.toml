@@ -1,0 +1,8 @@
+claim_id = "a18a934df16f47dda0ff1880333d1206"
+agent = "Claude 053e57f9-fc76-4072-bb28-7bddc36dd5c3"
+role = "builder"
+base = "806f7c7831a6e85137094abd547b8d80fbbf926f"
+branch = "claude/issue-1235-starter-graph"
+scope = [".github/workflows/ci.yml", "AGENTS.md", "README.md", "docs/ARCHITECTURE.md", "plugins/atelier/agents", "plugins/atelier/lane/meta.js", "plugins/atelier/workflows/lane.js", "scripts", "tests"]
+opened_commit = "e72b3f3aa684224277f37334b46dc196bfa3c3fc"
+whole_reason = "The starters cannot land before the check nor the check before every file meets it, so the fourteen role files, the reader, its CI step and the workflow's line are one change."

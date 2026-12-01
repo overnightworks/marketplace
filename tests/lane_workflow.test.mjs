@@ -722,18 +722,24 @@ test('harness-names-only-length-keeping-runs: a constant change keeps the bundle
 })
 
 // Coverage run over one scenario file, started as a top-level test run (a child of a test run would not report); each function V8 names must start on the line of the bundle that declares it.
-const coveredFunctionsOf = (scenarioFile) => {
-  const report = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lane-coverage-')), 'lcov.info')
-  const run = spawnSync(process.execPath, ['--test', '--experimental-test-coverage', '--test-coverage-include=plugins/atelier/workflows/lane.js', '--test-reporter=lcov', `--test-reporter-destination=${report}`, scenarioFile], { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8', env: { ...process.env, NODE_TEST_CONTEXT: undefined } })
+const coveredFunctionsOf = (scenarioFile, t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-coverage-'))
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }))
+  const report = path.join(directory, 'lcov.info')
+  const run = spawnSync(process.execPath, ['--test', '--experimental-test-coverage', '--test-coverage-include=plugins/atelier/workflows/lane.js', '--test-reporter=lcov', `--test-reporter-destination=${report}`, scenarioFile], { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8', env: { ...process.env, NODE_TEST_CONTEXT: undefined, NODE_V8_COVERAGE: undefined } })
   assert.equal(run.status, 0, run.stdout + run.stderr)
   return fs.readFileSync(report, 'utf8').split('\n').filter(line => line.startsWith('FN:')).map(line => line.slice(3).split(/,(.*)/s))
 }
 // Node's report names unnamed functions anonymous_<n>, so they are skipped; a named one is declared as `function name(`, `name = `, an object member `name:` or a getter `get name(`.
-const declaresFunction = (line, name) => [`function ${name}(`, `${name} = `, `${name}: `, `get ${name.replace(/^get /, '')}(`].some(form => line.includes(form))
+const declaresFunction = (line, name) => [`function ${name}(`, `${name} = `, `${name}: `, `get ${name.replace(/^get /, '')}(`].some(form => line.trimStart().startsWith(form) || line.includes(` ${form}`))
 
-test('harness-coverage-lines: coverage names each lane.js function at its declaring line', () => {
+test('harness-names-only-length-keeping-runs: a bundle whose line 1 cannot hold the wrapper opening fails loud', async () => {
+  await assert.rejects(runLane(resumeArgs, {}, { transform: (text) => `//\n${text.slice(text.indexOf('\n') + 1)}` }), /line-1 \/\/ header comment/)
+})
+
+test('harness-coverage-lines: coverage names each lane.js function at its declaring line', (t) => {
   const lines = laneSource().split('\n')
-  const named = coveredFunctionsOf(fileURLToPath(new URL('./lane_workflow_coverage_scenario.mjs', import.meta.url))).filter(([, name]) => name && !name.startsWith('anonymous_'))
+  const named = coveredFunctionsOf(fileURLToPath(new URL('./lane_workflow_coverage_scenario.mjs', import.meta.url)), t).filter(([, name]) => name && !name.startsWith('anonymous_'))
   assert.ok(named.length > 50, `only ${named.length} named functions`)
   const misplaced = named.filter(([line, name]) => !declaresFunction(lines[Number(line) - 1] ?? '', name)).map(([line, name]) => `${name}@${line}`)
   assert.deepEqual(misplaced, [])

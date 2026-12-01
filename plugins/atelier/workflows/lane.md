@@ -280,13 +280,13 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
 - A Codex courier that wrote a different brief than the script composed is
   started once more. A second mismatch returns awaiting-head at stage `review`
   with a `resume` of the usage limit's form (`pr`, `tip`, and on a delta round
-  `deltaFrom`, and the head's answers where he gave them) instead of failed.
+  `deltaFrom` with the round's range as `answers`, otherwise the head's answers where he gave them) instead of failed.
 - A Codex courier kills the detached run when its run log stays unchanged for
   `SILENCE_LIMIT_SECONDS`, and the review
   starts the courier once more with the same model. A second silent run returns
   awaiting-head at stage `review` with a `resume` of the usage limit's form
-  (`pr`, `tip`, and on a delta round `deltaFrom`, and the head's answers where he
-  gave them); the gate never falls back to another model.
+  (`pr`, `tip`, and on a delta round `deltaFrom` with the round's range as `answers`,
+  otherwise the head's answers where he gave them); the gate never falls back to another model.
 - A courier that cuts its brief out of its own workflow transcript and finds
   none, twice, returns awaiting-head at stage `review` with `requiredHeadActions`
   (report the defect to marketplace, run the gate through `routing.gate`), which stay

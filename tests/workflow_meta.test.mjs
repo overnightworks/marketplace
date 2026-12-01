@@ -40,6 +40,7 @@ test('refuses a script without an exported meta object', () => {
 })
 
 const nameProblems = [
+  ['a name with quotes and escapes, and trailing commas', `export const meta = { name: 'it\\'s "x"', list: [1, 2,], }`, 'it\'s "x"', null],
   ['a name equal to the file stem', `export const meta = { name: 'lane', phases: [{ title: 'a' }] }`, 'lane', null],
   ['a name that differs from the file stem', `export const meta = { name: 'lane' }`, 'other', /meta\.name "lane" differs from the file stem "other"/],
   ['no name', `export const meta = { description: 'x' }`, 'lane', /differs from the file stem "lane"/],

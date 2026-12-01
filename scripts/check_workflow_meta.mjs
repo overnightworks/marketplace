@@ -4,7 +4,6 @@
 // and accepts only strings, numbers, true/false/null, keys and punctuation.
 import fs from 'node:fs'
 import path from 'node:path'
-import vm from 'node:vm'
 import { pathToFileURL } from 'node:url'
 
 const META_DECLARATION = 'export const meta = {'
@@ -32,7 +31,7 @@ const ANY_TRIVIA = /(?:\s|\/\/[^\n]*)*/y
 // A binary operator spelled as a word would still extend the initializer.
 const STATEMENT_START = /^(?!(?:in|instanceof)\b)[A-Za-z_$]/
 
-/** The text of the script's meta object, or why it is not a pure literal. */
+/** The script's meta object, evaluated, or why it is not a pure literal. */
 function metaLiteral(source) {
   const declaration = source.indexOf(META_DECLARATION)
   if (declaration < 0) return { problem: `no ${META_DECLARATION} ... }` }
@@ -40,13 +39,31 @@ function metaLiteral(source) {
   const objectEnd = endOfLiteralObject(source, objectStart)
   if (objectEnd.problemAt !== undefined) return { problem: notPureLiteralNear(source, objectEnd.problemAt) }
   if (!endsDeclaration(source, objectEnd.at)) return { problem: notPureLiteralNear(source, objectEnd.at) }
-  const text = source.slice(objectStart, objectEnd.at)
-  // The text holds only literals, so evaluating it runs no code and the bundle, which holds top-level returns, stays unimported.
   try {
-    return { text, value: vm.runInNewContext(`(${text})`) }
+    return { value: literalValue(source.slice(objectStart, objectEnd.at)) }
   } catch {
-    return { problem: 'meta is not a pure literal: it is not valid JavaScript' }
+    return { problem: 'meta is not a pure literal: it is not a valid object literal' }
   }
+}
+
+// The text holds only literal tokens, so it converts to JSON token by token and
+// parses without running anything; the bundle, which holds top-level returns, stays unimported.
+function literalValue(text) {
+  const token = new RegExp(LITERAL_TOKEN)
+  const json = []
+  for (let match = token.exec(text); match; match = token.exec(text)) {
+    const { whitespace, lineComment, key, singleQuotedString, doubleQuotedString } = match.groups
+    if (whitespace !== undefined || lineComment !== undefined) continue
+    const isString = singleQuotedString !== undefined || doubleQuotedString !== undefined
+    json.push(key !== undefined ? JSON.stringify(key) : isString ? jsonString(match[0]) : match[0])
+  }
+  // JavaScript allows a comma before a closing bracket; JSON does not.
+  return JSON.parse(json.filter((piece, index) => !(piece === ',' && ['}', ']'].includes(json[index + 1]))).join(''))
+}
+
+function jsonString(quoted) {
+  const inner = quoted.slice(1, -1).replace(/\\(.)|"/g, (piece, escaped) => escaped === "'" ? "'" : piece === '"' ? '\\"' : piece)
+  return `"${inner}"`
 }
 
 /** Returns why the script's meta is not a pure literal, or null when it is. */

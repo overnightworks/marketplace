@@ -3,6 +3,6 @@ agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
 role = "builder"
 base = "6031b821dfbbf3eb9479991779d161d6ad132310"
 branch = "claude/issue-1113-resumed-run-gate-range"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "tests"]
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
 opened_commit = "5f181607f92fa6294b2dad66370c279a94a9835a"
 whole_reason = "One more value in the printer's lane view, read by the one function that names the missed range."

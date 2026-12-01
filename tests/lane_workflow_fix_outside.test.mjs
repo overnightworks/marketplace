@@ -167,6 +167,12 @@ test('a fixer commit whose push fails twice ends awaiting-head naming the failed
   assert.doesNotMatch(result.reason, /changed nothing/)
 })
 
+test('a fixer commit whose retried push answers a garbled relay line ends failed at fix naming the retried push', async () => {
+  const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': unpushedFix, 'scope-push-1': { printed: 'garbage' } })
+  assert.deepEqual([result.status, result.stage], ['failed', 'fix'])
+  assert.match(result.reason, /push of the fixer's commits was retried/)
+})
+
 test('a fixer that really changed nothing still reads as no change', async () => {
   const { result } = await runLane({ ...resumeArgs, fixFirst: [docsFinding] }, { 'fix-1': unchangedFix })
   assert.deepEqual([result.status, result.stage], ['failed', 'fix'])

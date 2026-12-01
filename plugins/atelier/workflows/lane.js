@@ -302,13 +302,12 @@ async function awaitHeadOnRejectedMerge(fixed) {
 
 // A fixer's commits that the remote branch lacks are pushed once more through the scope step; a push that fails again hands the tip to the head, never reads as a fix that changed nothing.
 async function retryFixerPush(fixed) {
-  const nonce = `scope-push-${spent.total}-${fixed.tip}`
-  const retried = await relay({ label: `scope-push-${spent.total}`, phase: 'Fix', step: 'scope', relayArgs: [A.item, `'${A.branch}'`, `'${nonce}'`], nonce, requiredKeys: ['push', 'remote', 'head'], brief: `${laneFacts}\nChange nothing in the files;` })
+  const retried = await scopeRelay(`scope-push-${spent.total}`, 'Fix', `scope-push-${spent.total}-${fixed.tip}`, ['push', 'remote', 'head'])
   if (!retried || retried.problem) return await openResult('failed', 'fix', { reason: `the push of the fixer's commits was retried and its relay line ${retried ? retried.problem : 'came back empty'}${retried ? printedLine(retried) : ''}` })
   const { push, remote, head } = retried.values
   if (push.code === 0 && sameCommit(remote.out, head.out)) return null
   adoptFixerTip(fixed)
-  return await openResult('awaiting-head', 'fix', { reason: `push failed: git push exited ${push.code} twice (${push.err}), origin/${A.branch} is ${remote.out || 'unreadable'} and the fixer's tip ${fixed.tip} is only in the worktree; push it, then start a new run with pr ${pr} and tip ${fixed.tip}` })
+  return await openResult('awaiting-head', 'fix', { reason: `push failed: git push exited ${push.code} on the retry (${push.err}), origin/${A.branch} is ${remote.out || 'unreadable'} and lacks the fixer's tip ${fixed.tip}; push it, then start a new run with pr ${pr} and tip ${fixed.tip}` })
 }
 
 // What the fixer says it found already done is only reported to the head: an unaccepted fix folds nothing in.
@@ -2526,10 +2525,13 @@ async function scopeStop(paths, origin, total) {
     `or start ${newRunOf(origin)} and fixFirst asking a fixer to revert them. Find the commits with git log origin/main..${tip} -- ${listed}.` }) }
 }
 
+// The scope step pushes the branch and reads what origin and HEAD hold; the claim-scope check and the fixer-push retry differ only in label, phase and the values they read.
+const scopeRelay = (label, phaseName, nonce, requiredKeys) =>
+  relay({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, `'${A.branch}'`, `'${nonce}'`], nonce, requiredKeys, brief: `${laneFacts}\nChange nothing in the files;` })
+
 async function pushAndCheckScope(label, origin) {
   phase('Scope')
-  const nonce = `${label}-${tip}`
-  const checked = await relay({ label, phase: 'Scope', step: 'scope', relayArgs: [A.item, `'${A.branch}'`, `'${nonce}'`], nonce, requiredKeys: ['push', 'remote', 'head', 'parents', 'second_parent_in_main', 'brief'], brief: `${laneFacts}\nChange nothing in the files;` })
+  const checked = await scopeRelay(label, 'Scope', `${label}-${tip}`, ['push', 'remote', 'head', 'parents', 'second_parent_in_main', 'brief'])
   if (!checked) return { stop: await openResult('failed', 'scope', { reason: 'the push and claim-scope check returned no result' }) }
   const fail = async (stage, reason) => ({ stop: await openResult('failed', stage, { reason: `${reason}${printedLine(checked)}` }) })
   const { values, problem } = checked

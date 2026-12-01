@@ -87,7 +87,7 @@ test('a body-settled finding at an unchanged tip ends with an approving review a
   assert.equal(result.history.at(-1).verdict, 'GREEN')
 })
 
-test('a blocked fixer ends escalated with the resume of the carried batch, and a new run with it plus a tip is accepted', async () => {
+test('a blocked fixer ends escalated with the resume of the carried batch and the current head as tip in the continue line before the abandon line, and a new run with it plus a tip is accepted', async () => {
   const batch = [docsFinding]
   const { result } = await runLane({ ...resumeArgs, fixFirst: batch }, { 'fix-1': { ...resumeFix, printed: '', blocked: true, blockedReason: 'the body must change' } })
   assert.deepEqual([result.status, result.stage], ['escalated', 'fix'])

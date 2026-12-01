@@ -1103,7 +1103,7 @@ async function relayStep(A) {
   function judgeProofs(fixed, blocking) {
     // A proof red after the fix is evidence against the fix, even beside a valid proof, unless a later entry for the same finding is a valid proof: the fixer acted on that probe, and its last entry is the proof.
     const gaps = judgedProofs(fixed, blocking).filter(checked => checked.gap && (!checked.proven || (checked.proof.after !== TEST_STATES.passed && !checked.actedOn)))
-    const unproven = blocking.map((finding, index) => ({ finding, index })).filter(({ finding, index }) => needsProof(finding) && !(fixed.regression || []).some(r => proves(r, index)))
+    const unproven = blocking.map((finding, index) => ({ finding, index })).filter(({ finding, index }) => needsProof(finding) && !fixed.regression.some(r => proves(r, index)))
     let proofRejection = null
     if (gaps.length) proofRejection = { reason: [...new Set(gaps.map(checked => checked.gap))].join('; '), regression: gaps.map(checked => checked.proof), findingNumbers: gaps.map(checked => checked.index + 1) }
     else if (unproven.length) proofRejection = { reason: 'a test-gap finding or a defect with a test draft got no regression test: ' + unproven.map(({ finding, index }) => (index + 1) + '. ' + finding.where).join(', '), findingNumbers: unproven.map(({ index }) => index + 1) }
@@ -1157,7 +1157,7 @@ async function relayStep(A) {
       const ofPath = path ? values[`diff${A.sentPaths.indexOf(path)}`] : null
       const untouched = path && !ofPath?.size
       const measured = path && !untouched ? ofPath : values.diffall
-      return { size: finding ? measured.size : 0, path: untouched ? '' : path, untouchedPath: untouched ? path : '', range }
+      return { size: measured.size, path: untouched ? '' : path, untouchedPath: untouched ? path : '', range }
     }
     return regression.map(proof => proof.resolution === 'removed' ? { ...proof, removal: removalOf(proof) } : proof)
   }

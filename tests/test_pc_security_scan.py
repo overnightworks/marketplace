@@ -415,7 +415,7 @@ def test_an_unreadable_directory_is_counted_and_keeps_the_findings_below_it(scen
         (scene.home / "locked").chmod(0o700)
 
 
-def test_a_home_that_cannot_be_read_exits_two_and_leaves_the_earlier_page(scene):
+def test_a_missing_home_exits_two_and_leaves_the_earlier_page(scene):
     scene.plant("a.txt")
     scene.run()
     kept = scene.page

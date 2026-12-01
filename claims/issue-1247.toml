@@ -1,8 +1,0 @@
-claim_id = "924325dbcfd14175b0d1648392b1b839"
-agent = "Claude 788650e6-f9f0-47f7-bf09-53259cc8a671"
-role = "builder"
-base = "d62c067a914fff0df343ddb4fb591647ab0cff91"
-branch = "claude/issue-1247-action-fields-first"
-scope = ["plugins/atelier/lane/main.js", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "1a31e04281a6af46c0a3cbc8a0d5b69d48e001f3"
-whole_reason = "The order lives in main.js, its generated lane.js, one Result sentence and its test, which land together."

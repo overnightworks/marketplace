@@ -1,8 +1,0 @@
-claim_id = "30b9843c442b4225bb94c1a0c1247ea6"
-agent = "Claude 053e57f9-fc76-4072-bb28-7bddc36dd5c3"
-role = "builder"
-base = "6c5ced66e97e8c49202cad717f8c6ebc4cdf10f8"
-branch = "claude/issue-1179-segment-misses-rule"
-scope = ["plugins/atelier/lane/record.js", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "bd63671cae8c5fa56cfc84d56382d7f177b21134"
-whole_reason = "The comment above laneRecord, lane.md's sentence and the harness case state one rule about a segment's misses together."

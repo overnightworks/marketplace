@@ -13,6 +13,8 @@ test('ci-setup-failure: two red checks are both handed to the fixer and nothing 
   assert.deepEqual(rerunLabels(launchedAgents), [])
 })
 
+const setupFailure = redJob('Node: tests', 'Set up job')
+
 for (const [what, step] of [['a test step', 'Run the node tests'], ['an unreadable step', null], ['a step whose name only contains a setup step name', 'Set up job and run tests']]) {
   test(`ci-setup-failure: a job that failed in ${what} is reported at once without a second agent call`, async () => {
     const { agentCalls, launchedAgents } = await driveCi(redWatch([redJob('Node: tests', step)]))
@@ -22,21 +24,20 @@ for (const [what, step] of [['a test step', 'Run the node tests'], ['an unreadab
 }
 
 test('ci-setup-failure: a setup failure next to a test failure is reported at once without a re-run', async () => {
-  const { launchedAgents } = await driveCi(redWatch([redJob('Node: tests', 'Set up job'), redJob('Python: tests', 'Run the python tests', ['11', '23'])]))
+  const { launchedAgents } = await driveCi(redWatch([setupFailure, redJob('Python: tests', 'Run the python tests', ['11', '23'])]))
   assert.deepEqual(rerunLabels(launchedAgents), [])
 })
 
 test('ci-setup-failure: a setup failure is re-run once with --job and a changed link takes the second finding', async () => {
   const second = { ...redOnHead('Node: tests'), text: 'Node: tests fails again after the re-run' }
   const rerun = { link: 'https://github.com/o/n/actions/runs/11/job/99', bucket: 'fail', findings: [second] }
-  const { agentCalls, launchedAgents } = await driveCi(redWatch([redJob('Node: tests', 'Set up job')]), lane, undefined, { 'ci-0-rerun-1': rerun })
+  const { agentCalls, launchedAgents } = await driveCi(redWatch([setupFailure]), lane, undefined, { 'ci-0-rerun-1': rerun })
   assert.deepEqual(rerunLabels(launchedAgents), ['ci-0-rerun-1'])
   assert.match(agentCalls['ci-0-rerun-1'].prompt, /gh run rerun 11 --job 22/)
   assert.match(agentCalls['fix-2'].prompt, /fails again after the re-run/)
   assert.doesNotMatch(agentCalls['fix-2'].prompt, /Node: tests fails\b(?! again)/)
 })
 
-const setupFailure = redJob('Node: tests', 'Set up job')
 const keepsTheFirstFinding = {
   'a re-run that fails under a changed link with no finding': { link: 'https://github.com/o/n/actions/runs/11/job/99', bucket: 'fail', findings: [] },
   'a re-run whose link is unchanged': { link: setupFailure.link, bucket: 'pass', findings: [] },
@@ -50,16 +51,15 @@ for (const [name, rerun] of Object.entries(keepsTheFirstFinding)) {
 }
 
 test('ci-setup-failure: with repo set the re-run targets that repository and does not enter the worktree', async () => {
-  const { agentCalls } = await driveCi(redWatch([redJob('Node: tests', 'Set up job')]), { ...lane, repo: 'o/n' })
+  const { agentCalls } = await driveCi(redWatch([setupFailure]), { ...lane, repo: 'o/n' })
   const brief = agentCalls['ci-0-rerun-1'].prompt
   assert.match(brief, /gh run rerun 11 -R o\/n --job 22/)
   assert.doesNotMatch(brief, /cd '\/w'/)
 })
 
 test('ci-setup-failure: a setup failure whose re-run passes under a changed link reaches ready-to-land', async () => {
-  const job = redJob('Node: tests', 'Set up job')
   const rerun = { link: 'https://github.com/o/n/actions/runs/11/job/99', bucket: 'pass', findings: [] }
-  const { result } = await driveCi(redWatch([job], [check('Node: tests', 'pass')]), lane, undefined, { 'ci-0-rerun-1': rerun })
+  const { result } = await driveCi(redWatch([setupFailure], [check('Node: tests', 'pass')]), lane, undefined, { 'ci-0-rerun-1': rerun })
   assert.equal(result.status, 'ready-to-land', result.reason)
 })
 

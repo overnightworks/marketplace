@@ -164,7 +164,7 @@ export async function runLane(args, answers = {}, options = {}) {
   // running the real printer the prompt carries. Without answers a sync leaves an up-to-date lane as it is.
   let newestTip = args.tip
   const writtenRecords = []
-  // The seconds each rate-limit wait printed as slept; the printer's own sleep is skipped, so no test waits on the wall clock.
+  // The seconds each rate-limit wait printed as slept (undefined when it printed none, the printer leaving off a default); the printer's own sleep is skipped, so no test waits on the wall clock.
   const rateLimitSleeps = []
   let fakeBin
   const fakeCommands = () => {
@@ -246,7 +246,7 @@ export async function runLane(args, answers = {}, options = {}) {
     if (answer?.tip && label === 'build') newestTip = answer.tip
     if (!isRelayed(label) || !answer) return answer
     const printed = printedBy(prompt, answer, reread, label)
-    if (/-wait-\d+$/.test(label)) rateLimitSleeps.push({ slept: 0, ...JSON.parse(printed).v }.slept)
+    if (/-wait-\d+$/.test(label)) rateLimitSleeps.push(JSON.parse(printed).v.slept)
     if (answer.head && !base.startsWith('scope-')) newestTip = answer.head
     const { pr_title: _prTitle, item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, patch_code: _patchCode, draft: _draft, ready_code: _readyCode, ready_error: _readyError, patch_error: _patchError, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, rate_exhausted_calls: _rateExhaustedCalls, rate_exhausted_again_at: _rateExhaustedAgainAt, rate_reset_in: _rateResetIn, rate_error: _rateError, outside_claim: _outsideClaim, printed: _printed, ...report } = answer
     return reread ? { printed } : { ...report, printed }

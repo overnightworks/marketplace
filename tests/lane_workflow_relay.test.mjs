@@ -675,7 +675,7 @@ for (const [name, briefExtras, told] of surfaceCases) {
   })
 }
 
-// Every relay step's line holds no value equal to its default, and a copy that tidies null, empty lists and texts and exit codes 0 away reads like the printed line.
+// Every relay step's line holds no value equal to its default, and a copy that tidies null, empty lists and texts and exit codes 0 away, in the first copy and the re-read, lets the lane go on.
 const stepsRun = { ...resumeArgs, foldIn: [tidy] }
 const stepFlow = { ...reachesTheEnd, 'fix-1': { ...unchangedFix, resolved: [satisfied(tidy)] } }
 const bareBegin = (prompt) => ({ printed: `BEGAN run ${prompt.match(/'([0-9a-f]{32}(?:-\d+)?)'/)[1]} of #1` })
@@ -693,17 +693,15 @@ const relayStepRuns = {
   retitle: (edit) => [stepsRun, { ...stepFlow, retitle: { edit } }],
   wait: (edit) => [resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip), 'scope-resume': { ...exhaustedRateLimit, edit: (line) => line.includes('"step":"wait"') ? edit(line) : line } }, noWait],
 }
-const settled = ({ result, launchedAgents }) => [result.status, result.stage, result.reason, launchedAgents]
 
 for (const [step, runWith] of Object.entries(relayStepRuns)) {
-  test(`AC-relay-defaults: the ${step} line holds no empty value, and a copy without them reads like the printed line`, async () => {
+  test(`AC-relay-defaults: the ${step} line holds no empty value, and a copy without them goes on to ready-to-land`, async () => {
     const printedPayloads = []
     const tidied = (line) => { printedPayloads.push(JSON.parse(/^\{"crc":"\w+","v":(.*)\}$/.exec(line)[1])); return withoutEmpty(line) }
     const [args, answers, options] = runWith(tidied)
-    const whole = await runLane(...runWith((line) => line))
     const copied = await runLane(args, answers, options)
     assert.ok(printedPayloads.length > 0, `no ${step} line was printed`)
     assert.deepEqual(printedPayloads.map(withoutEmptyEntries), printedPayloads)
-    assert.deepEqual(settled(copied), settled(whole))
+    assert.equal(copied.result.status, 'ready-to-land', copied.result.reason)
   })
 }

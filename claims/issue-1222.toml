@@ -1,7 +1,0 @@
-claim_id = "ea3bede587654f41a29cd9bc0fadd396"
-agent = "Claude 053e57f9-fc76-4072-bb28-7bddc36dd5c3"
-role = "builder"
-base = "b8df15526e8efd520ef2e14fa02964e094f0a1db"
-branch = "claude/issue-1222-architecture-lens-size-limit-lead"
-scope = ["plugins/atelier/skills/audit/references/architecture.md"]
-opened_commit = "11a77f2ff552f55c1d5bc36a0667f5d595d918b6"

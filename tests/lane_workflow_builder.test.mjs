@@ -1,7 +1,7 @@
 // The builder runs as laneBuild inside the lane script; a crash fails the lane at build naming it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, resumedLane, built, partReplaced, resumeArgs, resumeFixedTip, resumeTip, olderTip, defectWithoutDraft, unchangedFix, reachesTheEnd, APPROVE, builtLane, unjudgeableOutside } from './lane_workflow_harness.mjs'
+import { runLane, copiedWith, resumedLane, built, partReplaced, resumeArgs, resumeFixedTip, resumeTip, olderTip, defectWithoutDraft, unchangedFix, reachesTheEnd, APPROVE, builtLane, unjudgeableOutside } from './lane_workflow_harness.mjs'
 
 test('a builder part that throws fails the lane at build naming the error', async () => {
   const { result } = await runLane(builtLane, { build: built }, { transform: partReplaced('laneBuild', "throw new Error('the builder part exploded')") })
@@ -163,6 +163,8 @@ const draftRuns = [
   ['a pull request that is not a draft, with a title longer than the relay cap, gets no ready write and no head action', { draft: false, pr_title: LONG_TITLE }, [], false],
   ['a draft flag that cannot be read names gh pr ready among the head actions', { draft: null }, [], true],
   ['a pull read that prints malformed JSON names gh pr ready among the head actions', { pull_output: '{"title":' }, [], true],
+  ['a pull read that exited non-zero names gh pr ready among the head actions', { pull_code: 1, pull_error: 'HTTP 502' }, [], true],
+  ['a draft line copied without its draft flag by both reads names gh pr ready among the head actions', { draft: true, edit: copiedWith(({ pull: { draft: _draft, ...pull }, ...values }) => ({ ...values, pull })) }, ['1', '1'], true],
 ]
 
 for (const [behaviour, scenario, readied, named] of draftRuns) {

@@ -716,7 +716,7 @@ function draftReadyProblem(relayed) {
   if (stepProblem) return stepProblem
   const { pull, ready } = relayed.values
   const { draft } = pull
-  if (typeof draft !== 'boolean') return `the draft flag could not be read (reading the pull request exited ${pull.code}: ${pull.err})`
+  if (pull.code !== 0 || typeof draft !== 'boolean') return `the draft flag could not be read (reading the pull request exited ${pull.code}: ${pull.err})`
   return !draft || ready.code === 0 ? null : `gh pr ready exited ${ready.code}: ${ready.err}`
 }
 // Runs one relay step and, when GitHub's rate limit refused a call of a step that changes nothing the lane could not repeat, waits for the reset GitHub names and runs the step again, repeating until the RATE_LIMIT_WAIT_BOUND_SECONDS total wait or the 16 wait calls end it; the callers see only the final read.
@@ -767,7 +767,7 @@ const pathsDigest = (paths) => ({ count: paths.length, hash: asciiJsonHash(paths
 const wordDigest = (word) => ({ count: [...word].length, hash: asciiJsonHash(word) })
 const sameDigest = (echoed, sent) => echoed?.count === sent.count && echoed?.hash === sent.hash
 
-// What a relay line leaves off: the value a key holds when it reports nothing (exit code 0 with no error text or output, an empty list, no finding paths, a stored-runs view with nothing stored). Copying agents tidy such values away,
+// What a relay line leaves off: the value a key holds when it reports nothing (exit code 0 with no error text or output, an empty list, no finding paths, a stored-runs view with nothing stored, a pull request that is no draft). Copying agents tidy such values away,
 // so the printer never prints them and the reader puts them back once the CRC passed. A value with no declared default (`lane.follows`, a null `outside_claim`, the fix step's `diff` entries) is always printed.
 function relayDefaults(step) {
   const exited = () => ({ code: 0, err: '' })
@@ -777,7 +777,7 @@ function relayDefaults(step) {
   const listedChecks = () => ({ ...quiet(), open: [] })
   return {
     wait: { rate: exited(), exhausted: [], slept: 0 },
-    retitle: { pull: exited(), item: exited(), retitle: exitedWithOutput(), ready: exitedWithOutput() },
+    retitle: { pull: { ...exited(), draft: false }, item: exited(), retitle: exitedWithOutput(), ready: exitedWithOutput() },
     branch: { branch: exitedWithOutput(), top: exitedWithOutput(), common: exitedWithOutput(), run: exitedWithOutput(), item: exited() },
     scope: { push: exitedWithOutput(), remote: exitedWithOutput(), head: exitedWithOutput(), parents: exitedWithOutput(), second_parent_in_main: exitedWithOutput(), brief: exited(), outside_claim: [], count: 0, surfaces: null },
     record: { check: exited() },

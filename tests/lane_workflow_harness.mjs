@@ -58,7 +58,7 @@ case "$1 $2" in
   "pr ready") [ "$FAKE_READY_CODE" = 0 ] || fail "$FAKE_READY_CODE" "\${FAKE_READY_ERROR:-the draft could not be marked ready}"; printf '%s\\n' "$3" >> "$0.readied" ;;
   "api -X") [ "$FAKE_PATCH_CODE" = 0 ] || fail "$FAKE_PATCH_CODE" "\${FAKE_PATCH_ERROR:-the title write was refused}"; printf '%s\\n' "$6" >> "$0.patched" ;;
   "api repos/"*) [ "$4" != .body ] || { [ "$FAKE_ITEM_CODE" = 0 ] || fail "$FAKE_ITEM_CODE" "$FAKE_ITEM_ERROR"; printf '%s\\n' "$FAKE_ITEM_BODY"; exit 0; }
-    [ "$4" != "{title:.title,draft:.draft}" ] || { [ -z "$FAKE_PR_MALFORMED" ] || { printf '%s' "$FAKE_PR_MALFORMED"; exit 0; }; printf '{"title":%s,"draft":%s}' "$FAKE_PR_TITLE_JSON" "$FAKE_PR_DRAFT"; exit 0; }
+    [ "$4" != "{title:.title,draft:.draft}" ] || { [ "$FAKE_PULL_CODE" = 0 ] || fail "$FAKE_PULL_CODE" "$FAKE_PULL_ERROR"; [ -z "$FAKE_PR_MALFORMED" ] || { printf '%s' "$FAKE_PR_MALFORMED"; exit 0; }; printf '{"title":%s,"draft":%s}' "$FAKE_PR_TITLE_JSON" "$FAKE_PR_DRAFT"; exit 0; }
     [ "$4" != .title ] || { case "$2" in */pulls/*) printf '%s\\n' "$FAKE_PR_TITLE" ;; *) printf '%s\\n' "$FAKE_ITEM_TITLE" ;; esac; exit 0; }
     case "$2" in
     */rules/branches/main) [ "$FAKE_RULES_CODE" = 0 ] || fail "$FAKE_RULES_CODE" "$FAKE_RULES_ERROR"; printf '%s' "$FAKE_RULES" ;;
@@ -98,8 +98,8 @@ export const copiedWith = (change) => (line) => {
   const [, crc, payload] = /^\{"crc":"(\w+)","v":(.*)\}$/.exec(line)
   return `{"crc":"${crc}","v":${JSON.stringify(change(JSON.parse(payload)))}}`
 }
-// The payload of a relay line as a tidying copier leaves it: every entry that holds null, an empty list, an empty text or an exit code 0 is gone, in nested objects too.
-const isEmptyEntry = ([key, value]) => value === null || value === '' || (Array.isArray(value) && value.length === 0) || (key === 'code' && value === 0)
+// The payload of a relay line as a tidying copier leaves it: every entry that holds a falsy leaf (null, false, 0, an empty text or an empty list) is gone, in nested objects too.
+const isEmptyEntry = ([, value]) => !value || (Array.isArray(value) && value.length === 0)
 export const withoutEmptyEntries = (values) => Object.fromEntries(Object.entries(values)
   .filter(entry => !isEmptyEntry(entry))
   .map(([key, value]) => [key, value && typeof value === 'object' && !Array.isArray(value) ? withoutEmptyEntries(value) : value]))
@@ -119,7 +119,7 @@ const itemEnvironment = (scenario) => ({ FAKE_ITEM_BODY: scenario.item_body ?? '
 // The fake gh's answers to the reads and writes of the pull request: its title and draft flag, the title write and the ready call.
 const pullEnvironment = (scenario) => ({
   FAKE_PR_TITLE: scenario.pr_title ?? 'Add the feature', FAKE_PR_TITLE_JSON: JSON.stringify('pr_title' in scenario ? scenario.pr_title : 'Add the feature'), FAKE_ITEM_TITLE: scenario.item_title ?? 'The item title', FAKE_PATCH_CODE: scenario.patch_code ?? 0, FAKE_PATCH_ERROR: scenario.patch_error ?? '',
-  FAKE_PR_MALFORMED: scenario.pull_output ?? '', FAKE_PR_DRAFT: 'draft' in scenario ? scenario.draft : false, FAKE_READY_CODE: scenario.ready_code ?? 0, FAKE_READY_ERROR: scenario.ready_error ?? '',
+  FAKE_PR_MALFORMED: scenario.pull_output ?? '', FAKE_PULL_CODE: scenario.pull_code ?? 0, FAKE_PULL_ERROR: scenario.pull_error ?? '', FAKE_PR_DRAFT: 'draft' in scenario ? scenario.draft : false, FAKE_READY_CODE: scenario.ready_code ?? 0, FAKE_READY_ERROR: scenario.ready_error ?? '',
 })
 // What `aco brief --json` prints: the claim's outside paths and, when the scenario lists touched surfaces, those too (an absent key is an older aco).
 const briefOutput = (scenario) => JSON.stringify({ outside_claim: 'outside_claim' in scenario ? scenario.outside_claim : [], ...('touched_surfaces' in scenario && { touched_surfaces: scenario.touched_surfaces }) })

@@ -163,10 +163,17 @@ class Survey:
         self.skipped: Counter[str] = Counter()
         self.unchanged = 0
         self.complete = True
+        self.unopened: list[tuple[Path, os.stat_result]] = []
 
     def walk(self) -> "Survey":
-        pending = [(self.home, self.home.lstat())]
-        while pending:
+        self.explore([(self.home, self.home.lstat())], locating=False)
+        self.explore(self.unopened, locating=True)
+        return self
+
+    def explore(self, pending: list[tuple[Path, os.stat_result]], locating: bool) -> None:
+        """Opens the directories in `pending`. A locating pass goes through the directories the first pass did not open,
+        and only for the standing findings whose file that pass did not see: a file that moved into one is there, not gone."""
+        while pending and (not locating or self.missing()):
             directory, info = pending.pop()
             try:
                 entries = listing(directory)
@@ -174,14 +181,23 @@ class Survey:
                 self.skipped["directories not readable"] += 1
                 self.complete = False
                 continue
-            if any(entry.name in PROFILE_MARKERS for entry in entries):
+            if not locating and any(entry.name in PROFILE_MARKERS for entry in entries):
                 self.stores.append(Store(directory, stat.S_IMODE(info.st_mode), info.st_uid, info.st_mtime))
+                self.unopened.append((directory, info))
                 continue
             for entry in entries:
-                self.visit(entry, pending)
-        return self
+                self.visit(entry, pending, locating)
 
-    def visit(self, entry: os.DirEntry, pending: list[tuple[Path, os.stat_result]]) -> None:
+    def missing(self) -> bool:
+        return any(key not in self.seen for key in self.previous.found)
+
+    def locate(self, path: Path, info: os.stat_result, pending: list[tuple[Path, os.stat_result]]) -> None:
+        if stat.S_ISDIR(info.st_mode):
+            pending.append((path, info))
+        elif (info.st_dev, info.st_ino) in self.previous.found:
+            self.seen[(info.st_dev, info.st_ino)] = path
+
+    def visit(self, entry: os.DirEntry, pending: list[tuple[Path, os.stat_result]], locating: bool) -> None:
         try:
             info = entry.stat(follow_symlinks=False)
         except FileNotFoundError:
@@ -192,9 +208,14 @@ class Survey:
             self.complete = False
             return
         path = Path(entry.path)
+        if locating:
+            self.locate(path, info, pending)
+            return
         relative = path.relative_to(self.home).as_posix()
         if relative in STORE_PATHS:
             self.stores.append(Store(path, stat.S_IMODE(info.st_mode), info.st_uid, info.st_mtime))
+            if stat.S_ISDIR(info.st_mode):
+                self.unopened.append((path, info))
         elif path == self.own_directory:
             self.skipped["directories not opened: this script's own state"] += 1
         elif stat.S_ISLNK(info.st_mode):
@@ -203,6 +224,7 @@ class Survey:
             reason = PRUNED_DIRECTORIES.get(entry.name) or PRUNED_DIRECTORIES.get(relative)
             if reason:
                 self.skipped[f"directories not opened: {reason}"] += 1
+                self.unopened.append((path, info))
             else:
                 pending.append((path, info))
         elif stat.S_ISREG(info.st_mode):

@@ -1151,15 +1151,11 @@ async function relayStep(A) {
   const answerSchema = answerKind?.schema || {}
   const brief = answerKind ? answerKind.brief(A) : A.brief
 
-  // An advisory finding names a package and a manifest or lockfile: when the pull request does not change that path, a base that moved on caused it, so the lane withholds it as it withholds a shared check's findings.
-  const withheldAdvisory = (failing, files) => failing.filter(entry => entry.advisory === true && A.findingPath(entry.where) !== '' && !files.includes(A.findingPath(entry.where)))
-
-  // The failing findings of checks main does not share, and every finding that names a file the lane changed: a shared check's red entries, findings named by it and withheld advisory findings are left out otherwise.
+  // The failing findings of checks main does not share, and every finding that names a file the lane changed: a shared check's red entries and findings named by it are left out otherwise.
   function ownFailing({ shared, red = [], failing = [], files = [] }) {
     const sharedFindingKeys = new Set(red.filter(job => shared.includes(job.name)).flatMap(job => job.findings.map(entry => `${entry.where}\n${entry.rule}`)))
     const inChangedFile = entry => files.includes(A.findingPath(entry.where))
-    const withheld = new Set(withheldAdvisory(failing, files))
-    return failing.filter(entry => !withheld.has(entry) && (inChangedFile(entry) || (!sharedFindingKeys.has(`${entry.where}\n${entry.rule}`) && ![entry.where, String(entry.rule).replace(CI_CHECK_RULE_PREFIX, '')].some(name => shared.includes(name)))))
+    return failing.filter(entry => inChangedFile(entry) || (!sharedFindingKeys.has(`${entry.where}\n${entry.rule}`) && ![entry.where, String(entry.rule).replace(CI_CHECK_RULE_PREFIX, '')].some(name => shared.includes(name))))
   }
 
   const readFailure = (read, command) => read.code === 0 ? null : `${command} exited ${read.code}: ${read.err ?? ''}`
@@ -1180,8 +1176,7 @@ async function relayStep(A) {
     logError,
   ].find(Boolean)
 
-  // What the lane reads from the ci step: the head, the checks red on the base branch too, the red a fixer may not remove, why the listing does not prove green,
-  // and the watcher's verdict corrected by the printed listing: green, proven, the state in words, the failing checks split into own and shared.
+  // What the lane reads from the ci step: the head, the red shared with main, the red a fixer may not remove, why the listing does not prove green, and the watcher's verdict corrected by the printed listing.
   function readCi({ checks, rules, headruns, changed, head, shared: sharedByName, files, log: jobLog }) {
     // The verdict collects many causes under one name: a pull-request-only cause in its closing line is the lane's own, whatever main's red.
     const sharedGate = sharedByName?.includes(VERDICT_CHECK)
@@ -1197,8 +1192,8 @@ async function relayStep(A) {
     const missingRequired = missingRequiredChecks(checks, rules)
     const stillRunning = open.some(c => c.bucket === 'pending') || (headruns.open || []).length > 0 || missingRequired.length > 0
     const failing = watcherDecides({ watched, sharedRerun, open, stillRunning }) ? watched.failing : failedCheckFindings(open)
-    const ownRed = ownFailing({ shared, red: watched.red, failing, files })
-    const withheld = withheldAdvisory(failing, files)
+    const withheld = withheldAdvisory(A.findingPath, failing, files)
+    const ownRed = ownFailing({ shared, red: watched.red, failing: failing.filter(entry => !withheld.includes(entry)), files })
     const onlyLate = onlyLateChecks({ watched, sharedRerun, open, rules, missingRequired })
     const green = watched.green && !sharedRerun && !onlyLate
     const unproven = green || onlyLate ? listed : null
@@ -1214,7 +1209,7 @@ async function relayStep(A) {
     return {
       head, shared, withheld, operatorDoor, failing, ownRed, green, unproven, readError, pending, proven,
       verdict: ciVerdict(proven, pending),
-      sharedOnly: (shared.length > 0 || withheld.length > 0) && ownRed.length === 0,
+      sharedOnly: shared.length + withheld.length > 0 && ownRed.length === 0,
       state,
     }
   }
@@ -1326,6 +1321,9 @@ function ciVerdict(proven, pending) {
   if (proven) return 'GREEN'
   return pending ? 'PENDING' : 'RED'
 }
+
+// An advisory finding names a package and a manifest or lockfile: when the pull request does not change that path, a base that moved on caused it, so the lane withholds it as it withholds a shared check's findings.
+const withheldAdvisory = (findingPath, failing, files) => failing.filter(entry => entry.advisory === true && findingPath(entry.where) !== '' && !files.includes(findingPath(entry.where)))
 
 // The printed values, not the watcher's word, decide whether CI counts as green; null means they prove it.
 function unprovenGreen({ checks, rules }) {
@@ -2704,9 +2702,10 @@ const findingPaths = (failing = []) => [...new Set(failing.map(finding => findin
 const provenOnTip = () => approvedOn(history, tip) && !testBlocking.length && lastTestedTip === tip
 const restCheckAction = () => `without a new run: read the check runs of ${tip} with \`gh api ${REPO_API}/commits/${tip}/check-runs --paginate\` (REST, outside the GraphQL budget); once every one is completed and green, land with \`aco land ${pr} --head ${tip}\``
 // The stop's reason names the shared checks and the withheld advisory findings; both are red on main too and fixed there.
+const withheldPath = (withheld, where) => { const rules = withheld.filter(finding => finding.where === where).map(finding => finding.rule).filter(Boolean); return `"${where}"` + (rules.length ? ` (${rules.join(', ')})` : '') }
 const redOnMainReason = (shared, withheld) => [
   shared.length && `the CI check(s) ${shared.map(name => '"' + name + '"').join(', ')} are red on the base branch tip too`,
-  withheld.length && `the advisory finding(s) ${[...new Set(withheld.map(finding => finding.where))].map(where => '"' + where + '" (' + withheld.filter(finding => finding.where === where).map(finding => finding.rule).join(', ') + ')').join(', ')} name a path this pull request does not change`,
+  withheld.length && `the advisory finding(s) ${[...new Set(withheld.map(finding => finding.where))].map(where => withheldPath(withheld, where)).join(', ')} name a path this pull request does not change`,
 ].filter(Boolean).join(', and ') + ': red on main too, fix it on main, then start a new run with pr and tip; no fixer was launched. If this lane\'s item is that repair, add fixFirst.'
 async function watchCi(n, rerun) {
   const watched = await runPart('lane-ci', laneCi, { delegatedLine: DELEGATED_LINE, pr, n, rerun, repo: A.repo, repoFlag: R, inRepo: IN_REPO, repoApi: REPO_API, worktree: A.worktree, roots: checkoutRoots, finding: FINDING, mechanical: MECHANICAL })

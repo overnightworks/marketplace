@@ -1,7 +1,7 @@
 // A failing finding that sits in a file the lane changed reaches the fixer; one that sits in a file it did not change stays shared with a base that is red too.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { run, redJob, lane, required, check, ciAnswer, driveCi } from './lane_workflow_harness.mjs'
+import { run, redJob, advisoryFinding, lane, required, check, ciAnswer, driveCi } from './lane_workflow_harness.mjs'
 
 const sonarFinding = { where: 'src/a.py:4', kind: 'defect', text: 'duplicated lines', rule: 'python:S1192', evidence: 'sonar src/a.py:4' }
 const sonarRed = (changedFiles, failing = [sonarFinding], place = (finding) => finding) => {
@@ -80,9 +80,20 @@ test('ci-own-finding: the relayed line does not grow with the number of changed 
   assert.equal(lineLengths[1], lineLengths[0])
 })
 
-const advisory = { where: 'pnpm-lock.yaml', kind: 'defect', text: 'cross-spawn 7.0.3 is affected', rule: 'GHSA-ghv9-86vm-4v8m', evidence: 'audit pnpm-lock.yaml cross-spawn', advisory: true }
+const advisory = advisoryFinding()
 const coverage = { where: 'src/a.py:9', kind: 'defect', text: 'coverage below the floor', rule: 'coverage-floor', evidence: 'coverage src/a.py:9' }
 const advisoryRed = (failing, changedFiles) => ciAnswer([check(required, 'pass'), check('quality / check', 'fail')], { green: false, failing, red: [{ ...redJob('quality / check', 'Run check'), findings: failing }], baseChecks: [run('quality / check', 'success')], changedFiles })
+
+test('ci-advisory: two advisory findings on one lockfile name the path once with both rules', async () => {
+  const { result } = await driveCi(advisoryRed([advisory, advisoryFinding('GHSA-b')], ['src/a.py']))
+  assert.match(result.reason, /pnpm-lock\.yaml" \(GHSA-ghv9-86vm-4v8m, GHSA-b\)/)
+  assert.equal(result.reason.split('pnpm-lock.yaml').length, 2)
+})
+
+test('ci-advisory: an advisory finding without a rule names its path without parentheses', async () => {
+  const { result } = await driveCi(advisoryRed([advisoryFinding('')], ['src/a.py']))
+  assert.match(result.reason, /"pnpm-lock\.yaml" name a path/)
+})
 
 test('ci-advisory: an advisory finding in a lockfile the lane did not change ends awaiting-head with the red-on-main reason and launches no fixer', async () => {
   const { result, launchedAgents } = await driveCi(advisoryRed([advisory], ['src/a.py']))

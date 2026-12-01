@@ -32,10 +32,10 @@ def take_agent_line(
 
     index = line_indexes[0]
     remaining = frontmatter_lines[:index] + frontmatter_lines[index + 1 :]
-    return read_agent_line(frontmatter_lines[index][len(AGENT_LINE_PREFIX) :], source), remaining
+    return _read_agent_line(frontmatter_lines[index][len(AGENT_LINE_PREFIX) :], source), remaining
 
 
-def read_agent_line(raw_json: str, source: str) -> dict[str, object]:
+def _read_agent_line(raw_json: str, source: str) -> dict[str, object]:
     try:
         metadata = json.loads(raw_json)
     except json.JSONDecodeError as error:

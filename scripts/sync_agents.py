@@ -187,10 +187,9 @@ def split_agent_file(path: Path) -> tuple[dict[str, Any], dict[str, object], str
 
     body = "\n".join(lines[end + 1 :]).strip()
     metadata, frontmatter_lines = take_agent_line(lines[1:end], body, relative(path))
-    instructions = body.strip()
-    if not instructions:
+    if not body:
         raise SystemExit(f"{relative(path)} must include agent instructions after metadata.")
-    return parse_simple_yaml(frontmatter_lines, path), metadata, instructions
+    return parse_simple_yaml(frontmatter_lines, path), metadata, body
 
 
 def parse_simple_yaml(lines: list[str], path: Path) -> dict[str, Any]:

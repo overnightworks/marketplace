@@ -343,7 +343,7 @@ async function relayStep(A) {
   // Each proof paired with the blocking finding it names and what it still lacks. A finding another proof covers
   // without a gap counts as proven, so a proof with a gap beside it is only supporting evidence.
   function judgedProofs(fixed, blocking) {
-    const judged = (fixed.regression || []).flatMap(proof => blocking.map((finding, index) => ({ proof, finding, index })).filter(({ index }) => proves(proof, index)).map(({ finding, index }) => ({ proof, finding, index, gap: proofGap(proof, finding, answeredOutsideFinding(fixed, index)) })))
+    const judged = fixed.regression.flatMap(proof => blocking.map((finding, index) => ({ proof, finding, index })).filter(({ index }) => proves(proof, index)).map(({ finding, index }) => ({ proof, finding, index, gap: proofGap(proof, finding, answeredOutsideFinding(fixed, index)) })))
     const provenIndexes = new Set(judged.filter(({ gap }) => !gap).map(({ index }) => index))
     return judged.map((entry, position) => ({ ...entry, proven: provenIndexes.has(entry.index), actedOn: judged.slice(position + 1).some(later => later.index === entry.index && !later.gap) }))
   }
@@ -379,7 +379,7 @@ async function relayStep(A) {
   function judgeProofs(fixed, blocking) {
     // A proof red after the fix is evidence against the fix, even beside a valid proof, unless a later entry for the same finding is a valid proof: the fixer acted on that probe, and its last entry is the proof.
     const gaps = judgedProofs(fixed, blocking).filter(checked => checked.gap && (!checked.proven || (checked.proof.after !== TEST_STATES.passed && !checked.actedOn)))
-    const unproven = blocking.map((finding, index) => ({ finding, index })).filter(({ finding, index }) => needsProof(finding) && !(fixed.regression || []).some(r => proves(r, index)))
+    const unproven = blocking.map((finding, index) => ({ finding, index })).filter(({ finding, index }) => needsProof(finding) && !fixed.regression.some(r => proves(r, index)))
     let proofRejection = null
     if (gaps.length) proofRejection = { reason: [...new Set(gaps.map(checked => checked.gap))].join('; '), regression: gaps.map(checked => checked.proof), findingNumbers: gaps.map(checked => checked.index + 1) }
     else if (unproven.length) proofRejection = { reason: 'a test-gap finding or a defect with a test draft got no regression test: ' + unproven.map(({ finding, index }) => (index + 1) + '. ' + finding.where).join(', '), findingNumbers: unproven.map(({ index }) => index + 1) }
@@ -389,18 +389,18 @@ async function relayStep(A) {
   // A batch of CI findings only, every one disputed with counter-evidence and nothing committed, is a flake the lane re-runs once before the head sees it.
   function isFlakeDispute(fixed, blocking) {
     if (A.flakeRerunUsed || A.round !== ROUND.ci || !fixed.unchanged) return false
-    return blocking.every((_, index) => fixed.disputed.some(d => proves(d, index) && (d.counterEvidence || '').trim()))
+    return blocking.every((_, index) => fixed.disputed.some(d => proves(d, index) && d.counterEvidence.trim()))
   }
   const disputeFlakes = (fixed, blocking) => fixed.disputed.filter(d => blocking.some((_, index) => proves(d, index))).map(d => ({ where: blocking[d.finding - 1].where, text: `${d.text} (a flake; the fixer's counter-evidence: ${d.counterEvidence})`, owner: 'distributor', stage: 'ci' }))
   // The evidence the fixer gave for a fold-in it found already done, or undefined without any.
   const satisfiedEvidence = (fixed, foldIn, index) => answerFor(fixed.resolved, index).find(r => (r.evidence || '').trim())?.evidence
   // The reason the fixer gave for leaving a fold-in undone, or undefined without one.
-  const declinedReason = (fixed, foldIn, index) => answerFor(fixed.declined, index).find(d => (d.reason || '').trim())?.reason
+  const declinedReason = (fixed, foldIn, index) => answerFor(fixed.declined, index).find(d => d.reason.trim())?.reason
   // An unchanged tip is a fix only when there are no blocking findings and every fold-in is proven already satisfied or declined with its reason.
   const everyFoldInSettled = (fixed, blocking, foldIn) => !blocking.length && foldIn.length > 0 && foldIn.every((f, index) => satisfiedEvidence(fixed, f, index) || declinedReason(fixed, f, index))
   // An unchanged tip is a fix too when every blocking finding is answered in the pull request body or an item comment and every fold-in
   // is answered there or proven already satisfied; at least one answer outside the tree is what the re-check then reads.
-  const outsideAnswers = (fixed) => (fixed.outside || []).filter(o => (o.where || '').trim())
+  const outsideAnswers = (fixed) => (fixed.outside || []).filter(o => o.where.trim())
   // A removal the same answer also lists in outside, on an unchanged tip, is that outside answer.
   const answeredOutsideFinding = (fixed, index) => fixed.unchanged && outsideAnswers(fixed).some(o => o.finding === index + 1)
   const answeredOutside = (fixed, blocking, foldIn) => {
@@ -433,7 +433,7 @@ async function relayStep(A) {
       const ofPath = path ? values[`diff${A.sentPaths.indexOf(path)}`] : null
       const untouched = path && !ofPath?.size
       const measured = path && !untouched ? ofPath : values.diffall
-      return { size: finding ? measured?.size ?? 0 : 0, path: untouched ? '' : path, untouchedPath: untouched ? path : '', range }
+      return { size: measured.size, path: untouched ? '' : path, untouchedPath: untouched ? path : '', range }
     }
     return regression.map(proof => proof.resolution === 'removed' ? { ...proof, removal: removalOf(proof) } : proof)
   }
@@ -450,8 +450,8 @@ async function relayStep(A) {
     const facts = { ...answer, ...Object.fromEntries(['outside', 'disputed', 'resolved', 'declined'].filter(key => answer[key]).map(key => [key, relativeEntries(answer[key], A.roots)])), regression: withReadRemovals(answer.regression || [], blocking, values, `${heldTip}..${values.head.out}`), tip: values.head.out, heldTip, unchanged: sameCommit(values.head.out, heldTip), unpushed: !sameCommit(values.remote.out, values.head.out), mergeOnly: mergedOnto(values, heldTip) && cleanMerge(values), mergedPaths: values.merged.paths ?? [], mergedCut: (values.merged.count ?? 0) > (values.merged.paths ?? []).length }
     const { proofRejection, proofNotes } = judgeProofs(facts, blocking)
     const fixed = { ...facts, proofRejection, proofNotes }
-    const relative = worktreeRelative(fixed.files || [])
-    const disputed = (fixed.disputed || []).length > 0
+    const relative = worktreeRelative(fixed.files)
+    const disputed = fixed.disputed.length > 0
     const rejection = disputed ? null : fixRejection(fixed, blocking, foldIn)
     const flake = disputed && isFlakeDispute(fixed, blocking)
     let outcome = 'accepted'
@@ -476,13 +476,11 @@ async function relayStep(A) {
 
   // The sync step and the fix step have an agent that works before the printer runs: each brings its own brief and the schema of the report that brief asks for.
   const ANSWER_KINDS = {
-    sync: { schema: SYNC_ANSWER, need: ['facts', 'branch', 'hasLedgers', 'hasGenerated'], brief: syncBrief },
-    checkpoint: { schema: CHECKPOINT_ANSWER, need: ['facts', 'stage', 'startRef', 'branch', 'item', 'repo'], brief: checkpointBrief },
-    fix: { schema: FIX, need: ['facts', 'branch', 'pr', 'tip', 'source', 'round', 'blocking', 'findings', 'foldIns', 'foldInEntries', 'flakeRerunUsed', 'carried'], brief: fixerBrief },
+    sync: { schema: SYNC_ANSWER, brief: syncBrief },
+    checkpoint: { schema: CHECKPOINT_ANSWER, brief: checkpointBrief },
+    fix: { schema: FIX, brief: fixerBrief },
   }
   const answerKind = ANSWER_KINDS[A.answerKind]
-  const kindMissing = (answerKind ? answerKind.need : ['brief']).filter(key => A[key] === undefined || A[key] === null)
-  if (kindMissing.length) return { refused: `missing args: ${kindMissing.join(', ')}` }
   const answerSchema = answerKind?.schema || {}
   const brief = answerKind ? answerKind.brief(A) : A.brief
 
@@ -519,7 +517,7 @@ async function relayStep(A) {
     // The printer reads a job log only for the red verdict check; its values name the red a fixer may not remove and the cause only a pull request has.
     const operatorDoor = operatorDoorOf(checks, jobLog)
     const listed = unprovenGreen({ checks, rules })
-    const open = checks.open || []
+    const open = checks.open
     const watched = A.watched
     // A re-run watches only the jobs it re-ran: its green leaves a red shared with main in the listing, which stays red, not unproven.
     const sharedRerun = Boolean(A.rerun) && watched.green && open.length > 0 && open.every(c => c.bucket === 'fail' && shared?.includes(c.name))
@@ -536,7 +534,7 @@ async function relayStep(A) {
     const runsError = readFailure(headruns, 'gh run list')
     const changedError = readFailure(changed, 'gh api')
     const proven = green && !unproven && !rulesError && !runsError && !changedError
-    const names = (failing || []).map(f => `"${f.where}"`).join(', ')
+    const names = failing.map(f => `"${f.where}"`).join(', ')
     const state = ciState(proven, names)
     const settled = green || failing.length || open.some(c => c.bucket === 'fail')
     const pending = settled ? null : pendingReason([...open.filter(c => c.bucket === 'pending').map(c => c.name), ...(headruns.open || []), ...missingRequired])

@@ -320,17 +320,17 @@ const verdictLink = 'https://github.com/o/n/actions/runs/11/job/22'
 const loosenLine = (text) => `verdict\tUNKNOWN STEP\t2026-11-08T04:00:00.0000000Z \u001b[31m${text}\u001b[0m`
 const loosened = [loosenLine('! red · only declared loosenings · only the operator merges it · 3s'), loosenLine('next: quality merge o/n#905')]
 const door = /merge door[\s\S]*quality merge o\/n#905/
-const harnessGhWithRunLog = (t, { logLines, logCode = 0 }) => {
+const harnessGhWithRunLog = (t, { logLines, logCode = 0, logError }) => {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-ci-gh-'))
   t.after(() => fs.rmSync(bin, { recursive: true }))
   fs.writeFileSync(path.join(bin, 'log'), logLines.join('\n'))
   installFake(bin, 'gh', FAKE_GH)
-  return { bin, calls: path.join(bin, 'gh.run-view'), logCode }
+  return { bin, calls: path.join(bin, 'gh.run-view'), logCode, logError }
 }
 // The printer's other gh reads (rules, changed files, runs) answer an empty list.
 const emptyGhReads = { FAKE_RULES: '[]', FAKE_RULES_CODE: 0, FAKE_FILES: '[]', FAKE_CHANGED_CODE: 0, FAKE_RUNLIST: '[]', FAKE_RUNLIST_CODE: 0, FAKE_BASE_RUNS: '[]' }
-const printingWith = ({ bin, logCode = 0 }, checks, head = tip, baseRuns = []) => (prompt) => ({
-  printed: runCommandLine(prompt.split('\n').at(-1).replace(/^cd '[^']*' && /, ''), { cwd: os.tmpdir(), env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, FAKE_PR_HEAD: head, FAKE_VIEW_CODE: 0, FAKE_CHECKS: JSON.stringify(checks), FAKE_CHECKS_CODE: 0, ...emptyGhReads, FAKE_BASE_RUNS: JSON.stringify(baseRuns.map(baseRun => ({ check_runs: [baseRun] }))), FAKE_RUN_LOG: path.join(bin, 'log'), FAKE_RUN_VIEW_CODE: logCode } }),
+const printingWith = ({ bin, logCode = 0, logError }, checks, head = tip, baseRuns = []) => (prompt) => ({
+  printed: runCommandLine(prompt.split('\n').at(-1).replace(/^cd '[^']*' && /, ''), { cwd: os.tmpdir(), env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, FAKE_PR_HEAD: head, FAKE_VIEW_CODE: 0, FAKE_CHECKS: JSON.stringify(checks), FAKE_CHECKS_CODE: 0, ...emptyGhReads, FAKE_BASE_RUNS: JSON.stringify(baseRuns.map(baseRun => ({ check_runs: [baseRun] }))), FAKE_RUN_LOG: path.join(bin, 'log'), FAKE_RUN_VIEW_CODE: logCode, ...(logError !== undefined && { FAKE_RUN_VIEW_ERROR: logError }) } }),
 })
 const redVerdict = [{ name: required, bucket: 'fail', link: verdictLink }, { name: 'Python: tests', bucket: 'pass', link: 'https://github.com/o/n/actions/runs/11/job/23' }]
 const verdictFailing = [{ where: required, kind: 'defect', text: 'red', rule: 'CI check quality / verdict', evidence: 'red' }]
@@ -431,13 +431,21 @@ test('ci-shared-gate: a verdict red on main too with no pull-request-only count 
   assert.ok(!launchedAgents.includes('fix-2'))
 })
 
-test('ci-shared-gate: a verdict red on main too whose job log cannot be read fails the lane at ci naming the log read', async (t) => {
-  const gh = harnessGhWithRunLog(t, { logLines: [], logCode: 1 })
-  const { result, launchedAgents } = await driveCi(verdictRedCi, lane, printingWith(gh, redVerdict, tip, verdictRedOnBase))
-  assert.deepEqual([result.status, result.stage], ['failed', 'ci'])
-  assert.match(result.reason, /job log could not be read/)
-  assert.ok(!launchedAgents.includes('fix-2'))
-})
+const unreadVerdictLogs = [
+  ['whose job log read fails with an error text', { logLines: [], logCode: 1 }, redVerdict, /logs expired/],
+  ['whose job log read fails without an error text', { logLines: [], logCode: 1, logError: '' }, redVerdict, /gh run view exited 1/],
+  ['whose red check has no job link', { logLines: [] }, [{ name: required, bucket: 'fail', link: '' }], /it has no job link/],
+]
+for (const [what, log, checks, reason] of unreadVerdictLogs) {
+  test(`ci-shared-gate: a verdict red on main too ${what} fails the lane at ci naming the log read`, async (t) => {
+    const gh = harnessGhWithRunLog(t, log)
+    const { result, launchedAgents } = await driveCi(verdictRedCi, lane, printingWith(gh, checks, tip, verdictRedOnBase))
+    assert.deepEqual([result.status, result.stage], ['failed', 'ci'])
+    assert.match(result.reason, /job log could not be read/)
+    assert.match(result.reason, reason)
+    assert.ok(!launchedAgents.includes('fix-2'))
+  })
+}
 
 // The fixer starts at once when CI is red; the tester is awaited only when CI has nothing of its own to fix.
 const testerLabels = (launchedAgents) => launchedAgents.filter(label => /^e2e-\d+$/.test(label))

@@ -211,3 +211,9 @@ test('with two findings on different paths, the removal names the path of its ow
   assert.match(prompt, / -- b\.py \(/)
   assert.ok(!prompt.includes(' -- a.py'))
 })
+
+test('a removal naming a finding number beyond the blocking list does not stop the lane', async () => {
+  const regression = [proofOf(1, { mutation: 'drop the guard' }), proofOf(2, { resolution: 'removed' })]
+  const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [testGap] }, { 'fix-1': { ...resumeFix, regression, touched_paths: ['t.py'] } })
+  assert.ok(agentCalls['r1-review'])
+})

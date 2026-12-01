@@ -45,7 +45,7 @@ Every question for the operator first goes to a fresh, unbiased agent on Fable
 across repositories, whether its concept holds and whether something else is
 wrong. A fresh Opus 5.5 at xhigh counter-checks that verdict, and only a
 question both let stand is written and posted as a card. While Fable is at its
-usage limit, the question waits and the head tells the operator.
+usage limit, a second fresh Opus 5.5 at xhigh stands in for it.
 
 A step the operator must run is one paste (a command line with its `cd`, one
 shipped script or one link) and at most one short action, answered yes or no;

@@ -209,6 +209,9 @@ contract and this skill.
   by editing the body (`specs/withdraw.spec.md`); it refuses a ruled line. Withdrawing a
   returned line drops the operator's note, so carry that note into the line that replaces
   it first.
+- Write an attempt's end (an item whose block holds an `[attempt]` table) with
+  `aco outcome` (`specs/outcome.spec.md`), never by editing the body; repair a
+  `partial_write` result with the command it names.
 
 ## Pull request body
 

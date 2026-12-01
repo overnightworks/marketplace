@@ -90,7 +90,7 @@ jobs:
           --test-reporter=lcov --test-reporter-destination=lcov.info
           tests/*.test.mjs
       # The lane bundle is the sources under plugins/atelier/lane/ joined, so its branches are theirs.
-      # A floor only rises: when the measurement printed here is higher, raise the percentage to it.
+      # A floor only rises: when the measurement printed here is higher, raise the percentage to it, rounded down.
       - name: Hold the branch coverage of the scripts
         run: node scripts/check_branch_floor.mjs lcov.info 100 scripts/
       - name: Hold the branch coverage of the lane

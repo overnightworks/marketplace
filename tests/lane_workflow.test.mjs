@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { BRIEF_CRC_PRINTER } from '../plugins/atelier/lane/review.js'
 import { laneSource, keepsBundleLength, runLane, storedLane, partReplaced, courierBriefOf, resumedLane, APPROVE, PASS, resumeFixedTip, greenCi, finding, webauthTips, webauthReplay, agentProvidersReplay, answersWith, resumeTip, olderTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, secondFix, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, delegatedLineOfContract, noWait, gateRaises } from './lane_workflow_harness.mjs'
 
@@ -718,4 +719,32 @@ test('lane-record: a lane that ends once writes one record per proven point and 
 test('harness-names-only-length-keeping-runs: a constant change keeps the bundle length and a part replacement does not', () => {
   assert.equal(keepsBundleLength(noWait.transform(laneSource())), true)
   assert.equal(keepsBundleLength(partReplaced('laneRouting', 'one();')(laneSource())), false)
+})
+
+// Coverage run over one scenario file, started as a top-level test run (a child of a test run would not report); each function V8 names must start on the line of the bundle that declares it.
+const coveredFunctionsOf = (scenarioFile, t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-coverage-'))
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }))
+  const report = path.join(directory, 'lcov.info')
+  const run = spawnSync(process.execPath, ['--test', '--experimental-test-coverage', '--test-coverage-include=plugins/atelier/workflows/lane.js', '--test-reporter=lcov', `--test-reporter-destination=${report}`, scenarioFile], { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8', env: { ...process.env, NODE_TEST_CONTEXT: undefined, NODE_V8_COVERAGE: undefined } })
+  assert.equal(run.status, 0, run.stdout + run.stderr)
+  return fs.readFileSync(report, 'utf8').split('\n').filter(line => line.startsWith('FN:')).map(line => line.slice(3).split(/,(.*)/s))
+}
+// Node's report names unnamed functions anonymous_<n>, so they are skipped; a named one is declared as `function name(`, `name = `, an object member `name:` or a getter `get name(`.
+const declaresFunction = (line, name) => {
+  const bare = name.replace(/^get /, '')
+  const escaped = bare.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
+  return new RegExp(`(^|[{,])\\s*(export\\s+)?(async\\s+)?((function|const|let|get)\\s+)?${escaped}\\s*(\\(|=|:)`).test(line)
+}
+
+test('harness-names-only-length-keeping-runs: a bundle whose line 1 cannot hold the wrapper opening fails loud', async () => {
+  await assert.rejects(runLane(resumeArgs, {}, { transform: (text) => `//\n${text.slice(text.indexOf('\n') + 1)}` }), /line-1 \/\/ header comment/)
+})
+
+test('harness-coverage-lines: coverage names each lane.js function at its declaring line', (t) => {
+  const lines = laneSource().split('\n')
+  const named = coveredFunctionsOf(fileURLToPath(new URL('./lane_workflow_coverage_scenario.mjs', import.meta.url)), t).filter(([, name]) => name && !name.startsWith('anonymous_'))
+  assert.ok(named.length > 50, `only ${named.length} named functions`)
+  const misplaced = named.filter(([line, name]) => !declaresFunction(lines[Number(line) - 1] ?? '', name)).map(([line, name]) => `${name}@${line}`)
+  assert.deepEqual(misplaced, [])
 })

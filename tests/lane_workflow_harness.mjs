@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url'
 
 // The generated bundle is the one script the Workflow runtime evaluates.
 const LANE_BUNDLE = new URL('../plugins/atelier/workflows/lane.js', import.meta.url)
-export const laneSource = () => fs.readFileSync(LANE_BUNDLE, 'utf8').replace(/^export const meta/m, 'const meta')
+// `export ` becomes spaces, so the source keeps every character's offset.
+export const laneSource = () => fs.readFileSync(LANE_BUNDLE, 'utf8').replace(/^export const meta/m, `${' '.repeat('export '.length)}const meta`)
 // Makes the named part of the bundle (laneBuild, laneCi, laneRelay, laneReview, laneRouting, laneTest) run the given statements first, so a test can break one part.
 export const partReplaced = (part, statements) => (source) => {
   const declaration = `async function ${part}(A) {`
@@ -117,10 +118,17 @@ const callsOf = (fakeBin) => Object.fromEntries(['aco', 'gh'].map(program => [pr
 const typedLine = (scenario, reread, line) => scenario.typedCommand && (!reread || scenario.typedAlways) ? scenario.typedCommand(line) : line
 
 // A fresh context holds only the ECMAScript built-ins, so a script naming a Node or web global fails with a ReferenceError as in the Workflow runtime.
-// A run whose source has the bundle's exact length is named after its file and the wrapper's first line is cut off, so the coverage run attributes branches to the bundle;
+// A run whose source has the bundle's exact length is named after its file, and the wrapper opening takes the place of the bundle's header comment line,
+// so every character keeps its offset and line and the coverage run attributes branches to the true lines of the bundle;
 // node merges coverage per file URL by character offset, so a run of another length stays unnamed.
 export const keepsBundleLength = (body) => body.length === laneSource().length
-const compileLane = (body) => new vm.Script(`(async function (args, agent, parallel, pipeline, phase, log) {\n${body}\n})`, keepsBundleLength(body) ? { filename: fileURLToPath(LANE_BUNDLE), lineOffset: -1 } : {}).runInContext(vm.createContext({}))
+const WRAPPER_OPENING = '(async function (args, agent, parallel, pipeline, phase, log) {'
+const wrapped = (body) => {
+  const headerEnd = body.indexOf('\n')
+  if (!body.startsWith('//') || headerEnd < WRAPPER_OPENING.length) throw new Error('the bundle has no line-1 // header comment long enough to hold the wrapper opening')
+  return `${WRAPPER_OPENING.padEnd(headerEnd)}${body.slice(headerEnd)}\n})`
+}
+const compileLane = (body) => new vm.Script(wrapped(body), keepsBundleLength(body) ? { filename: fileURLToPath(LANE_BUNDLE) } : {}).runInContext(vm.createContext({}))
 
 // answers holds each agent's result by its label; an agent without one ends without a result. Without answers only
 // the sync step answers (an up-to-date lane), so a run gets as far as starting its first review round.

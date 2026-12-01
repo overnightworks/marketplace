@@ -1,7 +1,0 @@
-claim_id = "1551387da28841de8283149aade1ce69"
-agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
-role = "builder"
-base = "400fc800409ad07af3eaa612f61a4bc55d7dc2be"
-branch = "claude/issue-1212-withdraw-step-skill"
-scope = ["plugins/atelier/skills/aco/SKILL.md"]
-opened_commit = "e394021327e654b33697b238946309ce81f2e2dd"

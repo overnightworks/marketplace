@@ -16,9 +16,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-import install_marketplace
 from agent_line import AgentFile, Refusal, read_agent_file, read_line_object
-from install_marketplace import CONTRACT, InstallError
+from install_marketplace import CONTRACT, InstallError, read_json_object as read_install_json_object
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -291,7 +290,7 @@ def check_settings_agent(root: Path, roles: list[Role]) -> None:
 
 def read_json_object(root: Path, relative_path: Path) -> dict[str, object]:
     try:
-        return install_marketplace.read_json_object(root / relative_path)
+        return read_install_json_object(root / relative_path)
     except InstallError as error:
         raise Refusal(str(error)) from error
 

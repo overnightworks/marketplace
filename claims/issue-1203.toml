@@ -3,6 +3,6 @@ agent = "Claude 053e57f9-fc76-4072-bb28-7bddc36dd5c3"
 role = "builder"
 base = "a6be78d191e1f2917b261c25f05a164b630c0d5b"
 branch = "claude/issue-1203-red-on-main-advisory"
-scope = ["plugins/atelier/lane/ci.js", "plugins/atelier/lane/main.js", "plugins/atelier/lane/relay.js", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests/lane_workflow_ci.test.mjs", "tests/lane_workflow_ci_own_finding.test.mjs"]
+scope = ["plugins/atelier/lane/ci.js", "plugins/atelier/lane/main.js", "plugins/atelier/lane/relay.js", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests/lane_workflow_ci.test.mjs", "tests/lane_workflow_ci_own_finding.test.mjs", "tests/lane_workflow_ci_rerun.test.mjs", "tests/lane_workflow_harness.mjs", "tests/lane_workflow_scope.test.mjs"]
 opened_commit = "66b4e8be2012e234d984f99ccb6cd530fd343333"
 whole_reason = "The CI reader's finding class, the printer's filter, the stop that reads it, the bundle, lane.md and the harness cases decide one routing together."

@@ -285,13 +285,13 @@ releases and rescopes it as the holder with no override (specs/handover.spec.md 
    a drop without one is a re-run, and a third red goes to the repository's
    head. The refusal sentences are in
    `specs/land.spec.md` (LANDCMD-59 to LANDCMD-70).
-   A pull request red only in `quality / verdict` and `quality / sonar` lands with
-   this same `aco land <pr> --head <sha>`, which runs quality's merge door itself
-   after every other preflight check (the operator allowed it on 29.11.2026). The
-   head and the landing agent run no `quality merge` by hand and are never sent to
-   one; a landing that stops says what to do. A repository lands through the door
+   A pull request red only in `quality / verdict`, alone or with `quality / sonar`,
+   lands with this same `aco land <pr> --head <sha>`, which runs quality's merge
+   door itself after every other preflight check. The head and the landing agent
+   run no `quality merge` by hand and are never sent to one; a landing that stops says what to do. A repository lands through the door
    only once its own gate pin is at quality v0.29.0 or later (older releases'
-   `quality merge` has no `--head`). aco's `specs/land.spec.md`, "Merge, through
+   `quality merge` has no `--head`); until then such a pull request waits for the
+   pin bump, reported to the head. aco's `specs/land.spec.md`, "Merge, through
    the quality door", owns the details; quality's `docs/runbooks/merge.md` has the
    dry run that reads such a red before the landing.
 3. The landing agent reports the follow-up lines `aco land` prints (`freed:`,

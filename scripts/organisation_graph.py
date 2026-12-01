@@ -326,7 +326,9 @@ def server_tool_refusals(root: Path, roles: list[Role]) -> list[str]:
 def names_server(name: str, prefix: str, *, session: bool) -> bool:
     if name == prefix:
         return True
-    return ("*" in name and name.startswith(prefix)) if session else name.startswith(f"{prefix}__")
+    if not name.startswith(f"{prefix}__"):
+        return False
+    return "*" in name if session else True
 
 
 def server_tool_prefixes(root: Path) -> list[str]:

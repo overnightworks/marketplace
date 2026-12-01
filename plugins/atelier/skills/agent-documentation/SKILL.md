@@ -59,11 +59,6 @@ An auditor of a custom agent applies this and an author reads it. What the check
 holds is `python3 scripts/organisation_graph.py`; this section states only the
 reading it cannot make.
 
-- A role is one file. Its `atelier-agent` line holds the starter, judge, loads,
-  workflows, `session` and `mandate`; `scripts/agent_line.py` owns the keys and
-  their parser, so name no key list.
-- A session role has no body and no `omitClaudeMd`; its `mandate` names the text
-  that owns it.
 - A "may not" is built only where `tools`, `disallowedTools` or the sandbox key
   enforces it. In any other place, under whatever heading, it is prose and binds
   no one.

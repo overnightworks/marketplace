@@ -698,14 +698,16 @@ function retitleStepProblem(relayed, ownSteps) {
   if (!relayed || relayed.problem) return `the title step ${relayed ? relayed.problem : 'returned no result'}`
   return relayed.unreachable && relayed.values.unreachable.some(name => ownSteps.includes(name)) ? relayed.unreachable : null
 }
+// The pull read's exit as the text both retitle problems quote.
+const pullReadProblem = (pull) => `reading the pull request exited ${pull.code}: ${pull.err}`
 // Why the pull request keeps its checkpoint title, or null when it was renamed or never carried it; the printer's retitle step reads both titles and writes only on a match.
 // The title and the draft flag arrive whole as their own values of the pull read, never cut out of its capped output.
 function checkpointRenameProblem(relayed, item) {
   const stepProblem = retitleStepProblem(relayed, ['pull', 'item', 'retitle'])
   if (stepProblem) return stepProblem
   const { pull, item: itemTitle, retitle } = relayed.values
-  if (pull.code !== 0) return `reading the pull request exited ${pull.code}: ${pull.err}`
-  if (typeof pull.title !== 'string') return `the pull request title could not be read (reading the pull request exited ${pull.code}: ${pull.err})`
+  if (pull.code !== 0) return pullReadProblem(pull)
+  if (typeof pull.title !== 'string') return `the pull request title could not be read (${pullReadProblem(pull)})`
   if (pull.title !== checkpointTitle(item)) return null
   if (itemTitle.code !== 0) return `reading the item title exited ${itemTitle.code}: ${itemTitle.err}`
   return retitle.code === 0 ? null : `the title write exited ${retitle.code}: ${retitle.err}`
@@ -716,7 +718,7 @@ function draftReadyProblem(relayed) {
   if (stepProblem) return stepProblem
   const { pull, ready } = relayed.values
   const { draft } = pull
-  if (pull.code !== 0 || typeof draft !== 'boolean') return `the draft flag could not be read (reading the pull request exited ${pull.code}: ${pull.err})`
+  if (pull.code !== 0 || typeof draft !== 'boolean') return `the draft flag could not be read (${pullReadProblem(pull)})`
   return !draft || ready.code === 0 ? null : `gh pr ready exited ${ready.code}: ${ready.err}`
 }
 // Runs one relay step and, when GitHub's rate limit refused a call of a step that changes nothing the lane could not repeat, waits for the reset GitHub names and runs the step again, repeating until the RATE_LIMIT_WAIT_BOUND_SECONDS total wait or the 16 wait calls end it; the callers see only the final read.

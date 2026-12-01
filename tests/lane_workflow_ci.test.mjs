@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, FAKE_GH, FAKE_QUALITY, noWait, resumeTip, resumeFixedTip, partReplaced, runCommandLine, installFake, resumeArgs, resumeFix, roundTip, roundRed, roundFix, reviewedRoundFix, roundReviews, heldTester, PASS, APPROVE, greenCi, tidy, redOnHead, run, redJob, tip, lane, reachesCi, required, check, ciAnswer, driveCi, tolerates } from './lane_workflow_harness.mjs'
+import { runLane, FAKE_GH, FAKE_QUALITY, noWait, resumeTip, resumeFixedTip, partReplaced, runCommandLine, installFake, resumeArgs, resumeFix, roundTip, roundRed, roundFix, reviewedRoundFix, roundReviews, heldTester, PASS, APPROVE, greenCi, tidy, redOnHead, run, redJob, tip, lane, reachesCi, required, check, ciAnswer, driveCi, tolerates, loggedLines, doorEnvironment } from './lane_workflow_harness.mjs'
 
 const unproven = [
   ['a pending check', [check(required, 'pass'), check('Python: tests', 'pending')], /Python: tests/],
@@ -326,13 +326,13 @@ const harnessGhWithRunLog = (t, { logLines, logCode = 0, logError }) => {
   fs.writeFileSync(path.join(bin, 'log'), logLines.join('\n'))
   installFake(bin, 'gh', FAKE_GH)
   installFake(bin, 'quality', FAKE_QUALITY)
-  return { bin, calls: path.join(bin, 'gh.run-view'), doorCalls: path.join(bin, 'quality.door'), logCode, logError }
+  return { bin, calls: path.join(bin, 'gh.run-view'), logCode, logError }
 }
 // The argument lists the fake quality was called with, one per dry run.
-const doorCalls = (gh) => fs.existsSync(gh.doorCalls) ? fs.readFileSync(gh.doorCalls, 'utf8').trim().split('\n') : []
+const doorCalls = (gh) => loggedLines(gh.bin, 'quality.door')
 // The printer's other gh reads (rules, changed files, runs) answer an empty list.
 const emptyGhReads = { FAKE_RULES: '[]', FAKE_RULES_CODE: 0, FAKE_FILES: '[]', FAKE_CHANGED_CODE: 0, FAKE_RUNLIST: '[]', FAKE_RUNLIST_CODE: 0, FAKE_BASE_RUNS: '[]' }
-const printerEnvironment = ({ bin, logCode = 0, logError }, checks, head, baseRuns, door) => ({ ...process.env, PATH: `${bin}:${process.env.PATH}`, FAKE_PR_HEAD: head, FAKE_VIEW_CODE: 0, FAKE_CHECKS: JSON.stringify(checks), FAKE_CHECKS_CODE: 0, ...emptyGhReads, FAKE_BASE_RUNS: JSON.stringify(baseRuns.map(baseRun => ({ check_runs: [baseRun] }))), FAKE_RUN_LOG: path.join(bin, 'log'), FAKE_RUN_VIEW_CODE: logCode, ...(logError !== undefined && { FAKE_RUN_VIEW_ERROR: logError }), FAKE_DOOR_CODE: door.code ?? 1, FAKE_DOOR_ERROR: door.error ?? '', FAKE_DOOR_SLEEP: door.sleep ?? '' })
+const printerEnvironment = ({ bin, logCode = 0, logError }, checks, head, baseRuns, door) => ({ ...process.env, PATH: `${bin}:${process.env.PATH}`, FAKE_PR_HEAD: head, FAKE_VIEW_CODE: 0, FAKE_CHECKS: JSON.stringify(checks), FAKE_CHECKS_CODE: 0, ...emptyGhReads, FAKE_BASE_RUNS: JSON.stringify(baseRuns.map(baseRun => ({ check_runs: [baseRun] }))), FAKE_RUN_LOG: path.join(bin, 'log'), FAKE_RUN_VIEW_CODE: logCode, ...(logError !== undefined && { FAKE_RUN_VIEW_ERROR: logError }), ...doorEnvironment(door), FAKE_DOOR_SLEEP: door.sleep ?? '' })
 const printLine = (prompt, environment) => runCommandLine(prompt.split('\n').at(-1).replace(/^cd '[^']*' && /, ''), { cwd: os.tmpdir(), env: environment })
 // The ci-read answer of a scenario; the dry run exits as `door` says, refused (1) by default.
 const printingWith = (gh, checks, head = tip, baseRuns = [], door = {}) => (prompt) => ({ printed: printLine(prompt, printerEnvironment(gh, checks, head, baseRuns, door)) })

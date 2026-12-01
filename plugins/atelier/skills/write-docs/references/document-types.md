@@ -48,6 +48,14 @@ test pins it. A fact about an external tool names the version it was measured
 on and the command that re-measures it; a new release is re-measured, not
 trusted.
 
+A rule states one promise: one trigger and one outcome. It reads alone and names
+no module or function. A rule a change adds or edits holds at most 40 words;
+each table row counts as one rule, and a rule no change touches is not counted.
+What a printed message must tell, where someone relies on it, is a rule with a
+citing test. Its exact wording is a rule only where the product owner decided or
+confirmed it, also afterwards, or another tool matches it; otherwise the wording
+belongs to the code and tests assert the outcome.
+
 Mistakes: opinions, tutorials or rationale inside entries; hand-written copies
 of what a generator or the code already states; incomplete or inconsistent
 entry shape.
@@ -256,8 +264,17 @@ keeps the words it was spoken in.
 The set's paths are exact; a file under another name or case is renamed to it.
 No sentence carries its provenance (a date, a ruling marker, an item number),
 except the Stand date of a legal page; a spec ID its tests cite names a rule,
-not its origin. A section of ruled sentences says so in its first line, and the
-landing that removes a behaviour removes its ruled sentences and their tests.
+not its origin. A section of ruled sentences names in its first line who decided
+them: the repository's product owner (`AGENTS.md`, Owners) or the owner of a
+contract others implement. The product owner is the operator unless the
+repository's `AGENTS.md`, Owners grants that decision to its head. The landing
+that removes a behaviour removes its ruled sentences and their tests.
+
+A reference holds the sentences its section's authority decided, before the code
+or by confirming existing behaviour afterwards. An existing behaviour becomes a
+rule when someone outside the code relies on it, a rewrite could change it
+unnoticed, and the authority confirms it; every other behaviour stays with the
+code, and its tests assert the outcome.
 
 Never in the tree: decision records; CHANGELOG, MIGRATING and HISTORY
 (breaking changes go on the release page and into each dependent's release

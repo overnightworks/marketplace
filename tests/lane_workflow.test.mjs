@@ -165,6 +165,8 @@ test('AC-reviewer-stopgap: a reviewer brief carries the stopgap refusals and nar
   const { agentCalls } = await runLane(resumedLane)
   const brief = agentCalls['r0-review'].prompt
   assert.match(brief, /800 lines or more/)
+  assert.match(brief, /For each spec ID whose rule sentence or citing test the range adds, changes or deletes \(`git grep -w <ID>` finds both\): a change to the sentence that no line of the Contract states is a blocking finding; so is a citing test that does not prove its sentence, reported only with one behaviour change that breaks the sentence while its citing tests pass\./)
+  assert.equal(brief.split('For each spec ID whose rule sentence').length - 1, 1)
   assert.doesNotMatch(brief, /defect:#n/)
   assert.match(brief, /a new test whose name does not state the behaviour it pins/)
   assert.match(brief, /a behaviour has no test/)

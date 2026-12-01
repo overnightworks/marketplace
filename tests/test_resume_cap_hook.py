@@ -89,7 +89,9 @@ PASSED = {
     "turn-cap message to an agent past the cap": (
         [assistant_line(usage_of_total(250_000))], FINISHED, AGENT, "Commit what is green and report."
     ),
-    "recipient that is a name": ([assistant_line(usage_of_total(250_000))], FINISHED, "reviewer", "Revise."),
+    "turn-cap message that starts with whitespace": (
+        [assistant_line(usage_of_total(250_000))], FINISHED, AGENT, "  \nCommit what is green and report."
+    ),
     "recipient that is no id of this session": ([assistant_line(usage_of_total(250_000))], FINISHED, "bbbbbbbbbbbbbbbbb", "Revise."),
 }
 
@@ -113,6 +115,15 @@ def test_passes_a_message_that_is_no_resume_past_the_cap(subagents: Subagents, c
     subagents.arrange(lines, meta)
 
     assert subagents.send(recipient, message) == {}
+
+
+@pytest.mark.parametrize("recipient", ["reviewer", "abc"])
+def test_passes_a_message_to_a_name_even_when_a_finished_subagent_past_the_cap_bears_it(
+    subagents: Subagents, recipient: str
+) -> None:
+    subagents.arrange([assistant_line(usage_of_total(250_000))], FINISHED, agent=recipient)
+
+    assert subagents.send(recipient) == {}
 
 
 def test_resumes_nothing_for_an_agent_of_another_session(subagents: Subagents, tmp_path: Path) -> None:

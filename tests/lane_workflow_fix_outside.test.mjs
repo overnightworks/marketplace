@@ -109,6 +109,7 @@ for (const [what, args, resume] of [
     assert.deepEqual([refused.result.status, refused.result.stage], ['awaiting-head', 'record'])
     assert.deepEqual(refused.result.resume, resume)
     assert.equal(refused.result.noResume, undefined)
+    assert.ok(refused.result.requiredHeadActions.some(action => /^to go on, .*branch's current head as tip/.test(action)), refused.result.requiredHeadActions.join('\n'))
   })
 }
 

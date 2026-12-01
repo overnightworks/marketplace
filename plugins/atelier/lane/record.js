@@ -239,7 +239,12 @@ const abandonActions = (item, written, began) => {
 }
 
 const GO_ON_LINE = 'to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst, foldIn and syncOnly are those in resume and no others, with every other argument as before; first do what the reason and the actions above ask'
-const goOnAction = (extra) => extra.resume ? GO_ON_LINE : `no new run continues this lane yet: ${extra.noResume}`
+// A resume with a pull request and no tip is a blocked fixer's: its answer reads no tip, so the line asks for the branch's current head.
+const asksForTip = (resume) => resume.pr && !resume.tip
+const goOnAction = ({ resume, noResume }) => {
+  if (!resume) return `no new run continues this lane yet: ${noResume}`
+  return asksForTip(resume) ? `${GO_ON_LINE}; add the branch's current head as tip, since a blocked answer reads none` : GO_ON_LINE
+}
 
 // An open result ends as its caller asked, unless aco refused to store its record: then it hands the lane to the head at the record stage, without the landing actions it carried.
 // An awaiting-head end names how the head goes on (its extra already holds a resume or a noResume) after the stop's own actions, and the abandon actions close the list.

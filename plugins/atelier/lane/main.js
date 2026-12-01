@@ -550,7 +550,7 @@ const restCheckAction = () => `without a new run: read the check runs of ${tip} 
 // The stop's reason names the shared checks and the withheld advisory findings; both are red on main too and fixed there.
 const redOnMainReason = (shared, withheld) => [
   shared.length && `the CI check(s) ${shared.map(name => '"' + name + '"').join(', ')} are red on the base branch tip too`,
-  withheld.length && `the advisory finding(s) ${withheld.map(finding => '"' + finding.where + '"').join(', ')} name a path this pull request does not change`,
+  withheld.length && `the advisory finding(s) ${[...new Set(withheld.map(finding => finding.where))].map(where => '"' + where + '" (' + withheld.filter(finding => finding.where === where).map(finding => finding.rule).join(', ') + ')').join(', ')} name a path this pull request does not change`,
 ].filter(Boolean).join(', and ') + ': red on main too, fix it on main, then start a new run with pr and tip; no fixer was launched. If this lane\'s item is that repair, add fixFirst.'
 async function watchCi(n, rerun) {
   const watched = await runPart('lane-ci', laneCi, { delegatedLine: DELEGATED_LINE, pr, n, rerun, repo: A.repo, repoFlag: R, inRepo: IN_REPO, repoApi: REPO_API, worktree: A.worktree, roots: checkoutRoots, finding: FINDING, mechanical: MECHANICAL })

@@ -88,7 +88,7 @@ test('ci-advisory: an advisory finding in a lockfile the lane did not change end
   const { result, launchedAgents } = await driveCi(advisoryRed([advisory], ['src/a.py']))
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
   assert.match(result.reason, /red on main too/)
-  assert.match(result.reason, /pnpm-lock\.yaml/)
+  assert.match(result.reason, /pnpm-lock\.yaml" \(GHSA-ghv9-86vm-4v8m\)/)
   assert.match(result.reason, /fixFirst/)
   assert.ok(!launchedAgents.includes('fix-2'))
 })
@@ -102,6 +102,7 @@ test('ci-advisory: an own coverage red beside a withheld advisory sends only the
   const { agentCalls } = await driveCi(advisoryRed([advisory, coverage], ['src/a.py']))
   assert.match(agentCalls['fix-2'].prompt, /coverage-floor/)
   assert.doesNotMatch(agentCalls['fix-2'].prompt, /GHSA-ghv9-86vm-4v8m/)
+  assert.match(agentCalls['fix-2'].prompt, /not yours to fix: change no dependency, override or lockfile/)
 })
 
 test('ci-advisory: an advisory finding that names no path goes to the fixer', async () => {

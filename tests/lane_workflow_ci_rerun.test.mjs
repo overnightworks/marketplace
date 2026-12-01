@@ -105,6 +105,15 @@ test('ci-flake-rerun: a disputed own flake next to a shared red re-runs only the
   assert.doesNotMatch(agentCalls['ci-1-rerun-1'].prompt, /--job 23/)
 })
 
+test('ci-flake-rerun: a red job holding only a withheld advisory is not re-run beside a disputed own flake', async () => {
+  const advisoryJob = { ...redJob('quality / check', 'Run check', ['11', '23']), findings: [{ where: 'pnpm-lock.yaml', kind: 'defect', text: 'cross-spawn 7.0.3 is affected', rule: 'GHSA-ghv9-86vm-4v8m', evidence: 'audit pnpm-lock.yaml cross-spawn', advisory: true }] }
+  const ownJob = redJob('Node: tests', 'Run the node tests')
+  const stillAdvisory = { checks: [check(required, 'pass'), check('quality / check', 'fail'), check('Node: tests', 'pass')] }
+  const { agentCalls } = await driveCi(ciAnswer([check(required, 'pass'), check('quality / check', 'fail'), check('Node: tests', 'fail')], { green: false, failing: [...advisoryJob.findings, ...ownJob.findings], red: [advisoryJob, ownJob], changedFiles: ['src/a.py'] }), lane, undefined, { 'fix-2': flakeFix('Node: tests'), 'ci-1-rerun-1': reranPass, 'ci-read-1': stillAdvisory })
+  assert.match(agentCalls['ci-1-rerun-1'].prompt, /gh run rerun 11 --job 22/)
+  assert.doesNotMatch(agentCalls['ci-1-rerun-1'].prompt, /--job 23/)
+})
+
 test('ci-flake-rerun: a dispute of only some CI findings goes to the head without a re-run', async () => {
   const { result, launchedAgents } = await driveCi(redWatch([redJob('Node: tests', 'Run the node tests'), redJob('Python: tests', 'Run the python tests', ['11', '23'])]), lane, undefined, { 'fix-2': flakeFix('Node: tests') })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])

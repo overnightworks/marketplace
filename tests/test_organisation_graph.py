@@ -20,6 +20,7 @@ MANDATE = "docs/mandate.md"
 BODY = "Purpose:\n- Do the work."
 DEFAULT_LOAD = organisation.DEFAULT_LOAD
 OUTSIDE_LOAD = "docs/other.md"
+SECOND_CONTRACT_FILE = "docs/contract/HEAD.md"
 HELPER_STARTER = ["workflow:flow", "role:boss"]
 NO_WORKFLOW_TOOL = "tools:\n  - Read\n"
 OMIT_CLAUDE_MD = "omitClaudeMd: true\n"
@@ -80,6 +81,7 @@ def tree(tmp_path: Path) -> Path:
         MANDATE: "The boss's mandate.\n",
         DEFAULT_LOAD: "The contract.\n",
         OUTSIDE_LOAD: "Not in the contract directory.\n",
+        SECOND_CONTRACT_FILE: "The head's part.\n",
     }
     for relative_path, text in files.items():
         write(root, relative_path, text)
@@ -226,8 +228,8 @@ REFUSALS = [
     (
         "helper_loads_part_beyond_default",
         f"{AGENTS}/helper.md",
-        helper_file(helper_line(loads=[DEFAULT_LOAD, f"{DEFAULT_LOAD}.part"])),
-        f"{DEFAULT_LOAD}.part",
+        helper_file(helper_line(loads=[DEFAULT_LOAD, SECOND_CONTRACT_FILE])),
+        "is a helper",
     ),
     (
         "helper_omit_claude_md_with_loads",

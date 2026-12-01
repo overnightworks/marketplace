@@ -28,7 +28,7 @@ SPARSE_MEGABYTES = 40
 # A stand-in for quality that follows the handed-files contract: it reads the names on stdin, judges each file by
 # content, prints rows by position and logs what it was handed. FAKE_MODE makes it hostile or old.
 FAKE_QUALITY_BODY = '''
-import json, os, re, sys, time
+import json, os, re, signal, sys, time
 arguments = sys.argv[1:]
 mode = os.environ.get("FAKE_MODE", "")
 if os.environ.get("GITHUB_ACTIONS") == "true":
@@ -48,6 +48,9 @@ if not names:
     print("✓ clean · 0 files · <1s")
     sys.exit(0)
 if mode == "hang":
+    time.sleep(30)
+if mode == "interrupt":
+    os.kill(os.getppid(), signal.SIGINT)
     time.sleep(30)
 hits, gone, contents = [], [], []
 for position, name in enumerate(names, 1):
@@ -196,15 +199,12 @@ def test_a_run_on_a_github_runner_is_judged_like_any_other(scene, monkeypatch):
     assert "~/notes/config.txt:1  aws-access-token" in scene.page
 
 
-def test_an_interrupted_scan_says_so_in_one_line_keeps_the_earlier_state_and_empties_the_scratch(scene, monkeypatch):
+def test_an_interrupted_scan_says_so_in_one_line_keeps_the_earlier_state_and_empties_the_scratch(scene):
     scene.plant("notes/config.txt", f"token = {FAKE_KEY}\n")
     scene.run()
     kept = (scene.page, (scene.state / scan_home.STATE_FILE).read_text())
 
-    def interrupted(*_arguments):
-        raise KeyboardInterrupt
-
-    monkeypatch.setattr(scan_home, "scan_files", interrupted)
+    scene.monkeypatch.setenv("FAKE_MODE", "interrupt")
     assert scene.run("--full") == 130
     streams = scene.streams()
     assert "interrupted" in streams

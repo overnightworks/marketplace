@@ -192,8 +192,9 @@ class Survey:
                 self.skipped["directories not readable"] += 1
                 self.complete = False
                 continue
-            if not locating and any(entry.name in PROFILE_MARKERS for entry in entries):
-                self.stores.append(Store(directory, stat.S_IMODE(info.st_mode), info.st_uid, info.st_mtime))
+            if any(entry.name in PROFILE_MARKERS for entry in entries):
+                if not locating:
+                    self.stores.append(Store(directory, stat.S_IMODE(info.st_mode), info.st_uid, info.st_mtime))
                 continue
             for entry in entries:
                 self.visit(entry, pending, locating)

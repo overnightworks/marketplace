@@ -362,12 +362,16 @@ def test_a_finding_stands_when_its_file_moves_where_the_walk_does_not_open_or_it
     assert scene.handed() == []
 
 
-@pytest.mark.parametrize("destination", [".ssh", "profile"], ids=["key store", "browser profile"])
+@pytest.mark.parametrize(
+    "destination",
+    [".ssh", "profile", ".cache/app/profile"],
+    ids=["key store", "browser profile", "profile inside a pruned tree"],
+)
 def test_a_finding_leaves_when_its_file_moves_into_a_store_the_walk_never_opens(scene, destination):
     scene.plant("work/key.txt", f"token = {FAKE_KEY}\n")
     assert scene.run() == 1
     scene.plant(f"{destination}/other.txt")
-    scene.plant("profile/Cookies")
+    scene.plant(f"{destination}/Cookies")
     (scene.home / "work" / "key.txt").rename(scene.home / destination / "key.txt")
     assert scene.run() == 0
     assert "key.txt" not in scene.page

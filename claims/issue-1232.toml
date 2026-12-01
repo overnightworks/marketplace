@@ -1,0 +1,7 @@
+claim_id = "e7beec7c9bcd4482b6da4014d1327f88"
+agent = "Claude 053e57f9-fc76-4072-bb28-7bddc36dd5c3"
+role = "builder"
+base = "bbc0c3856c227ee866de434650c98ae9617849a4"
+branch = "claude/issue-1232-tests-lens-clause"
+scope = ["plugins/atelier/skills/audit/references/tests.md"]
+opened_commit = "bec4f9a082fab48e722fe576eb3c4576358638b8"

@@ -279,7 +279,7 @@ def clock_text(timestamp: float) -> str:
 def plan_stopped(host: Host, keep: int, cutoff: float) -> list[Repository]:
     contract_file = host.contract_file()
     if contract_file is None:
-        raise contract_change.ContractFailure("Contract hook: ~/.claude/CLAUDE.md is no link to the contract.")
+        raise contract_change.ContractFailure("session restart: no contract link at ~/.claude/CLAUDE.md")
     keeper = own_session(host, keep)
     plan = []
     for cwd, sessions in stopped_sessions(host, keeper.transcript, contract_file, cutoff).items():

@@ -1,0 +1,7 @@
+claim_id = "1ed8743a62954093b74946285cee292b"
+agent = "Claude 053e57f9-fc76-4072-bb28-7bddc36dd5c3"
+role = "builder"
+base = "a6be78d191e1f2917b261c25f05a164b630c0d5b"
+branch = "claude/issue-1215-tests-lens-joined-coverage"
+scope = ["plugins/atelier/skills/audit/references/tests.md"]
+opened_commit = "b2441a7259603314c1e7004c9db41ec226d88138"

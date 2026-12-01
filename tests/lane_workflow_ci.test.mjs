@@ -392,7 +392,7 @@ test('ci-door-dry-run: a refused dry run with a Sonar red shared with main ends 
 
 for (const [base, baseRuns] of [['', undefined], [' with the verdict red on main too', verdictRedOnBase]]) {
   for (const [code, error] of doorRefusals) {
-    test(`ci-door-dry-run: a dry run that exits ${code}${base} and only declared loosenings ends awaiting-head at ci with the door's line and the pin move, not as red on main too, and starts no fixer`, async (t) => {
+    test(`ci-door-dry-run: a dry run that exits ${code} with no Sonar red${base} and only declared loosenings ends awaiting-head at ci with the door's line and the pin move, not as red on main too, and starts no fixer`, async (t) => {
       const { result, launchedAgents } = await driveDoor(t, { baseRuns, door: { code, error } })
       assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
       assert.equal(typeof result.noResume, 'string')

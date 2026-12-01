@@ -9,7 +9,7 @@ tools:
   - Skill
 model: opus
 effort: high
-# atelier-agent {"codex_name":"phase_planner","codex_sandbox_mode":"read-only","codex_nickname_candidates":["Planner","Turing","Meridian"],"codex_effort":"high","starter":["role:hr-manager","role:product-owner"]}
+# atelier-agent {"codex_name":"phase_planner","codex_sandbox_mode":"read-only","codex_nickname_candidates":["Planner","Turing","Meridian"],"codex_effort":"high","starter":["role:hr-manager","role:product-owner"],"judge":["role:hr-manager","role:product-owner"],"loads":["docs/contract/CONTRACT.md"],"workflows":[]}
 ---
 
 Purpose:

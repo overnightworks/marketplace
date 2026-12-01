@@ -16,7 +16,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from agent_line import Refusal, read_agent_file, read_line_object
+from agent_line import AgentFile, Refusal, read_agent_file, read_line_object
+from install_marketplace import CONTRACT
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +27,10 @@ WORKFLOW_LINE_NAME = "atelier-workflow"
 WORKFLOW_LINE_PREFIX = f"// {WORKFLOW_LINE_NAME} "
 WORKFLOW_LINE_KEYS = frozenset({"starter"})
 FORMAT_VERSION = 1
+DEFAULT_LOAD = CONTRACT.relative_to(REPO_ROOT).as_posix()
+CONTRACT_DIRECTORY = CONTRACT.parent.relative_to(REPO_ROOT)
+WORKFLOW_TOOL = "Workflow"
+OMIT_CLAUDE_MD = "omitClaudeMd"
 
 
 class ReferenceKind(StrEnum):
@@ -57,10 +62,19 @@ class Member:
     source: str
     starter: tuple[Reference, ...]
 
+    def named_references(self) -> dict[str, tuple[Reference, ...]]:
+        return {"starter": self.starter}
+
 
 @dataclass(frozen=True)
 class Role(Member):
     session: bool
+    judge: tuple[Reference, ...]
+    workflows: tuple[Reference, ...]
+    holds_workflow_tool: bool
+
+    def named_references(self) -> dict[str, tuple[Reference, ...]]:
+        return {**super().named_references(), "judge": self.judge, "workflows": self.workflows}
 
     def as_json(self) -> dict[str, object]:
         return {
@@ -88,6 +102,7 @@ def main(argv: list[str]) -> int:
         ReferenceKind.WORKFLOW: {path.stem for path in workflow_paths},
     }
     refusals.extend(dangling_references([*roles, *workflows], names))
+    refusals.extend(workflow_refusals(roles, workflows))
 
     if refusals:
         for refusal in refusals:
@@ -141,7 +156,45 @@ def read_role(path: Path, root: Path) -> Role:
         raise Refusal(f"{source} has neither a body nor a `mandate`; a role has one of them.")
     if mandate is not None and not (isinstance(mandate, str) and is_file_inside(root, mandate)):
         raise Refusal(f"{source} `mandate` {mandate!r} is no file inside the repository.")
-    return Role(path.stem, source, read_starter(agent.line, source), session)
+    judge = read_references(agent.line, "judge", source)
+    if Reference(ReferenceKind.ROLE, path.stem) in judge:
+        raise Refusal(f"{source} judges itself; its `judge` must name another reference.")
+    workflows = read_references(agent.line, "workflows", source, allow_empty=True)
+    for reference in workflows:
+        if reference.kind != ReferenceKind.WORKFLOW:
+            raise Refusal(f"{source} `workflows` entry {reference} is no workflow:<name> reference.")
+    read_loads(agent, session, root, source)
+    tools = agent.frontmatter.get("tools")
+    holds_workflow_tool = tools is None or WORKFLOW_TOOL in tools
+    return Role(
+        path.stem,
+        source,
+        read_references(agent.line, "starter", source),
+        session,
+        judge,
+        workflows,
+        holds_workflow_tool,
+    )
+
+
+def read_loads(agent: AgentFile, session: bool, root: Path, source: str) -> None:
+    """Refuse a `loads` list that is no file under the contract directory or disagrees with the role's kind."""
+    loads = agent.line.get("loads")
+    if not isinstance(loads, list) or not all(isinstance(text, str) for text in loads):
+        raise Refusal(f"{source} `loads` must be a list of paths.")
+    for text in loads:
+        if not (root / text).resolve().is_relative_to((root / CONTRACT_DIRECTORY).resolve()):
+            raise Refusal(f"{source} `loads` entry {text!r} is outside {CONTRACT_DIRECTORY.as_posix()}/.")
+        if not is_file_inside(root, text):
+            raise Refusal(f"{source} `loads` entry {text!r} is no file inside the repository.")
+    omit = agent.frontmatter.get(OMIT_CLAUDE_MD)
+    if session and (omit is not None or DEFAULT_LOAD not in loads):
+        raise Refusal(f"{source} is a session role: no {OMIT_CLAUDE_MD}, and its `loads` holds {DEFAULT_LOAD}.")
+    if not session and (omit not in (None, "true") or set(loads) - {DEFAULT_LOAD} or bool(loads) == (omit == "true")):
+        raise Refusal(
+            f"{source} is a helper: its `loads` is {DEFAULT_LOAD} alone, "
+            f"or empty exactly when it sets {OMIT_CLAUDE_MD}: true."
+        )
 
 
 def read_workflow(path: Path, root: Path) -> Workflow:
@@ -152,14 +205,16 @@ def read_workflow(path: Path, root: Path) -> Workflow:
     if len(lines) > 1:
         raise Refusal(f"{source} has more than one `{WORKFLOW_LINE_NAME}` line.")
     line = read_line_object(lines[0][len(WORKFLOW_LINE_PREFIX) :], source, WORKFLOW_LINE_KEYS)
-    return Workflow(path.stem, source, read_starter(line, source))
+    return Workflow(path.stem, source, read_references(line, "starter", source))
 
 
-def read_starter(line: dict[str, object], source: str) -> tuple[Reference, ...]:
-    starter = line.get("starter")
-    if not isinstance(starter, list) or not starter or not all(isinstance(text, str) for text in starter):
-        raise Refusal(f"{source} `starter` must be a non-empty list of references.")
-    return tuple(sorted(parse_reference(text, source) for text in starter))
+def read_references(
+    line: dict[str, object], key: str, source: str, *, allow_empty: bool = False
+) -> tuple[Reference, ...]:
+    texts = line.get(key)
+    if not isinstance(texts, list) or not (texts or allow_empty) or not all(isinstance(text, str) for text in texts):
+        raise Refusal(f"{source} `{key}` must be a {'' if allow_empty else 'non-empty '}list of references.")
+    return tuple(sorted(parse_reference(text, source) for text in texts))
 
 
 def parse_reference(text: str, source: str) -> Reference:
@@ -173,11 +228,34 @@ def parse_reference(text: str, source: str) -> Reference:
 
 def dangling_references(members: Iterable[Member], names: dict[ReferenceKind, set[str]]) -> list[str]:
     return [
-        f"{member.source} names {reference} as its starter, which has no file."
+        f"{member.source} names {reference} as its {label}, which has no file."
         for member in members
-        for reference in member.starter
+        for label, references in member.named_references().items()
+        for reference in references
         if reference.kind in NAMED_KINDS and reference.name not in names[reference.kind]
     ]
+
+
+def workflow_refusals(roles: list[Role], workflows: list[Workflow]) -> list[str]:
+    """Refuse a role whose `workflows` differ from the workflows naming it, and a starter that cannot start one."""
+    refusals = []
+    for role in roles:
+        starting = tuple(
+            sorted(
+                Reference(ReferenceKind.WORKFLOW, workflow.name)
+                for workflow in workflows
+                if Reference(ReferenceKind.ROLE, role.name) in workflow.starter
+            )
+        )
+        if starting != role.workflows:
+            refusals.append(
+                f"{role.source} `workflows` differs from the workflows that name it as starter: "
+                f"it lists {list(map(str, role.workflows))}, they are {list(map(str, starting))}."
+            )
+        if starting and not role.holds_workflow_tool:
+            started = ", ".join(map(str, starting))
+            refusals.append(f"{role.source} lists no `{WORKFLOW_TOOL}` tool but starts {started}.")
+    return refusals
 
 
 if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own

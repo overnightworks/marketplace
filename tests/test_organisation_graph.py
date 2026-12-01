@@ -405,6 +405,14 @@ TOOL_PASSES = [
     ),
     ("session_role_tools_name_one_tool_of_the_server", {BOSS: boss_file(frontmatter=list_key("tools", *BOSS_TOOLS))}),
     (
+        "session_role_tools_name_a_wildcard_of_a_sibling_prefix",
+        {BOSS: boss_file(frontmatter=list_key("tools", "Workflow", f"{SERVER_TOOL_PREFIX}n__*"))},
+    ),
+    (
+        "session_role_disallowed_tools_name_a_wildcard_of_a_sibling_prefix",
+        {BOSS: boss_file(frontmatter=list_key("disallowedTools", f"{SERVER_TOOL_PREFIX}n__*"))},
+    ),
+    (
         "no_mcp_servers_file",
         {HELPER: helper_file(frontmatter=list_key("tools", SERVER_TOOL)), MCP_SERVERS: None},
     ),

@@ -219,6 +219,13 @@ const withNextRun = (status, stage, { next, ...extra }, refusedAdd) => {
   if (next || status === 'awaiting-head') return { ...extra, resume: resumeOf(next ?? {}) }
   return refusedAdd ? { ...extra, noResume: `the lane ended ${status} at stage ${stage}, which no single run continues; the head reads the reason and decides first` } : extra
 }
+// The host cuts a long result and keeps the rest in a file, so the fields the head acts on come first and the echoed routing and the long history last.
+const RESULT_KEYS_FIRST = ['status', 'stage', 'reason', 'requiredHeadActions', 'resume', 'noResume', 'pr', 'tip', 'pathsOutsideClaim', 'followups', 'raisedBeforeTip', 'folded', 'disputed', 'record', 'recordProblem', 'missesGap', 'storedRuns', 'routingLine']
+const RESULT_KEYS_LAST = ['routing', 'history']
+const resultInOrder = (result) => {
+  const middle = Object.keys(result).filter(key => !RESULT_KEYS_FIRST.includes(key) && !RESULT_KEYS_LAST.includes(key))
+  return Object.fromEntries([...RESULT_KEYS_FIRST, ...middle, ...RESULT_KEYS_LAST].filter(key => key in result).map(key => [key, result[key]]))
+}
 const openResult = async (status, stage, extra = {}) => {
   if (status === 'failed' && claudeLimit) return openResult('awaiting-head', stage, { ...extra, claudeLimit, next: { fixFirst: extra.lastBlocking, ...extra.next }, reason: `${claudeLimitReason(stage)} start a new run with the arguments in resume.${claudeLimitOwnReason(extra)}` })
   const { unusable, ...tester } = await settleTesterAtStop()
@@ -227,11 +234,11 @@ const openResult = async (status, stage, extra = {}) => {
   const refusedAdd = await addRecord(written)
   const { status: endStatus, stage: endStage, extra: endExtra } = openEnd({ status, stage, extra: withNextRun(status, stage, extra, refusedAdd), refusedAdd, abandon: abandonActions(A.item, written, began) })
   const open = openFollowups()
-  return {
+  return resultInOrder({
     status: endStatus, stage: endStage, pr, tip, spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), routingLine: line, ...recordView(written, began), history,
     followups: open, raisedBeforeTip: raisedBeforeTip(open), folded: foldedFollowups(), disputed, ...gateUnseenView(), ...sampledView(), ...tester, ...endExtra,
     ...(unusable && { reason: [endExtra.reason, unusable].filter(Boolean).join('; ') }),
-  }
+  })
 }
 
 let carriedOver = A.fixFirst || []
@@ -707,7 +714,7 @@ const finalRecord = await writeRecord()
 if (finalRecord.problem) return await openResult('awaiting-head', 'record', { reason: `${finalRecord.problem}. Start a new run with pr ${pr} and tip ${tip}.` })
 const refusedAdd = await addRecord(finalRecord)
 if (refusedAdd) return await openResult('awaiting-head', 'record', { reason: refusedAddReason(refusedAdd, 'ready-to-land') })
-return {
+return resultInOrder({
   status: 'ready-to-land', pr, tip, spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), routingLine: finalRoutingLine, ...recordView(finalRecord, began), history, followups: stillOpen, raisedBeforeTip: raisedBeforeTip(stillOpen), folded: foldedFollowups(), disputed,
   ...gateUnseenView(), ...sampledView(), pathsOutsideClaim: passedOutsidePaths,
   requiredHeadActions: [
@@ -722,4 +729,4 @@ return {
     ...(stillOpen.length ? [`route ${stillOpen.length} follow-up(s) to their owning items before landing`] : []),
     `update the body of item #${A.item}'s parent and name what the landing freed`,
   ],
-}
+})

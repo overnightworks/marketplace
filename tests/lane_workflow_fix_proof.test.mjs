@@ -211,5 +211,3 @@ test('with two findings on different paths, the removal names the path of its ow
   assert.match(prompt, / -- b\.py \(/)
   assert.ok(!prompt.includes(' -- a.py'))
 })
-  assert.doesNotMatch(agentCalls['r1-review'].prompt, /by removing code or a test/)
-})

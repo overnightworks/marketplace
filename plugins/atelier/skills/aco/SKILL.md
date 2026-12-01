@@ -209,6 +209,10 @@ contract and this skill.
   by editing the body (`specs/withdraw.spec.md`); it refuses a ruled line. Withdrawing a
   returned line drops the operator's note, so carry that note into the line that replaces
   it first.
+- Close a step you took yourself, or found stale, with
+  `aco withdraw <n> --step --reason '<what you ran, or why it is stale>'`, never by
+  editing the body; his own answer stays `answer_step` or the board's
+  (`specs/withdraw.spec.md`).
 - Write an attempt's end (an item whose block holds an `[attempt]` table) with
   `aco outcome` (`specs/outcome.spec.md`), never by editing the body; repair a
   `partial_write` result with the command it names.

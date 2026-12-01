@@ -1,7 +1,7 @@
 // Drives the atelier lane workflow script through the follow-up batch of a passing review, with a stub agent runner.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, APPROVE, PASS, greenCi, followup, mergedOnlyTip, resumeTip, resumeFixedTip, tidy, defectWithoutDraft, resumeFix, mergeOnlyFix, resumeArgs, unchangedFix, satisfied, secondFix, gateRaises } from './lane_workflow_harness.mjs'
+import { runLane, APPROVE, PASS, greenCi, followup, mergedOnlyTip, resumeTip, olderTip, resumeFixedTip, tidy, defectWithoutDraft, resumeFix, mergeOnlyFix, resumeArgs, unchangedFix, satisfied, secondFix, gateRaises } from './lane_workflow_harness.mjs'
 
 // A passing review that leaves in-place follow-ups open starts one follow-up batch, re-checked before the tester and CI.
 const polish = { ...followup('x.py:1', 'tidy the import order', 'distributor'), inPlace: true }
@@ -140,6 +140,12 @@ test('a batch fixer that returns no result ends awaiting-head with the fold-ins 
   const { result: saved } = await runLane(resumeArgs, { ...approvedWith(polish), 'fix-1': null, 'checkpoint-fix': { work: true, head: resumeFixedTip } })
   assert.equal(saved.status, 'awaiting-head')
   assert.deepEqual([saved.resume.foldIn.map(f => f.where), saved.resume.deltaFrom], [[polish.where], resumeTip])
+})
+
+test('a carried fold-in batch whose fixer returns no result keeps the head deltaFrom and answers in the checkpoint resume', async () => {
+  const { result } = await runLane({ ...resumeArgs, foldIn: [tidy], deltaFrom: olderTip, answers: 'earlier findings' }, { 'fix-1': null, 'checkpoint-fix': { work: true, head: resumeFixedTip } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
+  assert.deepEqual(result.resume, { pr: result.pr, tip: resumeFixedTip, foldIn: [tidy], deltaFrom: olderTip, answers: 'earlier findings' })
 })
 
 test('a blocked batch fixer ends escalated with the fold-ins and the tip before it in resume', async () => {

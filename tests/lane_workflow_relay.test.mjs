@@ -462,6 +462,7 @@ test('AC-relay-reread: a ci line copied with a renamed key by both agents fails 
 for (const [what, edit] of [
   ['a dropped entry', withOpenChecks(([, ...rest]) => rest)],
   ['a changed bucket', withOpenChecks(([first, ...rest]) => [{ ...first, bucket: 'pass' }, ...rest])],
+  ['an entry replaced by null', withOpenChecks(([, ...rest]) => [null, ...rest])],
   ['a changed nonce', (line) => line.replace(/"nonce":"[^"]*"/, '"nonce":"other"')],
 ]) {
   test(`AC-relay-list-order: ${what} still fails the relay check`, async () => {

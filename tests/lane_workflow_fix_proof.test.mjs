@@ -211,3 +211,9 @@ test('with two findings on different paths, the removal names the path of its ow
   assert.match(prompt, / -- b\.py \(/)
   assert.ok(!prompt.includes(' -- a.py'))
 })
+
+test('a removal naming a finding number beyond the blocking list is no answer and reaches the re-check as no removal', async () => {
+  const regression = [proofOf(1, { mutation: 'drop the guard' }), proofOf(2, { resolution: 'removed' })]
+  const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [testGap] }, { 'fix-1': { ...resumeFix, regression, touched_paths: ['t.py'] } })
+  assert.doesNotMatch(agentCalls['r1-review'].prompt, /by removing code or a test/)
+})

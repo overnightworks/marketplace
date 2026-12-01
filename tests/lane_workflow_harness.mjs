@@ -53,13 +53,13 @@ fi
 ${NETWORK_DOWN}fail() { printf '%s\\n' "$2" >&2; exit "$1"; }
 case "$1 $2" in
   "run list") [ "$FAKE_RUNLIST_CODE" = 0 ] || fail "$FAKE_RUNLIST_CODE" "$FAKE_RUNLIST_ERROR"; printf '%s' "$FAKE_RUNLIST" ;;
-  "run view") printf '%s\\n' "$*" >> "$0.run-view"; [ "$FAKE_RUN_VIEW_CODE" = 0 ] || fail "$FAKE_RUN_VIEW_CODE" "HTTP 410: logs expired"; cat "$FAKE_RUN_LOG" ;;
+  "run view") printf '%s\\n' "$*" >> "$0.run-view"; [ "$FAKE_RUN_VIEW_CODE" = 0 ] || fail "$FAKE_RUN_VIEW_CODE" "\${FAKE_RUN_VIEW_ERROR-HTTP 410: logs expired}"; cat "$FAKE_RUN_LOG" ;;
   "pr checks") [ "$FAKE_CHECKS_CODE" = 0 ] || fail "$FAKE_CHECKS_CODE" "$FAKE_CHECKS_ERROR"; printf '%s' "$FAKE_CHECKS" ;;
   "pr ready") [ "$FAKE_READY_CODE" = 0 ] || fail "$FAKE_READY_CODE" "\${FAKE_READY_ERROR:-the draft could not be marked ready}"; printf '%s\\n' "$3" >> "$0.readied" ;;
   "api -X") [ "$FAKE_PATCH_CODE" = 0 ] || fail "$FAKE_PATCH_CODE" "\${FAKE_PATCH_ERROR:-the title write was refused}"; printf '%s\\n' "$6" >> "$0.patched" ;;
   "api repos/"*) [ "$4" != .body ] || { [ "$FAKE_ITEM_CODE" = 0 ] || fail "$FAKE_ITEM_CODE" "$FAKE_ITEM_ERROR"; printf '%s\\n' "$FAKE_ITEM_BODY"; exit 0; }
     [ "$4" != "{title:.title,draft:.draft}" ] || { [ "$FAKE_PULL_CODE" = 0 ] || fail "$FAKE_PULL_CODE" "$FAKE_PULL_ERROR"; [ -z "$FAKE_PR_MALFORMED" ] || { printf '%s' "$FAKE_PR_MALFORMED"; exit 0; }; printf '{"title":%s,"draft":%s}' "$FAKE_PR_TITLE_JSON" "$FAKE_PR_DRAFT"; exit 0; }
-    [ "$4" != .title ] || { case "$2" in */pulls/*) printf '%s\\n' "$FAKE_PR_TITLE" ;; *) printf '%s\\n' "$FAKE_ITEM_TITLE" ;; esac; exit 0; }
+    [ "$4" != .title ] || { case "$2" in */pulls/*) printf '%s\\n' "$FAKE_PR_TITLE" ;; *) [ "$FAKE_ITEM_CODE" = 0 ] || fail "$FAKE_ITEM_CODE" "$FAKE_ITEM_ERROR"; printf '%s\\n' "$FAKE_ITEM_TITLE" ;; esac; exit 0; }
     case "$2" in
     */rules/branches/main) [ "$FAKE_RULES_CODE" = 0 ] || fail "$FAKE_RULES_CODE" "$FAKE_RULES_ERROR"; printf '%s' "$FAKE_RULES" ;;
     */pulls/*/files) [ "$FAKE_CHANGED_CODE" = 0 ] || fail "$FAKE_CHANGED_CODE" "$FAKE_CHANGED_ERROR"; printf '%s' "$FAKE_FILES" ;;

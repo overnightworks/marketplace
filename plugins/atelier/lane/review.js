@@ -104,7 +104,7 @@ export async function laneReview(A) {
 
   function reviewerBrief(role, range) {
     return `You are the ${role} for work item #${A.item}: a fresh, independent reviewer who did not write this change. ` +
-      `Contract:\n${A.contract}\n\nReview ${range}.\n\n${reuseParagraph()}${testerParagraph()}${A.blockingLine}\n\n${STOPGAP_LINE}\n\n${SPEC_ID_LINE}\n\n${TEST_VOLUME_LINE}\n\n` +
+      `Contract:\n${A.contract}\n\nReview ${range}.\n\n${reuseParagraph()}${testerParagraph()}${outsidePathsParagraph(A)}${A.blockingLine}\n\n${STOPGAP_LINE}\n\n${SPEC_ID_LINE}\n\n${TEST_VOLUME_LINE}\n\n` +
       `verdict is APPROVE with no blocking findings, REVISE with at least one, or architectural when the cut itself is wrong.`
   }
 
@@ -258,7 +258,7 @@ export async function laneReview(A) {
     // An evidenced blocking finding outranks the label, as classify counts it: the record never states an approval of a tip with an open finding.
     const verdict = result.verdict === 'APPROVE' && blocking.length > 0 ? 'REVISE' : result.verdict
     return {
-      history: { after: A.after, by: reviewer.key, tip: A.tip, verdict, blocking: blocking.map(f => f.where), reportPath },
+      history: { after: A.after, by: reviewer.key, tip: A.tip, verdict, blocking: blocking.map(f => f.where), reportPath, ...(result.claimDecided && { claimDecided: result.claimDecided }) },
       gateRounds: reviewer.isGate && !result.limit ? [{ after: A.after, verdict, blocking, reportPath, tip: A.tip }] : [],
       followups: (result.followups || []).map(f => ({ ...f, stage: VERDICT_STAGES[reviewer.key], tip: A.tip })),
     }
@@ -267,7 +267,7 @@ export async function laneReview(A) {
   // parallel() turns a throwing reviewer into null, so a usage limit is kept and rethrown for the lane once every reviewer ended,
   // carrying what the reviewers that finished returned.
   let usageLimitError = null
-  const results = await parallel(A.reviewers.map(reviewer => () => reviewBy(reviewer, reviewer.range ?? A.range).then(answer => relativeAnswer(answer, A.roots)).catch(error => {
+  const results = await parallel(A.reviewers.map(reviewer => () => reviewBy(reviewer, reviewer.range ?? A.range).then(answer => withoutDecidedClaim(A, relativeAnswer(answer, A.roots))).catch(error => {
     if (claudeUsageLimitOf(error)) usageLimitError ??= error
     throw error
   })))
@@ -280,6 +280,25 @@ export async function laneReview(A) {
   }
   if (usageLimitError) throw Object.assign(usageLimitError, { finished: outcome })
   return { ...outcome, verdict: classify(results, A.reviewers.length) }
+}
+
+// The brief paragraph that names the paths the scope check recorded outside the claim.
+function outsidePathsParagraph(A) {
+  const outsidePaths = [...new Set(A.outsidePaths)]
+  if (!outsidePaths.length) return ''
+  return `The scope check recorded these paths as edited outside the claim: ${outsidePaths.join(', ')}. The head adds them with \`aco rescope\` before landing, so the claim is decided and is no blocking finding. ` +
+    `If a finding must name it, give it kind **claim** and the path as where. Whether the change belongs in the lane and every defect, test-gap or docs problem in those paths are findings of their own kind.\n\n`
+}
+
+// A claim finding on a path the scope check recorded is decided (the head rescopes it), so it leaves the blocking findings; a round it alone made REVISE becomes APPROVE.
+function withoutDecidedClaim(A, answer) {
+  const outsidePaths = new Set(A.outsidePaths)
+  const isDecided = f => f.kind === 'claim' && outsidePaths.has(A.findingPath(f.where))
+  const decided = (answer.blocking || []).filter(isDecided)
+  if (!decided.length) return answer
+  const blocking = (answer.blocking || []).filter(f => !isDecided(f))
+  const verdict = answer.verdict === 'REVISE' && !blocking.length ? 'APPROVE' : answer.verdict
+  return { ...answer, verdict, blocking, claimDecided: decided.map(f => f.where) }
 }
 
 // The most characters of the lane's e2e argument the first review's brief quotes.

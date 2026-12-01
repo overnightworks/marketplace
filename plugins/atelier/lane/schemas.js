@@ -1,13 +1,13 @@
 // The finding and follow-up schemas every reviewer, tester and fixer answers in.
 // A finding carries the rule it breaks and the evidence for it, so a fixer never acts on a bare assertion. Its kind
 // decides what proves the fix: a defect's test fails before it, a test-gap's test fails under a named mutation.
-const FINDING_KINDS = ['defect', 'test-gap', 'docs']
+const FINDING_KINDS = ['defect', 'test-gap', 'docs', 'claim']
 const FINDING = {
   type: 'object',
   required: ['where', 'kind', 'text', 'rule', 'evidence'],
   properties: {
     where: { type: 'string', description: 'file:line, or the check or scenario name' },
-    kind: { type: 'string', enum: FINDING_KINDS, description: 'defect: the code breaks a rule or its promise; test-gap: a behaviour without a test, the code is right and only the test pinning it is missing; docs: only text is wrong' },
+    kind: { type: 'string', enum: FINDING_KINDS, description: 'defect: the code breaks a rule or its promise; test-gap: a behaviour without a test, the code is right and only the test pinning it is missing; docs: only text is wrong; claim: the path lies outside the claim and nothing else is wrong with it (a defect in that path is its own defect, test-gap or docs finding)' },
     text: { type: 'string' },
     rule: { type: 'string', description: 'the contract sentence, spec criterion, repository rule or check it breaks' },
     evidence: { type: 'string', description: 'what was observed: the code, the output, the failing log lines' },

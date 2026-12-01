@@ -1520,7 +1520,7 @@ async function laneReview(A) {
 
   function reviewerBrief(role, range) {
     return `You are the ${role} for work item #${A.item}: a fresh, independent reviewer who did not write this change. ` +
-      `Contract:\n${A.contract}\n\nReview ${range}.\n\n${reuseParagraph()}${testerParagraph()}${A.blockingLine}\n\n${STOPGAP_LINE}\n\n${SPEC_ID_LINE}\n\n${TEST_VOLUME_LINE}\n\n` +
+      `Contract:\n${A.contract}\n\nReview ${range}.\n\n${reuseParagraph()}${testerParagraph()}${outsidePathsParagraph(A)}${A.blockingLine}\n\n${STOPGAP_LINE}\n\n${SPEC_ID_LINE}\n\n${TEST_VOLUME_LINE}\n\n` +
       `verdict is APPROVE with no blocking findings, REVISE with at least one, or architectural when the cut itself is wrong.`
   }
 
@@ -1674,7 +1674,7 @@ async function laneReview(A) {
     // An evidenced blocking finding outranks the label, as classify counts it: the record never states an approval of a tip with an open finding.
     const verdict = result.verdict === 'APPROVE' && blocking.length > 0 ? 'REVISE' : result.verdict
     return {
-      history: { after: A.after, by: reviewer.key, tip: A.tip, verdict, blocking: blocking.map(f => f.where), reportPath },
+      history: { after: A.after, by: reviewer.key, tip: A.tip, verdict, blocking: blocking.map(f => f.where), reportPath, ...(result.claimDecided && { claimDecided: result.claimDecided }) },
       gateRounds: reviewer.isGate && !result.limit ? [{ after: A.after, verdict, blocking, reportPath, tip: A.tip }] : [],
       followups: (result.followups || []).map(f => ({ ...f, stage: VERDICT_STAGES[reviewer.key], tip: A.tip })),
     }
@@ -1683,7 +1683,7 @@ async function laneReview(A) {
   // parallel() turns a throwing reviewer into null, so a usage limit is kept and rethrown for the lane once every reviewer ended,
   // carrying what the reviewers that finished returned.
   let usageLimitError = null
-  const results = await parallel(A.reviewers.map(reviewer => () => reviewBy(reviewer, reviewer.range ?? A.range).then(answer => relativeAnswer(answer, A.roots)).catch(error => {
+  const results = await parallel(A.reviewers.map(reviewer => () => reviewBy(reviewer, reviewer.range ?? A.range).then(answer => withoutDecidedClaim(A, relativeAnswer(answer, A.roots))).catch(error => {
     if (claudeUsageLimitOf(error)) usageLimitError ??= error
     throw error
   })))
@@ -1696,6 +1696,25 @@ async function laneReview(A) {
   }
   if (usageLimitError) throw Object.assign(usageLimitError, { finished: outcome })
   return { ...outcome, verdict: classify(results, A.reviewers.length) }
+}
+
+// The brief paragraph that names the paths the scope check recorded outside the claim.
+function outsidePathsParagraph(A) {
+  const outsidePaths = [...new Set(A.outsidePaths)]
+  if (!outsidePaths.length) return ''
+  return `The scope check recorded these paths as edited outside the claim: ${outsidePaths.join(', ')}. The head adds them with \`aco rescope\` before landing, so the claim is decided and is no blocking finding. ` +
+    `If a finding must name it, give it kind **claim** and the path as where. Whether the change belongs in the lane and every defect, test-gap or docs problem in those paths are findings of their own kind.\n\n`
+}
+
+// A claim finding on a path the scope check recorded is decided (the head rescopes it), so it leaves the blocking findings; a round it alone made REVISE becomes APPROVE.
+function withoutDecidedClaim(A, answer) {
+  const outsidePaths = new Set(A.outsidePaths)
+  const isDecided = f => f.kind === 'claim' && outsidePaths.has(A.findingPath(f.where))
+  const decided = (answer.blocking || []).filter(isDecided)
+  if (!decided.length) return answer
+  const blocking = (answer.blocking || []).filter(f => !isDecided(f))
+  const verdict = answer.verdict === 'REVISE' && !blocking.length ? 'APPROVE' : answer.verdict
+  return { ...answer, verdict, blocking, claimDecided: decided.map(f => f.where) }
 }
 
 // The most characters of the lane's e2e argument the first review's brief quotes.
@@ -1900,13 +1919,13 @@ function skipSampledLook(round) {
 // The finding and follow-up schemas every reviewer, tester and fixer answers in.
 // A finding carries the rule it breaks and the evidence for it, so a fixer never acts on a bare assertion. Its kind
 // decides what proves the fix: a defect's test fails before it, a test-gap's test fails under a named mutation.
-const FINDING_KINDS = ['defect', 'test-gap', 'docs']
+const FINDING_KINDS = ['defect', 'test-gap', 'docs', 'claim']
 const FINDING = {
   type: 'object',
   required: ['where', 'kind', 'text', 'rule', 'evidence'],
   properties: {
     where: { type: 'string', description: 'file:line, or the check or scenario name' },
-    kind: { type: 'string', enum: FINDING_KINDS, description: 'defect: the code breaks a rule or its promise; test-gap: a behaviour without a test, the code is right and only the test pinning it is missing; docs: only text is wrong' },
+    kind: { type: 'string', enum: FINDING_KINDS, description: 'defect: the code breaks a rule or its promise; test-gap: a behaviour without a test, the code is right and only the test pinning it is missing; docs: only text is wrong; claim: the path lies outside the claim and nothing else is wrong with it (a defect in that path is its own defect, test-gap or docs finding)' },
     text: { type: 'string' },
     rule: { type: 'string', description: 'the contract sentence, spec criterion, repository rule or check it breaks' },
     evidence: { type: 'string', description: 'what was observed: the code, the output, the failing log lines' },
@@ -2353,7 +2372,8 @@ const BLOCKING_LINE =
   `Every blocking finding names its kind: **defect** when the code breaks a rule or ` +
   `does not do what the contract, its docs or its own text promise — a mismatch between promise and code is defect unless the contract says the code is right, ` +
   `and then it is **docs**, as is any finding where only documentation or a comment is wrong; **test-gap** when the code already does what the contract says ` +
-  `and a behaviour has no test that pins it, a test beside its real entry point (a private reader or helper instead of the surface the contract names) included, because that behaviour has no test at its boundary; its proof is a mutation, as for any test-gap. Hygiene in test code (a needless monkeypatch, a new test whose name does not state the behaviour it pins) is a **defect** whose proof is the diff, not a mutation; it carries no test draft.`
+  `and a behaviour has no test that pins it, a test beside its real entry point (a private reader or helper instead of the surface the contract names) included, because that behaviour has no test at its boundary; its proof is a mutation, as for any test-gap. Hygiene in test code (a needless monkeypatch, a new test whose name does not state the behaviour it pins) is a **defect** whose proof is the diff, not a mutation; it carries no test draft. ` +
+  `Kind **claim** is only for a path the lane brief lists as recorded outside the claim, when nothing else is wrong with it.`
 
 const findingKey = (f) => `${f.where}::${f.text}`
 // A finding from a run that predates kinds (a resumed run) keeps the rule it was raised under.
@@ -2571,7 +2591,7 @@ async function reviewRound(which, range, from, sampledLook) {
   const after = sampledLook?.after ?? spent.total
   const owedRange = takeOwedGateRange()
   const reviewers = which.map(r => reviewerRow(r, owedRange))
-  const answer = await runPart('lane-review', laneReview, { item: A.item, pr, repo: A.repo, repoFlag: R, after, tip, delegatedLine: DELEGATED_LINE, worktree: A.worktree, roots: checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, reuse: buildReuse, e2e: A.e2e, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
+  const answer = await runPart('lane-review', laneReview, { item: A.item, pr, repo: A.repo, repoFlag: R, after, tip, delegatedLine: DELEGATED_LINE, worktree: A.worktree, roots: checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, reuse: buildReuse, e2e: A.e2e, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, outsidePaths: passedOutsidePaths, findingPath, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
   // A Codex gate that refused its model was replaced in its round by the stand-in; the run keeps it, so a re-check has the gate's row and the record names the one gate that ran.
   // A skipped sampled look gave no verdict, so no gate ran and the stand-in is neither held nor named.
   const skippedLook = sampledLook && LOOK_WITHOUT_VERDICT.has(answer?.verdict?.state)

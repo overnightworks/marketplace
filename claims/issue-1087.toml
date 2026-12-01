@@ -1,0 +1,8 @@
+claim_id = "10cea92692a2495a9117b4b64cb9a3fd"
+agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
+role = "builder"
+base = "745ada16c3c4b36ab8270a2c51ab5df0ffa02ae9"
+branch = "claude/issue-1087-document-set-trial"
+scope = ["plugins/atelier/lane/review.js", "plugins/atelier/skills/write-docs/references/document-types.md", "plugins/atelier/workflows/lane.js", "tests"]
+opened_commit = "2a3bbcb274e7ba4d055900fb2a988361bb5588d9"
+whole_reason = "The ruled sentences of the Document set standard and the review line that tries rule 3 land as one trial, with the regenerated bundle and the harness cases that pin the brief."

@@ -24,6 +24,7 @@ test('AC-network-retry: a scope call that fails every time ends the lane awaitin
   const { result, calls, launchedAgents } = await runLane(resumeArgs, { 'scope-resume': { ...acoDown, network_fails: 'always' } }, noWait)
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
   assert.match(result.reason, /GitHub is unreachable: brief[\s\S]*new run with pr and tip once/)
+  assert.deepEqual(result.resume, { pr: resumeArgs.pr, tip: resumeArgs.tip })
   assert.equal(calls.aco, 3)
   assert.ok(!launchedAgents.some(label => label.includes('review')))
 })

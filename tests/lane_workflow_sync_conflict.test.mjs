@@ -147,6 +147,7 @@ test('a syncOnly run merges main cleanly, watches CI and starts no review, gate 
   assert.ok(launchedAgents.includes('sync') && launchedAgents.includes('ci-0'), launchedAgents.join(','))
   assert.deepEqual(launchedAgents.filter(judgingAgent), [])
   assert.match(result.reason, /aco lane-record show 1 --json/)
+  assert.deepEqual([result.resume, typeof result.noResume], [undefined, 'string'])
   assert.doesNotMatch(result.reason, /null|nothing/)
 })
 
@@ -155,6 +156,7 @@ test('a syncOnly run whose tip already contains main changes nothing and says so
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'sync'])
   assert.equal(result.tip, resumeTip)
   assert.match(result.reason, /already contains origin\/main/)
+  assert.deepEqual([result.resume, typeof result.noResume], [undefined, 'string'])
   assert.ok(!launchedAgents.some(label => label.startsWith('ci-') || judgingAgent(label)), launchedAgents.join(','))
 })
 

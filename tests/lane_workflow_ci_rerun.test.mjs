@@ -132,5 +132,7 @@ test('ci-flake-rerun: a disputed non-CI finding goes to the head without a re-ru
   const dispute = flakeFix('x.py:1')
   const { result, launchedAgents } = await runLane({ ...lane, fixFirst: [{ ...defectWithoutDraft, where: 'x.py:1' }] }, { 'fix-1': dispute })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
+  assert.equal(result.resume, undefined)
+  assert.match(result.noResume, /committed nothing/)
   assert.deepEqual(launchedAgents.filter(label => label.includes('rerun')), [])
 })

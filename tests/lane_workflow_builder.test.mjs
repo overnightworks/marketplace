@@ -191,6 +191,13 @@ for (const [behaviour, scenario, named, unnamed] of unreachableWrites) {
   })
 }
 
+// A retitle line that fails its CRC check leaves both writes unknown, and each head action still names the line the printer printed.
+test('before ready-to-land a retitle line that fails its CRC names the printed line in both head actions', async () => {
+  const { result } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, retitle: { printed: 'not a relay line' } })
+  assert.equal(result.status, 'ready-to-land')
+  for (const action of [/rename pull request #1/, /gh pr ready 1/]) assert.ok(result.requiredHeadActions.some(entry => action.test(entry) && entry.includes('the printed line: not a relay line')), result.requiredHeadActions.join('\n'))
+})
+
 // A builder may report an abbreviated sha; the lane expands it once, so the verdicts that name the full sha count for it.
 test('a build reported with a short tip whose review approves ends ready-to-land at the full sha', async () => {
   const { result } = await runLane(builtLane, { build: { ...built, tip: resumeTip.slice(0, 7) }, ...reachesTheEnd, 'scope-0': { remote_tip: resumeTip, head: resumeTip }, 'r0-review': APPROVE })

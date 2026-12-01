@@ -1,10 +1,13 @@
 // How a fix round ends without an accepted fix: the stop and hand-over answers the fixer can return.
 
 // A disputed finding is a disagreement between two fresh agents about evidence: the head decides it.
-async function awaitHeadOnDispute(fixed, blocking) {
+// With commits, a run continues at the fixer's tip from the delta the round started at, answering the batch's findings; its finding is not carried, since the same fixer would dispute it again.
+// With none, no run form re-runs only CI and the tester, so the head rules on the dispute first. Only a round that committed passes its batch.
+async function awaitHeadOnDispute(fixed, blocking, batch) {
   disputed.push(...fixed.disputed)
-  const committed = adoptFixerTip(fixed)
-  return openResult('awaiting-head', 'fix', { reason: committed ? 'the fixer disputes findings with counter-evidence; the returned tip carries fix commits no reviewer has seen' : 'the fixer disputes every finding with counter-evidence and committed nothing', lastBlocking: blocking })
+  if (!adoptFixerTip(fixed)) return openResult('awaiting-head', 'fix', { reason: 'the fixer disputes every finding with counter-evidence and committed nothing', lastBlocking: blocking, noResume: 'the fixer committed nothing and the head rules on the dispute first' })
+  return openResult('awaiting-head', 'fix', { reason: 'the fixer disputes findings with counter-evidence; the returned tip carries fix commits no reviewer has seen', lastBlocking: blocking, next: fixRoundNext(batch, fixed),
+    requiredHeadActions: ['settle the dispute first and add the ruling to answers of the new run; if the finding stands, add it as fixFirst too'] })
 }
 
 // The push of a merge of main cannot be undone, so a rejected merge-only answer leaves the merged tip to the head instead of failing the lane.
@@ -15,29 +18,30 @@ async function awaitHeadOnRejectedMerge(fixed) {
 }
 
 // A fixer's commits that the remote branch lacks are pushed once more through the scope step; a push that fails again hands the tip to the head, never reads as a fix that changed nothing.
-async function retryFixerPush(fixed) {
+async function retryFixerPush(fixed, batch) {
   const retried = await scopeRelay(`scope-push-${spent.total}`, 'Fix', `scope-push-${spent.total}-${fixed.tip}`)
   if (!retried || retried.problem) return await openResult('failed', 'fix', { reason: `the push of the fixer's commits was retried and its relay line ${retried ? retried.problem : 'came back empty'}${retried ? printedLine(retried) : ''}` })
   const { push, remote, head } = retried.values
   if (push.code === 0 && sameCommit(remote.out, head.out)) return null
   adoptFixerTip(fixed)
-  return await openResult('awaiting-head', 'fix', { reason: `push failed: git push exited ${push.code} on the retry (${push.err}), origin/${A.branch} is ${remote.out || 'unreadable'} and lacks the fixer's tip ${fixed.tip}; push it, then start a new run with pr ${pr} and tip ${fixed.tip}` })
+  return await openResult('awaiting-head', 'fix', { reason: `push failed: git push exited ${push.code} on the retry (${push.err}), origin/${A.branch} is ${remote.out || 'unreadable'} and lacks the fixer's tip ${fixed.tip}; push it, then start a new run with pr ${pr} and tip ${fixed.tip}`, next: fixRoundNext(batch, fixed) })
 }
 
 // What the fixer says it found already done is only reported to the head: an unaccepted fix folds nothing in.
 const unaccepted = (answered, result) => ({ stop: (answered.resolved || []).length ? { ...result, resolved: answered.resolved } : result })
 
 // The stop or flake result of an answer that carries no accepted fix, or null when the fix goes on to acceptance.
-async function fixAnswerStop(answered, blocking, foldIn, tipBeforeFix) {
+async function fixAnswerStop(answered, batch) {
+  const { blocking, origin } = batch
   // A blocked fixer may have run out of turns before the relay line, and the blocked answer reads no tip.
-  if (answered.blocked) return unaccepted(answered, await openResult('escalated', 'fix', { reason: `${answered.blockedReason} Start a new run with the arguments in resume and the branch's current head as tip: a blocked answer reads no tip.`, resume: { ...claudeLimitResume('fix', { lastBlocking: blocking, withoutTip: true, foldIn: blocking.length ? [] : foldIn }), deltaFrom: blocking.some(isSyncConflictFinding) ? A.deltaFrom : tipBeforeFix } }))
+  if (answered.blocked) return unaccepted(answered, await openResult('escalated', 'fix', { reason: `${answered.blockedReason} Start a new run with the arguments in resume and the branch's current head as tip: a blocked answer reads no tip.`, next: { ...batchOf(batch), withoutTip: true, deltaFrom: origin.deltaFrom, answers: origin.answers } }))
   if (answered.problem || answered.commandFailed) return { stop: await openResult('failed', 'fix', { reason: `the fixer's relay line ${answered.problem || 'reports a failed git command'}${printedLine(answered)}` }) }
   if (answered.unpushed) {
-    const pushStop = await retryFixerPush(answered)
+    const pushStop = await retryFixerPush(answered, batch)
     if (pushStop) return unaccepted(answered, pushStop)
   }
   if (answered.outcome === 'flake') return { flakes: answered.flakes, fixed: answered }
-  if (answered.outcome === 'disputed') return unaccepted(answered, await awaitHeadOnDispute(answered, blocking))
+  if (answered.outcome === 'disputed') return unaccepted(answered, await awaitHeadOnDispute(answered, blocking, batch))
   if (answered.outcome === 'rejected') return unaccepted(answered, answered.mergeOnly ? await awaitHeadOnRejectedMerge(answered) : await openResult('failed', 'fix', answered.rejection))
   return null
 }

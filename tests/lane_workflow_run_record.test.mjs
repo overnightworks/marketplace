@@ -1,7 +1,7 @@
 // Each run stores its record on the claim as segments through aco lane-record begin and add: the first begins right after the run's input checks, each segment is added at a proven point or at the run's end, and the next begins right before its first stage.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, copiedWith, withoutEmpty, partReplaced, resumedLane, built, resumeArgs, resumeTip, tidy, reachesTheEnd, APPROVE, satisfied, unchangedFix, PASS, greenCi, noWait, resumeFix, roundTip, roundRed, reviewedRoundFix, roundReviews, heldTester, defectWithoutDraft, storedLane, builtLane, gateRaises, docsFinding } from './lane_workflow_harness.mjs'
+import { runLane, goOnLine, copiedWith, withoutEmpty, partReplaced, resumedLane, built, resumeArgs, resumeTip, tidy, reachesTheEnd, APPROVE, satisfied, unchangedFix, PASS, greenCi, noWait, resumeFix, roundTip, roundRed, reviewedRoundFix, roundReviews, heldTester, defectWithoutDraft, storedLane, builtLane, gateRaises, docsFinding, olderTip, resumeFixedTip, mergedOnlyTip, mainMovedTip } from './lane_workflow_harness.mjs'
 
 const worktreeHead = 'ab'.repeat(20)
 const FULL_SHA = /^[0-9a-f]{40}$/
@@ -128,11 +128,56 @@ test('run-record: a refused begin ends the run awaiting-head at record with aco\
   assert.deepEqual(laneRecordCalls.map(call => call[1]), ['begin'])
 })
 
+// A session that does not hold the claim, as aco's refusal of a begin and of an add names it, with the two session ids of the incident at the length the relay keeps.
+const holderRefusal = (verb) => `only the holder may ${verb} #1 (holder='Claude d8b1643a-5c1f-4f0e-9a52-3d7a5e0b9c11', this session='Claude 4b325dcf-91a0-4d7b-8e3c-0f6a2b7d1e45'); take the claim over first: aco handover 1 --from 'Claude d8b1643a-5c1f-4f0e-9a52-3d7a5e0b9c11' --reason '<why>'`
+// The head's continue line comes right before the abandon line.
+const continuesBeforeAbandoning = (result) => {
+  assert.match(result.requiredHeadActions.at(-2), goOnLine)
+  assert.match(result.requiredHeadActions.at(-1), /^to abandon the lane instead/)
+}
+
+for (const [name, args, resume, answers = {}] of [
+  ['a pr and tip run', resumeArgs, { pr: 1, tip: resumeTip }],
+  ['a run with deltaFrom', { ...resumeArgs, deltaFrom: olderTip, answers: 'earlier findings' }, { pr: 1, tip: resumeTip, deltaFrom: olderTip, answers: 'earlier findings' }],
+  ['a run that starts at a fixer', { ...resumeArgs, fixFirst: [defectWithoutDraft], deltaFrom: olderTip }, { pr: 1, tip: resumeTip, fixFirst: [defectWithoutDraft], deltaFrom: olderTip }],
+  ['a build run', builtLane, { build: 'b' }],
+  ['a sync-only run', { ...resumeArgs, syncOnly: true }, { pr: 1, tip: resumeTip, syncOnly: true }, { sync: { head: mergedOnlyTip, parents: [resumeTip, mainMovedTip] } }],
+]) {
+  test(`run-record: a begin refused for a foreign holder on ${name} carries aco's refusal unchanged and the same run again`, async () => {
+    const { result } = await runLane(args, { ...answers, begin: { begin_error: holderRefusal('begin a run of') } })
+    assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+    assert.ok(result.reason.includes(holderRefusal('begin a run of')), result.reason)
+    assert.deepEqual(result.resume, resume)
+    continuesBeforeAbandoning(result)
+  })
+}
+
+test('run-record: a begin whose relay line fails although aco began resumes with the head\'s own tip, not the tip the sync moved', async () => {
+  const syncedTip = 'd0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0'
+  const { result } = await runLane(resumeArgs, { sync: { head: syncedTip, parents: [olderTip] }, begin: { printed: 'not a relay line' } })
+  assert.deepEqual([result.tip, result.resume], [syncedTip, { pr: 1, tip: resumeTip }])
+})
+
+const delta = { deltaFrom: olderTip, answers: 'earlier findings' }
+for (const [name, args, answers, resume] of [
+  ['the tester', { ...resumeArgs, ...delta }, { ...readyAnswers, begin: { later_begin_error: 'aco: refused' } }, { pr: 1, tip: resumeTip }],
+  ['the fixer of a gate REVISE beside an approving review', { ...resumeArgs, ...delta, risk: 'material' }, { 'r0-review': APPROVE, 'r0-gate': { ...gateRaises, codexExit: 0 }, begin: { later_begin_error: 'aco: refused' } }, { pr: 1, tip: resumeTip, fixFirst: [defectWithoutDraft] }],
+]) {
+  test(`run-record: a begin refused at a later segment before ${name} resumes at pr and tip with the batch it was about to fix and no deltaFrom`, async () => {
+    const { result } = await runLane(args, answers)
+    assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+    assert.match(result.reason, /the next stored run of this lane run/)
+    assert.deepEqual(result.resume, resume)
+  })
+}
+
 test('run-record: an add refused at a proven point ends the run awaiting-head at record before the next stage and offers no landing', async () => {
-  const refusal = 'only the holder may add a run to #1'
+  const refusal = holderRefusal('add a run to')
   const { result, launchedAgents } = await runLane(resumeArgs, { ...readyAnswers, add: { add_error: refusal } })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
   assert.ok(result.reason.includes(refusal))
+  assert.deepEqual(result.resume, { pr: 1, tip: resumeTip })
+  continuesBeforeAbandoning(result)
   assert.ok(!launchedAgents.includes('e2e-0'))
   assert.deepEqual((result.requiredHeadActions ?? []).filter(action => action.includes('aco land')), [])
 })

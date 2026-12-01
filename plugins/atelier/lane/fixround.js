@@ -12,11 +12,16 @@ function noProgress(blocking) {
   return repeated
 }
 
+// The batch a stop hands on as fixFirst or foldIn: the run's own fold-ins travel only when no finding does.
+const batchOf = ({ blocking, foldIn }) => ({ fixFirst: blocking, foldIn: blocking.length ? [] : foldIn })
+
 // Why no further fix round may start, or null while the budgets allow one and the findings still move.
-async function fixRoundStop(blocking, budgetKey) {
+// A spent budget hands the batch on at the delta its round starts from: the head's own for a carried batch, else the tip before the fixer.
+async function fixRoundStop(batch, budgetKey) {
+  const { blocking, origin } = batch
   if (spent[budgetKey] >= B[budgetKey] || spent.total >= B.total) {
     const which = spent.total >= B.total ? 'total' : budgetKey
-    return openResult(budgetKey === 'ci' ? 'ci-red' : 'unresolved', budgetKey, { reason: `${which} budget spent; a new run with the arguments in resume starts at the fixer and reviews only its commits`, lastBlocking: blocking, resume: { ...claudeLimitResume('fix', { lastBlocking: blocking }), deltaFrom: tip } })
+    return openResult(budgetKey === 'ci' ? 'ci-red' : 'unresolved', budgetKey, { reason: `${which} budget spent; a new run with the arguments in resume starts at the fixer and reviews only its commits`, lastBlocking: blocking, next: { ...batchOf(batch), deltaFrom: origin.deltaFrom, answers: origin.answers } })
   }
   const repeated = noProgress(blocking)
   return repeated.length ? openResult('unresolved', budgetKey, { reason: 'a finding came back unchanged after its fix', lastBlocking: repeated }) : null
@@ -66,21 +71,28 @@ function fixerRole(blocking, foldIn) {
   return spent.total >= 3 ? 'rework' : 'fix'
 }
 
-// A carried batch starts from the head's deltaFrom; any other batch from the tip before its fixer ran.
+// A carried batch starts from the head's deltaFrom, with the head's answers; any other batch from the tip before its fixer ran.
 function scopeOrigin(carried, tipBeforeFix) {
-  if (carried) return { deltaFrom: A.deltaFrom, note: 'The batch was carried over from an earlier run, so the paths may come from earlier commits rather than its fixer; the git log shows which.' }
+  if (carried) return { deltaFrom: A.deltaFrom, answers: A.answers, note: 'The batch was carried over from an earlier run, so the paths may come from earlier commits rather than its fixer; the git log shows which.' }
   return { deltaFrom: tipBeforeFix, note: 'The tip carries fix commits no reviewer has seen.' }
+}
+
+// What a resume tells the next review of a round whose batch it does not hand on: the origin's answers, then the findings, the fixer's proof notes and the fold-ins the commits answer.
+function fixRoundNext({ blocking, foldIn, origin }, answered) {
+  const findings = [origin.answers, blocking.length && listFindings(blocking)].filter(Boolean).join('\n')
+  return { deltaFrom: origin.deltaFrom, answers: `${findings}${answered.proofNotes}${foldInsInRange(foldIn, answered.foldInDeclined, blocking.length ? undefined : '')}` }
 }
 
 async function fixRound(blocking, source, round, budgetKey, carried, stage = budgetKey) {
   const tipBeforeFix = tip
-  const stop = await fixRoundStop(blocking, budgetKey)
+  const foldIn = inPlaceFollowups()
+  const batch = { blocking, foldIn, origin: scopeOrigin(carried, tipBeforeFix) }
+  const stop = await fixRoundStop(batch, budgetKey)
   if (stop) return { stop }
-  const beginStop = await beginRun()
+  const beginStop = await beginRun(undefined, batchOf(batch))
   if (beginStop) return { stop: beginStop }
   spent[budgetKey]++
   spent.total++
-  const foldIn = inPlaceFollowups()
   fixRoundsByStage[blocking.length ? stage : foldInStage(foldIn) ?? stage]++
   phase('Fix')
   const role = fixerRole(blocking, foldIn)
@@ -90,13 +102,13 @@ async function fixRound(blocking, source, round, budgetKey, carried, stage = bud
   const answered = await relay({ label: `fix-${spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [`'${tipBeforeFix}'`, `'${pathsArgument(answeredPaths)}'`, `'${A.branch}'`, `'${nonce}'`], sentPaths: answeredPaths, nonce, answerKind: 'fix', agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) },
     facts: `${laneFacts} ${driveFacts} ${rescopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr, tip, source, round, branch: A.branch, blocking: listFindings(blocking), findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldIns: numberFoldIns(foldIn), foldInEntries: foldIn, productionPaths: A.productionPaths, flakeRerunUsed, carried: Boolean(carried), answers: A.answers })
   if (!answered || (claudeLimit && answered.problem)) return { stop: await checkpointOrFail('fix', tipBeforeFix, { reason: `the fixer returned no result; inspect ${A.worktree} for commits past ${tip} and uncommitted work, then start a new run with pr and tip (and fixFirst for what is left)`, lastBlocking: blocking }, { blocking, carried, tipBeforeFix, foldIn }) }
-  const early = await fixAnswerStop(answered, blocking, foldIn, tipBeforeFix)
+  const early = await fixAnswerStop(answered, batch)
   if (early) return early
   const accepted = await acceptFix(answered, blocking, foldIn)
   if (accepted.stop) return unaccepted(answered, accepted.stop)
   history.push(...fixProofEntries(answered, blocking, spent.total))
-  const { deltaFrom, note } = scopeOrigin(carried, tipBeforeFix)
-  const scopeStop = await pushAndCheckScope(`scope-${spent.total}`, { note, deltaFrom })
+  const { deltaFrom, note } = batch.origin
+  const scopeStop = await pushAndCheckScope(`scope-${spent.total}`, { note, deltaFrom, next: fixRoundNext(batch, answered) })
   if (scopeStop) return unaccepted(answered, scopeStop.stop)
   // A clean merge of main alone carries no lane change, so it cannot carry a fold-in either; an unchanged tip carries
   // them only when the fixer proved each already satisfied. A scope stop folds nothing in.

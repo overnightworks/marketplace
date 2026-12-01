@@ -143,7 +143,7 @@ The design skill is advice and never blocks a landing:
   names the body in `outside` and commits nothing, and every reviewer of the round
   re-checks the whole unchanged tip against both bodies, read live. A run
   `escalated` at `fix` from a blocked fixer carries this as `resume` (`pr`,
-  `deltaFrom`, `fixFirst`) and asks for the branch's current head as `tip`. Drop
+  `fixFirst`, and the head's own `deltaFrom` and `answers` where he gave them) and asks for the branch's current head as `tip`. Drop
   `deltaFrom` for a full review when the first review stopped early (limit,
   failure, architectural) or the body change adds requirements.
 - `syncOnly`: none. `true` with `pr` and `tip` keeps an approved lane current with
@@ -159,7 +159,8 @@ The design skill is advice and never blocks a landing:
   tester runs as in every run. `syncOnly` beside `build`, `fixFirst`, `foldIn` or `deltaFrom` fails at
   stage `input`; the check that refuses `deltaFrom` equal to `tip` stays whole.
 - `answers`: none. What those commits answer, or the head's sentence on a finding
-  settled in a body.
+  settled in a body. Without `deltaFrom` the first review reads them beside the whole
+  lane, so a run that resumes the whole lane still tells its reviewers what its commits answer.
 - `fixFirst`: none. `Finding[]`, blocking findings a fresh fixer answers before
   anything else. A `Finding` is `{ where, kind, text, rule, evidence }`, all
   strings: `where` starts with the path of the file (then `:LINE`, a comma, a
@@ -253,7 +254,11 @@ a new run with `pr`, `tip` and `syncOnly: true` merges main into it and runs the
 and CI for the cost of a clean trunk merge; its door-red CI ends at `ci` again, with the
 head current for the door's merge.
 
-A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record show <n> --json`. The lane is approved at a tip when its stored runs hold an approving verdict at that sha for every stage its risk requires: review, and the gate on a material lane. Land with `aco land <pr> --head <sha>` only when the lane is approved at the pull request's head, a stored run that ran `test` ends at that tip with `blocking.test` 0, and CI is green there. Otherwise start a new run: with `pr`, `tip` and `deltaFrom` the last approved tip when it is an ancestor of the head, not the head itself, and the head has no approving review; with `pr` and `tip` and no `deltaFrom` when the head has an approving review but its gate, test segment or CI is missing or red (a head with a review approval only is not yet approved on a material lane, and the repeated review is the cost of that rarer case); when only CI is red there, the run takes `deltaFrom` equal to `tip` and `fixFirst` holding the CI finding, so its review reads only the fixer's commits. A run killed in the middle of a segment leaves a begun run without a record; the path above still holds. A CI finding read after the tester's pass begins no segment until a stage of it starts, so a run that ends ci-red without a fixer leaves none.
+Every awaiting-head result carries exactly one of two keys. `resume` holds the next run's form and replaces the run's `build`, `pr`, `tip`, `deltaFrom`, `answers`, `fixFirst`, `foldIn` and `syncOnly` as a whole: none of the old run's values of them survives, and every other argument stays as before, `risk` and `routing` included (a new run without `risk: "material"` drops the final gate). Its `deltaFrom` starts what the same run would have reviewed next, never later, and travels with what that review would have been told: the run's own arguments where the run did no work yet (a refused begin of its first segment, an item or stored runs it cannot read, the first scope check), the start of a review round that gave no verdict, or the origin of a fix round (the tip before the fixer for the run's own findings, the head's own `deltaFrom` and `answers` for the batch he carried, none when he gave none). Every other stop has none, so the new run reviews the whole lane, and its `answers` are still told to the first review. A build run's `resume` has `build` until its pull request exists, then `pr` and `tip`. `noResume` is one sentence: why no single run continues the lane and what the head decides first (a dispute with nothing committed, a sync-only run that changed nothing or whose tip no verdict judged, the third gate REVISE, quality's merge door). The result's actions end with a line that says which, then the abandon line; a `resume` holds only if the head first does what the reason and the actions above ask, such as settling a dispute or adding a path to the claim.
+
+A begin or an add that aco refuses because another session holds the claim (the operator restarted the head) names aco's refusal in the reason, unchanged: do what it says first (`aco handover`, as the `atelier:aco` skill's Land section gives it), then start the run in `resume`, which for a first segment's begin is the same run again.
+
+A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record show <n> --json`. The lane is approved at a tip when its stored runs hold an approving verdict at that sha for every stage its risk requires: review, and the gate on a material lane. Land with `aco land <pr> --head <sha>` only when the lane is approved at the pull request's head, a stored run that ran `test` ends at that tip with `blocking.test` 0, and CI is green there. Otherwise a run that returned a result goes on with its `resume`; the rest of this paragraph derives the next run for a lost run, which returned none. Start a new run: with `pr`, `tip` and `deltaFrom` the last approved tip when it is an ancestor of the head, not the head itself, and the head has no approving review; with `pr` and `tip` and no `deltaFrom` when the head has an approving review but its gate, test segment or CI is missing or red (a head with a review approval only is not yet approved on a material lane, and the repeated review is the cost of that rarer case); when only CI is red there, the run takes `deltaFrom` equal to `tip` and `fixFirst` holding the CI finding, so its review reads only the fixer's commits. A run killed in the middle of a segment leaves a begun run without a record; the path above still holds. A CI finding read after the tester's pass begins no segment until a stage of it starts, so a run that ends ci-red without a fixer leaves none.
 
 - A fixer whose commits the remote branch lacks makes the lane push once more through the
   scope step. When the remote branch still lacks them, the run ends awaiting-head at `fix`
@@ -274,18 +279,19 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   lane (`failed` at `review`).
 - A Codex courier that wrote a different brief than the script composed is
   started once more. A second mismatch returns awaiting-head at stage `review`
-  with the resume arguments of the usage limit (`pr`, `tip`, and on a delta round
-  `deltaFrom` and `answers`) instead of failed.
+  with a `resume` of the usage limit's form (`pr`, `tip`, and on a delta round
+  `deltaFrom` and `answers`, which sit only inside it) instead of failed.
 - A Codex courier kills the detached run when its run log stays unchanged for
   `SILENCE_LIMIT_SECONDS`, and the review
   starts the courier once more with the same model. A second silent run returns
-  awaiting-head at stage `review` with the resume arguments of the usage limit
+  awaiting-head at stage `review` with a `resume` of the usage limit's form
   (`pr`, `tip`, and on a delta round `deltaFrom` and `answers`); the gate never
   falls back to another model.
 - A courier that cuts its brief out of its own workflow transcript and finds
   none, twice, returns awaiting-head at stage `review` with `requiredHeadActions`
-  (report the defect to marketplace, run the gate through `routing.gate`) and no
-  resume.
+  (report the defect to marketplace, run the gate through `routing.gate`), which stay
+  first, and a `resume` of the round: the same defect meets a run that keeps the Codex
+  gate, so the head routes the gate first.
 - A networked call of the scope or ci printer that fails with a network error
   (cannot resolve or connect to GitHub) or that GitHub's rate limit refuses
   (primary or secondary) is retried twice after `NETWORK_WAIT_SECONDS`; a
@@ -304,7 +310,10 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
 - A relay line carries no value equal to its default (an exit code 0 with no error text, an empty list, a null that
   reports nothing, a stored-runs view with nothing stored): one declaration per relay step in `lane/relay.js` names the
   defaults, the printer leaves them off, and the script puts them back only after the line's CRC32 passed. A copy that
-  adds a default back fails the CRC32 like any other altered line.
+  adds a default back fails the CRC32 like any other altered line. A null that reports a failed read (the claim's
+  outside list after a failed `aco brief`, a pull request's draft flag after a failed read) is no default: the printer
+  prints it, and a copy that tidies it away stops with the CRC reason and the printed line, which a stop's reason and
+  actions name.
 - A CI answer that is not green, while the printed listing shows no failed check
   but a pending one, a run of the head not completed (the watcher's cap ended
   in a queue) or a required context missing from the listing, whatever failing
@@ -343,7 +352,7 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   side had is blocking, and a merge commit that edits more is not rejected. A fixer
   that finds the sides contradicting each other ends the run `escalated` at `fix`;
   its `resume` holds `fixFirst` with the `mergeable` finding and the run's own
-  `deltaFrom` (none when the run had none), never the synced tip. Settle it by
+  `deltaFrom` and `answers` (none when the run had none), never the synced tip. Settle it by
   writing which intent wins into `answers`, which the next fixer reads, or by merging
   by hand. A conflict alone counts as one fix round under the `ci` budget and
   `fixRoundsByStage.ci`; joined to a carried batch it is that batch's round (`test`).
@@ -424,9 +433,11 @@ its `declined` reason; `folded` holds those a fixer resolved.
 The tester's history entry of a surface lane carries `design: { capture, note? }`, `capture` being `not reported` when the tester gave none.
 
 A result `ci-red` or `unresolved` from a spent budget carries `resume`: `pr`,
-`tip`, `deltaFrom` equal to that tip and `fixFirst` holding the remaining
-blocking findings. A new run with exactly these arguments starts at the fixer and
-reviews only its commits.
+`tip`, `fixFirst` holding the remaining blocking findings and `deltaFrom` where the
+round would have reviewed from: that tip, or for a carried batch (a budget of zero
+reaches it) the head's own `deltaFrom` with his `answers`, none when he gave none.
+A new run with exactly these arguments starts at the fixer and reviews only its
+commits.
 
 The result carries `routingLine`, the one Routing line the head pastes as is,
 `record` and `requiredHeadActions`.
@@ -435,7 +446,7 @@ The result carries `routingLine`, the one Routing line the head pastes as is,
 (its `specs/lane-record.spec.md` owns the schema). The script builds the record from its own
 state: per stage the model and effort, the fix rounds and blocking findings by stage
 (`review`, `gate`, `ci`, `test`; a stand-in counts as gate), the risk class (`material` or `normal`; a lane outside the workflow writes its own record as the aco skill says), the experiment tag
-the misses by stage (never above the blocking findings over the claim's stored runs, which aco judges at each add under its `specs/lane-record.spec.md`, not in one segment's record; a gate, CI or test finding raised after a
+the misses by stage (at or below the blocking findings over the claim's stored runs where aco knows the counts: it judges each add under its `specs/lane-record.spec.md`, not one segment's record, leaves a lost run's count and a record that states no misses unjudged, and judges `aco land --record <file>` by its file alone, so a lane with a begun run lands without `--record`, as the sentence on landing below says; a gate, CI or test finding raised after a
 review approved the range counts, except a gate finding of the approving review's own round and a CI finding
 whose check the CI reader marks `deterministic` and whose fix the fixer reports in `noBehaviourChange`; the
 review stage counts none). The misses also see the earlier runs' approvals: right after its begin a run reads
@@ -480,5 +491,5 @@ git cannot resolve, ends the run `awaiting-head` at `record`; the `reason` holds
 and reason the run would have ended with. Once a run is begun, landing and release go without `--record`, because aco
 computes the record from the stored runs and refuses the flag: the landing is `aco land <pr> --head <tip>` and an abandoned
 lane is released with `aco release <n> --abandoned REASON`; a run that never began (it ended at `sync` or at its scope check before any fixer, or aco refused its begin) keeps
-`--record <path>` in the abandon action. The Routing line is still printed, and pasted beside the record until aco stops
+`--record <path>` in the abandon action, which says to drop the flag when aco refuses it because the claim already holds stored runs, a refused begin leaving that unknown. The Routing line is still printed, and pasted beside the record until aco stops
 reading it.

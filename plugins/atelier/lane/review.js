@@ -346,18 +346,22 @@ function utf8BytesOf(text) {
 
 const WHOLE_LANE = 'the whole lane: git diff origin/main...HEAD'
 
+// The whole lane, with the head's answers when no delta carries them: they say what the lane's commits answer, which a review without a delta would otherwise not know.
+const wholeLaneRange = (answers, deltaFrom) => answers && !deltaFrom ? `${WHOLE_LANE}. The head's answers to findings of earlier runs, which commits of the lane may answer:\n${answers}` : WHOLE_LANE
+
 // The range the first review round reads, and the commit it reviews from (none: the whole lane). Without a fixer's batch the head's
 // deltaFrom bounds it; with one the fixer's own range joins it. A fixer that changed nothing but answered in a body leaves no commit to
 // diff, so the re-check judges the whole tip against the bodies as they stand now.
 function firstReviewRange({ deltaFrom, answers, tip, item, pr, repoFlag, fix }) {
+  const whole = wholeLaneRange(answers, deltaFrom)
   const delta = deltaFrom && `only this delta: git log -p --first-parent --remerge-diff ${deltaFrom}..HEAD — fix commits made for earlier blocking findings that no reviewer has seen yet. They answer:\n${answers || '(see the commit messages in the range)'}`
-  if (!fix) return { range: delta || WHOLE_LANE, from: deltaFrom }
+  if (!fix) return { range: delta || whole, from: deltaFrom }
   const nothingNewSinceDelta = !fix.range && !fix.answeredOutside && sameCommit(deltaFrom, tip)  // an unchanged tip at deltaFrom leaves an empty delta
   const asDelta = deltaFrom && !fix.checkpointMet && !nothingNewSinceDelta  // without deltaFrom the round covers the whole lane
   if (!asDelta) {
-    const wholeLane = fix.checkpointMet || nothingNewSinceDelta ? WHOLE_LANE : delta || WHOLE_LANE  // a complete checkpoint has no fix commits: review as a first build
+    const wholeLane = fix.checkpointMet || nothingNewSinceDelta ? whole : delta || whole  // a complete checkpoint has no fix commits: review as a first build
     return { from: undefined, range: fix.range
-      ? `${delta || WHOLE_LANE}. It includes the fixer's commits for the head's carried-over findings, described next as a delta to look at closely; review the whole lane, not only that delta:\n${fix.range}`
+      ? `${delta || whole}. It includes the fixer's commits for the head's carried-over findings, described next as a delta to look at closely; review the whole lane, not only that delta:\n${fix.range}`
       : `${wholeLane}${fix.foldInsText}` }
   }
   if (!fix.answeredOutside) return { from: fix.deltaFrom, range: `only this delta: git log -p --first-parent --remerge-diff ${deltaFrom}..HEAD — fixes no reviewer has seen yet.${fix.mergeLines || ''} They answer:\n${answers || ''}\n${fix.findingsText}${fix.proofNotes}${fix.foldInsText}` }

@@ -5,7 +5,7 @@ import { runLane, partReplaced, storedOwnRun, storedEarlierRun, resumeArgs, resu
 
 const materialRun = { ...resumeArgs, risk: 'material', productionPaths: ['src/'], routing: { gate: { model: 'opus', effort: 'high' } }, foldIn: [tidy] }
 const reviewRaises = { verdict: 'REVISE', blocking: [{ ...defectWithoutDraft, where: 't.py:2' }], followups: [] }
-const proofs = { regression: [1, 2].map(number => ({ finding: number, test: 't.py::test_rule', failedBefore: true, passesAfter: true })) }
+const proofs = { regression: [1, 2].map(number => ({ finding: number, test: 't.py::test_rule', before: 'failed', after: 'passed' })) }
 // Round 1 of a material run: both the review and the gate raise a finding, so the run itself holds no approval before the gate's finding.
 const gateAfterNoOwnApproval = { 'fix-1': resumeFix, 'r1-review': reviewRaises, 'r1-gate': gateRaises, 'fix-2': { ...secondFix, ...proofs }, 'r2-review': APPROVE, 'r2-gate': APPROVE }
 const recordOf = async (begin, args = materialRun) => {

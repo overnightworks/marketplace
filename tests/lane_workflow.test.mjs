@@ -605,7 +605,7 @@ const afterApproval = { ...reachesToCi, 'r2-review': APPROVE, 'e2e-1': PASS, 'ci
 const recordOfCiRound = async (failing, fixer) => writtenRecord(await runLane({ ...resumeArgs, foldIn: [tidy] }, { ...afterApproval, 'ci-0': ciRed(...failing), 'fix-2': { ...resumeFix, ...fixer } }))
 
 test('lane-record: a CI finding after an approving review is a miss and the review stage has none', async () => {
-  const record = await recordOfCiRound([defectWithoutDraft], { regression: [{ finding: 1, test: 't.py::test_rule', failedBefore: true, passesAfter: true }] })
+  const record = await recordOfCiRound([defectWithoutDraft], { regression: [{ finding: 1, test: 't.py::test_rule', before: 'failed', after: 'passed' }] })
   assert.deepEqual([record.blocking.ci, record.misses.ci, record.misses.review], [1, 1, 0])
 })
 
@@ -626,13 +626,13 @@ test('lane-record: a CI finding the reader did not mark deterministic stays a mi
 
 test('lane-record: a test finding after an approving review is a miss', async () => {
   const failed = { verdict: 'FAIL', blocking: [defectWithoutDraft], followups: [] }
-  const run = await runLane({ ...resumeArgs, foldIn: [tidy] }, { ...afterApproval, 'e2e-0': failed, 'fix-2': { ...resumeFix, regression: [{ finding: 1, test: 't.py::test_rule', failedBefore: true, passesAfter: true }] } })
+  const run = await runLane({ ...resumeArgs, foldIn: [tidy] }, { ...afterApproval, 'e2e-0': failed, 'fix-2': { ...resumeFix, regression: [{ finding: 1, test: 't.py::test_rule', before: 'failed', after: 'passed' }] } })
   const record = writtenRecord(run)
   assert.deepEqual([record.blocking.test, record.misses.test], [1, 1])
 })
 
 const materialMissLane = { ...resumeArgs, risk: 'material', productionPaths: ['src/'], routing: { gate: { model: 'opus', effort: 'high' } }, foldIn: [tidy] }
-const fixProof = { regression: [{ finding: 1, test: 't.py::test_rule', failedBefore: true, passesAfter: true }] }
+const fixProof = { regression: [{ finding: 1, test: 't.py::test_rule', before: 'failed', after: 'passed' }] }
 
 test('lane-record: a finding only the gate raised in the round of the approving review is no miss, one it raises in a later round is', async () => {
   const sameRound = writtenRecord(await runLane(materialMissLane, { 'fix-1': resumeFix, 'r1-review': APPROVE, 'r1-gate': gateRaises, 'fix-2': { ...secondFix, ...fixProof }, 'r2-gate': APPROVE }))

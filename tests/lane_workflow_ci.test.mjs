@@ -462,7 +462,7 @@ test('ci-fixer-at-once: a tester answering with blocking findings after two CI-o
   const answers = {
     'r0-review': APPROVE, 'e2e-0': tester.answer, 'e2e-1': PASS,
     'ci-0': roundRed(0), 'ci-1': roundRed(1), 'ci-2': roundRed(2, () => tester.resolve({ verdict: 'FAIL', blocking: [late], followups: [] })), 'ci-3': greenCi(roundTip(3)),
-    'fix-1': roundFix(1), 'fix-2': roundFix(2), 'fix-3': { ...resumeFix, head: roundTip(3), parents: [roundTip(2)], files: ['tests/flow.py'], regression: [{ finding: 1, test: 't.py::t', failedBefore: true, passesAfter: true }] },
+    'fix-1': roundFix(1), 'fix-2': roundFix(2), 'fix-3': { ...resumeFix, head: roundTip(3), parents: [roundTip(2)], files: ['tests/flow.py'], regression: [{ finding: 1, test: 't.py::t', before: 'failed', after: 'passed' }] },
     'r1-review': APPROVE, 'r2-review': APPROVE, 'r3-review': APPROVE, 'ci-4': greenCi(roundTip(3)),
   }
   const { agentCalls, launchedAgents, result } = await runLane(resumeArgs, answers)
@@ -474,7 +474,7 @@ test('ci-fixer-at-once: a tester answering with blocking findings after two CI-o
 })
 
 const lateFinding = { where: 'flow.py:9', kind: 'defect', text: 'the flow loses data', rule: 'no data loss', evidence: 'repro' }
-const lateFix = { ...resumeFix, head: roundTip(3), parents: [roundTip(2)], files: ['tests/flow.py'], regression: [{ finding: 1, test: 't.py::t', failedBefore: true, passesAfter: true }] }
+const lateFix = { ...resumeFix, head: roundTip(3), parents: [roundTip(2)], files: ['tests/flow.py'], regression: [{ finding: 1, test: 't.py::t', before: 'failed', after: 'passed' }] }
 
 test('ci-budget-key: a fix round with red CI that carries a tester finding charges the ci budget', tolerates, async () => {
   const tester = heldTester()
@@ -642,7 +642,7 @@ test('ci-rate-limit-wait: the watcher brief tells the watcher to wait and repeat
 })
 
 const orphanedEntry = { where: 'quality/baseline.toml', kind: 'defect', text: 'orphaned clone entry for src/personas/ownership.py', rule: 'quality clone', evidence: 'orphaned baseline entry' }
-const baselineRemoval = (touched_paths) => ({ ...resumeFix, regression: [{ finding: 1, test: 'quality/baseline.toml', failedBefore: false, passesAfter: true, resolution: 'removed' }], touched_paths })
+const baselineRemoval = (touched_paths) => ({ ...resumeFix, regression: [{ finding: 1, test: 'quality/baseline.toml', before: 'passed', after: 'passed', resolution: 'removed' }], touched_paths })
 const driveOrphanedEntry = (touched_paths) => runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': { head: resumeTip, green: false, failing: [orphanedEntry] }, 'r1-review': APPROVE, 'fix-1': baselineRemoval(touched_paths), 'ci-1': greenCi(resumeFixedTip) })
 
 test('ci-orphaned-entry: the watcher brief puts an orphaned baseline or allowlist entry under the baseline file and the code path in the text', async () => {

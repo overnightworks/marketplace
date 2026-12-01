@@ -333,9 +333,9 @@ export const webauthReplay = {
       head: webauthTips.firstFix, mergeResolvedLaneConflict: true, disputed: [], blocked: false,
       files: ['README.md', 'pyproject.toml', 'src/webauth/__init__.py', 'src/webauth/config.py', 'src/webauth/jwt_verification.py', 'src/webauth/liveness.py', 'src/webauth/oidc.py', 'tests/test_jwt_verification.py', 'tests/test_liveness.py', 'tests/test_oidc.py', 'tests/test_web_auth_config.py', 'uv.lock'],
       regression: [
-        { finding: 1, test: 'tests/test_oidc.py [lone-surrogate-not-percent-encoded]', failedBefore: true, passesAfter: true },
-        { finding: 2, test: 'tests/test_oidc.py [secret-form-encoded-before-basic-encoding]', failedBefore: true, passesAfter: true },
-        { finding: 3, test: 'tests/test_oidc.py [redirect-uri-with-a-carriage-return-in-its-path]', failedBefore: true, passesAfter: true },
+        { finding: 1, test: 'tests/test_oidc.py [lone-surrogate-not-percent-encoded]', before: 'failed', after: 'passed' },
+        { finding: 2, test: 'tests/test_oidc.py [secret-form-encoded-before-basic-encoding]', before: 'failed', after: 'passed' },
+        { finding: 3, test: 'tests/test_oidc.py [redirect-uri-with-a-carriage-return-in-its-path]', before: 'failed', after: 'passed' },
       ],
     },
     'r1-review': {
@@ -357,10 +357,10 @@ export const webauthReplay = {
       head: webauthTips.secondFix, mergeResolvedLaneConflict: false, disputed: [], blocked: false,
       files: ['src/webauth/jwt_verification.py', 'src/webauth/oidc.py', 'tests/test_jwt_verification.py', 'tests/test_oidc.py'],
       regression: [
-        { finding: 1, test: 'tests/test_oidc.py [redirect-uri-with-a-c1-control-character]', failedBefore: true, passesAfter: true },
-        { finding: 2, test: 'tests/test_oidc.py [redirect-uri-with-a-c1-control-character]', failedBefore: true, passesAfter: true },
-        { finding: 3, test: 'tests/test_oidc.py [client-id-form-encoded-before-basic-encoding]', failedBefore: false, passesAfter: true },
-        { finding: 4, test: 'tests/test_jwt_verification.py [key-set-url-not-a-string]', failedBefore: true, passesAfter: true },
+        { finding: 1, test: 'tests/test_oidc.py [redirect-uri-with-a-c1-control-character]', before: 'failed', after: 'passed' },
+        { finding: 2, test: 'tests/test_oidc.py [redirect-uri-with-a-c1-control-character]', before: 'failed', after: 'passed' },
+        { finding: 3, test: 'tests/test_oidc.py [client-id-form-encoded-before-basic-encoding]', before: 'passed', after: 'passed' },
+        { finding: 4, test: 'tests/test_jwt_verification.py [key-set-url-not-a-string]', before: 'failed', after: 'passed' },
       ],
     },
     'r2-review': APPROVE,
@@ -405,7 +405,7 @@ export const agentProvidersReplay = {
     'fix-1': {
       head: agentProvidersTips.fix, mergeResolvedLaneConflict: false, disputed: [], blocked: false,
       files: ['docs/decisions/0001-agent-service.md', 'packages/agent-client/src/agent_client/wire.py', 'tests/test_sse_codec.py'],
-      regression: [{ finding: 1, test: 'tests/test_sse_codec.py::test_an_event_travels_as_one_frame_of_compact_utf8_json', failedBefore: false, passesAfter: true }],
+      regression: [{ finding: 1, test: 'tests/test_sse_codec.py::test_an_event_travels_as_one_frame_of_compact_utf8_json', before: 'passed', after: 'passed' }],
     },
     'r1-gate': { ...APPROVE, codexExit: 0 },
     'e2e-0': PASS,
@@ -418,7 +418,7 @@ export const replays = [webauthReplay, agentProvidersReplay]
 // One past every blocking list a replay hands a fixer.
 export const outOfRange = 9
 
-export function answersWith(replay, { kind, mutation, testDraft = false, passesAfter = true, proof = 'exact', proofNumber, strayProof = false, failedBefore, emptyTest = false }) {
+export function answersWith(replay, { kind, mutation, testDraft = false, after = 'passed', proof = 'exact', proofNumber, strayProof = false, before, emptyTest = false }) {
   const answers = structuredClone(replay.answers)
   const { raisedBy, fixedBy, number, where } = replay.testGap
   const testGap = answers[raisedBy].blocking.find(f => f.where === where)
@@ -427,12 +427,12 @@ export function answersWith(replay, { kind, mutation, testDraft = false, passesA
   const regression = answers[fixedBy].regression
   const testGapProof = regression.find(recorded => recorded.finding === number)
   if (mutation) testGapProof.mutation = replay.testGap.mutation
-  testGapProof.passesAfter = passesAfter
+  testGapProof.after = after
   if (emptyTest) testGapProof.test = ''
-  if (failedBefore !== undefined) testGapProof.failedBefore = failedBefore
+  if (before !== undefined) testGapProof.before = before
   if (proofNumber !== undefined) testGapProof.finding = proofNumber
   if (proof === 'omitted') regression.splice(regression.indexOf(testGapProof), 1)
-  if (strayProof) regression.push({ finding: outOfRange, test: 'fold-in test', failedBefore: false, passesAfter: false })
+  if (strayProof) regression.push({ finding: outOfRange, test: 'fold-in test', before: 'passed', after: 'failed' })
   return answers
 }
 
@@ -471,7 +471,7 @@ export const tidy = followup('x.py:1', 'tidy the import order', 'distributor')
 
 export const defectWithoutDraft = { ...finding('t.py:1', 'the code breaks the rule'), kind: 'defect' }
 
-export const proofOf = (finding, overrides) => ({ finding, test: 't.py [case]', failedBefore: false, passesAfter: true, ...overrides })
+export const proofOf = (finding, overrides) => ({ finding, test: 't.py [case]', before: 'passed', after: 'passed', ...overrides })
 
 export const docsFinding = { ...finding('README.md:1', 'a wrong word'), kind: 'docs' }
 

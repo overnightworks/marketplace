@@ -579,7 +579,7 @@ test('AC-ci-printer-quotes: finding paths with quotes, shell syntax, backslashes
   assert.match(agentCalls['fix-2'].prompt, /touch pwned/)
 })
 
-const removalOfT = { finding: 1, test: 'removed_test.py', failedBefore: false, passesAfter: true, resolution: 'removed' }
+const removalOfT = { finding: 1, test: 'removed_test.py', before: 'passed', after: 'passed', resolution: 'removed' }
 const runRemovalStep = (lane, work, fixFirst, regression) => runLane({ ...laneArgs(lane), fixFirst }, {
   sync: syncAgentRunning(lane),
   'fix-1': (prompt) => ({ ...fixerAgentRunning(lane, work)(prompt), regression }),

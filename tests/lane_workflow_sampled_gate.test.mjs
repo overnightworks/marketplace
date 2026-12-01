@@ -7,7 +7,7 @@ const sampledLane = { ...resumeArgs, item: 10 }
 // The gate is a Codex courier, whose clean exit comes with its verdict.
 const gateApprove = { ...APPROVE, codexExit: 0 }
 const gateRevise = { ...gateRaises, codexExit: 0 }
-const fixedForGate = { ...resumeFix, regression: [{ finding: 1, test: 't.py::test_rule', failedBefore: true, passesAfter: true }] }
+const fixedForGate = { ...resumeFix, regression: [{ finding: 1, test: 't.py::test_rule', before: 'failed', after: 'passed' }] }
 const reachesTheEnd = { 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
 const afterFix = { 'fix-1': fixedForGate, 'e2e-0': PASS, 'ci-0': greenCi(resumeFixedTip) }
 const limitedCourier = { verdict: 'failed', blocking: [], followups: [], codexExit: 1, note: 'tail', limit: { line: 'You have hit your usage limit.', resetsAt: null } }

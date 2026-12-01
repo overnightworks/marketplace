@@ -10,6 +10,7 @@ from script_under_test import load_script
 
 
 sync_agents = load_script("sync_agents")
+AGENT_LINE_PREFIX = load_script("agent_line").AGENT_LINE_PREFIX
 
 
 DEFAULT_FRONTMATTER_LINES = [
@@ -44,6 +45,7 @@ def agent_markdown(
     tools: list[str] | str | None = None,
     metadata: dict[str, object] | None = None,
     metadata_raw: str | None = None,
+    body_metadata_raw: str | None = None,
     instructions: str | None = DEFAULT_INSTRUCTIONS,
 ) -> str:
     lines = ["---", *(DEFAULT_FRONTMATTER_LINES if frontmatter_lines is None else frontmatter_lines)]
@@ -57,13 +59,15 @@ def agent_markdown(
         lines.extend(f"  - {tool}" for tool in resolved_tools)
     else:
         lines.append(f"tools: {resolved_tools}")
+    if metadata_raw is None:
+        resolved_metadata = DEFAULT_METADATA if metadata is None else metadata
+        metadata_raw = f"{AGENT_LINE_PREFIX}{json.dumps(resolved_metadata)}"
+    if metadata_raw:
+        lines.append(metadata_raw)
     lines.append("---")
     lines.append("")
-    if metadata_raw is not None:
-        lines.append(metadata_raw)
-    else:
-        resolved_metadata = DEFAULT_METADATA if metadata is None else metadata
-        lines.append(f"{sync_agents.METADATA_PREFIX}{json.dumps(resolved_metadata)}{sync_agents.METADATA_SUFFIX}")
+    if body_metadata_raw is not None:
+        lines.append(body_metadata_raw)
     if instructions is not None:
         lines.append("")
         lines.append(instructions)
@@ -83,12 +87,12 @@ MALFORMED_AGENT_CASES = [
     ),
     (
         "orphan_list_item",
-        "---\nname: demo-agent\n  - orphan\n---\n\nbody",
+        f'---\nname: demo-agent\n  - orphan\n{AGENT_LINE_PREFIX}{{"codex": false}}\n---\n\nbody',
         "has a list item without a key",
     ),
     (
         "line_without_colon",
-        "---\nname: demo-agent\nno colon here\n---\n",
+        f'---\nname: demo-agent\nno colon here\n{AGENT_LINE_PREFIX}{{"codex": false}}\n---\n\nbody',
         "has unsupported frontmatter line",
     ),
     (
@@ -120,29 +124,39 @@ MALFORMED_AGENT_CASES = [
         "field `tools` must be a list of strings",
     ),
     (
-        "missing_metadata_prefix",
+        "missing_agent_line",
         agent_markdown(metadata_raw=""),
-        f"must include an `{sync_agents.METADATA_PREFIX.strip()}` metadata comment",
+        f"must include an `{AGENT_LINE_PREFIX.strip()}` comment line in its frontmatter",
     ),
     (
-        "unterminated_metadata",
-        agent_markdown(
-            metadata_raw=f'{sync_agents.METADATA_PREFIX}{{"codex_name": "demo_agent"}}',
-            instructions=None,
-        ),
-        "has an unterminated metadata comment",
+        "agent_line_left_in_body",
+        agent_markdown(metadata_raw="", body_metadata_raw='<!-- atelier-agent {"codex_name": "demo_agent"} -->'),
+        "has its `atelier-agent` line in the body",
+    ),
+    (
+        "agent_line_in_frontmatter_and_body",
+        agent_markdown(body_metadata_raw='<!-- atelier-agent {"codex_name": "demo_agent"} -->'),
+        "in the frontmatter and in the body",
+    ),
+    (
+        "agent_line_twice_in_frontmatter",
+        agent_markdown(metadata_raw=f'{AGENT_LINE_PREFIX}{{"codex": false}}\n{AGENT_LINE_PREFIX}{{"codex": false}}'),
+        "has more than one `atelier-agent` line",
     ),
     (
         "invalid_metadata_json",
-        agent_markdown(metadata_raw=f"{sync_agents.METADATA_PREFIX}{{not json}}{sync_agents.METADATA_SUFFIX}"),
+        agent_markdown(metadata_raw=f"{AGENT_LINE_PREFIX}{{not json}}"),
         "has invalid agent metadata JSON",
     ),
     (
         "metadata_not_object",
-        agent_markdown(
-            metadata_raw=f'{sync_agents.METADATA_PREFIX}["a", "list"]{sync_agents.METADATA_SUFFIX}'
-        ),
+        agent_markdown(metadata_raw=f'{AGENT_LINE_PREFIX}["a", "list"]'),
         "metadata must be a JSON object",
+    ),
+    (
+        "unknown_metadata_key",
+        agent_markdown(metadata=metadata_overrides(codex_color="red")),
+        "metadata has unknown keys: codex_color",
     ),
     (
         "missing_instructions",
@@ -194,11 +208,6 @@ MALFORMED_AGENT_CASES = [
         agent_markdown(tools=list(sync_agents.WRITE_TOOLS)),
         "do not match sandbox mode",
     ),
-    (
-        "unsupported_sandbox_mode",
-        agent_markdown(metadata=metadata_overrides(codex_sandbox_mode="sandboxed")),
-        "Unsupported codex_sandbox_mode",
-    ),
 ]
 
 
@@ -240,6 +249,21 @@ def test_main_rejects_malformed_agent_source(
         run_main(monkeypatch)
 
     assert expected_fragment in str(excinfo.value)
+    assert "agents/demo-agent.md" in str(excinfo.value)
+
+
+def test_main_rejects_unsupported_sandbox_mode(
+    agent_tree: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source_dir, _ = agent_tree
+    write_source_agent(
+        source_dir, agent_markdown(metadata=metadata_overrides(codex_sandbox_mode="sandboxed"))
+    )
+
+    with pytest.raises(SystemExit) as excinfo:
+        run_main(monkeypatch)
+
+    assert "Unsupported codex_sandbox_mode" in str(excinfo.value)
 
 
 def test_main_rejects_empty_source_directory(

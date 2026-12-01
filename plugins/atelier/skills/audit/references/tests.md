@@ -56,11 +56,11 @@ The code policy owns the rules; each line is what this audit adds.
   orphans fail in both directions; e2e tests with no spec scheme get a
   recommendation as a finding. Unit tests stay exempt.
 - Joined coverage (quality's `docs/proof.md`, Joined coverage; coverage.py
-  only): where no check reads a rule of that section, judge it: whether a
-  measured child process is killed before its data is saved, whether two runs
-  of unchanged code report the same joined total (a `COVERAGE_DEBUG=dataio`
-  pair shows where they part), and whether the joining job's named inputs
-  cover every test layer.
+  only): where no check reads a rule or clause of that section (a check's
+  named gaps included), judge it: whether a measured child process is killed
+  before its data is saved, whether two runs of unchanged code report the same
+  joined total (a `COVERAGE_DEBUG=dataio` pair shows where they part), and
+  whether the joining job's named inputs cover every test layer.
 - Failure clarity: assertion messages, test names and fixtures make the broken
   behavior easy to identify.
 

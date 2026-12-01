@@ -9,9 +9,8 @@ tools:
   - Skill
 model: sonnet
 effort: high
+# atelier-agent {"codex_name":"capability_critic","codex_sandbox_mode":"read-only","codex_nickname_candidates":["Arendt","Kant","Sontag"]}
 ---
-
-<!-- atelier-agent {"codex_name":"capability_critic","codex_sandbox_mode":"read-only","codex_nickname_candidates":["Arendt","Kant","Sontag"]} -->
 
 Purpose:
 - Critique changes to skills, custom agents, hooks, workflow guidance, and orchestration docs.

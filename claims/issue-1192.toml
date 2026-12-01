@@ -1,0 +1,8 @@
+claim_id = "dc9edbd54aaf4798a9f86596847221e4"
+agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
+role = "builder"
+base = "400fc800409ad07af3eaa612f61a4bc55d7dc2be"
+branch = "claude/issue-1192-fixer-proof-enum"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests/lane_workflow.test.mjs", "tests/lane_workflow_ci.test.mjs", "tests/lane_workflow_fix_foldin.test.mjs", "tests/lane_workflow_fix_proof.test.mjs", "tests/lane_workflow_harness.mjs", "tests/lane_workflow_relay.test.mjs", "tests/lane_workflow_review_gate_stand_in.test.mjs", "tests/lane_workflow_run_misses.test.mjs", "tests/lane_workflow_run_record.test.mjs", "tests/lane_workflow_sampled_gate.test.mjs"]
+opened_commit = "dc48ce487317fce8b6e7cb062079de58700c1451"
+whole_reason = "The proof schema, its judge, the regenerated bundle and the harness cases change together."

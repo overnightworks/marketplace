@@ -12,7 +12,7 @@ tools:
 maxTurns: 120
 model: sonnet
 effort: medium
-# atelier-agent {"codex_name":"explorative_tester","codex_sandbox_mode":"workspace-write","codex_nickname_candidates":["Magellan","Scout","Sherlock"]}
+# atelier-agent {"codex_name":"explorative_tester","codex_sandbox_mode":"workspace-write","codex_nickname_candidates":["Magellan","Scout","Sherlock"],"starter":["workflow:lane"]}
 ---
 
 Purpose:

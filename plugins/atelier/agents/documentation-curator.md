@@ -12,7 +12,7 @@ tools:
 maxTurns: 120
 model: haiku
 effort: high
-# atelier-agent {"codex_name":"documentation_curator","codex_sandbox_mode":"workspace-write","codex_nickname_candidates":["Archivist","Scribe","Editor"],"codex_effort":"medium"}
+# atelier-agent {"codex_name":"documentation_curator","codex_sandbox_mode":"workspace-write","codex_nickname_candidates":["Archivist","Scribe","Editor"],"codex_effort":"medium","starter":["role:hr-manager","role:product-owner"]}
 ---
 
 Purpose:

@@ -106,6 +106,16 @@ MALFORMED_AGENT_CASES = [
         "frontmatter `description` must be a non-empty string",
     ),
     (
+        "single_quoted_frontmatter_value",
+        agent_markdown(frontmatter_lines=["name: demo-agent", "description: 'Demo agent for tests.'"]),
+        "has an invalid frontmatter value",
+    ),
+    (
+        "broken_json_frontmatter_value",
+        agent_markdown(frontmatter_lines=["name: demo-agent", 'description: "Demo agent']),
+        "has an invalid frontmatter value",
+    ),
+    (
         "invalid_name_case",
         agent_markdown(frontmatter_lines=["name: Bad_Name", 'description: "Demo agent for tests."']),
         "must be lower hyphen-case",
@@ -146,17 +156,17 @@ MALFORMED_AGENT_CASES = [
     (
         "invalid_metadata_json",
         agent_markdown(metadata_raw=f"{AGENT_LINE_PREFIX}{{not json}}"),
-        "has invalid agent metadata JSON",
+        "has invalid line JSON",
     ),
     (
         "metadata_not_object",
         agent_markdown(metadata_raw=f'{AGENT_LINE_PREFIX}["a", "list"]'),
-        "metadata must be a JSON object",
+        "line must be a JSON object",
     ),
     (
         "unknown_metadata_key",
         agent_markdown(metadata=metadata_overrides(codex_color="red")),
-        "metadata has unknown keys: codex_color",
+        "line has unknown keys: codex_color",
     ),
     (
         "missing_instructions",
@@ -396,6 +406,60 @@ def test_claude_only_agent_has_no_codex_mirror_and_check_stays_green(
 
     assert (generation_exit_code, check_exit_code) == (0, 0)
     assert sorted(path.name for path in target_dir.glob("*.toml")) == ["demo-agent.toml"]
+
+
+SESSION_ROLE_LINE = {
+    "codex": False,
+    "session": True,
+    "starter": ["customer"],
+    "mandate": "docs/contract/HEAD.md",
+}
+
+
+def test_session_role_without_effort_tools_or_body_loads_and_has_no_codex_mirror(
+    agent_tree: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source_dir, target_dir = agent_tree
+    write_source_agent(source_dir, agent_markdown())
+    write_source_agent(
+        source_dir,
+        "\n".join(
+            [
+                "---",
+                "name: demo-session",
+                'description: "A session role."',
+                "model: inherit",
+                f"{AGENT_LINE_PREFIX}{json.dumps(SESSION_ROLE_LINE)}",
+                "---",
+                "",
+            ]
+        ),
+        filename="demo-session.md",
+    )
+
+    generation_exit_code = run_main(monkeypatch)
+    check_exit_code = run_main(monkeypatch, "--check")
+    capsys.readouterr()
+
+    assert (generation_exit_code, check_exit_code) == (0, 0)
+    assert sorted(path.name for path in target_dir.glob("*.toml")) == ["demo-agent.toml"]
+
+
+def test_agent_line_accepts_the_organisation_keys(
+    agent_tree: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source_dir, target_dir = agent_tree
+    write_source_agent(
+        source_dir,
+        agent_markdown(
+            metadata=metadata_overrides(starter=["customer"], session=False, mandate="docs/contract/HEAD.md")
+        ),
+    )
+
+    exit_code = run_main(monkeypatch)
+
+    assert exit_code == 0
+    assert (target_dir / "demo-agent.toml").exists()
 
 
 def test_check_mode_detects_drift_without_writing(

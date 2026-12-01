@@ -10,7 +10,7 @@ tools:
 maxTurns: 200
 model: sonnet
 effort: high
-# atelier-agent {"codex_name":"code_auditor","codex_sandbox_mode":"read-only","codex_nickname_candidates":["Euler","Hypatia","Lovelace"],"codex_effort":"medium"}
+# atelier-agent {"codex_name":"code_auditor","codex_sandbox_mode":"read-only","codex_nickname_candidates":["Euler","Hypatia","Lovelace"],"codex_effort":"medium","starter":["role:hr-manager","role:product-owner"]}
 ---
 
 Purpose:

@@ -165,6 +165,7 @@ test('AC-reviewer-stopgap: a reviewer brief carries the stopgap refusals and nar
   const { agentCalls } = await runLane(resumedLane)
   const brief = agentCalls['r0-review'].prompt
   assert.match(brief, /800 lines or more/)
+  assert.match(brief, /For each spec ID whose rule sentence or citing test the range adds, changes or deletes/)
   assert.doesNotMatch(brief, /defect:#n/)
   assert.match(brief, /a new test whose name does not state the behaviour it pins/)
   assert.match(brief, /a behaviour has no test/)

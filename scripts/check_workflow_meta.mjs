@@ -9,22 +9,22 @@ import { pathToFileURL } from 'node:url'
 const META_DECLARATION = 'export const meta = {'
 // Each kind of token a pure literal may contain, named so the alternation
 // below stays readable; a single regex literal for all of them is unreadable.
+// A string holds no control character and only the escapes JSON has, plus \',
+// and a key is a name or number followed by a colon, so every token converts to JSON.
 const LITERAL_TOKEN_KINDS = {
   whitespace: /\s+/,
   lineComment: /\/\/[^\n]*/,
-  singleQuotedString: /'(?:[^'\\\n]|\\.)*'/,
-  doubleQuotedString: /"(?:[^"\\\n]|\\.)*"/,
+  singleQuotedString: /'(?:[^'\\\u0000-\u001f]|\\(?:["'\\/bfnrt]|u[0-9a-fA-F]{4}))*'/,
+  doubleQuotedString: /"(?:[^"\\\u0000-\u001f]|\\(?:["'\\/bfnrt]|u[0-9a-fA-F]{4}))*"/,
+  key: /(?:[A-Za-z_$][\w$]*|\d+(?:\.\d+)?)(?=\s*:)/,
   number: /-?\d+(?:\.\d+)?/,
-  constant: /true|false|null/,
-  key: /[A-Za-z_$][\w$]*/,
+  constant: /(?:true|false|null)(?![\w$])/,
   punctuation: /[{}[\],:]/,
 }
 const LITERAL_TOKEN = new RegExp(
   Object.entries(LITERAL_TOKEN_KINDS).map(([kind, pattern]) => `(?<${kind}>${pattern.source})`).join('|'),
   'y',
 )
-// A bare name is a literal only as a key, so a colon must follow it.
-const COLON_AFTER_KEY = /\s*:/y
 const NESTING = { '{': 1, '[': 1, '}': -1, ']': -1 }
 const SAME_LINE_TRIVIA = /(?:[^\S\n]|\/\/[^\n]*)*/y
 const ANY_TRIVIA = /(?:\s|\/\/[^\n]*)*/y
@@ -87,7 +87,6 @@ function endOfLiteralObject(source, openingBrace) {
     const at = token.lastIndex
     const match = token.exec(source)
     if (!match) return { problemAt: at }
-    if (match.groups.key !== undefined && stickyMatchEnd(COLON_AFTER_KEY, source, token.lastIndex) < 0) return { problemAt: at }
     depth += NESTING[match[0]] ?? 0
   } while (depth > 0)
   return { at: token.lastIndex }
@@ -103,11 +102,12 @@ function endsDeclaration(source, objectEnd) {
   return statement === source.length || STATEMENT_START.test(source.slice(statement))
 }
 
-/** Where the sticky pattern's match starting at `from` ends, or -1 when it does not match there. */
+/** Where the match of a sticky pattern that may match nothing, starting at `from`, ends. */
 function stickyMatchEnd(pattern, source, from) {
   const sticky = new RegExp(pattern)
   sticky.lastIndex = from
-  return sticky.exec(source) ? sticky.lastIndex : -1
+  sticky.exec(source)
+  return sticky.lastIndex
 }
 
 function notPureLiteralNear(source, at) {

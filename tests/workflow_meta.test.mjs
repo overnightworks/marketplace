@@ -13,6 +13,10 @@ const literalMetas = [
   ['nested objects, arrays and comments', `export const meta = {\n  // why\n  inputs: [{ key: 'a' }, { key: 'b' }],\n}\nconst later = 'a' + 'b'`],
   ['an object closed by a semicolon and a comment', `export const meta = { name: 'lane' }; // done\nexport default 1`],
   ['an object that ends the file', `export const meta = { name: 'lane' }\n`],
+  ['keys that start with or spell a constant word', `export const meta = { nullable: true, trueColor: 1, falsey: null, true: 2, null: 3 }`],
+  ['numeric keys', `export const meta = { 1: 'a', 2.5: 'b' }`],
+  ['strings with the JSON escapes, an escaped quote of either kind and quotes of the other kind', `export const meta = { a: 'it\\'s "x"', b: "say \\"x\\" and 'y'", c: 'a\\nb\\t\\u0041\\\\\\/' }`],
+  ['trailing commas in nested objects and arrays', `export const meta = { list: [1, 2,], inner: { a: 'b', }, }`],
 ]
 for (const [shape, source] of literalMetas) {
   test(`accepts a meta made of ${shape}`, () => {
@@ -27,6 +31,8 @@ const nonLiteralMetas = [
   ['a function call', `export const meta = { whenToUse: describe() }`],
   ['an expression after the object', `export const meta = { name: 'lane' } + suffix`],
   ['literal tokens that are not valid JavaScript', `export const meta = { name: 'x' description: 'y' }`],
+  ['a string with a JavaScript-only escape', `export const meta = { name: 'a\\x41' }`],
+  ['a string with a raw tab', `export const meta = { name: 'a\tb' }`],
   ['an expression continued on the next line', `export const meta = { name: 'lane' }\n  // why\n  .name`],
 ]
 for (const [expression, source] of nonLiteralMetas) {

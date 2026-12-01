@@ -24,6 +24,10 @@ AGENT_LINE_KEYS = frozenset(
 )
 
 
+class Refusal(Exception):
+    """An agent file that cannot be read; the message names the file and the fault."""
+
+
 @dataclass(frozen=True)
 class AgentFile:
     frontmatter: dict[str, Any]
@@ -35,12 +39,12 @@ def read_agent_file(path: Path, source: str) -> AgentFile:
     """Return the file's frontmatter, line and body; `source` names the file in every refusal."""
     lines = path.read_text(encoding="utf-8").splitlines()
     if not lines or lines[0] != "---":
-        raise SystemExit(f"{source} must start with YAML frontmatter.")
+        raise Refusal(f"{source} must start with YAML frontmatter.")
 
     try:
         end = lines.index("---", 1)
     except ValueError:
-        raise SystemExit(f"{source} is missing closing frontmatter marker.")
+        raise Refusal(f"{source} is missing closing frontmatter marker.")
 
     body = "\n".join(lines[end + 1 :]).strip()
     line, frontmatter_lines = take_agent_line(lines[1:end], body, source)
@@ -56,9 +60,9 @@ def parse_simple_yaml(lines: list[str], source: str) -> dict[str, Any]:
             index += 1
             continue
         if line.startswith("  - "):
-            raise SystemExit(f"{source} has a list item without a key: {line}")
+            raise Refusal(f"{source} has a list item without a key: {line}")
         if ":" not in line:
-            raise SystemExit(f"{source} has unsupported frontmatter line: {line}")
+            raise Refusal(f"{source} has unsupported frontmatter line: {line}")
         key, raw_value = line.split(":", 1)
         key = key.strip()
         raw_value = raw_value.strip()
@@ -82,7 +86,7 @@ def parse_scalar(value: str, source: str) -> str:
         try:
             return json.loads(value)
         except json.JSONDecodeError as error:
-            raise SystemExit(f"{source} has an invalid frontmatter value {value}: {error}") from error
+            raise Refusal(f"{source} has an invalid frontmatter value {value}: {error}") from error
     return value
 
 
@@ -95,15 +99,15 @@ def take_agent_line(
     ]
     in_body = any(line.startswith(BODY_LINE_PREFIX) for line in body.splitlines())
     if line_indexes and in_body:
-        raise SystemExit(f"{source} has its `atelier-agent` line in the frontmatter and in the body.")
+        raise Refusal(f"{source} has its `atelier-agent` line in the frontmatter and in the body.")
     if in_body:
-        raise SystemExit(f"{source} has its `atelier-agent` line in the body; it belongs in the frontmatter.")
+        raise Refusal(f"{source} has its `atelier-agent` line in the body; it belongs in the frontmatter.")
     if not line_indexes:
-        raise SystemExit(
+        raise Refusal(
             f"{source} must include an `{AGENT_LINE_PREFIX.strip()}` comment line in its frontmatter."
         )
     if len(line_indexes) > 1:
-        raise SystemExit(f"{source} has more than one `atelier-agent` line in its frontmatter.")
+        raise Refusal(f"{source} has more than one `atelier-agent` line in its frontmatter.")
 
     index = line_indexes[0]
     remaining = frontmatter_lines[:index] + frontmatter_lines[index + 1 :]
@@ -115,10 +119,10 @@ def read_line_object(raw_json: str, source: str, keys: frozenset[str]) -> dict[s
     try:
         metadata = json.loads(raw_json)
     except json.JSONDecodeError as error:
-        raise SystemExit(f"{source} has invalid line JSON: {error}") from error
+        raise Refusal(f"{source} has invalid line JSON: {error}") from error
     if not isinstance(metadata, dict):
-        raise SystemExit(f"{source} line must be a JSON object.")
+        raise Refusal(f"{source} line must be a JSON object.")
     unknown = sorted(set(metadata) - keys)
     if unknown:
-        raise SystemExit(f"{source} line has unknown keys: {', '.join(unknown)}.")
+        raise Refusal(f"{source} line has unknown keys: {', '.join(unknown)}.")
     return metadata

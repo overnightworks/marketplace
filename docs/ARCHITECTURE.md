@@ -54,7 +54,7 @@ flowchart LR
   source of every agent, and the Claude Code workflows. The Codex agent files
   are generated from that source, except for an agent marked Claude-only
   (`relay` and the session roles). The role files and the workflow files are the
-  organisation's source, each naming its starter; `scripts/organisation.py` is
+  organisation's source, each naming its starter; `scripts/organisation_graph.py` is
   its only view, so a consumer takes the organisation from its output and never
   parses a role file.
 - `scripts/install_marketplace.py` is the one installer: it links the contract and has one

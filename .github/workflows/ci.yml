@@ -79,7 +79,7 @@ jobs:
       # The organisation is what the role and workflow files declare; a starter that
       # resolves to no file stops here, and the graph it prints stays in the log.
       - name: Check the organisation
-        run: python3 scripts/organisation.py
+        run: python3 scripts/organisation_graph.py
       # The Workflow tool refuses a script whose `meta` is not a pure literal,
       # so a workflow that parses fine still cannot start.
       - name: Check that workflow meta is a pure literal

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "The organisation graph printed by scripts/organisation.py, version 1",
+  "title": "The organisation graph printed by scripts/organisation_graph.py, version 1",
   "description": "Lists are sorted. Keys are only added within a version, and a consumer ignores a key it does not know.",
   "type": "object",
   "required": ["version", "roles", "workflows"],

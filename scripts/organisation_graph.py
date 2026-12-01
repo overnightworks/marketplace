@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from agent_line import read_agent_file, read_line_object
+from agent_line import Refusal, read_agent_file, read_line_object
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -115,7 +115,7 @@ def read_files[Item](
     for path in paths:
         try:
             items.append(read(path, root))
-        except SystemExit as refusal:
+        except Refusal as refusal:
             refusals.append(str(refusal))
     return items
 
@@ -130,17 +130,17 @@ def read_role(path: Path, root: Path) -> Role:
     agent = read_agent_file(path, source)
     name = agent.frontmatter.get("name")
     if name != path.stem:
-        raise SystemExit(f"{source} frontmatter name {name!r} differs from its file name.")
+        raise Refusal(f"{source} frontmatter name {name!r} differs from its file name.")
     session = agent.line.get("session", False)
     if not isinstance(session, bool):
-        raise SystemExit(f"{source} `session` must be a boolean.")
+        raise Refusal(f"{source} `session` must be a boolean.")
     mandate = agent.line.get("mandate")
     if agent.body and mandate is not None:
-        raise SystemExit(f"{source} has a body and a `mandate`; a role has one of them.")
+        raise Refusal(f"{source} has a body and a `mandate`; a role has one of them.")
     if not agent.body and mandate is None:
-        raise SystemExit(f"{source} has neither a body nor a `mandate`; a role has one of them.")
+        raise Refusal(f"{source} has neither a body nor a `mandate`; a role has one of them.")
     if mandate is not None and not (isinstance(mandate, str) and is_file_inside(root, mandate)):
-        raise SystemExit(f"{source} `mandate` {mandate!r} is no file inside the repository.")
+        raise Refusal(f"{source} `mandate` {mandate!r} is no file inside the repository.")
     return Role(path.stem, source, read_starter(agent.line, source), session)
 
 
@@ -148,9 +148,9 @@ def read_workflow(path: Path, root: Path) -> Workflow:
     source = path.relative_to(root).as_posix()
     lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.startswith(WORKFLOW_LINE_PREFIX)]
     if not lines:
-        raise SystemExit(f"{source} must include an `{WORKFLOW_LINE_NAME}` comment line.")
+        raise Refusal(f"{source} must include an `{WORKFLOW_LINE_NAME}` comment line.")
     if len(lines) > 1:
-        raise SystemExit(f"{source} has more than one `{WORKFLOW_LINE_NAME}` line.")
+        raise Refusal(f"{source} has more than one `{WORKFLOW_LINE_NAME}` line.")
     line = read_line_object(lines[0][len(WORKFLOW_LINE_PREFIX) :], source, WORKFLOW_LINE_KEYS)
     return Workflow(path.stem, source, read_starter(line, source))
 
@@ -158,7 +158,7 @@ def read_workflow(path: Path, root: Path) -> Workflow:
 def read_starter(line: dict[str, object], source: str) -> tuple[Reference, ...]:
     starter = line.get("starter")
     if not isinstance(starter, list) or not starter or not all(isinstance(text, str) for text in starter):
-        raise SystemExit(f"{source} `starter` must be a non-empty list of references.")
+        raise Refusal(f"{source} `starter` must be a non-empty list of references.")
     return tuple(sorted(parse_reference(text, source) for text in starter))
 
 
@@ -168,7 +168,7 @@ def parse_reference(text: str, source: str) -> Reference:
         return Reference(ReferenceKind.CUSTOMER, None)
     if kind in NAMED_KINDS and name:
         return Reference(ReferenceKind(kind), name)
-    raise SystemExit(f"{source} has the unknown reference {text!r}; use role:<name>, workflow:<name> or customer.")
+    raise Refusal(f"{source} has the unknown reference {text!r}; use role:<name>, workflow:<name> or customer.")
 
 
 def dangling_references(members: Iterable[Member], names: dict[ReferenceKind, set[str]]) -> list[str]:

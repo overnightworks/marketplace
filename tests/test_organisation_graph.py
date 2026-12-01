@@ -11,7 +11,7 @@ import pytest
 from script_under_test import REPOSITORY_ROOT, SCRIPTS_DIRECTORY, load_script
 
 
-organisation = load_script("organisation")
+organisation = load_script("organisation_graph")
 
 SCHEMA = SCRIPTS_DIRECTORY / "organisation.schema.json"
 AGENTS = "plugins/atelier/agents"
@@ -44,6 +44,7 @@ FLOW_LINE = '// atelier-workflow {"starter":["role:boss"]}'
 
 @pytest.fixture
 def tree(tmp_path: Path) -> Path:
+    root = tmp_path / "repository"
     files = {
         f"{AGENTS}/helper.md": helper_file(),
         f"{AGENTS}/boss.md": boss_file(),
@@ -51,8 +52,8 @@ def tree(tmp_path: Path) -> Path:
         MANDATE: "The boss's mandate.\n",
     }
     for relative_path, text in files.items():
-        write(tmp_path, relative_path, text)
-    return tmp_path
+        write(root, relative_path, text)
+    return root
 
 
 def write(root: Path, relative_path: str, text: str) -> None:
@@ -161,11 +162,12 @@ def test_reader_refuses_the_file_and_prints_no_graph(
 @pytest.mark.parametrize("as_absolute_path", [True, False], ids=["absolute", "parent_traversal"])
 def test_reader_refuses_a_mandate_outside_the_root(
     tree: Path,
-    tmp_path_factory: pytest.TempPathFactory,
+    tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
     as_absolute_path: bool,
 ) -> None:
-    outside = tmp_path_factory.mktemp("outside") / "mandate.md"
+    outside = tmp_path / "outside" / "mandate.md"
+    outside.parent.mkdir()
     outside.write_text("Not part of the repository.\n", encoding="utf-8")
     mandate = str(outside) if as_absolute_path else os.path.relpath(outside, tree)
     write(tree, f"{AGENTS}/boss.md", boss_file({"codex": False, "session": True, "starter": ["customer"], "mandate": mandate}))
@@ -222,10 +224,10 @@ def validate_against_schema(instance: Path) -> subprocess.CompletedProcess[str]:
 
 
 def test_graph_of_a_valid_tree_validates_against_the_shipped_schema(
-    tree: Path, tmp_path_factory: pytest.TempPathFactory, capsys: pytest.CaptureFixture[str]
+    tree: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _, stdout, _ = run_reader(tree, capsys)
-    graph = tmp_path_factory.mktemp("graph") / "graph.json"
+    graph = tmp_path / "graph.json"
     graph.write_text(stdout, encoding="utf-8")
 
     assert validate_against_schema(graph).returncode == 0

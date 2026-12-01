@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from agent_line import read_agent_file
+from agent_line import Refusal, read_agent_file
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -42,7 +42,10 @@ class Agent:
 
 def main() -> int:
     args = parse_args()
-    expected = build_expected_codex_agents()
+    try:
+        expected = build_expected_codex_agents()
+    except Refusal as refusal:
+        raise SystemExit(str(refusal)) from refusal
     stale = find_stale_generated_codex_files(expected)
     changed = write_changed_codex_agents(expected, write=not args.check)
 

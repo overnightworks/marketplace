@@ -40,7 +40,13 @@ function metaLiteral(source) {
   const objectEnd = endOfLiteralObject(source, objectStart)
   if (objectEnd.problemAt !== undefined) return { problem: notPureLiteralNear(source, objectEnd.problemAt) }
   if (!endsDeclaration(source, objectEnd.at)) return { problem: notPureLiteralNear(source, objectEnd.at) }
-  return { text: source.slice(objectStart, objectEnd.at) }
+  const text = source.slice(objectStart, objectEnd.at)
+  // The text holds only literals, so evaluating it runs no code and the bundle, which holds top-level returns, stays unimported.
+  try {
+    return { text, value: vm.runInNewContext(`(${text})`) }
+  } catch {
+    return { problem: 'meta is not a pure literal: it is not valid JavaScript' }
+  }
 }
 
 /** Returns why the script's meta is not a pure literal, or null when it is. */
@@ -50,15 +56,9 @@ export function metaLiteralProblem(source) {
 
 /** Returns why the script's `meta.name` is not its file stem, or null when it is or when the literal check reports the meta. */
 export function metaNameProblem(source, stem) {
-  const { text } = metaLiteral(source)
-  if (text === undefined) return null
-  // The text holds only literals, so evaluating it runs no code and the bundle, which holds top-level returns, stays unimported.
-  let name
-  try {
-    name = vm.runInNewContext(`(${text})`).name
-  } catch {
-    return 'meta is not a pure literal: it is not valid JavaScript'
-  }
+  const { value } = metaLiteral(source)
+  if (value === undefined) return null
+  const { name } = value
   return name === stem ? null : `meta.name ${JSON.stringify(name)} differs from the file stem ${JSON.stringify(stem)}`
 }
 

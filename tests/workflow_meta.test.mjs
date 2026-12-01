@@ -26,6 +26,7 @@ const nonLiteralMetas = [
   ['a referenced name', `export const meta = { whenToUse: WHEN }`],
   ['a function call', `export const meta = { whenToUse: describe() }`],
   ['an expression after the object', `export const meta = { name: 'lane' } + suffix`],
+  ['literal tokens that are not valid JavaScript', `export const meta = { name: 'x' description: 'y' }`],
   ['an expression continued on the next line', `export const meta = { name: 'lane' }\n  // why\n  .name`],
 ]
 for (const [expression, source] of nonLiteralMetas) {
@@ -43,7 +44,7 @@ const nameProblems = [
   ['a name that differs from the file stem', `export const meta = { name: 'lane' }`, 'other', /meta\.name "lane" differs from the file stem "other"/],
   ['no name', `export const meta = { description: 'x' }`, 'lane', /differs from the file stem "lane"/],
   ['a meta that is not a pure literal, which the literal check reports', `export const meta = { name: 'a' + 'b' }`, 'lane', null],
-  ['a meta whose literal tokens are not valid JavaScript', `export const meta = { name: 'x' description: 'y' }`, 'x', /not a pure literal/],
+  ['a meta whose literal tokens are not valid JavaScript, which the literal check reports', `export const meta = { name: 'x' description: 'y' }`, 'x', null],
 ]
 for (const [shape, source, stem, expected] of nameProblems) {
   test(`name check of ${shape}`, () => {

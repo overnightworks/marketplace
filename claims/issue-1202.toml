@@ -1,0 +1,7 @@
+claim_id = "3285f04c9d3a43c4a2c0813444ca0e92"
+agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
+role = "builder"
+base = "6031b821dfbbf3eb9479991779d161d6ad132310"
+branch = "claude/issue-1202-quality-v0-30-0"
+scope = [".github/workflows/ci.yml", ".github/workflows/codeql.yml", "quality/baseline.toml"]
+opened_commit = "a181268557c6c6e0cb95dad54fb240b2a1371fcf"

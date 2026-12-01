@@ -16,7 +16,7 @@ const LITERAL_TOKEN_KINDS = {
   lineComment: /\/\/[^\n]*/,
   singleQuotedString: /'(?:[^'\\\u0000-\u001f]|\\(?:["'\\/bfnrt]|u[0-9a-fA-F]{4}))*'/,
   doubleQuotedString: /"(?:[^"\\\u0000-\u001f]|\\(?:["'\\/bfnrt]|u[0-9a-fA-F]{4}))*"/,
-  key: /(?:[A-Za-z_$][\w$]*|(?:0|[1-9]\d*)(?:\.\d+)?)(?=\s*:)/,
+  key: /(?<![\w$])(?:[A-Za-z_$][\w$]*|(?:0|[1-9]\d*)(?:\.\d+)?)(?=\s*:)/,
   number: /-?\d+(?:\.\d+)?/,
   constant: /(?:true|false|null)(?![\w$])/,
   punctuation: /[{}[\],:]/,
@@ -52,18 +52,30 @@ function literalValue(text) {
   const token = new RegExp(LITERAL_TOKEN)
   const json = []
   for (let match = token.exec(text); match; match = token.exec(text)) {
-    const { whitespace, lineComment, key, singleQuotedString, doubleQuotedString } = match.groups
+    const { whitespace, lineComment } = match.groups
     if (whitespace !== undefined || lineComment !== undefined) continue
-    const isString = singleQuotedString !== undefined || doubleQuotedString !== undefined
-    json.push(key !== undefined ? JSON.stringify(key) : isString ? jsonString(match[0]) : match[0])
+    json.push(jsonToken(match))
   }
   // JavaScript allows a comma before a closing bracket; JSON does not.
   return JSON.parse(json.filter((piece, index) => !(piece === ',' && ['}', ']'].includes(json[index + 1]))).join(''))
 }
 
+function jsonToken(match) {
+  const { key, singleQuotedString, doubleQuotedString } = match.groups
+  if (key !== undefined) return JSON.stringify(key)
+  if (singleQuotedString !== undefined || doubleQuotedString !== undefined) return jsonString(match[0])
+  return match[0]
+}
+
 function jsonString(quoted) {
-  const inner = quoted.slice(1, -1).replace(/\\(.)|"/g, (piece, escaped) => escaped === "'" ? "'" : piece === '"' ? '\\"' : piece)
-  return `"${inner}"`
+  return `"${quoted.slice(1, -1).replace(/\\(.)|"/g, jsonStringPiece)}"`
+}
+
+// JSON has no \' escape, and a bare double quote needs one.
+function jsonStringPiece(piece, escaped) {
+  if (escaped === "'") return "'"
+  if (piece === '"') return String.raw`\"`
+  return piece
 }
 
 /** Returns why the script's meta is not a pure literal, or null when it is. */

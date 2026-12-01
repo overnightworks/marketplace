@@ -1,7 +1,0 @@
-claim_id = "35314ae29e914ecda14bc700e5bcd725"
-agent = "Claude 788650e6-f9f0-47f7-bf09-53259cc8a671"
-role = "builder"
-base = "8de0dd9f925f1706dada6b0eeb6e16cc3bf15b01"
-branch = "claude/issue-1255-caller-kind"
-scope = ["plugins/atelier/skills/aco/SKILL.md", "plugins/atelier/skills/board-hygiene/SKILL.md"]
-opened_commit = "07ff1e04782ccb803b4b1edb60f17c32a8b7de4f"

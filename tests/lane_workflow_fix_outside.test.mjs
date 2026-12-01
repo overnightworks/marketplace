@@ -157,21 +157,21 @@ test('a fixer commit whose first push failed and whose retry succeeds goes on as
   assert.ok(launchedAgents.includes('scope-push-1'))
 })
 
-test('a fixer commit whose push fails twice ends awaiting-head naming the failed push and its error', async () => {
-  const pushError = 'remote: error: GH013 push declined'
-  const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': unpushedFix, 'scope-push-1': { push_error: pushError, remote_tip: resumeTip } })
-  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
-  assert.match(result.reason, /^push failed/)
-  assert.ok(result.reason.includes(pushError))
-  assert.equal(result.tip, resumeFixedTip)
-  assert.doesNotMatch(result.reason, /changed nothing/)
-})
+const pushError = 'remote: error: GH013 push declined'
+const failedPushes = [
+  ['names the push error', { push_error: pushError, remote_tip: resumeTip }, /^push failed.*remote: error: GH013 push declined/],
+  ['names an unreadable origin branch', { push_error: 'fatal: unable to access the remote', remote_tip: '' }, /is unreadable and lacks the fixer's tip/],
+]
 
-test('a fixer commit whose push fails twice with an unreadable origin branch ends awaiting-head naming it unreadable', async () => {
-  const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': unpushedFix, 'scope-push-1': { push_error: 'fatal: unable to access the remote', remote_tip: '' } })
-  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
-  assert.match(result.reason, /is unreadable and lacks the fixer's tip/)
-})
+for (const [what, push, reason] of failedPushes) {
+  test(`a fixer commit whose push fails twice ends awaiting-head and ${what}`, async () => {
+    const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': unpushedFix, 'scope-push-1': push })
+    assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
+    assert.match(result.reason, reason)
+    assert.equal(result.tip, resumeFixedTip)
+    assert.doesNotMatch(result.reason, /changed nothing/)
+  })
+}
 
 test('a fixer commit whose retried push answers a garbled relay line ends failed at fix naming the retried push', async () => {
   const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': unpushedFix, 'scope-push-1': { printed: 'garbage' } })

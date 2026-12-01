@@ -220,10 +220,10 @@ const withNextRun = (status, stage, { next, ...extra }, refusedAdd) => {
   return refusedAdd ? { ...extra, noResume: `the lane ended ${status} at stage ${stage}, which no single run continues; the head reads the reason and decides first` } : extra
 }
 // The host cuts a long result and keeps the rest in a file, so the fields the head acts on come first and the echoed routing and the long history last.
-const RESULT_KEYS_FIRST = ['status', 'stage', 'reason', 'requiredHeadActions', 'resume', 'noResume', 'pr', 'tip', 'pathsOutsideClaim', 'followups', 'raisedBeforeTip', 'folded', 'disputed', 'record', 'recordProblem', 'missesGap', 'storedRuns', 'routingLine']
-const RESULT_KEYS_LAST = ['routing', 'history']
+const RESULT_KEYS_FIRST = new Set(['status', 'stage', 'reason', 'requiredHeadActions', 'resume', 'noResume', 'pr', 'tip', 'pathsOutsideClaim', 'followups', 'raisedBeforeTip', 'folded', 'disputed', 'record', 'recordProblem', 'missesGap', 'storedRuns', 'routingLine'])
+const RESULT_KEYS_LAST = new Set(['routing', 'history'])
 const resultInOrder = (result) => {
-  const middle = Object.keys(result).filter(key => !RESULT_KEYS_FIRST.includes(key) && !RESULT_KEYS_LAST.includes(key))
+  const middle = Object.keys(result).filter(key => !RESULT_KEYS_FIRST.has(key) && !RESULT_KEYS_LAST.has(key))
   return Object.fromEntries([...RESULT_KEYS_FIRST, ...middle, ...RESULT_KEYS_LAST].filter(key => key in result).map(key => [key, result[key]]))
 }
 const openResult = async (status, stage, extra = {}) => {

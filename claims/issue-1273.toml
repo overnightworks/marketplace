@@ -1,8 +1,0 @@
-claim_id = "168290928f3943bf9996a3918382c551"
-agent = "Claude 788650e6-f9f0-47f7-bf09-53259cc8a671"
-role = "builder"
-base = "c9a8a3b13683901c0bb334542807a2537f873101"
-branch = "claude/issue-1273-role-tool-refusals"
-scope = ["AGENTS.md", "README.md", "docs/ARCHITECTURE.md", "plugins/atelier/skills/agent-documentation/SKILL.md", "scripts/organisation_graph.py", "tests/test_organisation_graph.py"]
-opened_commit = "8b7601cc0d9637214cdda5c8acaaab8e76049c91"
-whole_reason = "The refusals, the skill's role form and the lines that name them state one rule, so a refusal with no text or a text with no refusal would leave the form unproved."

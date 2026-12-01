@@ -29,16 +29,16 @@ Lines of kind access, data_risk and money keep reaching him, reversible or not,
 until he rules otherwise on a card of its own; where he often takes back in one
 kind, that kind is asked first again. Only these reach him: steps no agent can
 take; what bound 2 of `OPERATORS.md` keeps with him; making a repository public
-and a public name; his settings; the live-store allowance and write yes of
-`CONTRACT.md`; changes to the fleet's bounds and the rule changes `Rule changes`
-leaves with him; lines of a kind not yet handed to the heads; a question when a
-wish is unclear and building twice is costly; and few new things at a time to
-try. Ask at most one short question at a time, with a recommendation and two or
-three concrete options. The question goes onto an open item through aco's `ask`
-tool; a card is hand-written only without the tool or to revise a returned line.
-After asking, run `aco wait` on the card's line in the background; it ends when
-the card is settled. The session-start list and expectation lists follow their
-own rules below.
+and a public name; his settings; the live-store allowance, the write yes and the
+tripwire ruling of `CONTRACT.md`; changes to the fleet's bounds and the rule
+changes `Rule changes` leaves with him; lines of a kind not yet handed to the
+heads; a question when a wish is unclear and building twice is costly; and few
+new things at a time to try. Ask at most one short question at a time, with a
+recommendation and two or three concrete options. The question goes onto an open
+item through aco's `ask` tool; a card is hand-written only without the tool or
+to revise a returned line. After asking, run `aco wait` on the card's line in
+the background; it ends when the card is settled. The session-start list and
+expectation lists follow their own rules below.
 
 Every question for the operator first goes to a fresh, unbiased agent on Fable
 5.2 at xhigh: whether the head can solve it itself, which solution is best

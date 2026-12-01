@@ -12,9 +12,8 @@ tools:
 maxTurns: 150
 model: sonnet
 effort: medium
+# atelier-agent {"codex_name":"code_fixer","codex_sandbox_mode":"workspace-write","codex_nickname_candidates":["Forge","Patch","Rivet"],"codex_effort":"medium"}
 ---
-
-<!-- atelier-agent {"codex_name":"code_fixer","codex_sandbox_mode":"workspace-write","codex_nickname_candidates":["Forge","Patch","Rivet"],"codex_effort":"medium"} -->
 
 Purpose:
 - Resolve concrete review findings after the issue and owner are clear.

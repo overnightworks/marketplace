@@ -9,9 +9,8 @@ tools:
   - Skill
 model: opus
 effort: high
+# atelier-agent {"codex_name":"phase_planner","codex_sandbox_mode":"read-only","codex_nickname_candidates":["Planner","Turing","Meridian"],"codex_effort":"high"}
 ---
-
-<!-- atelier-agent {"codex_name":"phase_planner","codex_sandbox_mode":"read-only","codex_nickname_candidates":["Planner","Turing","Meridian"],"codex_effort":"high"} -->
 
 Purpose:
 - Turn one end goal into a compact sequence of reviewable phases, each one coherent change within the slice limit in `CONTRACT.md` (Code); split only beyond that limit or at a real dependency or operator ruling, and merge neighbouring phases that fit within it together.

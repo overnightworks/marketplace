@@ -195,6 +195,9 @@ function noProgress(blocking) {
 // The batch a stop hands on as fixFirst or foldIn: the run's own fold-ins travel only when no finding does.
 const batchOf = ({ blocking, foldIn }) => ({ fixFirst: blocking, foldIn: blocking.length ? [] : foldIn })
 
+// What a fix round's commits answer: the findings (none for a follow-up batch), the fixer's proof notes and the fold-ins.
+const answeredText = (blocking, foldIn, fixed) => `${blocking.length ? listFindings(blocking) : ''}${fixed.proofNotes}${foldInsInRange(foldIn, fixed.foldInDeclined, blocking.length ? undefined : '')}`
+
 // Why no further fix round may start, or null while the budgets allow one and the findings still move.
 // A spent budget hands the batch on at the delta its round starts from: the head's own for a carried batch, else the tip before the fixer.
 async function fixRoundStop(batch, budgetKey) {
@@ -223,7 +226,6 @@ function takeFixerTip(fixed) {
 
 // Takes the fixer's tip and names the delta the reviewers see next, or none when a clean merge of main was the whole fix.
 async function acceptFix(fixed, blocking, foldIn) {
-  const declinedBy = fixed.foldInDeclined
   if (fixed.outsidePaths.length) return { stop: await openResult('failed', 'fix', { reason: `the fixer reported paths outside the worktree: ${fixed.outsidePaths.join(', ')}` }) }
   takeFixerTip(fixed)
   if (fixed.touchesProduction) {
@@ -239,8 +241,8 @@ async function acceptFix(fixed, blocking, foldIn) {
   let delta = `only this delta, the fixer's own commits: git log -p --first-parent --remerge-diff ${fixed.heldTip}..${fixed.tip} (main's clean changes are not shown; a lane edit inside a merge of main is)`
   if (fixed.answeredOutside) delta = `no commit changed: read live what the fixer edited outside the tree (${edited}), the item body with gh issue view ${A.item}${R} --json body --jq .body, the pull request body with gh pr view ${pr}${R} --json body and an item comment with gh issue view ${A.item}${R} --comments`
   else if (fixed.mergeResolvedLaneConflict && !conflicted.length) delta = `only this delta: git diff ${fixed.heldTip}..${fixed.tip} (it includes a merge of main whose conflicts in this lane's files were resolved by hand)`
-  const range = blocking.length ? `${delta}.${mergeLines} It answers these findings:\n${listFindings(blocking)}${fixed.proofNotes}${foldInsInRange(foldIn, declinedBy)}`
-    : `${delta}.${mergeLines} It answers these follow-ups:${fixed.proofNotes}${foldInsInRange(foldIn, declinedBy, '')}`
+  const range = blocking.length ? `${delta}.${mergeLines} It answers these findings:\n${answeredText(blocking, foldIn, fixed)}`
+    : `${delta}.${mergeLines} It answers these follow-ups:${answeredText(blocking, foldIn, fixed)}`
   log(`fix ${spent.total}: ${fixed.heldTip.slice(0, 7)}..${tip.slice(0, 7)}`)
   return { range, mergeLines, answeredOutside: fixed.answeredOutside, proofNotes: fixed.proofNotes, gateAgain: MATERIAL && fixed.touchesProduction, touchesProduction: fixed.touchesProduction }
 }
@@ -259,8 +261,8 @@ function scopeOrigin(carried, tipBeforeFix) {
 
 // What a resume tells the next review of a round whose batch it does not hand on: the origin's answers, then the findings, the fixer's proof notes and the fold-ins the commits answer.
 function fixRoundNext({ blocking, foldIn, origin }, answered) {
-  const findings = [origin.answers, blocking.length && listFindings(blocking)].filter(Boolean).join('\n')
-  return { deltaFrom: origin.deltaFrom, answers: `${findings}${answered.proofNotes}${foldInsInRange(foldIn, answered.foldInDeclined, blocking.length ? undefined : '')}` }
+  const earlier = origin.answers ? `${origin.answers}${blocking.length ? '\n' : ''}` : ''
+  return { deltaFrom: origin.deltaFrom, answers: `${earlier}${answeredText(blocking, foldIn, answered)}` }
 }
 
 async function fixRound(blocking, source, round, budgetKey, carried, stage = budgetKey) {

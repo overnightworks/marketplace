@@ -33,6 +33,7 @@ const nonLiteralMetas = [
   ['literal tokens that are not valid JavaScript', `export const meta = { name: 'x' description: 'y' }`],
   ['a string with a JavaScript-only escape', `export const meta = { name: 'a\\x41' }`, /near: 'a\\x41'/],
   ['a string with a raw tab', `export const meta = { name: 'a\tb' }`, /near: 'a\tb'/],
+  ['a legacy octal key', `export const meta = { name: 'x', 01: 2 }`],
   ['an expression continued on the next line', `export const meta = { name: 'lane' }\n  // why\n  .name`],
 ]
 for (const [expression, source, place = /not a pure literal/] of nonLiteralMetas) {
@@ -47,12 +48,12 @@ test('refuses a script without an exported meta object', () => {
 })
 
 const nameProblems = [
-  ['reads a name holding escaped quotes', `export const meta = { name: 'it\\'s "x"', list: [1, 2,], }`, 'other', /meta\.name "it's \\"x\\"" differs/],
-  ['a name equal to the file stem', `export const meta = { name: 'lane', phases: [{ title: 'a' }] }`, 'lane', null],
-  ['a name that differs from the file stem', `export const meta = { name: 'lane' }`, 'other', /meta\.name "lane" differs from the file stem "other"/],
-  ['no name', `export const meta = { description: 'x' }`, 'lane', /differs from the file stem "lane"/],
-  ['a meta that is not a pure literal, which the literal check reports', `export const meta = { name: 'a' + 'b' }`, 'lane', null],
-  ['a meta whose literal tokens are not valid JavaScript, which the literal check reports', `export const meta = { name: 'x' description: 'y' }`, 'x', null],
+  ['refuses a name that differs even when it holds escaped quotes', `export const meta = { name: 'it\\'s "x"', list: [1, 2,], }`, 'other', /meta\.name "it's \\"x\\"" differs/],
+  ['accepts a name equal to the file stem', `export const meta = { name: 'lane', phases: [{ title: 'a' }] }`, 'lane', null],
+  ['refuses a name that differs from the file stem', `export const meta = { name: 'lane' }`, 'other', /meta\.name "lane" differs from the file stem "other"/],
+  ['refuses a meta without a name', `export const meta = { description: 'x' }`, 'lane', /differs from the file stem "lane"/],
+  ['ignores a meta that is not a pure literal, which the literal check reports', `export const meta = { name: 'a' + 'b' }`, 'lane', null],
+  ['ignores a meta whose literal tokens are not valid JavaScript, which the literal check reports', `export const meta = { name: 'x' description: 'y' }`, 'x', null],
 ]
 for (const [shape, source, stem, expected] of nameProblems) {
   test(`name check: ${shape}`, () => {

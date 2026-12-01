@@ -53,6 +53,27 @@ only until that ruling. Report what was kept and what was removed.
    Do not run runtime tests for docs-only edits unless static policy or
    executable behavior is touched.
 
+## Role form
+
+An auditor of a custom agent applies this and an author reads it. What the check
+holds is `python3 scripts/organisation_graph.py`; this section states only the
+reading it cannot make.
+
+- A "may not" is built only where `tools`, `disallowedTools` or the sandbox key
+  enforces it. In any other place, under whatever heading, it is prose and binds
+  no one.
+- A helper names no tool of a server the plugin registers.
+- A head holds the plugin's server by omitting `tools`, so a tool the server adds
+  reaches it unreviewed by design, and narrows with a `disallowedTools` list of
+  single tool names.
+- A role whose prompt is the role alone and whose tools are few holds a `tools`
+  allowlist of single names, the server's tools included.
+- No session role names the server by wildcard: in `tools` it would grow with the
+  server and, as the only entry, withdraw every built-in tool; in
+  `disallowedTools` it would withhold the whole server.
+- A misspelled tool name resolves to nothing without an error, and in
+  `disallowedTools` it withholds nothing; the check cannot see it.
+
 ## Skill audit
 
 When the target is an installed skill (not only its wording), also run the pass

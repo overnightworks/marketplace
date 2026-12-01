@@ -59,6 +59,8 @@ flowchart LR
   parses a role file.
   A role's line also holds `judge` (who judges its work), `loads` (the contract
   files its start delivers) and `workflows` (the workflows it may start).
+  Only a role that holds its own session gets the plugin's servers: the reader
+  refuses a helper that names a tool of one and a session role that names one by wildcard.
   A Claude session started at this checkout's root runs as the HR Manager: the
   tracked `.claude/settings.json` names its role file (`agent`) and the role aco
   stores on its cards and steps (`env.ACO_ROLE`), and the reader refuses an

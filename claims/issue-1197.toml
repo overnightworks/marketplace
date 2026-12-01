@@ -1,8 +1,0 @@
-claim_id = "a8d96c347449483f9bd1a54b5f305722"
-agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
-role = "builder"
-base = "745ada16c3c4b36ab8270a2c51ab5df0ffa02ae9"
-branch = "claude/issue-1197-agents-no-pending-background"
-scope = ["plugins/atelier/.codex/agents", "plugins/atelier/agents"]
-opened_commit = "d4c74992c3ca00b6abf58e5d9c8c4a8fccb7f949"
-whole_reason = "Three agent files share one run rule, and their Codex copies are generated from them."

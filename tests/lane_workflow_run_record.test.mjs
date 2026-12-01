@@ -126,6 +126,7 @@ test('run-record: a refused begin ends the run awaiting-head at record with aco\
   assert.ok(result.reason.includes(refusal))
   assert.deepEqual(launchedAgents, ['sync', 'scope-resume'])
   assert.deepEqual(laneRecordCalls.map(call => call[1]), ['begin'])
+  assert.ok(result.requiredHeadActions.some(action => /--record \/s\/lane-record\.json`; drop --record when aco refuses it because the claim holds stored runs$/.test(action)), result.requiredHeadActions.join('\n'))
 })
 
 // A session that does not hold the claim, as aco's refusal of a begin and of an add names it, with the two session ids of the incident at the length the relay keeps.

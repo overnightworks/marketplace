@@ -211,15 +211,20 @@ const claudeLimitResetText = () => claudeLimit.resetsAt ? 'The account resets ' 
 const claudeLimitReason = (stage) =>
   `a Claude agent hit its usage limit at stage ${stage}; the lane never moves a role to another model or provider. ${claudeLimitResetText()} After the reset`
 const claudeLimitOwnReason = (extra) => extra.reason ? ' The stage\'s own reason: ' + extra.reason : ''
-// An awaiting-head end carries a resume from what its stop passes as next, or the noResume it names; another end carries one only when its stop passes next.
-const withNextRun = (status, { next, ...extra }) => extra.noResume || !(next || status === 'awaiting-head') ? extra : { ...extra, resume: resumeOf(next ?? {}) }
+// How the head goes on from an end, the one place that decides it: a resume from what the stop passes as next, or the noResume it names.
+// An awaiting-head end carries exactly one of them; another end carries a resume only when its stop passes next. An end that aco's refused add turned into awaiting-head and no stop continues says so in its noResume.
+const withNextRun = (status, stage, { next, ...extra }, refusedAdd) => {
+  if (extra.noResume) return extra
+  if (next || status === 'awaiting-head') return { ...extra, resume: resumeOf(next ?? {}) }
+  return refusedAdd ? { ...extra, noResume: `the lane ended ${status} at stage ${stage}, which no single run continues; the head reads the reason and decides first` } : extra
+}
 const openResult = async (status, stage, extra = {}) => {
   if (status === 'failed' && claudeLimit) return openResult('awaiting-head', stage, { ...extra, claudeLimit, next: { fixFirst: extra.lastBlocking, ...extra.next }, reason: `${claudeLimitReason(stage)} start a new run with the arguments in resume.${claudeLimitOwnReason(extra)}` })
   const { unusable, ...tester } = await settleTesterAtStop()
   const line = await routingLine()
   const written = claudeLimit || stage === 'input' ? null : await writeRecord()
   const refusedAdd = await addRecord(written)
-  const { status: endStatus, stage: endStage, extra: endExtra } = openEnd({ status, stage, extra: withNextRun(status, extra), refusedAdd, abandon: abandonActions(A.item, written, began) })
+  const { status: endStatus, stage: endStage, extra: endExtra } = openEnd({ status, stage, extra: withNextRun(status, stage, extra, refusedAdd), refusedAdd, abandon: abandonActions(A.item, written, began) })
   const open = openFollowups()
   return {
     status: endStatus, stage: endStage, pr, tip, spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), routingLine: line, ...recordView(written, began), history,
@@ -372,9 +377,13 @@ async function reviewRound(which, range, from, sampledLook) {
   return { which, results, verdict, range, from, history: answer.history }
 }
 
-function newRunOf(origin) { return ['a new run with pr and tip', origin.deltaFrom && ` and deltaFrom ${origin.deltaFrom}`].filter(Boolean).join('') }
 // The next run of a scope stop: the stop's own next when it names one, else the delta its origin starts at with the answers that go with it.
 function scopeNext(origin) { return origin.next ?? { deltaFrom: origin.deltaFrom, answers: origin.answers } }
+// The reason names the deltaFrom the resume holds, so the two never differ.
+function newRunOf(origin) {
+  const { deltaFrom } = resumeOf(scopeNext(origin))
+  return `a new run with pr and tip${deltaFrom ? ` and deltaFrom ${deltaFrom}` : ''}`
+}
 // The script, not the builder or fixer, makes sure the remote branch carries the lane tip, before the claim-scope check
 // and every review. Never a force push: a rejected push stops the lane.
 // aco decides what the claim covers; the lane only asks.
@@ -442,7 +451,7 @@ async function reviewUntilClean(which, range, from, sampledLook) {
 // A round the head resumes (a Codex reviewer out of usage, a courier whose brief never matched) repeats its range, so the review never moves to another provider.
 const blockingOf = rr => rr.results.filter(Boolean).flatMap(v => v.blocking || [])
 // The round's own start with its range as answers, and its blocking findings as the batch.
-const reviewRoundNext = (rr, lastBlocking) => ({ fixFirst: lastBlocking, ...(rr.from && { deltaFrom: rr.from, answers: rr.range }) })
+const reviewRoundNext = (rr, lastBlocking) => ({ fixFirst: lastBlocking, ...(rr.from ? { deltaFrom: rr.from, answers: rr.range } : { answers: A.answers }) })
 async function awaitHead(rr, reason, extra = {}) {
   const lastBlocking = blockingOf(rr)
   const resume = `start a new run with pr and tip${rr.from ? ', deltaFrom and answers as in resume' : ''}${lastBlocking.length ? ' and fixFirst carrying lastBlocking' : ''}.`

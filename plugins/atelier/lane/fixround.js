@@ -15,16 +15,19 @@ function noProgress(blocking) {
 // The batch a stop hands on as fixFirst or foldIn: the run's own fold-ins travel only when no finding does.
 const batchOf = ({ blocking, foldIn }) => ({ fixFirst: blocking, foldIn: blocking.length ? [] : foldIn })
 
+// A batch that goes on to a new run keeps the delta its round starts from and the answers that go with it.
+const travelsOn = (batch) => ({ ...batchOf(batch), deltaFrom: batch.origin.deltaFrom, answers: batch.origin.answers })
+
 // What a fix round's commits answer: the findings (none for a follow-up batch), the fixer's proof notes and the fold-ins.
 const answeredText = (blocking, foldIn, fixed) => `${blocking.length ? listFindings(blocking) : ''}${fixed.proofNotes}${foldInsInRange(foldIn, fixed.foldInDeclined, blocking.length ? undefined : '')}`
 
 // Why no further fix round may start, or null while the budgets allow one and the findings still move.
 // A spent budget hands the batch on at the delta its round starts from: the head's own for a carried batch, else the tip before the fixer.
 async function fixRoundStop(batch, budgetKey) {
-  const { blocking, origin } = batch
+  const { blocking } = batch
   if (spent[budgetKey] >= B[budgetKey] || spent.total >= B.total) {
     const which = spent.total >= B.total ? 'total' : budgetKey
-    return openResult(budgetKey === 'ci' ? 'ci-red' : 'unresolved', budgetKey, { reason: `${which} budget spent; a new run with the arguments in resume starts at the fixer and reviews only its commits`, lastBlocking: blocking, next: { ...batchOf(batch), deltaFrom: origin.deltaFrom, answers: origin.answers } })
+    return openResult(budgetKey === 'ci' ? 'ci-red' : 'unresolved', budgetKey, { reason: `${which} budget spent; a new run with the arguments in resume starts at the fixer and reviews only its commits`, lastBlocking: blocking, next: travelsOn(batch) })
   }
   const repeated = noProgress(blocking)
   return repeated.length ? openResult('unresolved', budgetKey, { reason: 'a finding came back unchanged after its fix', lastBlocking: repeated }) : null

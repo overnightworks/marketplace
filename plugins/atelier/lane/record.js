@@ -238,13 +238,11 @@ const abandonActions = (item, written, began) => {
   return [began ? `to abandon the lane instead, run \`${release}\`` : `to abandon the lane instead, run \`${release} --record ${written.file}\`; drop --record when aco refuses it because the claim holds stored runs`]
 }
 
-// How the head goes on from an awaiting-head end: its stop's resume or noResume, or, for an end that aco's refused add turned into one, the noResume that says the stop was none.
-const goOnKey = (extra, status, stage) => extra.resume || extra.noResume ? {} : { noResume: `the lane ended ${status} at stage ${stage}, which no single run continues; the head reads the reason and decides first` }
 const GO_ON_LINE = 'to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst, foldIn and syncOnly are those in resume and no others, with every other argument as before; first do what the reason and the actions above ask'
 const goOnAction = (extra) => extra.resume ? GO_ON_LINE : `no new run continues this lane yet: ${extra.noResume}`
 
 // An open result ends as its caller asked, unless aco refused to store its record: then it hands the lane to the head at the record stage, without the landing actions it carried.
-// An awaiting-head end names how the head goes on after the stop's own actions, and the abandon actions close the list.
+// An awaiting-head end names how the head goes on (its extra already holds a resume or a noResume) after the stop's own actions, and the abandon actions close the list.
 function openEnd({ status, stage, extra, refusedAdd, abandon }) {
   const kept = { ...extra }
   if (refusedAdd) delete kept.requiredHeadActions
@@ -252,9 +250,8 @@ function openEnd({ status, stage, extra, refusedAdd, abandon }) {
   const end = refusedAdd
     ? { status: 'awaiting-head', stage: 'record', extra: { ...kept, reason: refusedAddReason(refusedAdd, `${status} at stage ${stage}${cause}`) } }
     : { status, stage, extra }
-  const goesOn = end.status === 'awaiting-head' ? { ...end.extra, ...goOnKey(end.extra, status, stage) } : end.extra
-  const actions = [...(end.extra.requiredHeadActions ?? []), ...(end.status === 'awaiting-head' ? [goOnAction(goesOn)] : []), ...abandon]
-  return { ...end, extra: { ...goesOn, ...(actions.length && { requiredHeadActions: actions }) } }
+  const actions = [...(end.extra.requiredHeadActions ?? []), ...(end.status === 'awaiting-head' ? [goOnAction(end.extra)] : []), ...abandon]
+  return { ...end, extra: { ...end.extra, ...(actions.length && { requiredHeadActions: actions }) } }
 }
 
 const shellQuoted = path => "'" + path.replaceAll("'", String.raw`'\''`) + "'"

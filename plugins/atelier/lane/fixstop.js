@@ -2,7 +2,8 @@
 
 // A disputed finding is a disagreement between two fresh agents about evidence: the head decides it.
 // With commits, a run continues at the fixer's tip from the delta the round started at, answering the batch's findings; its finding is not carried, since the same fixer would dispute it again.
-// With none, no run form re-runs only CI and the tester, so the head rules on the dispute first. Only a round that committed passes its batch.
+// With none, no run form re-runs only CI and the tester, so the head rules on the dispute first. Only a round that committed passes its batch;
+// a flake dispute leaves the tip unchanged (relay.js isFlakeDispute), so its callers pass none.
 async function awaitHeadOnDispute(fixed, blocking, batch) {
   disputed.push(...fixed.disputed)
   if (!adoptFixerTip(fixed)) return openResult('awaiting-head', 'fix', { reason: 'the fixer disputes every finding with counter-evidence and committed nothing', lastBlocking: blocking, noResume: 'the fixer committed nothing and the head rules on the dispute first' })
@@ -32,9 +33,9 @@ const unaccepted = (answered, result) => ({ stop: (answered.resolved || []).leng
 
 // The stop or flake result of an answer that carries no accepted fix, or null when the fix goes on to acceptance.
 async function fixAnswerStop(answered, batch) {
-  const { blocking, origin } = batch
+  const { blocking } = batch
   // A blocked fixer may have run out of turns before the relay line, and the blocked answer reads no tip.
-  if (answered.blocked) return unaccepted(answered, await openResult('escalated', 'fix', { reason: `${answered.blockedReason} Start a new run with the arguments in resume and the branch's current head as tip: a blocked answer reads no tip.`, next: { ...batchOf(batch), withoutTip: true, deltaFrom: origin.deltaFrom, answers: origin.answers } }))
+  if (answered.blocked) return unaccepted(answered, await openResult('escalated', 'fix', { reason: `${answered.blockedReason} Start a new run with the arguments in resume and the branch's current head as tip: a blocked answer reads no tip.`, next: { ...travelsOn(batch), withoutTip: true } }))
   if (answered.problem || answered.commandFailed) return { stop: await openResult('failed', 'fix', { reason: `the fixer's relay line ${answered.problem || 'reports a failed git command'}${printedLine(answered)}` }) }
   if (answered.unpushed) {
     const pushStop = await retryFixerPush(answered, batch)

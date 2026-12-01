@@ -195,16 +195,19 @@ function noProgress(blocking) {
 // The batch a stop hands on as fixFirst or foldIn: the run's own fold-ins travel only when no finding does.
 const batchOf = ({ blocking, foldIn }) => ({ fixFirst: blocking, foldIn: blocking.length ? [] : foldIn })
 
+// A batch that goes on to a new run keeps the delta its round starts from and the answers that go with it.
+const travelsOn = (batch) => ({ ...batchOf(batch), deltaFrom: batch.origin.deltaFrom, answers: batch.origin.answers })
+
 // What a fix round's commits answer: the findings (none for a follow-up batch), the fixer's proof notes and the fold-ins.
 const answeredText = (blocking, foldIn, fixed) => `${blocking.length ? listFindings(blocking) : ''}${fixed.proofNotes}${foldInsInRange(foldIn, fixed.foldInDeclined, blocking.length ? undefined : '')}`
 
 // Why no further fix round may start, or null while the budgets allow one and the findings still move.
 // A spent budget hands the batch on at the delta its round starts from: the head's own for a carried batch, else the tip before the fixer.
 async function fixRoundStop(batch, budgetKey) {
-  const { blocking, origin } = batch
+  const { blocking } = batch
   if (spent[budgetKey] >= B[budgetKey] || spent.total >= B.total) {
     const which = spent.total >= B.total ? 'total' : budgetKey
-    return openResult(budgetKey === 'ci' ? 'ci-red' : 'unresolved', budgetKey, { reason: `${which} budget spent; a new run with the arguments in resume starts at the fixer and reviews only its commits`, lastBlocking: blocking, next: { ...batchOf(batch), deltaFrom: origin.deltaFrom, answers: origin.answers } })
+    return openResult(budgetKey === 'ci' ? 'ci-red' : 'unresolved', budgetKey, { reason: `${which} budget spent; a new run with the arguments in resume starts at the fixer and reviews only its commits`, lastBlocking: blocking, next: travelsOn(batch) })
   }
   const repeated = noProgress(blocking)
   return repeated.length ? openResult('unresolved', budgetKey, { reason: 'a finding came back unchanged after its fix', lastBlocking: repeated }) : null
@@ -302,7 +305,8 @@ async function fixRound(blocking, source, round, budgetKey, carried, stage = bud
 
 // A disputed finding is a disagreement between two fresh agents about evidence: the head decides it.
 // With commits, a run continues at the fixer's tip from the delta the round started at, answering the batch's findings; its finding is not carried, since the same fixer would dispute it again.
-// With none, no run form re-runs only CI and the tester, so the head rules on the dispute first. Only a round that committed passes its batch.
+// With none, no run form re-runs only CI and the tester, so the head rules on the dispute first. Only a round that committed passes its batch;
+// a flake dispute leaves the tip unchanged (relay.js isFlakeDispute), so its callers pass none.
 async function awaitHeadOnDispute(fixed, blocking, batch) {
   disputed.push(...fixed.disputed)
   if (!adoptFixerTip(fixed)) return openResult('awaiting-head', 'fix', { reason: 'the fixer disputes every finding with counter-evidence and committed nothing', lastBlocking: blocking, noResume: 'the fixer committed nothing and the head rules on the dispute first' })
@@ -332,9 +336,9 @@ const unaccepted = (answered, result) => ({ stop: (answered.resolved || []).leng
 
 // The stop or flake result of an answer that carries no accepted fix, or null when the fix goes on to acceptance.
 async function fixAnswerStop(answered, batch) {
-  const { blocking, origin } = batch
+  const { blocking } = batch
   // A blocked fixer may have run out of turns before the relay line, and the blocked answer reads no tip.
-  if (answered.blocked) return unaccepted(answered, await openResult('escalated', 'fix', { reason: `${answered.blockedReason} Start a new run with the arguments in resume and the branch's current head as tip: a blocked answer reads no tip.`, next: { ...batchOf(batch), withoutTip: true, deltaFrom: origin.deltaFrom, answers: origin.answers } }))
+  if (answered.blocked) return unaccepted(answered, await openResult('escalated', 'fix', { reason: `${answered.blockedReason} Start a new run with the arguments in resume and the branch's current head as tip: a blocked answer reads no tip.`, next: { ...travelsOn(batch), withoutTip: true } }))
   if (answered.problem || answered.commandFailed) return { stop: await openResult('failed', 'fix', { reason: `the fixer's relay line ${answered.problem || 'reports a failed git command'}${printedLine(answered)}` }) }
   if (answered.unpushed) {
     const pushStop = await retryFixerPush(answered, batch)
@@ -680,13 +684,11 @@ const abandonActions = (item, written, began) => {
   return [began ? `to abandon the lane instead, run \`${release}\`` : `to abandon the lane instead, run \`${release} --record ${written.file}\`; drop --record when aco refuses it because the claim holds stored runs`]
 }
 
-// How the head goes on from an awaiting-head end: its stop's resume or noResume, or, for an end that aco's refused add turned into one, the noResume that says the stop was none.
-const goOnKey = (extra, status, stage) => extra.resume || extra.noResume ? {} : { noResume: `the lane ended ${status} at stage ${stage}, which no single run continues; the head reads the reason and decides first` }
 const GO_ON_LINE = 'to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst, foldIn and syncOnly are those in resume and no others, with every other argument as before; first do what the reason and the actions above ask'
 const goOnAction = (extra) => extra.resume ? GO_ON_LINE : `no new run continues this lane yet: ${extra.noResume}`
 
 // An open result ends as its caller asked, unless aco refused to store its record: then it hands the lane to the head at the record stage, without the landing actions it carried.
-// An awaiting-head end names how the head goes on after the stop's own actions, and the abandon actions close the list.
+// An awaiting-head end names how the head goes on (its extra already holds a resume or a noResume) after the stop's own actions, and the abandon actions close the list.
 function openEnd({ status, stage, extra, refusedAdd, abandon }) {
   const kept = { ...extra }
   if (refusedAdd) delete kept.requiredHeadActions
@@ -694,9 +696,8 @@ function openEnd({ status, stage, extra, refusedAdd, abandon }) {
   const end = refusedAdd
     ? { status: 'awaiting-head', stage: 'record', extra: { ...kept, reason: refusedAddReason(refusedAdd, `${status} at stage ${stage}${cause}`) } }
     : { status, stage, extra }
-  const goesOn = end.status === 'awaiting-head' ? { ...end.extra, ...goOnKey(end.extra, status, stage) } : end.extra
-  const actions = [...(end.extra.requiredHeadActions ?? []), ...(end.status === 'awaiting-head' ? [goOnAction(goesOn)] : []), ...abandon]
-  return { ...end, extra: { ...goesOn, ...(actions.length && { requiredHeadActions: actions }) } }
+  const actions = [...(end.extra.requiredHeadActions ?? []), ...(end.status === 'awaiting-head' ? [goOnAction(end.extra)] : []), ...abandon]
+  return { ...end, extra: { ...end.extra, ...(actions.length && { requiredHeadActions: actions }) } }
 }
 
 const shellQuoted = path => "'" + path.replaceAll("'", String.raw`'\''`) + "'"
@@ -2418,15 +2419,20 @@ const claudeLimitResetText = () => claudeLimit.resetsAt ? 'The account resets ' 
 const claudeLimitReason = (stage) =>
   `a Claude agent hit its usage limit at stage ${stage}; the lane never moves a role to another model or provider. ${claudeLimitResetText()} After the reset`
 const claudeLimitOwnReason = (extra) => extra.reason ? ' The stage\'s own reason: ' + extra.reason : ''
-// An awaiting-head end carries a resume from what its stop passes as next, or the noResume it names; another end carries one only when its stop passes next.
-const withNextRun = (status, { next, ...extra }) => extra.noResume || !(next || status === 'awaiting-head') ? extra : { ...extra, resume: resumeOf(next ?? {}) }
+// How the head goes on from an end, the one place that decides it: a resume from what the stop passes as next, or the noResume it names.
+// An awaiting-head end carries exactly one of them; another end carries a resume only when its stop passes next. An end that aco's refused add turned into awaiting-head and no stop continues says so in its noResume.
+const withNextRun = (status, stage, { next, ...extra }, refusedAdd) => {
+  if (extra.noResume) return extra
+  if (next || status === 'awaiting-head') return { ...extra, resume: resumeOf(next ?? {}) }
+  return refusedAdd ? { ...extra, noResume: `the lane ended ${status} at stage ${stage}, which no single run continues; the head reads the reason and decides first` } : extra
+}
 const openResult = async (status, stage, extra = {}) => {
   if (status === 'failed' && claudeLimit) return openResult('awaiting-head', stage, { ...extra, claudeLimit, next: { fixFirst: extra.lastBlocking, ...extra.next }, reason: `${claudeLimitReason(stage)} start a new run with the arguments in resume.${claudeLimitOwnReason(extra)}` })
   const { unusable, ...tester } = await settleTesterAtStop()
   const line = await routingLine()
   const written = claudeLimit || stage === 'input' ? null : await writeRecord()
   const refusedAdd = await addRecord(written)
-  const { status: endStatus, stage: endStage, extra: endExtra } = openEnd({ status, stage, extra: withNextRun(status, extra), refusedAdd, abandon: abandonActions(A.item, written, began) })
+  const { status: endStatus, stage: endStage, extra: endExtra } = openEnd({ status, stage, extra: withNextRun(status, stage, extra, refusedAdd), refusedAdd, abandon: abandonActions(A.item, written, began) })
   const open = openFollowups()
   return {
     status: endStatus, stage: endStage, pr, tip, spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), routingLine: line, ...recordView(written, began), history,
@@ -2579,9 +2585,13 @@ async function reviewRound(which, range, from, sampledLook) {
   return { which, results, verdict, range, from, history: answer.history }
 }
 
-function newRunOf(origin) { return ['a new run with pr and tip', origin.deltaFrom && ` and deltaFrom ${origin.deltaFrom}`].filter(Boolean).join('') }
 // The next run of a scope stop: the stop's own next when it names one, else the delta its origin starts at with the answers that go with it.
 function scopeNext(origin) { return origin.next ?? { deltaFrom: origin.deltaFrom, answers: origin.answers } }
+// The reason names the deltaFrom the resume holds, so the two never differ.
+function newRunOf(origin) {
+  const { deltaFrom } = resumeOf(scopeNext(origin))
+  return `a new run with pr and tip${deltaFrom ? ` and deltaFrom ${deltaFrom}` : ''}`
+}
 // The script, not the builder or fixer, makes sure the remote branch carries the lane tip, before the claim-scope check
 // and every review. Never a force push: a rejected push stops the lane.
 // aco decides what the claim covers; the lane only asks.
@@ -2649,7 +2659,7 @@ async function reviewUntilClean(which, range, from, sampledLook) {
 // A round the head resumes (a Codex reviewer out of usage, a courier whose brief never matched) repeats its range, so the review never moves to another provider.
 const blockingOf = rr => rr.results.filter(Boolean).flatMap(v => v.blocking || [])
 // The round's own start with its range as answers, and its blocking findings as the batch.
-const reviewRoundNext = (rr, lastBlocking) => ({ fixFirst: lastBlocking, ...(rr.from && { deltaFrom: rr.from, answers: rr.range }) })
+const reviewRoundNext = (rr, lastBlocking) => ({ fixFirst: lastBlocking, ...(rr.from ? { deltaFrom: rr.from, answers: rr.range } : { answers: A.answers }) })
 async function awaitHead(rr, reason, extra = {}) {
   const lastBlocking = blockingOf(rr)
   const resume = `start a new run with pr and tip${rr.from ? ', deltaFrom and answers as in resume' : ''}${lastBlocking.length ? ' and fixFirst carrying lastBlocking' : ''}.`

@@ -84,11 +84,12 @@ test('a checkpoint outside the claim after a build stops at scope and still hand
   assert.ok(result.resume.fixFirst[0].evidence.endsWith('\nb'))
 })
 
-test('a carried fixer without a result whose checkpoint is outside the claim names the head deltaFrom as the origin of the new run', async () => {
+test('a carried fixer without a result whose checkpoint is outside the claim names the deltaFrom its resume holds, which is none', async () => {
   const { result } = await runLane({ ...resumeArgs, deltaFrom: olderTip, fixFirst: [blocking] }, { 'fix-1': null, 'checkpoint-fix': { work: true, head: resumeFixedTip }, 'scope-checkpoint-fix-1': { outside_claim: unjudgeableOutside } })
   assert.equal(result.stage, 'scope')
-  assert.match(result.reason, new RegExp(`deltaFrom ${olderTip}`))
+  assert.doesNotMatch(result.reason, /deltaFrom/)
   assert.deepEqual(result.resume.fixFirst, [blocking])
+  assert.ok(!('deltaFrom' in result.resume))
 })
 
 // The resume the lane hands out after a build checkpoint carries the lane's own finding.

@@ -402,6 +402,19 @@ for (const [code, error] of doorRefusals) {
   })
 }
 
+for (const [code, error] of doorRefusals) {
+  test(`ci-door-dry-run: a dry run that exits ${code} with the verdict red on main too and only declared loosenings ends at the door's line and the pin move, not as red on main too`, async (t) => {
+    const { result, launchedAgents } = await driveDoor(t, { baseRuns: verdictRedOnBase, door: { code, error } })
+    assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
+    assert.equal(typeof result.noResume, 'string')
+    assert.match(result.reason, new RegExp(`\\(exit ${code}\\b`))
+    assert.ok(result.reason.includes(error))
+    assert.match(result.reason, /quality v0\.29\.0/)
+    assert.doesNotMatch(result.reason, /red on main too/)
+    assert.ok(!launchedAgents.includes(ciFixer))
+  })
+}
+
 const ownCauses = [
   ['a verdict log without the loosenings line', { log: [loosenLine('! red · 2 findings · 3s')] }],
   ['a verdict log with an undeclared loosening', { log: [closingLine('1 of 3 mandatory jobs failed · 1 undeclared loosening')] }],

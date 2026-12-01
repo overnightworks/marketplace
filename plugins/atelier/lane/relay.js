@@ -464,11 +464,15 @@ async function relayStep(A) {
   const answerSchema = answerKind?.schema || {}
   const brief = answerKind ? answerKind.brief(A) : A.brief
 
-  // The failing findings of checks main does not share, and every finding that names a file the lane changed: a shared check's red entries and findings named by it are left out otherwise.
+  // An advisory finding names a package and a manifest or lockfile: when the pull request does not change that path, a base that moved on caused it, so the lane withholds it as it withholds a shared check's findings.
+  const withheldAdvisory = (failing, files) => failing.filter(entry => entry.advisory === true && A.findingPath(entry.where) !== '' && !files.includes(A.findingPath(entry.where)))
+
+  // The failing findings of checks main does not share, and every finding that names a file the lane changed: a shared check's red entries, findings named by it and withheld advisory findings are left out otherwise.
   function ownFailing({ shared, red = [], failing = [], files = [] }) {
     const sharedFindingKeys = new Set(red.filter(job => shared.includes(job.name)).flatMap(job => job.findings.map(entry => `${entry.where}\n${entry.rule}`)))
     const inChangedFile = entry => files.includes(A.findingPath(entry.where))
-    return failing.filter(entry => inChangedFile(entry) || (!sharedFindingKeys.has(`${entry.where}\n${entry.rule}`) && ![entry.where, String(entry.rule).replace(CI_CHECK_RULE_PREFIX, '')].some(name => shared.includes(name))))
+    const withheld = new Set(withheldAdvisory(failing, files))
+    return failing.filter(entry => !withheld.has(entry) && (inChangedFile(entry) || (!sharedFindingKeys.has(`${entry.where}\n${entry.rule}`) && ![entry.where, String(entry.rule).replace(CI_CHECK_RULE_PREFIX, '')].some(name => shared.includes(name)))))
   }
 
   const readFailure = (read, command) => read.code === 0 ? null : `${command} exited ${read.code}: ${read.err ?? ''}`
@@ -507,6 +511,7 @@ async function relayStep(A) {
     const stillRunning = open.some(c => c.bucket === 'pending') || (headruns.open || []).length > 0 || missingRequired.length > 0
     const failing = watcherDecides({ watched, sharedRerun, open, stillRunning }) ? watched.failing : failedCheckFindings(open)
     const ownRed = ownFailing({ shared, red: watched.red, failing, files })
+    const withheld = withheldAdvisory(failing, files)
     const onlyLate = onlyLateChecks({ watched, sharedRerun, open, rules, missingRequired })
     const green = watched.green && !sharedRerun && !onlyLate
     const unproven = green || onlyLate ? listed : null
@@ -520,9 +525,9 @@ async function relayStep(A) {
     const pending = settled ? null : pendingReason([...open.filter(c => c.bucket === 'pending').map(c => c.name), ...(headruns.open || []), ...missingRequired])
     const readError = ciReadError({ runsError, changedError, rulesError, verdictLogError: sharedGate ? verdictLogError(jobLog) : null })
     return {
-      head, shared, operatorDoor, failing, ownRed, green, unproven, readError, pending, proven,
+      head, shared, withheld, operatorDoor, failing, ownRed, green, unproven, readError, pending, proven,
       verdict: ciVerdict(proven, pending),
-      sharedOnly: shared.length > 0 && ownRed.length === 0,
+      sharedOnly: (shared.length > 0 || withheld.length > 0) && ownRed.length === 0,
       state,
     }
   }
@@ -620,7 +625,7 @@ const MERGE_RULES = `Keep both sides' intent in every hunk. The merge commit hol
 // A round without blocking findings is no integration step: a CI fixer's mergeable finding owns the merge of main.
 function mergeInstruction(blocking, ciRound) {
   if (!blocking) return 'Do not merge origin/main: this round asks for the follow-ups only.'
-  if (ciRound) return `Merge origin/main only for a finding whose where is "${MERGEABLE_WHERE}" (a merge commit; ${RESOLVE_CONFLICTS}). ${MERGE_RULES} For any other CI finding, fix the red in commits; when it lies outside the diff or passed on your own re-run, dispute it with your evidence (name the main commit that fixes it, if one does), commit nothing and never answer it with a merge of main: the head decides whether a merge answers it.`
+  if (ciRound) return `Merge origin/main only for a finding whose where is "${MERGEABLE_WHERE}" (a merge commit; ${RESOLVE_CONFLICTS}). ${MERGE_RULES} For any other CI finding, fix the red in commits; when it lies outside the diff or passed on your own re-run, dispute it with your evidence (name the main commit that fixes it, if one does), commit nothing and never answer it with a merge of main: the head decides whether a merge answers it. A red the lane withheld as red on main too (a shared check, an advisory finding in a file this pull request does not change) is not in your findings and not yours to fix: change no dependency, override or lockfile for it.`
   return `Merge origin/main if it moved, before or after your fixes (a merge commit; ${RESOLVE_CONFLICTS}). ${MERGE_RULES}`
 }
 

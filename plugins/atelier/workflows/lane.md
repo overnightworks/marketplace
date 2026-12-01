@@ -346,6 +346,14 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   The history gets `{ after: 0, by: "sync", conflict: [paths], tip }`, which adds no
   Blocking entry and no miss: a sync-raised `mergeable` is no stage's finding, unlike
   CI's.
+- A CI red that main shares ends the lane awaiting-head at `ci` when nothing of the
+  lane's own is left, and starts no fixer: a check red on the base branch's head too
+  counts as shared, and so does a finding the CI reader marks `advisory` (a dependency
+  or advisory scan finding naming a package and its manifest or lockfile path) whose path the
+  pull request does not change. The reason names the shared checks and the withheld advisory
+  findings. The head fixes it on main, then resumes with `pr` and `tip`; add `fixFirst` when
+  the lane's item is that repair. A finding that names a changed path, or no path, still
+  goes to the fixer, and a run with own findings sends it only those.
 - In a CI round the fixer merges main only for a `mergeable` finding; any other
   CI finding it fixes in commits, or disputes with evidence when the red lies
   outside the diff or passed on its own re-run, and commits nothing for a

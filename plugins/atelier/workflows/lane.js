@@ -85,7 +85,7 @@ async function laneCi(A) {
   const SETUP_STEPS = new Set(['Set up job'])
 
   // A finding of a deterministic check (a size or baseline ratchet, a clone pair, lint, format, a coverage floor, a Sonar code-smell rule, a missing ID marker) carries deterministic true; the lane's record counts it as no miss only when the fixer also proves its fix changes no behaviour.
-  const CI_FINDING = { ...A.finding, properties: { ...A.finding.properties, deterministic: { type: 'boolean', description: 'true only when the check is one of: a size or baseline ratchet, a clone pair, lint, format, a coverage floor, a Sonar code-smell rule, a missing ID marker. False for a failing test, a secret or advisory scan, and a scanner bug or vulnerability finding.' } } }
+  const CI_FINDING = { ...A.finding, properties: { ...A.finding.properties, deterministic: { type: 'boolean', description: 'true only when the check is one of: a size or baseline ratchet, a clone pair, lint, format, a coverage floor, a Sonar code-smell rule, a missing ID marker. False for a failing test, a secret or advisory scan, and a scanner bug or vulnerability finding.' }, advisory: { type: 'boolean', description: 'true only for a dependency or advisory scan finding that names a package and its manifest or lockfile path (where = that path). False for everything else.' } } }
   const REDCHECK = {
     type: 'object',
     required: ['name', 'link', 'runId', 'jobId', 'failingStep', 'findings'],
@@ -116,7 +116,7 @@ async function laneCi(A) {
       `A quality check's log marks each area with a summary line and its entries below it: take its blocking findings only from lines marked \`!\` or \`✗\` under an area its summary does not call clean, never from a \`·\`, \`open\` or \`allowed\` entry or from any line under an area marked \`✓ ... clean\`; those entries are informational and unchanged by this pull request (a log with \`! debt 1 finding\` beside \`✓ code clean\` listing \`· src/y.py:122 ... open\` entries yields exactly one finding, the debt line). ` +
       `A finding that reports an orphaned or stale entry of a baseline or allowlist file (a ratchet entry whose code no longer needs it) has where = that file and names the code path the entry points at in text. ` +
       `If the last printed line is not an ##[error] line, the job did not fail in its own steps: make one entry under its check name with the check's state and link as evidence and say the log held no error line. ` +
-      `A check whose log only reports that a job it needs failed (such as \`gate job "sonar" result failure\`) is derived: leave it out when another failing entry already covers that job. Never guess a cause such as flakiness; quote what the log shows. Set deterministic true on a finding only when its check is a size or baseline ratchet, a clone pair, lint, format, a coverage floor, a Sonar code-smell rule or a missing ID marker; leave it false for a failing test, a secret or advisory scan, a scanner bug or vulnerability finding, and whatever you cannot place. `
+      `A check whose log only reports that a job it needs failed (such as \`gate job "sonar" result failure\`) is derived: leave it out when another failing entry already covers that job. Never guess a cause such as flakiness; quote what the log shows. Set deterministic true on a finding only when its check is a size or baseline ratchet, a clone pair, lint, format, a coverage floor, a Sonar code-smell rule or a missing ID marker; leave it false for a failing test, a secret or advisory scan, a scanner bug or vulnerability finding, and whatever you cannot place. Set advisory true only on a dependency or advisory scan finding that names a package and its manifest or lockfile path, with where = that path; an advisory finding naming no path stays false. `
     )
   }
 
@@ -1151,11 +1151,15 @@ async function relayStep(A) {
   const answerSchema = answerKind?.schema || {}
   const brief = answerKind ? answerKind.brief(A) : A.brief
 
-  // The failing findings of checks main does not share, and every finding that names a file the lane changed: a shared check's red entries and findings named by it are left out otherwise.
+  // An advisory finding names a package and a manifest or lockfile: when the pull request does not change that path, a base that moved on caused it, so the lane withholds it as it withholds a shared check's findings.
+  const withheldAdvisory = (failing, files) => failing.filter(entry => entry.advisory === true && A.findingPath(entry.where) !== '' && !files.includes(A.findingPath(entry.where)))
+
+  // The failing findings of checks main does not share, and every finding that names a file the lane changed: a shared check's red entries, findings named by it and withheld advisory findings are left out otherwise.
   function ownFailing({ shared, red = [], failing = [], files = [] }) {
     const sharedFindingKeys = new Set(red.filter(job => shared.includes(job.name)).flatMap(job => job.findings.map(entry => `${entry.where}\n${entry.rule}`)))
     const inChangedFile = entry => files.includes(A.findingPath(entry.where))
-    return failing.filter(entry => inChangedFile(entry) || (!sharedFindingKeys.has(`${entry.where}\n${entry.rule}`) && ![entry.where, String(entry.rule).replace(CI_CHECK_RULE_PREFIX, '')].some(name => shared.includes(name))))
+    const withheld = new Set(withheldAdvisory(failing, files))
+    return failing.filter(entry => !withheld.has(entry) && (inChangedFile(entry) || (!sharedFindingKeys.has(`${entry.where}\n${entry.rule}`) && ![entry.where, String(entry.rule).replace(CI_CHECK_RULE_PREFIX, '')].some(name => shared.includes(name)))))
   }
 
   const readFailure = (read, command) => read.code === 0 ? null : `${command} exited ${read.code}: ${read.err ?? ''}`
@@ -1194,6 +1198,7 @@ async function relayStep(A) {
     const stillRunning = open.some(c => c.bucket === 'pending') || (headruns.open || []).length > 0 || missingRequired.length > 0
     const failing = watcherDecides({ watched, sharedRerun, open, stillRunning }) ? watched.failing : failedCheckFindings(open)
     const ownRed = ownFailing({ shared, red: watched.red, failing, files })
+    const withheld = withheldAdvisory(failing, files)
     const onlyLate = onlyLateChecks({ watched, sharedRerun, open, rules, missingRequired })
     const green = watched.green && !sharedRerun && !onlyLate
     const unproven = green || onlyLate ? listed : null
@@ -1207,9 +1212,9 @@ async function relayStep(A) {
     const pending = settled ? null : pendingReason([...open.filter(c => c.bucket === 'pending').map(c => c.name), ...(headruns.open || []), ...missingRequired])
     const readError = ciReadError({ runsError, changedError, rulesError, verdictLogError: sharedGate ? verdictLogError(jobLog) : null })
     return {
-      head, shared, operatorDoor, failing, ownRed, green, unproven, readError, pending, proven,
+      head, shared, withheld, operatorDoor, failing, ownRed, green, unproven, readError, pending, proven,
       verdict: ciVerdict(proven, pending),
-      sharedOnly: shared.length > 0 && ownRed.length === 0,
+      sharedOnly: (shared.length > 0 || withheld.length > 0) && ownRed.length === 0,
       state,
     }
   }
@@ -1307,7 +1312,7 @@ const MERGE_RULES = `Keep both sides' intent in every hunk. The merge commit hol
 // A round without blocking findings is no integration step: a CI fixer's mergeable finding owns the merge of main.
 function mergeInstruction(blocking, ciRound) {
   if (!blocking) return 'Do not merge origin/main: this round asks for the follow-ups only.'
-  if (ciRound) return `Merge origin/main only for a finding whose where is "${MERGEABLE_WHERE}" (a merge commit; ${RESOLVE_CONFLICTS}). ${MERGE_RULES} For any other CI finding, fix the red in commits; when it lies outside the diff or passed on your own re-run, dispute it with your evidence (name the main commit that fixes it, if one does), commit nothing and never answer it with a merge of main: the head decides whether a merge answers it.`
+  if (ciRound) return `Merge origin/main only for a finding whose where is "${MERGEABLE_WHERE}" (a merge commit; ${RESOLVE_CONFLICTS}). ${MERGE_RULES} For any other CI finding, fix the red in commits; when it lies outside the diff or passed on your own re-run, dispute it with your evidence (name the main commit that fixes it, if one does), commit nothing and never answer it with a merge of main: the head decides whether a merge answers it. A red the lane withheld as red on main too (a shared check, an advisory finding in a file this pull request does not change) is not in your findings and not yours to fix: change no dependency, override or lockfile for it.`
   return `Merge origin/main if it moved, before or after your fixes (a merge commit; ${RESOLVE_CONFLICTS}). ${MERGE_RULES}`
 }
 
@@ -2698,6 +2703,11 @@ const findingPaths = (failing = []) => [...new Set(failing.map(finding => findin
 // Review and tester both passed on the tip, so a CI read that stays refused leaves only the check runs for the head to read.
 const provenOnTip = () => approvedOn(history, tip) && !testBlocking.length && lastTestedTip === tip
 const restCheckAction = () => `without a new run: read the check runs of ${tip} with \`gh api ${REPO_API}/commits/${tip}/check-runs --paginate\` (REST, outside the GraphQL budget); once every one is completed and green, land with \`aco land ${pr} --head ${tip}\``
+// The stop's reason names the shared checks and the withheld advisory findings; both are red on main too and fixed there.
+const redOnMainReason = (shared, withheld) => [
+  shared.length && `the CI check(s) ${shared.map(name => '"' + name + '"').join(', ')} are red on the base branch tip too`,
+  withheld.length && `the advisory finding(s) ${withheld.map(finding => '"' + finding.where + '"').join(', ')} name a path this pull request does not change`,
+].filter(Boolean).join(', and ') + ': red on main too, fix it on main, then start a new run with pr and tip; no fixer was launched. If this lane\'s item is that repair, add fixFirst.'
 async function watchCi(n, rerun) {
   const watched = await runPart('lane-ci', laneCi, { delegatedLine: DELEGATED_LINE, pr, n, rerun, repo: A.repo, repoFlag: R, inRepo: IN_REPO, repoApi: REPO_API, worktree: A.worktree, roots: checkoutRoots, finding: FINDING, mechanical: MECHANICAL })
   if (!watched || watched.problem) return watched
@@ -2760,7 +2770,7 @@ while (true) {
     return stop || await openResult('failed', 'ci', ci ? { reason: `the CI watcher ${ci.problem}` } : undefined)
   }
   if (!sameCommit(ci.head, tip)) return await openResult('failed', 'ci', { reason: `the pull request head ${ci.head} is not the lane tip ${tip}` })
-  const { shared, unproven, ownRed, sharedOnly } = ci
+  const { shared, withheld = [], unproven, ownRed, sharedOnly } = ci
   if (pendingTest && (testSettled || ci.green || sharedOnly || ci.operatorDoor)) {
     const stop = await settleTest(ci, ci.green || sharedOnly || Boolean(ci.operatorDoor))
     if (stop) return stop
@@ -2776,7 +2786,7 @@ while (true) {
     continue
   }
   if (sharedOnly && testBlocking.length === 0) {
-    return await openResult('awaiting-head', 'ci', { reason: `the CI check(s) ${shared.map(name => '"' + name + '"').join(', ')} are red on the base branch tip too: the red is shared with main and is fixed there, so no fixer was launched. If this lane's item is that repair, start a new run with pr and tip and fixFirst.` })
+    return await openResult('awaiting-head', 'ci', { reason: redOnMainReason(shared, withheld) })
   }
   if (ci.operatorDoor && testBlocking.length === 0) {
     if (needTest) continue
@@ -2787,7 +2797,8 @@ while (true) {
   const f = await fixRound(taken.concat(ciBlocking), taken.length ? 'the end-to-end test and CI' : 'CI', taken.length ? ROUND.mixed : ROUND.ci, ci.green || sharedOnly ? 'test' : 'ci')
   if (f.stop) return f.stop
   if (f.flakes) {
-    const ownJobs = (ci.red || []).filter(job => !shared.includes(job.name))
+    const isOwn = finding => ownRed.some(own => own.where === finding.where && own.rule === finding.rule)
+    const ownJobs = (ci.red || []).filter(job => !shared.includes(job.name) && job.findings.some(isOwn))
     if (!(ownJobs.length && ownJobs.every(job => job.runId && job.jobId))) return await awaitHeadOnDispute(f.fixed, ciBlocking)
     flakeRerunUsed = true
     followups.push(...f.flakes)

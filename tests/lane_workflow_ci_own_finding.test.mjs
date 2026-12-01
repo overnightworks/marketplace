@@ -79,3 +79,32 @@ test('ci-own-finding: the relayed line does not grow with the number of changed 
   }
   assert.equal(lineLengths[1], lineLengths[0])
 })
+
+const advisory = { where: 'pnpm-lock.yaml', kind: 'defect', text: 'cross-spawn 7.0.3 is affected', rule: 'GHSA-ghv9-86vm-4v8m', evidence: 'audit pnpm-lock.yaml cross-spawn', advisory: true }
+const coverage = { where: 'src/a.py:9', kind: 'defect', text: 'coverage below the floor', rule: 'coverage-floor', evidence: 'coverage src/a.py:9' }
+const advisoryRed = (failing, changedFiles) => ciAnswer([check(required, 'pass'), check('quality / check', 'fail')], { green: false, failing, red: [{ ...redJob('quality / check', 'Run check'), findings: failing }], baseChecks: [run('quality / check', 'success')], changedFiles })
+
+test('ci-advisory: an advisory finding in a lockfile the lane did not change ends awaiting-head with the red-on-main reason and launches no fixer', async () => {
+  const { result, launchedAgents } = await driveCi(advisoryRed([advisory], ['src/a.py']))
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
+  assert.match(result.reason, /red on main too/)
+  assert.match(result.reason, /pnpm-lock\.yaml/)
+  assert.match(result.reason, /fixFirst/)
+  assert.ok(!launchedAgents.includes('fix-2'))
+})
+
+test('ci-advisory: an advisory finding in a lockfile the lane changed goes to the fixer', async () => {
+  const { agentCalls } = await driveCi(advisoryRed([advisory], ['pnpm-lock.yaml']))
+  assert.match(agentCalls['fix-2'].prompt, /GHSA-ghv9-86vm-4v8m/)
+})
+
+test('ci-advisory: an own coverage red beside a withheld advisory sends only the coverage finding to the fixer', async () => {
+  const { agentCalls } = await driveCi(advisoryRed([advisory, coverage], ['src/a.py']))
+  assert.match(agentCalls['fix-2'].prompt, /coverage-floor/)
+  assert.doesNotMatch(agentCalls['fix-2'].prompt, /GHSA-ghv9-86vm-4v8m/)
+})
+
+test('ci-advisory: an advisory finding that names no path goes to the fixer', async () => {
+  const { agentCalls } = await driveCi(advisoryRed([{ ...advisory, where: 'quality / audit' }], ['src/a.py']))
+  assert.match(agentCalls['fix-2'].prompt, /GHSA-ghv9-86vm-4v8m/)
+})

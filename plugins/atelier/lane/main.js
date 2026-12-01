@@ -547,6 +547,11 @@ const findingPaths = (failing = []) => [...new Set(failing.map(finding => findin
 // Review and tester both passed on the tip, so a CI read that stays refused leaves only the check runs for the head to read.
 const provenOnTip = () => approvedOn(history, tip) && !testBlocking.length && lastTestedTip === tip
 const restCheckAction = () => `without a new run: read the check runs of ${tip} with \`gh api ${REPO_API}/commits/${tip}/check-runs --paginate\` (REST, outside the GraphQL budget); once every one is completed and green, land with \`aco land ${pr} --head ${tip}\``
+// The stop's reason names the shared checks and the withheld advisory findings; both are red on main too and fixed there.
+const redOnMainReason = (shared, withheld) => [
+  shared.length && `the CI check(s) ${shared.map(name => '"' + name + '"').join(', ')} are red on the base branch tip too`,
+  withheld.length && `the advisory finding(s) ${withheld.map(finding => '"' + finding.where + '"').join(', ')} name a path this pull request does not change`,
+].filter(Boolean).join(', and ') + ': red on main too, fix it on main, then start a new run with pr and tip; no fixer was launched. If this lane\'s item is that repair, add fixFirst.'
 async function watchCi(n, rerun) {
   const watched = await runPart('lane-ci', laneCi, { delegatedLine: DELEGATED_LINE, pr, n, rerun, repo: A.repo, repoFlag: R, inRepo: IN_REPO, repoApi: REPO_API, worktree: A.worktree, roots: checkoutRoots, finding: FINDING, mechanical: MECHANICAL })
   if (!watched || watched.problem) return watched
@@ -609,7 +614,7 @@ while (true) {
     return stop || await openResult('failed', 'ci', ci ? { reason: `the CI watcher ${ci.problem}` } : undefined)
   }
   if (!sameCommit(ci.head, tip)) return await openResult('failed', 'ci', { reason: `the pull request head ${ci.head} is not the lane tip ${tip}` })
-  const { shared, unproven, ownRed, sharedOnly } = ci
+  const { shared, withheld = [], unproven, ownRed, sharedOnly } = ci
   if (pendingTest && (testSettled || ci.green || sharedOnly || ci.operatorDoor)) {
     const stop = await settleTest(ci, ci.green || sharedOnly || Boolean(ci.operatorDoor))
     if (stop) return stop
@@ -625,7 +630,7 @@ while (true) {
     continue
   }
   if (sharedOnly && testBlocking.length === 0) {
-    return await openResult('awaiting-head', 'ci', { reason: `the CI check(s) ${shared.map(name => '"' + name + '"').join(', ')} are red on the base branch tip too: the red is shared with main and is fixed there, so no fixer was launched. If this lane's item is that repair, start a new run with pr and tip and fixFirst.` })
+    return await openResult('awaiting-head', 'ci', { reason: redOnMainReason(shared, withheld) })
   }
   if (ci.operatorDoor && testBlocking.length === 0) {
     if (needTest) continue
@@ -636,7 +641,8 @@ while (true) {
   const f = await fixRound(taken.concat(ciBlocking), taken.length ? 'the end-to-end test and CI' : 'CI', taken.length ? ROUND.mixed : ROUND.ci, ci.green || sharedOnly ? 'test' : 'ci')
   if (f.stop) return f.stop
   if (f.flakes) {
-    const ownJobs = (ci.red || []).filter(job => !shared.includes(job.name))
+    const isOwn = finding => ownRed.some(own => own.where === finding.where && own.rule === finding.rule)
+    const ownJobs = (ci.red || []).filter(job => !shared.includes(job.name) && job.findings.some(isOwn))
     if (!(ownJobs.length && ownJobs.every(job => job.runId && job.jobId))) return await awaitHeadOnDispute(f.fixed, ciBlocking)
     flakeRerunUsed = true
     followups.push(...f.flakes)

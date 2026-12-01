@@ -521,6 +521,7 @@ export const heldTester = () => { let resolve; const promise = new Promise(done 
 export const redOnHead = (name) => ({ where: name, kind: 'defect', text: `${name} fails`, rule: `CI check ${name}`, evidence: 'boom' })
 let runId = 0
 export const run = (name, conclusion, completedAt = '2026-11-13T10:00:00Z') => ({ id: ++runId, name, status: conclusion ? 'completed' : 'in_progress', conclusion, completed_at: conclusion ? completedAt : null })
+export const advisoryFinding = (rule = 'GHSA-ghv9-86vm-4v8m', where = 'pnpm-lock.yaml') => ({ where, kind: 'defect', text: 'cross-spawn 7.0.3 is affected', rule, evidence: `audit ${where} cross-spawn`, advisory: true })
 export const redJob = (name, failingStep, ids = ['11', '22']) => ({ name, link: `https://github.com/o/n/actions/runs/${ids[0]}/job/${ids[1]}`, runId: ids[0], jobId: ids[1], failingStep, findings: [redOnHead(name)] })
 
 // The CI tests' arrangement: a lane at the resume tip whose fix, review and tester answers reach the CI stage, and a CI answer for it.

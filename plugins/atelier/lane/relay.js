@@ -489,8 +489,7 @@ async function relayStep(A) {
     logError,
   ].find(Boolean)
 
-  // What the lane reads from the ci step: the head, the checks red on the base branch too, the red a fixer may not remove, why the listing does not prove green,
-  // and the watcher's verdict corrected by the printed listing: green, proven, the state in words, the failing checks split into own and shared.
+  // What the lane reads from the ci step: the head, the red shared with main, the red a fixer may not remove, why the listing does not prove green, and the watcher's verdict corrected by the printed listing.
   function readCi({ checks, rules, headruns, changed, head, shared: sharedByName, files, log: jobLog }) {
     // The verdict collects many causes under one name: a pull-request-only cause in its closing line is the lane's own, whatever main's red.
     const sharedGate = sharedByName?.includes(VERDICT_CHECK)
@@ -506,7 +505,8 @@ async function relayStep(A) {
     const missingRequired = missingRequiredChecks(checks, rules)
     const stillRunning = open.some(c => c.bucket === 'pending') || (headruns.open || []).length > 0 || missingRequired.length > 0
     const failing = watcherDecides({ watched, sharedRerun, open, stillRunning }) ? watched.failing : failedCheckFindings(open)
-    const ownRed = ownFailing({ shared, red: watched.red, failing, files })
+    const withheld = withheldAdvisory(A.findingPath, failing, files)
+    const ownRed = ownFailing({ shared, red: watched.red, failing: failing.filter(entry => !withheld.includes(entry)), files })
     const onlyLate = onlyLateChecks({ watched, sharedRerun, open, rules, missingRequired })
     const green = watched.green && !sharedRerun && !onlyLate
     const unproven = green || onlyLate ? listed : null
@@ -520,9 +520,9 @@ async function relayStep(A) {
     const pending = settled ? null : pendingReason([...open.filter(c => c.bucket === 'pending').map(c => c.name), ...(headruns.open || []), ...missingRequired])
     const readError = ciReadError({ runsError, changedError, rulesError, verdictLogError: sharedGate ? verdictLogError(jobLog) : null })
     return {
-      head, shared, operatorDoor, failing, ownRed, green, unproven, readError, pending, proven,
+      head, shared, withheld, operatorDoor, failing, ownRed, green, unproven, readError, pending, proven,
       verdict: ciVerdict(proven, pending),
-      sharedOnly: shared.length > 0 && ownRed.length === 0,
+      sharedOnly: shared.length + withheld.length > 0 && ownRed.length === 0,
       state,
     }
   }
@@ -620,7 +620,7 @@ const MERGE_RULES = `Keep both sides' intent in every hunk. The merge commit hol
 // A round without blocking findings is no integration step: a CI fixer's mergeable finding owns the merge of main.
 function mergeInstruction(blocking, ciRound) {
   if (!blocking) return 'Do not merge origin/main: this round asks for the follow-ups only.'
-  if (ciRound) return `Merge origin/main only for a finding whose where is "${MERGEABLE_WHERE}" (a merge commit; ${RESOLVE_CONFLICTS}). ${MERGE_RULES} For any other CI finding, fix the red in commits; when it lies outside the diff or passed on your own re-run, dispute it with your evidence (name the main commit that fixes it, if one does), commit nothing and never answer it with a merge of main: the head decides whether a merge answers it.`
+  if (ciRound) return `Merge origin/main only for a finding whose where is "${MERGEABLE_WHERE}" (a merge commit; ${RESOLVE_CONFLICTS}). ${MERGE_RULES} For any other CI finding, fix the red in commits; when it lies outside the diff or passed on your own re-run, dispute it with your evidence (name the main commit that fixes it, if one does), commit nothing and never answer it with a merge of main: the head decides whether a merge answers it. A red the lane withheld as red on main too (a shared check, an advisory finding in a file this pull request does not change) is not in your findings and not yours to fix: change no dependency, override or lockfile for it.`
   return `Merge origin/main if it moved, before or after your fixes (a merge commit; ${RESOLVE_CONFLICTS}). ${MERGE_RULES}`
 }
 
@@ -634,6 +634,9 @@ function ciVerdict(proven, pending) {
   if (proven) return 'GREEN'
   return pending ? 'PENDING' : 'RED'
 }
+
+// An advisory finding names a package and a manifest or lockfile: when the pull request does not change that path, a base that moved on caused it, so the lane withholds it as it withholds a shared check's findings.
+const withheldAdvisory = (findingPath, failing, files) => failing.filter(entry => entry.advisory === true && findingPath(entry.where) !== '' && !files.includes(findingPath(entry.where)))
 
 // The printed values, not the watcher's word, decide whether CI counts as green; null means they prove it.
 function unprovenGreen({ checks, rules }) {

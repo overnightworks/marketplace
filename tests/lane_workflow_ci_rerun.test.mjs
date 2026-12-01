@@ -1,7 +1,7 @@
 // A red job that failed in its setup, or that the fixer disputes as a flake, is re-run once before the head hears of it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, run, defectWithoutDraft, redOnHead, redJob, tip, lane, required, check, ciAnswer, driveCi } from './lane_workflow_harness.mjs'
+import { runLane, run, defectWithoutDraft, redOnHead, redJob, advisoryFinding, tip, lane, required, check, ciAnswer, driveCi } from './lane_workflow_harness.mjs'
 
 const redWatch = (jobs, checks = jobs.map(job => check(job.name, 'fail'))) => ciAnswer([check(required, 'pass'), ...checks], { green: false, failing: jobs.flatMap(job => job.findings), red: jobs })
 const rerunLabels = (launchedAgents) => launchedAgents.filter(label => label.startsWith('ci-0-rerun'))
@@ -101,6 +101,15 @@ test('ci-flake-rerun: a disputed own flake next to a shared red re-runs only the
   const { result, agentCalls } = await driveCi(ciAnswer([check(required, 'pass'), check('quality / hygiene', 'fail'), check('Node: tests', 'fail')], { green: false, failing: [...sharedJob.findings, ...ownJob.findings], red: [sharedJob, ownJob], baseChecks }), lane, undefined, { 'fix-2': flakeFix('Node: tests'), 'ci-1-rerun-1': reranPass, 'ci-read-1': stillShared })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
   assert.match(result.reason, /quality \/ hygiene/)
+  assert.match(agentCalls['ci-1-rerun-1'].prompt, /gh run rerun 11 --job 22/)
+  assert.doesNotMatch(agentCalls['ci-1-rerun-1'].prompt, /--job 23/)
+})
+
+test('ci-flake-rerun: a red job holding only a withheld advisory is not re-run beside a disputed own flake', async () => {
+  const advisoryJob = { ...redJob('quality / check', 'Run check', ['11', '23']), findings: [advisoryFinding()] }
+  const ownJob = redJob('Node: tests', 'Run the node tests')
+  const stillAdvisory = { checks: [check(required, 'pass'), check('quality / check', 'fail'), check('Node: tests', 'pass')] }
+  const { agentCalls } = await driveCi(ciAnswer([check(required, 'pass'), check('quality / check', 'fail'), check('Node: tests', 'fail')], { green: false, failing: [...advisoryJob.findings, ...ownJob.findings], red: [advisoryJob, ownJob], changedFiles: ['src/a.py'] }), lane, undefined, { 'fix-2': flakeFix('Node: tests'), 'ci-1-rerun-1': reranPass, 'ci-read-1': stillAdvisory })
   assert.match(agentCalls['ci-1-rerun-1'].prompt, /gh run rerun 11 --job 22/)
   assert.doesNotMatch(agentCalls['ci-1-rerun-1'].prompt, /--job 23/)
 })

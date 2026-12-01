@@ -104,13 +104,14 @@ jobs:
       # of being silently updated.
       - name: Install the test dependencies from the lockfile
         run: uv sync --locked --no-build
-      # Claude Code stops every session on a managed settings file it cannot
-      # use, so the shipped file must pass the published settings schema.
+      # Claude Code stops every session on a settings file it cannot use, so
+      # the shipped managed file and this project's own must pass the published
+      # settings schema.
       - name: Check the shipped Claude Code settings against the published schema
         run: >-
           uv run --locked --no-build
           check-jsonschema --schemafile https://json.schemastore.org/claude-code-settings.json
-          scripts/claude-managed.json
+          scripts/claude-managed.json .claude/settings.json
       # probe-run runs its command in a network namespace that pasta forms, and
       # its tests drive that namespace on this runner.
       - name: Install passt

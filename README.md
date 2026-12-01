@@ -32,7 +32,8 @@ Licensed under the [MIT License](LICENSE).
   gets no Codex mirror. A session role has no body: its `mandate` names the text
   that owns it. `python3 scripts/organisation_graph.py` reads every agent file and
   workflow file and prints who starts each role and workflow, in the format of
-  `scripts/organisation.schema.json`.
+  `scripts/organisation.schema.json`. It also refuses an `agent` in
+  `.claude/settings.json` that names no session role.
 - `.agents/plugins/marketplace.json` and `.claude-plugin/marketplace.json` are
   the Codex and Claude Code marketplace catalogs.
 - `docs/contract/CONTRACT.md` is the operator's contract and code policy for every

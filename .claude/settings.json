@@ -1,4 +1,8 @@
 {
+  "agent": "atelier:hr-manager",
+  "env": {
+    "ACO_ROLE": "HR Manager"
+  },
   "hooks": {
     "Stop": [
       {

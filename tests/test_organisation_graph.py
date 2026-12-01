@@ -21,6 +21,10 @@ BODY = "Purpose:\n- Do the work."
 DEFAULT_LOAD = organisation.DEFAULT_LOAD
 OUTSIDE_LOAD = "docs/other.md"
 SECOND_CONTRACT_FILE = "docs/contract/HEAD.md"
+MANIFEST = organisation.MANIFEST.as_posix()
+SETTINGS = organisation.SETTINGS.as_posix()
+PLUGIN = "demo"
+MANIFEST_TEXT = json.dumps({"name": PLUGIN})
 HELPER_STARTER = ["workflow:flow", "role:boss"]
 NO_WORKFLOW_TOOL = "tools:\n  - Read\n"
 OMIT_CLAUDE_MD = "omitClaudeMd: true\n"
@@ -82,6 +86,7 @@ def tree(tmp_path: Path) -> Path:
         DEFAULT_LOAD: "The contract.\n",
         OUTSIDE_LOAD: "Not in the contract directory.\n",
         SECOND_CONTRACT_FILE: "The head's part.\n",
+        MANIFEST: MANIFEST_TEXT,
     }
     for relative_path, text in files.items():
         write(root, relative_path, text)
@@ -92,6 +97,10 @@ def write(root: Path, relative_path: str, text: str) -> None:
     path = root / relative_path
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
+
+
+def settings_file(**settings: object) -> str:
+    return json.dumps(settings)
 
 
 def run_reader(root: Path, capsys: pytest.CaptureFixture[str]) -> tuple[int, str, str]:
@@ -256,6 +265,23 @@ REFUSALS = [
         boss_file(frontmatter=OMIT_CLAUDE_MD),
         "omitClaudeMd",
     ),
+    (
+        "settings_agent_names_a_helper",
+        SETTINGS,
+        settings_file(agent=f"{PLUGIN}:helper"),
+        f"`agent` '{PLUGIN}:helper'",
+    ),
+    (
+        "settings_agent_names_no_role_file",
+        SETTINGS,
+        settings_file(agent=f"{PLUGIN}:ghost"),
+        f"`agent` '{PLUGIN}:ghost'",
+    ),
+    ("settings_agent_names_another_plugin", SETTINGS, settings_file(agent="other:boss"), "`agent` 'other:boss'"),
+    ("settings_agent_is_not_a_string", SETTINGS, settings_file(agent=["boss"]), "`agent` ['boss']"),
+    ("settings_agent_is_a_bare_role_name", SETTINGS, settings_file(agent="boss"), "`agent` 'boss'"),
+    ("settings_are_not_json", SETTINGS, "{not json", "cannot be read as JSON"),
+    ("settings_are_json_but_no_object", SETTINGS, "[]", "is not a JSON object"),
 ]
 
 
@@ -274,6 +300,46 @@ def test_reader_refuses_the_file_and_prints_no_graph(
     assert (exit_code, stdout) == (1, "")
     assert relative_path in stderr
     assert fragment in stderr
+
+
+@pytest.mark.parametrize(
+    ("manifest", "fragment"),
+    [(None, "cannot be read as JSON"), ("{}", "names no plugin")],
+    ids=["manifest_is_missing", "manifest_names_no_plugin"],
+)
+def test_reader_refuses_a_settings_agent_that_no_manifest_name_resolves_and_prints_no_graph(
+    tree: Path, capsys: pytest.CaptureFixture[str], manifest: str | None, fragment: str
+) -> None:
+    write(tree, SETTINGS, settings_file(agent=f"{PLUGIN}:boss"))
+    if manifest is None:
+        (tree / MANIFEST).unlink()
+    else:
+        write(tree, MANIFEST, manifest)
+
+    exit_code, stdout, stderr = run_reader(tree, capsys)
+
+    assert (exit_code, stdout) == (1, "")
+    assert MANIFEST in stderr
+    assert fragment in stderr
+
+
+SETTINGS_PASSES = [
+    ("agent_names_a_session_role", settings_file(agent=f"{PLUGIN}:boss")),
+    ("no_agent_key", settings_file(env={"ACO_ROLE": "Boss"})),
+    ("no_settings_file", None),
+]
+
+
+@pytest.mark.parametrize("settings", [case[1] for case in SETTINGS_PASSES], ids=[case[0] for case in SETTINGS_PASSES])
+def test_reader_passes_a_tree_whose_settings_agent_names_a_session_role_or_is_absent(
+    tree: Path, capsys: pytest.CaptureFixture[str], settings: str | None
+) -> None:
+    if settings is not None:
+        write(tree, SETTINGS, settings)
+
+    exit_code, _, stderr = run_reader(tree, capsys)
+
+    assert (exit_code, stderr) == (0, "")
 
 
 @pytest.mark.parametrize("as_absolute_path", [True, False], ids=["absolute", "parent_traversal"])

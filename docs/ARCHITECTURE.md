@@ -59,6 +59,10 @@ flowchart LR
   parses a role file.
   A role's line also holds `judge` (who judges its work), `loads` (the contract
   files its start delivers) and `workflows` (the workflows it may start).
+  A Claude session started at this checkout's root runs as the HR Manager: the
+  tracked `.claude/settings.json` names its role file (`agent`) and the role aco
+  stores on its cards and steps (`env.ACO_ROLE`), and the reader refuses an
+  `agent` there that names no session role.
 - `scripts/install_marketplace.py` is the one installer: it links the contract and has one
   branch per host (link, marketplace and plugin commands). The Codex agents
   come from `scripts/sync_agents.py`; the other scripts check the sources. The

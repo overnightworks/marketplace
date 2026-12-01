@@ -1,0 +1,8 @@
+claim_id = "514383d193e5429fbcece3bdc0b46663"
+agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
+role = "builder"
+base = "67835bcd898158f4b87611064da1470343908d4b"
+branch = "claude/issue-1204-fixer-push-named"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "tests/lane_workflow_fix_foldin.test.mjs", "tests/lane_workflow_fix_outside.test.mjs", "tests/lane_workflow_harness.mjs"]
+opened_commit = "c06ac4a61c440dfa7773ac4318a1df586ab70242"
+whole_reason = "The fix round's push check, its relay step, the bundle and the harness case change together; the lane sources decide the stage, so the claim holds their directory."

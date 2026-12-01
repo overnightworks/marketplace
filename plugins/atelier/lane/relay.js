@@ -94,11 +94,11 @@ function echoedInputProblem(step, sent, values) {
   return null
 }
 
-// The fixer's entries that name a fold-in by its number (its position in the list, from 1).
 // What the fixer reports of a regression test on either side of its fix: it ran and passed, ran and failed, or was not run on this machine.
 const TEST_STATES = { passed: 'passed', failed: 'failed', notRun: 'not run' }
 const TEST_STATE = { type: 'string', enum: Object.values(TEST_STATES) }
 
+// The fixer's entries that name a fold-in by its number (its position in the list, from 1).
 const answerFor = (list, index) => (list || []).filter(a => a.foldIn === index + 1)
 
 // Without the head's productionPaths every path counts as production but the repository's tests and its documentation (a file in a docs/ directory, or named README or CHANGELOG, with a documentation extension: .md, .rst, .txt or none), so a layout without src/ still re-opens the gate and a script under docs/ does too; prompts, skills, specs and contracts in Markdown are production.
@@ -305,6 +305,7 @@ async function relayStep(A) {
     const kind = finding.kind
     if (proof.resolution === 'removed') return outsideAnswered || proof.removal?.size > 0 ? null : `the removal for ${finding.where} carried no diff; an answer written into the item body or the pull request body belongs in outside, never in removed`
     if (kind === 'docs') return null
+    if (proof.after === TEST_STATES.failed) return kind === 'test-gap' ? testGapProofGap(proof, finding) : 'a regression test did not pass after its fix'  // a test that ran and failed stops the fix, whatever else is not run
     if (isNotRun(proof)) return proof.notRun?.trim() ? null : `a test for ${finding.where} was not run and names no reason in notRun`  // with a reason it reaches the delta re-check as a note, see notRunNote
     if (kind === 'test-gap') return testGapProofGap(proof, finding)
     const missing = [proof.before !== TEST_STATES.failed && needsProof(finding) && 'fail before', proof.after !== TEST_STATES.passed && 'pass after'].filter(Boolean)

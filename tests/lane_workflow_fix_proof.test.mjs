@@ -36,6 +36,8 @@ const proofsByNumber = [
   ['a not-run proof for a test-gap goes on to the delta re-check', [testGap], [proofOf(1, { after: 'not run', notRun: 'permission refused' })], null],
   ['a test run red after the fix is refused as not passing, not as not failing before', [defectWithoutDraft], [proofOf(1, { after: 'failed' })], /did not pass after its fix$/],
   ['a test reported failed with a not-run reason is still refused as not passing', [defectWithoutDraft], [proofOf(1, { after: 'failed', notRun: 'the probe stack was held by another lane' })], /did not pass after its fix$/],
+  ['a test not run before its fix and failed after it is refused as not passing', [defectWithoutDraft], [proofOf(1, { before: 'not run', after: 'failed', notRun: 'the probe stack was held by another lane' })], /did not pass after its fix$/],
+  ['a test failed before its fix and not run after it goes on to the delta re-check', [defectWithoutDraft], [proofOf(1, { before: 'failed', after: 'not run', notRun: 'the probe stack was held by another lane' })], null],
   ['a not-run proof without its reason is refused', [defectWithoutDraft], [proofOf(1, { after: 'not run' })], /names no reason in notRun$/],
   ['a defect with a test draft that passed after but did not fail before is refused for the missing half only', [defectWithDraft], [proofOf(1)], /did not fail before its fix$/],
   ...[0, 1.5, '1', 2].map(number => [`a proof numbered ${JSON.stringify(number)} is ignored and the test-gap stays unproven`, [testGap], [proofOf(number, { mutation: 'drop the guard' })], rejectedForNoProof]),

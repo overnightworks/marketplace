@@ -167,6 +167,12 @@ test('a fixer commit whose push fails twice ends awaiting-head naming the failed
   assert.doesNotMatch(result.reason, /changed nothing/)
 })
 
+test('a fixer commit whose push fails twice with an unreadable origin branch ends awaiting-head naming it unreadable', async () => {
+  const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': unpushedFix, 'scope-push-1': { push_error: 'fatal: unable to access the remote', remote_tip: '' } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
+  assert.match(result.reason, /is unreadable and lacks the fixer's tip/)
+})
+
 test('a fixer commit whose retried push answers a garbled relay line ends failed at fix naming the retried push', async () => {
   const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': unpushedFix, 'scope-push-1': { printed: 'garbage' } })
   assert.deepEqual([result.status, result.stage], ['failed', 'fix'])

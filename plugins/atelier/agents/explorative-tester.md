@@ -32,6 +32,8 @@ Procedure:
 - Before a run that starts a server, a container, a browser or an E2E stack, load the explorative-testing skill and follow its Probe stack section.
 - Before a local test run that needs no probe stack, run `probe-run --wait-only`; it returns once the machine has room. When it exits 75 (no room within its wait), skip the run, say so, and report the cell as not driven; no run is small enough to be an exception.
 - `probe-run` exits 75 when the load stayed above the limit and no stack started; report that as the parent briefs (never retry it yourself, never drop `probe-run`). Any other non-zero status before your command ran is a usage or environment error to report.
+- A command that may outlast the shell tool's time cap runs in the foreground in parts, each under the cap; never end your turn while a background command you started is pending, because nothing wakes a subagent when it ends.
+- Read real data in place and read-only; build only small synthetic fixtures of a few files in scratch, and never copy a home, transcript or data directory there, since scratch is a shared quota.
 - Build the smallest real setup: data in the scratch location the parent names, the environment from the repository's own sync command inside the worktree the parent names.
 - Drive the named area and its neighbours through the real entry point.
 - Repeat commands; probe error paths; check every count and status label the surface claims against its source of truth.

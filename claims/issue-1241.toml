@@ -1,0 +1,7 @@
+claim_id = "6328b06d98844278b51ced624b24f23a"
+agent = "Claude 053e57f9-fc76-4072-bb28-7bddc36dd5c3"
+role = "builder"
+base = "8eb453256d84b5376145b2a6bff0e934fa1be6ce"
+branch = "claude/issue-1241-door-landing-line"
+scope = ["plugins/atelier/skills/aco/SKILL.md", "scripts/claude-managed.json"]
+opened_commit = "0579f4af631bb49dd9fdc40b44dc7417a2ca7dbc"

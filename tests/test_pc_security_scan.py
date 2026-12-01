@@ -209,7 +209,7 @@ def test_an_interrupted_scan_says_so_in_one_line_keeps_the_earlier_state_and_emp
     streams = scene.streams()
     assert "interrupted" in streams
     assert "Traceback" not in streams
-    assert (scene.page, (scene.state / scan_home.STATE_FILE).read_text()) == kept
+    assert kept == (scene.page, (scene.state / scan_home.STATE_FILE).read_text())
     assert not (scene.state / scan_home.SCRATCH_DIRECTORY).exists()
 
 
@@ -236,7 +236,7 @@ def test_a_hostile_scanner_leaves_the_earlier_page_and_state_as_they_were(scene,
     kept = (scene.page, (scene.state / scan_home.STATE_FILE).read_text())
     monkeypatch.setenv("FAKE_MODE", "garbage")
     assert scene.run("--full") == 2
-    assert (scene.page, (scene.state / scan_home.STATE_FILE).read_text()) == kept
+    assert kept == (scene.page, (scene.state / scan_home.STATE_FILE).read_text())
 
 
 def test_a_scanner_that_does_not_finish_a_batch_in_time_fails_the_run(scene, monkeypatch):

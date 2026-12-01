@@ -31,13 +31,14 @@ const nonLiteralMetas = [
   ['a function call', `export const meta = { whenToUse: describe() }`],
   ['an expression after the object', `export const meta = { name: 'lane' } + suffix`],
   ['literal tokens that are not valid JavaScript', `export const meta = { name: 'x' description: 'y' }`],
-  ['a string with a JavaScript-only escape', `export const meta = { name: 'a\\x41' }`],
-  ['a string with a raw tab', `export const meta = { name: 'a\tb' }`],
+  ['a string with a JavaScript-only escape', `export const meta = { name: 'a\\x41' }`, /near: 'a\\x41'/],
+  ['a string with a raw tab', `export const meta = { name: 'a\tb' }`, /near: 'a\tb'/],
   ['an expression continued on the next line', `export const meta = { name: 'lane' }\n  // why\n  .name`],
 ]
-for (const [expression, source] of nonLiteralMetas) {
+for (const [expression, source, place = /not a pure literal/] of nonLiteralMetas) {
   test(`refuses a meta containing ${expression}`, () => {
     assert.match(metaLiteralProblem(source), /not a pure literal/)
+    assert.match(metaLiteralProblem(source), place)
   })
 }
 

@@ -208,11 +208,6 @@ MALFORMED_AGENT_CASES = [
         agent_markdown(tools=list(sync_agents.WRITE_TOOLS)),
         "do not match sandbox mode",
     ),
-    (
-        "unsupported_sandbox_mode",
-        agent_markdown(metadata=metadata_overrides(codex_sandbox_mode="sandboxed")),
-        "Unsupported codex_sandbox_mode",
-    ),
 ]
 
 
@@ -254,6 +249,21 @@ def test_main_rejects_malformed_agent_source(
         run_main(monkeypatch)
 
     assert expected_fragment in str(excinfo.value)
+    assert "agents/demo-agent.md" in str(excinfo.value)
+
+
+def test_main_rejects_unsupported_sandbox_mode(
+    agent_tree: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source_dir, _ = agent_tree
+    write_source_agent(
+        source_dir, agent_markdown(metadata=metadata_overrides(codex_sandbox_mode="sandboxed"))
+    )
+
+    with pytest.raises(SystemExit) as excinfo:
+        run_main(monkeypatch)
+
+    assert "Unsupported codex_sandbox_mode" in str(excinfo.value)
 
 
 def test_main_rejects_empty_source_directory(

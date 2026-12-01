@@ -32,6 +32,18 @@
         ]
       }
     ],
+    "PreToolUse": [
+      {
+        "matcher": "SendMessage",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/resume_cap.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PostToolBatch": [
       {
         "hooks": [

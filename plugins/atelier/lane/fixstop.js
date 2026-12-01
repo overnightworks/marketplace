@@ -16,7 +16,7 @@ async function awaitHeadOnRejectedMerge(fixed) {
 
 // A fixer's commits that the remote branch lacks are pushed once more through the scope step; a push that fails again hands the tip to the head, never reads as a fix that changed nothing.
 async function retryFixerPush(fixed) {
-  const retried = await scopeRelay(`scope-push-${spent.total}`, 'Fix', `scope-push-${spent.total}-${fixed.tip}`, ['push', 'remote', 'head'])
+  const retried = await scopeRelay(`scope-push-${spent.total}`, 'Fix', `scope-push-${spent.total}-${fixed.tip}`)
   if (!retried || retried.problem) return await openResult('failed', 'fix', { reason: `the push of the fixer's commits was retried and its relay line ${retried ? retried.problem : 'came back empty'}${retried ? printedLine(retried) : ''}` })
   const { push, remote, head } = retried.values
   if (push.code === 0 && sameCommit(remote.out, head.out)) return null

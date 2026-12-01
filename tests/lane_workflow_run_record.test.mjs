@@ -1,7 +1,7 @@
 // Each run stores its record on the claim as segments through aco lane-record begin and add: the first begins right after the run's input checks, each segment is added at a proven point or at the run's end, and the next begins right before its first stage.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, partReplaced, resumedLane, built, resumeArgs, resumeTip, tidy, reachesTheEnd, APPROVE, satisfied, unchangedFix, PASS, greenCi, noWait, resumeFix, roundTip, roundRed, reviewedRoundFix, roundReviews, heldTester, defectWithoutDraft, storedLane, builtLane, gateRaises, docsFinding } from './lane_workflow_harness.mjs'
+import { runLane, copiedWith, withoutEmpty, partReplaced, resumedLane, built, resumeArgs, resumeTip, tidy, reachesTheEnd, APPROVE, satisfied, unchangedFix, PASS, greenCi, noWait, resumeFix, roundTip, roundRed, reviewedRoundFix, roundReviews, heldTester, defectWithoutDraft, storedLane, builtLane, gateRaises, docsFinding } from './lane_workflow_harness.mjs'
 
 const worktreeHead = 'ab'.repeat(20)
 const FULL_SHA = /^[0-9a-f]{40}$/
@@ -176,6 +176,26 @@ for (const [name, answer, expected] of [
     const { result } = await runLane(resumeArgs, { ...readyAnswers, add: answer })
     assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
     assert.match(result.reason, expected)
+  })
+}
+
+// The incident of a begin whose two copies (the first and the re-read) lack every empty entry of the stored-runs view.
+test('run-record: a begin whose first copy and re-read lack every null, empty-list and empty-text entry reaches review', async () => {
+  const { result, launchedAgents } = await runLane(resumeArgs, { ...readyAnswers, begin: { edit: withoutEmpty } })
+  assert.equal(result.status, 'ready-to-land', result.reason)
+  assert.ok(launchedAgents.includes('r0-review'))
+  assert.deepEqual(launchedAgents.filter(label => label.endsWith('-reread')), [])
+})
+
+for (const [name, edit] of [
+  ['lack a non-default key of the stored-runs view', copiedWith(({ lane: { follows: _follows, ...lane }, ...values }) => ({ ...values, lane }))],
+  ['add a default-valued key to the stored-runs view', copiedWith(({ lane, ...values }) => ({ ...values, lane: { ...lane, lastGate: null } }))],
+]) {
+  test(`run-record: a begin whose copies ${name} fails its CRC and ends the run awaiting-head at record after one re-read`, async () => {
+    const { result, launchedAgents } = await runLane(resumeArgs, { ...readyAnswers, begin: { edit } })
+    assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+    assert.match(result.reason, /fails its CRC check/)
+    assert.deepEqual(launchedAgents.filter(label => label.endsWith('-reread')), ['begin-reread'])
   })
 }
 

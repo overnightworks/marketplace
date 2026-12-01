@@ -301,6 +301,10 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   passed on the tip, `requiredHeadActions` name the head's way without a new run:
   read the tip's check runs over REST and land once every one is green. The printer reads the pull request over REST (`gh api`), which spends no
   GraphQL points; `gh pr checks` stays on GraphQL.
+- A relay line carries no value equal to its default (an exit code 0 with no error text, an empty list, a null that
+  reports nothing, a stored-runs view with nothing stored): one declaration per relay step in `lane/relay.js` names the
+  defaults, the printer leaves them off, and the script puts them back only after the line's CRC32 passed. A copy that
+  adds a default back fails the CRC32 like any other altered line.
 - A CI answer that is not green, while the printed listing shows no failed check
   but a pending one, a run of the head not completed (the watcher's cap ended
   in a queue) or a required context missing from the listing, whatever failing

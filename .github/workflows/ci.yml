@@ -112,10 +112,47 @@ jobs:
       - name: Install passt
         # runtime-install: passt is the userspace network helper the probe-run tests drive, and the runner image does not ship it
         run: sudo apt-get install --yes --no-install-recommends passt
+      # The pc-security scan test runs the real quality, at the release the gate below judges with. That release is read from
+      # the `uses:` line at run time, so a bump of that line alone moves both, and it is installed from quality's lockfile as
+      # the gate does; quality takes its version from its git tags, hence the full history.
+      - name: Read the quality release the gate runs
+        id: gate
+        run: |
+          sha=$(grep -oE 'overnightworks/quality/\.github/workflows/gate\.yml@[0-9a-f]{40}' .github/workflows/ci.yml | cut -d@ -f2)
+          [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "::error::the quality job does not call the gate at a full commit" >&2; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Check out quality at that release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: overnightworks/quality
+          ref: ${{ steps.gate.outputs.sha }}
+          path: .gate-tool
+          fetch-depth: 0
+          persist-credentials: false
+      # The scanner pins are the gate's own: the same mise and the same manifest, which quality locates its gitleaks by.
+      - name: Install the scanners quality pins
+        timeout-minutes: 2
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          version: v2026.10.23
+          sha256: a6ac620e73fb58cefbdfef8fb154856fbd8ae08d75ae88103e4b81daef3a836e
+          working_directory: .gate-tool/src/quality/mise
+          install_args: --locked
+          cache: false
+          env: false
+          export_path: false
+          add_shims_to_path: false
+        env:
+          MISE_HTTP_RETRIES: 4
+          MISE_CEILING_PATHS: ${{ github.workspace }}/.gate-tool/src/quality
+      - name: Install quality from its lockfile
+        run: |
+          uv sync --locked --project .gate-tool
+          echo "$PWD/.gate-tool/.venv/bin" >> "$GITHUB_PATH"
       - name: Run tests
         run: >-
           uv run --locked --no-build
-          pytest tests -n auto --cov=scripts --cov=plugins/atelier/hooks --cov=plugins/atelier/skills/session-restart --cov-branch --cov-report=xml:coverage.xml
+          pytest tests -n auto --cov=scripts --cov=plugins/atelier/hooks --cov=plugins/atelier/skills --cov-branch --cov-report=xml:coverage.xml
           --cov-fail-under=100
       - name: Upload coverage report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

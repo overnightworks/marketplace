@@ -126,12 +126,14 @@ const assertResumesRound = (result, lane) => {
   assert.deepEqual(rest, { pr: lane.pr, tip: lane.tip, ...(lane.deltaFrom && { deltaFrom: lane.deltaFrom }) })
   assert.equal(answers === undefined ? undefined : /earlier findings/.test(answers), lane.answers && true)
   assert.deepEqual([result.deltaFrom, result.answers], [undefined, undefined])
+  assert.equal(/answers as in resume/.test(result.reason), Boolean(lane.answers))
 }
 
 // A round that ended with a second mismatch hands the head what it resumes with, in the shape of the usage-limit result.
 const resumedWith = { ...resumeArgs, risk: 'material', productionPaths: ['src/'] }
 for (const [name, lane] of [
   ['a first round', resumedWith],
+  ['a first round with answers', { ...resumedWith, answers: 'earlier findings' }],
   ['a delta round', { ...resumedWith, deltaFrom: olderTip, answers: 'earlier findings' }],
 ]) {
   test(`courier-brief-retry: a second mismatching brief on ${name} returns awaiting-head at review with the resume arguments and no further retry`, async () => {
@@ -198,6 +200,7 @@ test('courier-hang: a healthy run starts one courier and no restart', async () =
 
 for (const [name, lane] of [
   ['a first round', resumedWith],
+  ['a first round with answers', { ...resumedWith, answers: 'earlier findings' }],
   ['a delta round', { ...resumedWith, deltaFrom: olderTip, answers: 'earlier findings' }],
 ]) {
   test(`courier-hang: a second silent run on ${name} returns awaiting-head at review naming the hang and the resume arguments, with no third run and no other model`, async () => {

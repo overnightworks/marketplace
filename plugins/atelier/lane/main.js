@@ -454,8 +454,10 @@ const blockingOf = rr => rr.results.filter(Boolean).flatMap(v => v.blocking || [
 const reviewRoundNext = (rr, lastBlocking) => ({ fixFirst: lastBlocking, ...(rr.from ? { deltaFrom: rr.from, answers: rr.range } : { answers: A.answers }) })
 async function awaitHead(rr, reason, extra = {}) {
   const lastBlocking = blockingOf(rr)
-  const resume = `start a new run with pr and tip${rr.from ? ', deltaFrom and answers as in resume' : ''}${lastBlocking.length ? ' and fixFirst carrying lastBlocking' : ''}.`
-  return openResult('awaiting-head', 'review', { ...extra, lastBlocking, next: reviewRoundNext(rr, lastBlocking), reason: `${reason} ${resume}` })
+  const next = reviewRoundNext(rr, lastBlocking)
+  const carried = ['deltaFrom', 'answers'].filter(key => next[key])
+  const resume = `start a new run with pr and tip${carried.length ? `, ${carried.join(' and ')} as in resume` : ''}${lastBlocking.length ? ' and fixFirst carrying lastBlocking' : ''}.`
+  return openResult('awaiting-head', 'review', { ...extra, lastBlocking, next, reason: `${reason} ${resume}` })
 }
 async function awaitLimit(rr) {
   const limits = rr.results.filter(v => v?.limit).map(v => v.limit)

@@ -33,7 +33,8 @@ Licensed under the [MIT License](LICENSE).
   that owns it. `python3 scripts/organisation_graph.py` reads every agent file and
   workflow file and prints who starts each role and workflow, in the format of
   `scripts/organisation.schema.json`. It also refuses an `agent` in
-  `.claude/settings.json` that names no session role.
+  `.claude/settings.json` that names no session role, a helper that names a tool
+  of a server in `.mcp.json`, and a session role that names such a server by wildcard.
 - `.agents/plugins/marketplace.json` and `.claude-plugin/marketplace.json` are
   the Codex and Claude Code marketplace catalogs.
 - `docs/contract/CONTRACT.md` is the operator's contract and code policy for every

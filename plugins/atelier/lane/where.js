@@ -16,7 +16,7 @@ export const repoRelative = (where, roots) => {
 }
 // Every absolute path in a text, whichever root it lies under, reads `<path>`.
 export const withoutAbsolutePaths = (text) => text.replace(new RegExp(String.raw`${PATH_BOUNDARY}/[^\s"'<>,}\]]+`, 'g'), '<path>')
-export const relativeEntries = (entries, roots) => entries?.map(entry => ({ ...entry, where: repoRelative(entry.where, roots) }))
+export const relativeEntries = (entries, roots) => entries?.map(entry => typeof entry.where === 'string' ? { ...entry, where: repoRelative(entry.where, roots) } : entry)
 // An agent answer with its findings under blocking, followups, failing or red[].findings, each made relative.
 export const relativeAnswer = (answer, roots) => {
   if (!answer) return answer

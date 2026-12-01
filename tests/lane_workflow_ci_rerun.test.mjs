@@ -36,15 +36,15 @@ test('ci-setup-failure: a setup failure is re-run once with --job and a changed 
   assert.doesNotMatch(agentCalls['fix-2'].prompt, /Node: tests fails\b(?! again)/)
 })
 
-const unchangedLink = redJob('Node: tests', 'Set up job')
+const setupFailure = redJob('Node: tests', 'Set up job')
 const keepsTheFirstFinding = {
   'a re-run that fails under a changed link with no finding': { link: 'https://github.com/o/n/actions/runs/11/job/99', bucket: 'fail', findings: [] },
-  'a re-run whose link is unchanged': { link: unchangedLink.link, bucket: 'pass', findings: [] },
+  'a re-run whose link is unchanged': { link: setupFailure.link, bucket: 'pass', findings: [] },
   'a re-run agent that ends without a result': undefined,
 }
 for (const [name, rerun] of Object.entries(keepsTheFirstFinding)) {
   test(`ci-setup-failure: a setup failure with ${name} keeps the first finding`, async () => {
-    const { agentCalls } = await driveCi(redWatch([unchangedLink]), lane, undefined, rerun && { 'ci-0-rerun-1': rerun })
+    const { agentCalls } = await driveCi(redWatch([setupFailure]), lane, undefined, rerun && { 'ci-0-rerun-1': rerun })
     assert.match(agentCalls['fix-2'].prompt, /Node: tests fails/)
   })
 }

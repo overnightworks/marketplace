@@ -731,7 +731,11 @@ const coveredFunctionsOf = (scenarioFile, t) => {
   return fs.readFileSync(report, 'utf8').split('\n').filter(line => line.startsWith('FN:')).map(line => line.slice(3).split(/,(.*)/s))
 }
 // Node's report names unnamed functions anonymous_<n>, so they are skipped; a named one is declared as `function name(`, `name = `, an object member `name:` or a getter `get name(`.
-const declaresFunction = (line, name) => [`function ${name}(`, `${name} = `, `${name}: `, `get ${name.replace(/^get /, '')}(`].some(form => line.trimStart().startsWith(form) || line.includes(` ${form}`))
+const declaresFunction = (line, name) => {
+  const bare = name.replace(/^get /, '')
+  const escaped = bare.replace(/[$]/g, '\\$&')
+  return new RegExp(`(^|[{,])\\s*(export\\s+)?(async\\s+)?((function|const|let|get)\\s+)?${escaped}\\s*(\\(|=|:)`).test(line)
+}
 
 test('harness-names-only-length-keeping-runs: a bundle whose line 1 cannot hold the wrapper opening fails loud', async () => {
   await assert.rejects(runLane(resumeArgs, {}, { transform: (text) => `//\n${text.slice(text.indexOf('\n') + 1)}` }), /line-1 \/\/ header comment/)

@@ -42,6 +42,7 @@ const proofsByNumber = [
   ['a test-gap not run before its fix and passed after it goes on to the delta re-check', [testGap], [proofOf(1, { before: 'not run', notRun: 'the pre-fix code was not checked out', mutation: 'drop the guard' })], null],
   ['a test not run before its fix and passed after it is no gap for a defect without a test draft', [defectWithoutDraft], [proofOf(1, { before: 'not run', notRun: 'the pre-fix code was not checked out' })], null],
   ['a not-run proof without its reason is refused', [defectWithoutDraft], [proofOf(1, { after: 'not run' })], /names no reason in notRun$/],
+  ['a test not run before its fix and passed after it, without its reason, is refused', [defectWithoutDraft], [proofOf(1, { before: 'not run' })], /names no reason in notRun$/],
   ['a not-run proof without its reason is refused for a defect with a test draft', [defectWithDraft], [proofOf(1, { after: 'not run' })], /names no reason in notRun$/],
   ['a not-run proof without its reason is refused for a test-gap', [testGap], [proofOf(1, { after: 'not run', mutation: 'drop the guard' })], /names no reason in notRun$/],
   ['a defect with a test draft that passed after but did not fail before is refused for the missing half only', [defectWithDraft], [proofOf(1)], /did not fail before its fix$/],
@@ -93,7 +94,7 @@ test('the fixer schema requires before and after on each proof, each one of the 
   const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [testGap] }, { 'fix-1': { ...resumeFix, regression: [proofOf(1, { mutation: 'm' })] } })
   const { required, properties } = agentCalls['fix-1'].options.schema.properties.regression.items
   assert.ok(required.includes('before') && required.includes('after'))
-  assert.equal(properties.before.enum.length, 3)
+  assert.deepEqual([...properties.before.enum].sort(), ['failed', 'not run', 'passed'])
   assert.deepEqual(properties.after.enum, properties.before.enum)
 })
 

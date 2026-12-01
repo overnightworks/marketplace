@@ -44,6 +44,13 @@ posture before an exposure change (`security.md`), frontend structure.
 - Source of truth: authoritative state owned in one place, not mirrored in
   globals, side files or duplicated stores. Ownership: decisions and writes
   live with the module that owns the concept.
+- Cuts at the size limit: growth answers quality's `size` limit by cutting
+  files at the line (quality#1203). A production file in the last 50 lines
+  below that limit, or one added in the audit window with code moved out of a
+  file at the limit or in its baseline, is a lead, never a finding by itself:
+  read whether its cut follows an owner (one concept with its decisions and
+  writes) or only the limit. A cut that follows only the limit is a finding;
+  `depth.md`'s deletion test judges a split-off module.
 - Dependency direction: imports follow the configured contracts. External
   effects (filesystem, process, network, clock, randomness, services) sit
   behind explicit boundaries.

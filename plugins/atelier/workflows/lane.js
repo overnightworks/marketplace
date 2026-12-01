@@ -998,7 +998,6 @@ async function relayStep(A) {
     return proof.before !== TEST_STATES.failed && needsProof(finding) ? 'a regression test did not fail before its fix' : null  // after is passed here: a failed or not-run test returned above
   }
 
-  const isNotRun = (proof) => proof.before === TEST_STATES.notRun || proof.after === TEST_STATES.notRun
   // Whether a fix must prove the finding with a test: a test-gap is nothing but a missing test, a defect's test draft
   // asks for one, and a docs finding needs none even when a draft came with it.
   const needsProof = (finding) => finding.kind === 'test-gap' || (finding.kind === 'defect' && Boolean(finding.testDraft))
@@ -1260,6 +1259,8 @@ async function relayStep(A) {
   const secondRead = second ? readRelay(second.printed, nonce, requiredKeys) : read
   return secondRead.problem ? { ...answer, ...read } : { ...answer, printed: second.printed, ...secondRead, ...fixJudgement(answer, secondRead) }
 }
+
+const isNotRun = (proof) => proof.before === TEST_STATES.notRun || proof.after === TEST_STATES.notRun
 
 function testGapProofGap(proof, finding) {
   if (proof.after !== TEST_STATES.passed) return `a test-gap test for ${finding.where} did not pass after the fix`

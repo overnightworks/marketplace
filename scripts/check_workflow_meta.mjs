@@ -31,7 +31,7 @@ const ANY_TRIVIA = /(?:\s|\/\/[^\n]*)*/y
 // A binary operator spelled as a word would still extend the initializer.
 const STATEMENT_START = /^(?!(?:in|instanceof)\b)[A-Za-z_$]/
 
-/** The script's meta object, evaluated, or why it is not a pure literal. */
+/** The script's meta object, read as JSON, or why it is not a pure literal. */
 function metaLiteral(source) {
   const declaration = source.indexOf(META_DECLARATION)
   if (declaration < 0) return { problem: `no ${META_DECLARATION} ... }` }

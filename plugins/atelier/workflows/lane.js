@@ -1029,7 +1029,8 @@ async function relayStep(A) {
     const mutation = (proof.mutation || '').trim()
     const namedMutation = mutation ? `"${mutation}"` : 'it names'
     const unrunHalf = finding.kind === 'test-gap' ? `fails under the mutation ${namedMutation}` : 'fails on the pre-fix code'
-    return `\nThe fixer did not run the test ${proof.test} for ${finding.where} (${proof.notRun.trim()}); read its text and judge the half that was not run: it ${unrunHalf}.`
+    const unrunHalves = [proof.before === TEST_STATES.notRun && unrunHalf, proof.after === TEST_STATES.notRun && 'passes after the fix'].filter(Boolean).join(' and ')
+    return `\nThe fixer did not run the test ${proof.test} for ${finding.where} (${proof.notRun.trim()}); read its text and judge the half that was not run: it ${unrunHalves}.`
   }
   const misplacedMutationNote = ({ proof, finding }) => `\nThe fixer offered the test ${proof.test} for ${finding.where} and named no mutation in the mutation field; read its text and judge whether it names a mutation, made and reverted, under which the test fails.`
   const proofNotes = (fixed, blocking) => judgedProofs(fixed, blocking).map(entry => {

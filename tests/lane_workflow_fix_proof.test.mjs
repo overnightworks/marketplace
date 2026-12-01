@@ -38,6 +38,9 @@ const proofsByNumber = [
   ['a test reported failed with a not-run reason is still refused as not passing', [defectWithoutDraft], [proofOf(1, { after: 'failed', notRun: 'the probe stack was held by another lane' })], /did not pass after its fix$/],
   ['a test not run before its fix and failed after it is refused as not passing', [defectWithoutDraft], [proofOf(1, { before: 'not run', after: 'failed', notRun: 'the probe stack was held by another lane' })], /did not pass after its fix$/],
   ['a test failed before its fix and not run after it goes on to the delta re-check', [defectWithoutDraft], [proofOf(1, { before: 'failed', after: 'not run', notRun: 'the probe stack was held by another lane' })], null],
+  ['a defect with a test draft not run before its fix and passed after it goes on to the delta re-check', [defectWithDraft], [proofOf(1, { before: 'not run', notRun: 'the pre-fix code was not checked out' })], null],
+  ['a test-gap not run before its fix and passed after it goes on to the delta re-check', [testGap], [proofOf(1, { before: 'not run', notRun: 'the pre-fix code was not checked out', mutation: 'drop the guard' })], null],
+  ['a test not run before its fix and passed after it is no gap for a defect without a test draft', [defectWithoutDraft], [proofOf(1, { before: 'not run', notRun: 'the pre-fix code was not checked out' })], null],
   ['a not-run proof without its reason is refused', [defectWithoutDraft], [proofOf(1, { after: 'not run' })], /names no reason in notRun$/],
   ['a not-run proof without its reason is refused for a defect with a test draft', [defectWithDraft], [proofOf(1, { after: 'not run' })], /names no reason in notRun$/],
   ['a not-run proof without its reason is refused for a test-gap', [testGap], [proofOf(1, { after: 'not run', mutation: 'drop the guard' })], /names no reason in notRun$/],
@@ -86,6 +89,14 @@ test('the fixer schema takes the finding as an integer from 1 and carries no kin
   assert.ok(!proofItem.required.includes('kind'))
 })
 
+test('the fixer schema requires before and after on each proof, each one of the same three states', async () => {
+  const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [testGap] }, { 'fix-1': { ...resumeFix, regression: [proofOf(1, { mutation: 'm' })] } })
+  const { required, properties } = agentCalls['fix-1'].options.schema.properties.regression.items
+  assert.ok(required.includes('before') && required.includes('after'))
+  assert.equal(properties.before.enum.length, 3)
+  assert.deepEqual(properties.after.enum, properties.before.enum)
+})
+
 test('the fixer schema requires regression, so a report that leaves it out is refused by the schema', async () => {
   const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [testGap] }, { 'fix-1': { ...resumeFix, regression: [proofOf(1, { mutation: 'm' })] } })
   assert.ok(agentCalls['fix-1'].options.schema.required.includes('regression'))
@@ -123,11 +134,13 @@ test('the fixer is told to name the mutation in its own field', async () => {
 })
 
 test('the delta re-check names each not-run test, its reason and the half that was not run', async () => {
-  const notRun = (finding, overrides) => proofOf(finding, { after: 'not run', notRun: `lock held for ${finding}`, test: `test_${finding}.py`, ...overrides })
-  const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithDraft, testGap] }, { 'fix-1': { ...resumeFix, regression: [notRun(1), notRun(2, { mutation: 'drop the guard' })] } })
+  const notRun = (finding, overrides) => proofOf(finding, { notRun: `lock held for ${finding}`, test: `test_${finding}.py`, ...overrides })
+  const regression = [notRun(1, { before: 'not run' }), notRun(2, { before: 'not run', mutation: 'drop the guard' }), notRun(3, { before: 'failed', after: 'not run' })]
+  const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithDraft, testGap, { ...defectWithDraft, where: 'u.py:1' }] }, { 'fix-1': { ...resumeFix, regression } })
   const prompt = agentCalls['r1-review'].prompt
-  assert.match(prompt, /test_1\.py.*lock held for 1.*fails on the pre-fix code/)
-  assert.match(prompt, /test_2\.py.*lock held for 2.*fails under the mutation "drop the guard"/)
+  assert.match(prompt, /test_1\.py.*lock held for 1.*it fails on the pre-fix code\./)
+  assert.match(prompt, /test_2\.py.*lock held for 2.*it fails under the mutation "drop the guard"\./)
+  assert.match(prompt, /test_3\.py.*lock held for 3.*it passes after the fix\./)
 })
 
 test('a carried batch whose fixer gave a supporting proof without evidence hands it to the delta re-check', async () => {

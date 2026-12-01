@@ -18,8 +18,8 @@ repository, an issue, a pull request or claude.ai.
 
    Exit 0: no finding stands. Exit 1: a finding stands. Exit 2: the scan failed
    and kept nothing; the line on stderr says why (a missing or older quality
-   names its upgrade). A routine run hands quality only the files changed since
-   the last run; a full scan runs on the first run, after quality changed and
+   names its upgrade). Exit 130: interrupted, nothing kept. A routine run
+   hands quality only the files changed since the last run; a full scan runs on the first run, after quality changed and
    once a month. `--full` forces one; a full scan of a large home takes long
    and keeps nothing until it ends.
 2. Read the page, `page.md` in `${XDG_STATE_HOME:-~/.local/state}/pc-security`.

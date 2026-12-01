@@ -14,7 +14,7 @@ first run, on request, after quality changed and once a month.
     scan_home.py [--home DIR] [--state DIR] [--full]
 
 Exit 0: no finding stands. Exit 1: a finding stands. Exit 2: the scan failed and
-nothing was kept.
+nothing was kept. Exit 130: interrupted, nothing kept.
 """
 # ruff: noqa: T201 - this script's job is printing its summary
 import argparse
@@ -484,6 +484,9 @@ def main(argv: Sequence[str] | None = None, clock: Callable[[], float] = time.ti
     arguments = parser.parse_args(argv)
     try:
         return scan(arguments.home.absolute(), arguments.state.absolute(), arguments.full, clock)
+    except KeyboardInterrupt:
+        print("interrupted: nothing was kept", file=sys.stderr)
+        return 130
     except ScanFailed as failure:
         print(f"error: {failure}", file=sys.stderr)
         return 2

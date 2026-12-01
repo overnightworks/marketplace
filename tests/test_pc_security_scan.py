@@ -196,6 +196,23 @@ def test_a_run_on_a_github_runner_is_judged_like_any_other(scene, monkeypatch):
     assert "~/notes/config.txt:1  aws-access-token" in scene.page
 
 
+def test_an_interrupted_scan_says_so_in_one_line_keeps_the_earlier_state_and_empties_the_scratch(scene, monkeypatch):
+    scene.plant("notes/config.txt", f"token = {FAKE_KEY}\n")
+    scene.run()
+    kept = (scene.page, (scene.state / scan_home.STATE_FILE).read_text())
+
+    def interrupted(*_arguments):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(scan_home, "scan_files", interrupted)
+    assert scene.run("--full") == 130
+    streams = scene.streams()
+    assert "interrupted" in streams
+    assert "Traceback" not in streams
+    assert (scene.page, (scene.state / scan_home.STATE_FILE).read_text()) == kept
+    assert not (scene.state / scan_home.SCRATCH_DIRECTORY).exists()
+
+
 @pytest.mark.parametrize(
     "mode",
     ["garbage", "invalid-utf8", "exit-three", "interrupted", "empty-failure", "silent-clean", "clean-with-row",

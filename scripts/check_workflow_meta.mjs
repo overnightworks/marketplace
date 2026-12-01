@@ -16,7 +16,8 @@ const LITERAL_TOKEN_KINDS = {
   lineComment: /\/\/[^\n]*/,
   singleQuotedString: /'(?:[^'\\\u0000-\u001f]|\\(?:["'\\/bfnrt]|u[0-9a-fA-F]{4}))*'/,
   doubleQuotedString: /"(?:[^"\\\u0000-\u001f]|\\(?:["'\\/bfnrt]|u[0-9a-fA-F]{4}))*"/,
-  key: /(?<![\w$])(?:[A-Za-z_$][\w$]*|(?:0|[1-9]\d*)(?:\.\d+)?)(?=\s*:)/,
+  nameKey: /(?<![\w$])[A-Za-z_$][\w$]*(?=\s*:)/,
+  numberKey: /(?<![\w$])(?:0|[1-9]\d*)(?:\.\d+)?(?=\s*:)/,
   number: /-?\d+(?:\.\d+)?/,
   constant: /(?:true|false|null)(?![\w$])/,
   punctuation: /[{}[\],:]/,
@@ -61,8 +62,8 @@ function literalValue(text) {
 }
 
 function jsonToken(match) {
-  const { key, singleQuotedString, doubleQuotedString } = match.groups
-  if (key !== undefined) return JSON.stringify(key)
+  const { nameKey, numberKey, singleQuotedString, doubleQuotedString } = match.groups
+  if (nameKey !== undefined || numberKey !== undefined) return JSON.stringify(nameKey ?? numberKey)
   if (singleQuotedString !== undefined || doubleQuotedString !== undefined) return jsonString(match[0])
   return match[0]
 }

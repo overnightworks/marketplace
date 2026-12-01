@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from agent_line import take_agent_line
+from agent_line import Refusal, read_agent_file
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -42,7 +42,10 @@ class Agent:
 
 def main() -> int:
     args = parse_args()
-    expected = build_expected_codex_agents()
+    try:
+        expected = build_expected_codex_agents()
+    except Refusal as refusal:
+        raise SystemExit(str(refusal)) from refusal
     stale = find_stale_generated_codex_files(expected)
     changed = write_changed_codex_agents(expected, write=not args.check)
 
@@ -122,22 +125,27 @@ def build_expected_codex_agents() -> dict[Path, str]:
 
 def load_markdown_agent(path: Path) -> Agent | None:
     """Return the agent, or None when its metadata sets `"codex": false` (no Codex caller runs it)."""
-    frontmatter, metadata, instructions = split_agent_file(path)
+    source = relative(path)
+    agent_file = read_agent_file(path, source)
+    frontmatter, metadata = agent_file.frontmatter, agent_file.line
     name = require_frontmatter_string(frontmatter, "name", path)
     description = require_frontmatter_string(frontmatter, "description", path)
     if AGENT_NAME_PATTERN.fullmatch(name) is None:
-        raise SystemExit(f"{relative(path)} field `name` must be lower hyphen-case.")
+        raise SystemExit(f"{source} field `name` must be lower hyphen-case.")
 
     # Every agent names its Claude default model; the Codex agent never receives it.
     require_frontmatter_string(frontmatter, "model", path)
+    if metadata.get("codex") is False:
+        return None
     effort = require_frontmatter_string(frontmatter, "effort", path)
 
     tools = frontmatter.get("tools")
     if not isinstance(tools, list) or not all(isinstance(tool, str) and tool for tool in tools):
-        raise SystemExit(f"{relative(path)} field `tools` must be a list of strings.")
+        raise SystemExit(f"{source} field `tools` must be a list of strings.")
 
-    if metadata.get("codex") is False:
-        return None
+    if not agent_file.body:
+        raise SystemExit(f"{source} must include agent instructions after metadata.")
+
     codex_name = require_metadata_string(metadata, "codex_name", path)
     codex_sandbox_mode = require_metadata_string(metadata, "codex_sandbox_mode", path)
     codex_effort = (
@@ -170,63 +178,8 @@ def load_markdown_agent(path: Path) -> Agent | None:
         codex_name=codex_name,
         codex_sandbox_mode=codex_sandbox_mode,
         codex_nickname_candidates=tuple(codex_nickname_candidates),
-        instructions=instructions.strip(),
+        instructions=agent_file.body,
     )
-
-
-def split_agent_file(path: Path) -> tuple[dict[str, Any], dict[str, object], str]:
-    text = path.read_text(encoding="utf-8")
-    lines = text.splitlines()
-    if not lines or lines[0] != "---":
-        raise SystemExit(f"{relative(path)} must start with YAML frontmatter.")
-
-    try:
-        end = lines.index("---", 1)
-    except ValueError:
-        raise SystemExit(f"{relative(path)} is missing closing frontmatter marker.")
-
-    body = "\n".join(lines[end + 1 :]).strip()
-    metadata, frontmatter_lines = take_agent_line(lines[1:end], body, relative(path))
-    if not body:
-        raise SystemExit(f"{relative(path)} must include agent instructions after metadata.")
-    return parse_simple_yaml(frontmatter_lines, path), metadata, body
-
-
-def parse_simple_yaml(lines: list[str], path: Path) -> dict[str, Any]:
-    payload: dict[str, Any] = {}
-    index = 0
-    while index < len(lines):
-        line = lines[index]
-        if not line.strip():
-            index += 1
-            continue
-        if line.startswith("  - "):
-            raise SystemExit(f"{relative(path)} has a list item without a key: {line}")
-        if ":" not in line:
-            raise SystemExit(f"{relative(path)} has unsupported frontmatter line: {line}")
-        key, raw_value = line.split(":", 1)
-        key = key.strip()
-        raw_value = raw_value.strip()
-        if raw_value:
-            payload[key] = parse_scalar(raw_value)
-            index += 1
-            continue
-        values = []
-        index += 1
-        while index < len(lines) and lines[index].startswith("  - "):
-            values.append(parse_scalar(lines[index][4:].strip()))
-            index += 1
-        payload[key] = values
-    return payload
-
-
-def parse_scalar(value: str) -> str:
-    # A value starting with `"` is a JSON string literal, which json.loads can
-    # only resolve to a Python str; a leading `'` is invalid JSON and raises
-    # instead of resolving. Neither path can yield a non-string result.
-    if value and value[0] in {'"', "'"}:
-        return json.loads(value)
-    return value
 
 
 def require_frontmatter_string(payload: dict[str, Any], key: str, path: Path) -> str:

@@ -9,7 +9,7 @@ tools:
   - Skill
 model: sonnet
 effort: high
-# atelier-agent {"codex_name":"capability_critic","codex_sandbox_mode":"read-only","codex_nickname_candidates":["Arendt","Kant","Sontag"]}
+# atelier-agent {"codex_name":"capability_critic","codex_sandbox_mode":"read-only","codex_nickname_candidates":["Arendt","Kant","Sontag"],"starter":["role:hr-manager","role:product-owner"],"judge":["role:hr-manager","role:product-owner"],"loads":["docs/contract/CONTRACT.md"],"workflows":[]}
 ---
 
 Purpose:

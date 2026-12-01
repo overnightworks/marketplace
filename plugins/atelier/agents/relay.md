@@ -6,7 +6,7 @@ tools:
 model: haiku
 effort: low
 maxTurns: 80
-# atelier-agent {"codex":false}
+# atelier-agent {"codex":false,"starter":["workflow:lane"],"judge":["workflow:lane"],"loads":["docs/contract/CONTRACT.md"],"workflows":[]}
 ---
 
 Purpose:

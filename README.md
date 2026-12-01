@@ -27,8 +27,12 @@ Licensed under the [MIT License](LICENSE).
 - `plugins/atelier/.codex/agents/` is generated from `agents/`; change the
   Markdown source and run `python3 scripts/sync_agents.py`, never edit the
   generated files.
-  An agent whose `atelier-agent` comment carries `{"codex":false}` (today `relay`) is
-  Claude-only and gets no Codex mirror.
+  An agent whose `atelier-agent` comment carries `{"codex":false}` (today `relay`
+  and the two session roles, `hr-manager` and `product-owner`) is Claude-only and
+  gets no Codex mirror. A session role has no body: its `mandate` names the text
+  that owns it. `python3 scripts/organisation_graph.py` reads every agent file and
+  workflow file and prints who starts each role and workflow, in the format of
+  `scripts/organisation.schema.json`.
 - `.agents/plugins/marketplace.json` and `.claude-plugin/marketplace.json` are
   the Codex and Claude Code marketplace catalogs.
 - `docs/contract/CONTRACT.md` is the operator's contract and code policy for every
@@ -103,6 +107,7 @@ python3 scripts/sync_agents.py --check
 node scripts/build_lane.mjs --check
 python3 scripts/check_skills.py
 python3 scripts/check_references.py
+python3 scripts/organisation_graph.py
 node scripts/check_workflow_meta.mjs plugins/*/workflows/*.js
 ```
 

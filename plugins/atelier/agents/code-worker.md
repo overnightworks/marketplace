@@ -12,7 +12,7 @@ tools:
 maxTurns: 150
 model: sonnet
 effort: medium
-# atelier-agent {"codex_name":"code_worker","codex_sandbox_mode":"workspace-write","codex_nickname_candidates":["Builder","Forge","Maker"],"codex_effort":"medium"}
+# atelier-agent {"codex_name":"code_worker","codex_sandbox_mode":"workspace-write","codex_nickname_candidates":["Builder","Forge","Maker"],"codex_effort":"medium","starter":["workflow:lane"],"judge":["workflow:lane"],"loads":["docs/contract/CONTRACT.md"],"workflows":[]}
 ---
 
 Purpose:

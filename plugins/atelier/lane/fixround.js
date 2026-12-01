@@ -84,7 +84,8 @@ function scopeOrigin(carried, tipBeforeFix) {
 
 // What a resume tells the next review of a round whose batch it does not hand on: the origin's answers, then the findings, the fixer's proof notes and the fold-ins the commits answer.
 function fixRoundNext({ blocking, foldIn, origin }, answered) {
-  const earlier = origin.answers ? `${origin.answers}${blocking.length ? '\n' : ''}` : ''
+  const separator = blocking.length ? '\n' : ''
+  const earlier = origin.answers ? origin.answers + separator : ''
   return { deltaFrom: origin.deltaFrom, answers: `${earlier}${answeredText(blocking, foldIn, answered)}` }
 }
 

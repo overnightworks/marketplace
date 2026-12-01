@@ -264,7 +264,8 @@ function scopeOrigin(carried, tipBeforeFix) {
 
 // What a resume tells the next review of a round whose batch it does not hand on: the origin's answers, then the findings, the fixer's proof notes and the fold-ins the commits answer.
 function fixRoundNext({ blocking, foldIn, origin }, answered) {
-  const earlier = origin.answers ? `${origin.answers}${blocking.length ? '\n' : ''}` : ''
+  const separator = blocking.length ? '\n' : ''
+  const earlier = origin.answers ? origin.answers + separator : ''
   return { deltaFrom: origin.deltaFrom, answers: `${earlier}${answeredText(blocking, foldIn, answered)}` }
 }
 
@@ -2590,7 +2591,8 @@ function scopeNext(origin) { return origin.next ?? { deltaFrom: origin.deltaFrom
 // The reason names the deltaFrom the resume holds, so the two never differ.
 function newRunOf(origin) {
   const { deltaFrom } = resumeOf(scopeNext(origin))
-  return `a new run with pr and tip${deltaFrom ? ` and deltaFrom ${deltaFrom}` : ''}`
+  const withDelta = deltaFrom ? ` and deltaFrom ${deltaFrom}` : ''
+  return `a new run with pr and tip${withDelta}`
 }
 // The script, not the builder or fixer, makes sure the remote branch carries the lane tip, before the claim-scope check
 // and every review. Never a force push: a rejected push stops the lane.
@@ -2664,7 +2666,9 @@ async function awaitHead(rr, reason, extra = {}) {
   const lastBlocking = blockingOf(rr)
   const next = reviewRoundNext(rr, lastBlocking)
   const carried = ['deltaFrom', 'answers'].filter(key => next[key])
-  const resume = `start a new run with pr and tip${carried.length ? `, ${carried.join(' and ')} as in resume` : ''}${lastBlocking.length ? ' and fixFirst carrying lastBlocking' : ''}.`
+  const carriedText = carried.length ? `, ${carried.join(' and ')} as in resume` : ''
+  const fixFirstText = lastBlocking.length ? ' and fixFirst carrying lastBlocking' : ''
+  const resume = `start a new run with pr and tip${carriedText}${fixFirstText}.`
   return openResult('awaiting-head', 'review', { ...extra, lastBlocking, next, reason: `${reason} ${resume}` })
 }
 async function awaitLimit(rr) {

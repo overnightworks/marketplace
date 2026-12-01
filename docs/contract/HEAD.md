@@ -336,18 +336,19 @@ keeps its own reviews.
   `aco` skill gives the commands.
 - **Steps.** Each lane step (a build, a fix batch, a review, a delta re-check)
   is a fresh agent. Resume one only for one immediate, mechanical follow-up of
-  the step it just finished (a rename, a format fix, a renumbered ID, a
-  one-file edit) or for the delta re-check of its own findings, never for a
-  second correction or fix batch, and never past a reported lifetime context of
-  200k tokens (unreported counts as over). Exception: an agent stopped at its
-  turn cap with uncommitted work is resumed once, at any size, with "commit
-  what is green and report"; if that fails, a fresh finisher takes over. The
-  next brief names the body, the lane tip, the files touched, the findings
-  verbatim and the commands that proved the step. Before a stopped run or agent
-  goes on, check each stopped step's model and reported context: an agent the
-  usage limit stopped mid-step continues below that context limit, one stopped
-  at its turn cap follows the exception above, and a fresh agent redoes any
-  other from its brief and what it left.
+  the step it just finished (a rename, a format fix, a renumbered ID, a one-file
+  edit) or for the delta re-check of its own findings, never for a second
+  correction or fix batch, and never past a reported lifetime context of 200k
+  tokens (unreported or compacted counts as over). Exception: an agent stopped
+  at its turn cap with uncommitted work is resumed once, at any size, with
+  "commit what is green and report"; if that fails, a fresh finisher takes over.
+  The context limit and this exception hold for every subagent a head resumes,
+  in a lane or not. The next brief names the body, the lane tip, the files
+  touched, the findings verbatim and the commands that proved the step. Before a
+  stopped run or agent goes on, check each stopped step's model and reported
+  context: an agent the usage limit stopped mid-step continues below that
+  context limit, one stopped at its turn cap follows the exception above, and a
+  fresh agent redoes any other from its brief and what it left.
 - **The lane workflow** (`plugins/atelier/workflows/lane.js`) runs every issue
   lane; start it without asking, under the operator's standing opt-in. A lane by
   hand needs its reason in the item: no `Workflow` tool, an issue-less claim, or
@@ -385,15 +386,14 @@ keeps its own reviews.
   that stand-in.
 - **Re-checks.** A delta re-check carries the contract core and the raised
   findings and asks whether the repair opened something new; it covers only the
-  raised delta when the fix is strictly isolated and the integrated tree
-  outside it is unchanged, and never repeats a full review to buy what CI
-  proves. A `REVISE` gets one after a coherent fix batch:
-  by the same reviewer while its reported lifetime context is under 200k
-  tokens (unknown counts as over), else by a fresh reviewer of the same row and
-  provider column given the original findings verbatim. When the gate's
-  provider is at its usage limit or refuses the gate model, a fresh reviewer at
-  the lane's review routing re-checks a test-only delta, and the pull request
-  names the range the gate did not see.
+  raised delta when the fix is strictly isolated and the integrated tree outside
+  it is unchanged, and never repeats a full review to buy what CI proves. A
+  `REVISE` gets one after a coherent fix batch: by the same reviewer within the
+  context limit of Lanes, Steps, else by a fresh reviewer of the same row and
+  provider column given the original findings verbatim. When the gate's provider
+  is at its usage limit or refuses the gate model, a fresh reviewer at the
+  lane's review routing re-checks a test-only delta, and the pull request names
+  the range the gate did not see.
 - **Repeat the gate** in fresh context when a later fix changes interaction,
   scope or risk (production behaviour, a data path, secrets, a public
   contract) or when the trunk pull or integration merge needed conflict

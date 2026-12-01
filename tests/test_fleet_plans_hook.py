@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from hook_fixtures import DELEGATED_LINE, contract_text, fire_hook, install_fake
+from hook_fixtures import DELEGATED_LINE, contract_text, fire_hook, injected_context, install_fake
 from script_under_test import HOOKS_DIRECTORY, load_script
 
 
@@ -95,7 +95,8 @@ class Machine:
 
     def prompt(self, text: str = RENAME_PROMPT, session: str = "head-session", **fields: object) -> str:
         """Run the hook once as the host does and return the context it injected, or an empty string."""
-        return fire_hook(fleet_plans, self.monkeypatch, self.capsys, "UserPromptSubmit", session, prompt=text, **fields)
+        output = fire_hook(fleet_plans, self.monkeypatch, self.capsys, "UserPromptSubmit", session, prompt=text, **fields)
+        return injected_context(output, "UserPromptSubmit")
 
 
 @pytest.fixture

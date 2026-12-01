@@ -112,6 +112,22 @@ with the platform's BestEffort pods instead of behind them. The process is the
 pid in the hook's own `CLAUDE_PID`, accepted only when it is an ancestor of the
 hook. A failure is said in a `systemMessage` and never blocks the session.
 
+A fourth hook, `plugins/atelier/hooks/resume_cap.py`, runs before each
+`SendMessage` and refuses a resume of a finished subagent of the head's own
+session whose last context is past 200k tokens, which was compacted, or whose
+size it cannot read, quoting the sentence of `HEAD.md`, Steps that holds the
+number. It reads the subagent's transcript and `meta.json` beside the session's
+transcript, internal formats of Claude Code. A message that opens with the
+turn-cap phrase, and one to a name, a peer session, an unknown id or a running
+agent, passes. It is a tripwire under `CONTRACT.md`, Reviews ('The exception is a
+**tripwire**'): an aid for cooperative agents that can be bypassed only under the
+operator's identity, filters no outside text and serves no protective check. It
+fires in every Claude session on this machine, `claude -p` helpers included,
+and its contract is the cases above. The boundary that stops a non-cooperative
+agent is an OS user of its own for each agent. Agents addressed by name, Codex
+and Grok heads (which run no hooks), the purpose of a resume and messages to
+workflow agents are outside it.
+
 Only Claude Code runs the hooks; their file, `hooks/claude-hooks.json`, is named
 in `.claude-plugin/plugin.json` alone, so Codex does not discover it. A head
 running on Codex or Grok is therefore not told of a contract change; it

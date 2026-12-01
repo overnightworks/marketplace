@@ -245,3 +245,10 @@ for (const [name, extraArgs, fixAnswers] of carriedInputs) {
     assertNoRoots({ ...result, history: [result.history, agentCalls['r1-review']?.prompt] })
   })
 }
+
+test('relative-where: a where under a worktree given with a trailing slash is stored repo-relative', async () => {
+  const slashed = `${resumedLane.worktree}/`
+  const { result } = await runLane({ ...resumedLane, worktree: slashed }, { ...reviewerFinding(`${slashed}src/leak.py:9`), 'ci-0': greenCi(resumedLane.tip) })
+  const stored = JSON.stringify(result.history)
+  assert.ok(stored.includes('src/leak.py:9') && !stored.includes(resumedLane.worktree), stored)
+})

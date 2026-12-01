@@ -109,6 +109,12 @@ test('a batch fixer that declines its fold-in under a where with an appended lab
   assert.deepEqual(result.followups.map(f => [f.where, f.declined]), [[polish.where, reason]])
 })
 
+test('a batch fixer that declines its fold-in without a where lets the lane go on', async () => {
+  const { foldIn } = decline(polish, 1)
+  const { result } = await runLane(resumeArgs, { ...approvedWith(polish), 'fix-1': { ...unchangedFix, declined: [{ foldIn, reason }] }, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) })
+  assert.equal(result.status, 'ready-to-land', result.reason)
+})
+
 test('a batch that fixes one fold-in and declines the other folds only the fixed one', async () => {
   const { result } = await runLane(resumeArgs, { ...approvedWith(polish, alsoPolish), ...batchReachesTheEnd, 'fix-1': { ...resumeFix, declined: [decline(alsoPolish, 2)] } })
   assert.equal(result.status, 'ready-to-land', result.reason)

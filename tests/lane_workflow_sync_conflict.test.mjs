@@ -106,6 +106,13 @@ test('a conflict list cut at fifty paths goes to the fixer', async () => {
   assert.ok(agentCalls['fix-1'].prompt.includes('docs/part-49.md'))
 })
 
+test('a merge that changes more than the fifty paths listed has the reviewer read the rest from the merge log', async () => {
+  const changedPaths = [conflicted, ...Array.from({ length: 50 }, (_, index) => `docs/part-${String(index).padStart(2, '0')}.md`)]
+  const { agentCalls } = await runLane(resumeArgs, { sync: conflictingSync(), 'fix-1': { ...resolvedMerge, merge_paths: changedPaths }, ...readyAfterMerge })
+  const range = agentCalls['r1-review'].prompt
+  assert.match(range, /cut at 50: read the rest with git log --first-parent --merges --remerge-diff --name-only/)
+})
+
 test('a conflicted path containing a comma is named whole to the fixer and the reviewer', async () => {
   const commaPath = 'docs/a, b.md'
   const mergeOfCommaPath = { ...resolvedMerge, files: [commaPath], merge_tree: mergeTreeOf(commaPath), merge_paths: [commaPath, alsoChanged] }

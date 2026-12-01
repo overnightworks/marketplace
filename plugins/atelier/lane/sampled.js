@@ -35,7 +35,7 @@ async function sampledLook() {
   }
   const approval = history.findLast(approvesRange)
   sampled = true
-  return await reviewUntilClean([GATE], WHOLE_LANE, undefined, { after: approval?.after ?? spent.total })
+  return await reviewUntilClean([GATE], WHOLE_LANE, undefined, { after: approval.after })
 }
 
 // A look that ended without a verdict is skipped and leaves nothing in the record.

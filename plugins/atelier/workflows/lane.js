@@ -74,7 +74,7 @@ const CI_CHECK_RULE_PREFIX = 'CI check '
 // The `where` of a finding about the merge state and of the one about a missing CI run.
 const MERGEABLE_WHERE = 'mergeable'
 const CHECKS_WHERE = 'checks'
-const isCiCheckFinding = (f) => (f.rule || '').startsWith(CI_CHECK_RULE_PREFIX)
+const isCiCheckFinding = (f) => f.rule.startsWith(CI_CHECK_RULE_PREFIX)
 const CI_MISSING_RULE = 'CI must run on head'
 const CI_CONFLICT_RULE = 'GitHub runs no CI on a conflicting pull request'
 async function laneCi(A) {
@@ -384,7 +384,7 @@ function rethrowClaudeUsageLimit(error) {
 // The runtime does not throw at a usage limit too far out to wait for: agent() returns null and only the runtime's own log names the limit, which no script reads.
 // A null answer is therefore probed once with a trivial agent of the same model; an account that cannot start it either is at its limit, which is thrown as one with no reset time.
 async function rethrowWhenAccountLimited(opts) {
-  const probe = await agent('Reply with the word ok.', { label: `limit-probe-${opts?.label || 'agent'}`, model: opts?.model, effort: 'low' }).catch(error => {
+  const probe = await agent('Reply with the word ok.', { label: `limit-probe-${opts.label}`, model: opts.model, effort: 'low' }).catch(error => {
     rethrowClaudeUsageLimit(error)
     return 'ok'
   })
@@ -400,7 +400,7 @@ async function settledAgent(prompt, opts) {
     return { answer, error: null }
   } catch (error) {
     rethrowClaudeUsageLimit(error)
-    log(`${opts?.label || 'agent'} ended without a result: ${String(error).slice(0, 160)}`)
+    log(`${opts.label} ended without a result: ${String(error).slice(0, 160)}`)
     return { answer: null, error }
   }
 }
@@ -468,7 +468,7 @@ function missPredicate(history, index, stage, approvedBefore) {
   const following = history.slice(index + 1)
   const nextWatch = following.findIndex(next => stageOf(next.by) === 'ci')
   const proofs = (nextWatch < 0 ? following : following.slice(0, nextWatch)).filter(next => next.by === 'fix-proof')
-  return (where) => !((entry.deterministic ?? []).includes(where) && proofs.some(proof => proof.unchanged.includes(where)))
+  return (where) => !(entry.deterministic.includes(where) && proofs.some(proof => proof.unchanged.includes(where)))
 }
 
 // Distinct findings of one round that share a text each count; a finding that comes back in a later round counts once, as often as the most it was raised in one round, and misses likewise.
@@ -611,8 +611,7 @@ function storeProblem(verb, relayed, printedLine, { item, runId }) {
 // What the begin step relayed of `aco lane-record show`: whether this run follows, the shas the earlier runs' stored review verdicts approve, whether an earlier run ran the gate with its last gate verdict and whether a run is lost,
 // or the gap that a failed or unreadable read leaves.
 function storedRunsRead(values) {
-  const { code, err, follows, approved, gateRan, lastGate, lost } = values.lane ?? {}
-  if (code === undefined) return { gap: 'the begin step relayed no read of the stored runs' }
+  const { code, err, follows, approved, gateRan, lastGate, lost } = values.lane
   if (code !== 0) return { gap: `aco lane-record show exited ${code}: ${err}` }
   if (typeof follows !== 'boolean' || !Array.isArray(approved) || typeof gateRan !== 'boolean' || typeof lost !== 'boolean' || ![null, 'approve', 'revise'].includes(lastGate)) return { gap: 'aco lane-record show printed stored runs the lane cannot read' }
   return { follows, approved, gateRan, lastGate, lost }
@@ -1800,7 +1799,7 @@ async function sampledLook() {
   }
   const approval = history.findLast(approvesRange)
   sampled = true
-  return await reviewUntilClean([GATE], WHOLE_LANE, undefined, { after: approval?.after ?? spent.total })
+  return await reviewUntilClean([GATE], WHOLE_LANE, undefined, { after: approval.after })
 }
 
 // A look that ended without a verdict is skipped and leaves nothing in the record.
@@ -1895,7 +1894,6 @@ async function addRecord(written) {
 }
 // A proven point adds the open segment, ending at the tip, and the next segment starts from that tip; a segment that started no stage since the last point stores nothing.
 async function storeProvenPoint() {
-  if (!segmentBegun || !stagesStarted().length) return null
   const written = await writeRecord()
   if (written.problem) return await openResult('awaiting-head', 'record', { reason: `${written.problem}. Start a new run with pr ${pr} and tip ${tip}.` })
   const refusedAdd = await addRecord(written)
@@ -2110,14 +2108,13 @@ const PATH_BOUNDARY = String.raw`(?<![\w./-])`
 const escapedForPattern = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
 // Every occurrence of a root followed by a slash goes, and a bare root reads as `.`, wherever it stands in the text: the roots are the worktree and, once the lane has read them, its symlink-resolved path and the main checkout.
 const repoRelative = (where, roots) => {
-  if (typeof where !== 'string') return where
   const prefixes = [...new Set(roots.map(withoutTrailingSlashes).filter(Boolean))].sort((a, b) => b.length - a.length)
   const stripped = where.replace(new RegExp(String.raw`${PATH_BOUNDARY}(?:${prefixes.map(escapedForPattern).join('|')})(?:/|(?![\w./-]))`, 'g'), (match) => match.endsWith('/') ? '' : '.')
   return stripped.replace(/^\.\//, '')
 }
 // Every absolute path in a text, whichever root it lies under, reads `<path>`.
 const withoutAbsolutePaths = (text) => text.replace(new RegExp(String.raw`${PATH_BOUNDARY}/[^\s"'<>,}\]]+`, 'g'), '<path>')
-const relativeEntries = (entries, roots) => entries?.map(entry => ({ ...entry, where: repoRelative(entry.where, roots) }))
+const relativeEntries = (entries, roots) => entries?.map(entry => typeof entry.where === 'string' ? { ...entry, where: repoRelative(entry.where, roots) } : entry)
 // An agent answer with its findings under blocking, followups, failing or red[].findings, each made relative.
 const relativeAnswer = (answer, roots) => {
   if (!answer) return answer

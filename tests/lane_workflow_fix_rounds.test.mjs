@@ -110,3 +110,11 @@ for (const [what, answers, extraArgs, model, effort] of thirdRound) {
     assert.deepEqual([agentCalls['fix-3'].options.model, agentCalls['fix-3'].options.effort], [model, effort])
   })
 }
+
+test('a fixer that disputes a finding and also commits hands the head the unreviewed tip it returned', async () => {
+  const dispute = { finding: 1, where: 'a.py:1', text: 'defect at a.py:1', counterEvidence: 'the code is right' }
+  const { result, launchedAgents } = await runLane({ ...resumeArgs, fixFirst: [finding('a.py:1', 'defect at a.py:1')] }, { 'fix-1': { ...fixFrom(resumeTip, tipAfter(1)), disputed: [dispute] } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
+  assert.equal(result.tip, tipAfter(1))
+  assert.ok(!launchedAgents.includes('r1-review'))
+})

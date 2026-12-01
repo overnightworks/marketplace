@@ -1,0 +1,8 @@
+claim_id = "748152e711974e7a832f9cb85edb7384"
+agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
+role = "builder"
+base = "2314cb72cfc7205b210d97eb8fdb288da6366781"
+branch = "claude/issue-1194-coverage-true-lines"
+scope = [".github/workflows/ci.yml", "tests"]
+opened_commit = "a57c56f5e837b7fae78be5f22831f6551cb32c83"
+whole_reason = "The harness transform, the floor check and the floor in CI measure one thing together."

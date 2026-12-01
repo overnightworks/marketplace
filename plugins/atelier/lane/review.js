@@ -102,9 +102,16 @@ export async function laneReview(A) {
       `A line neither the diff nor that drive proves stays blocking.\n\n`
   }
 
+  const outsidePaths = new Set(A.outsidePaths)
+  function outsidePathsParagraph() {
+    if (!outsidePaths.size) return ''
+    return `The scope check recorded these paths as edited outside the claim: ${[...outsidePaths].join(', ')}. The head adds them with \`aco rescope\` before landing, so the claim is decided and is no blocking finding. ` +
+      `If a finding must name it, give it kind **claim** and the path as where. Whether the change belongs in the lane and every defect, test-gap or docs problem in those paths are findings of their own kind.\n\n`
+  }
+
   function reviewerBrief(role, range) {
     return `You are the ${role} for work item #${A.item}: a fresh, independent reviewer who did not write this change. ` +
-      `Contract:\n${A.contract}\n\nReview ${range}.\n\n${reuseParagraph()}${testerParagraph()}${A.blockingLine}\n\n${STOPGAP_LINE}\n\n${SPEC_ID_LINE}\n\n${TEST_VOLUME_LINE}\n\n` +
+      `Contract:\n${A.contract}\n\nReview ${range}.\n\n${reuseParagraph()}${testerParagraph()}${outsidePathsParagraph()}${A.blockingLine}\n\n${STOPGAP_LINE}\n\n${SPEC_ID_LINE}\n\n${TEST_VOLUME_LINE}\n\n` +
       `verdict is APPROVE with no blocking findings, REVISE with at least one, or architectural when the cut itself is wrong.`
   }
 
@@ -251,6 +258,16 @@ export async function laneReview(A) {
     return { state: got.some(v => (v.blocking || []).length > 0) ? 'revise' : 'approve' }
   }
 
+  // A claim finding on a path the scope check recorded is decided (the head rescopes it), so it leaves the blocking findings; a round it alone made REVISE becomes APPROVE.
+  function withoutDecidedClaim(answer) {
+    const isDecided = f => f.kind === 'claim' && outsidePaths.has(A.findingPath(f.where))
+    const decided = answer.blocking.filter(isDecided)
+    if (!decided.length) return answer
+    const blocking = answer.blocking.filter(f => !isDecided(f))
+    const verdict = answer.verdict === 'REVISE' && !blocking.length ? 'APPROVE' : answer.verdict
+    return { ...answer, verdict, blocking, claimDecided: decided.map(f => f.where) }
+  }
+
   // What the lane records of one result that came back: its history entry, the final gate's round when the gate ran to the end, and the follow-ups it raised at the reviewed tip.
   function recordOf(reviewer, result) {
     const blocking = result.blocking || []
@@ -258,7 +275,7 @@ export async function laneReview(A) {
     // An evidenced blocking finding outranks the label, as classify counts it: the record never states an approval of a tip with an open finding.
     const verdict = result.verdict === 'APPROVE' && blocking.length > 0 ? 'REVISE' : result.verdict
     return {
-      history: { after: A.after, by: reviewer.key, tip: A.tip, verdict, blocking: blocking.map(f => f.where), reportPath },
+      history: { after: A.after, by: reviewer.key, tip: A.tip, verdict, blocking: blocking.map(f => f.where), reportPath, ...(result.claimDecided && { claimDecided: result.claimDecided }) },
       gateRounds: reviewer.isGate && !result.limit ? [{ after: A.after, verdict, blocking, reportPath, tip: A.tip }] : [],
       followups: (result.followups || []).map(f => ({ ...f, stage: VERDICT_STAGES[reviewer.key], tip: A.tip })),
     }
@@ -267,7 +284,7 @@ export async function laneReview(A) {
   // parallel() turns a throwing reviewer into null, so a usage limit is kept and rethrown for the lane once every reviewer ended,
   // carrying what the reviewers that finished returned.
   let usageLimitError = null
-  const results = await parallel(A.reviewers.map(reviewer => () => reviewBy(reviewer, reviewer.range ?? A.range).then(answer => relativeAnswer(answer, A.roots)).catch(error => {
+  const results = await parallel(A.reviewers.map(reviewer => () => reviewBy(reviewer, reviewer.range ?? A.range).then(answer => withoutDecidedClaim(relativeAnswer(answer, A.roots))).catch(error => {
     if (claudeUsageLimitOf(error)) usageLimitError ??= error
     throw error
   })))

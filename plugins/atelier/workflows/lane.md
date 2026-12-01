@@ -166,7 +166,7 @@ The design skill is advice and never blocks a landing:
   strings: `where` starts with the path of the file (then `:LINE`, a comma, a
   space and text, or a parenthesis may follow; a `where` without a leading path,
   such as a CI check name, is judged by the fixer's whole commit range), `kind`
-  is `defect`, `test-gap` or `docs`, `rule` the rule it breaks, `text` and
+  is `defect`, `test-gap`, `docs` or `claim` (a path the scope stage recorded outside the claim, nothing else wrong with it), `rule` the rule it breaks, `text` and
   `evidence` what is wrong and how it shows; `testDraft` (a path) is optional.
   A finding the item body or the pull request body answers, settled by the head,
   is passed here with `deltaFrom` = `tip` and `answers`; the fixer names the body
@@ -254,7 +254,7 @@ a new run with `pr`, `tip` and `syncOnly: true` merges main into it and runs the
 and CI for the cost of a clean trunk merge; its door-red CI ends at `ci` again, with the
 head current for the door's merge.
 
-Every awaiting-head result carries exactly one of two keys. `resume` holds the next run's form and replaces the run's `build`, `pr`, `tip`, `deltaFrom`, `answers`, `fixFirst`, `foldIn` and `syncOnly` as a whole: none of the old run's values of them survives, and every other argument stays as before, `risk` and `routing` included (a new run without `risk: "material"` drops the final gate). Its `deltaFrom` starts what the same run would have reviewed next, never later, and travels with what that review would have been told: the run's own arguments where the run did no work yet (a refused begin of its first segment, an item or stored runs it cannot read, the first scope check), the start of a review round that gave no verdict, or the origin of a fix round (the tip before the fixer for the run's own findings, the head's own `deltaFrom` and `answers` for the batch he carried, none when he gave none). Every other stop has none, so the new run reviews the whole lane, and its `answers` are still told to the first review. A build run's `resume` has `build` until its pull request exists, then `pr` and `tip`. `noResume` is one sentence: why no single run continues the lane and what the head decides first (a dispute with nothing committed, a sync-only run that changed nothing or whose tip no verdict judged, the third gate REVISE, quality's merge door). The result's actions end with a line that says which, then the abandon line, and so do those of an `escalated` or `failed` result that carries `resume`; a `resume` holds only if the head first does what the reason and the actions above ask, such as settling a dispute or adding a path to the claim.
+Every awaiting-head result carries exactly one of two keys. `resume` holds the next run's form and replaces the run's `build`, `pr`, `tip`, `deltaFrom`, `answers`, `fixFirst`, `foldIn` and `syncOnly` as a whole: none of the old run's values of them survives, and every other argument stays as before, `risk` and `routing` included (a new run without `risk: "material"` drops the final gate). Its `deltaFrom` starts what the same run would have reviewed next, never later, and travels with what that review would have been told: the run's own arguments where the run did no work yet (a refused begin of its first segment, an item or stored runs it cannot read, the first scope check), the start of a review round that gave no verdict, or the origin of a fix round (the tip before the fixer for the run's own findings, the head's own `deltaFrom` and `answers` for the batch he carried, none when he gave none). Every other stop has none, so the new run reviews the whole lane, and its `answers` are still told to the first review. A build run's `resume` has `build` until its pull request exists, then `pr` and `tip`. `noResume` is one sentence: why no single run continues the lane and what the head decides first (a dispute with nothing committed, a sync-only run that changed nothing or whose tip no verdict judged, the third gate REVISE, quality's merge door). The result's actions end with a line that says which, then the abandon line, and so do those of any other result that carries `resume`; a `resume` holds only if the head first does what the reason and the actions above ask, such as settling a dispute or adding a path to the claim.
 
 A begin or an add that aco refuses because another session holds the claim (the operator restarted the head) names aco's refusal in the reason, unchanged: do what it says first (`aco handover`, as the `atelier:aco` skill's Land section gives it), then start the run in `resume`, which for a first segment's begin is the same run again.
 
@@ -430,6 +430,11 @@ Every follow-up a reviewer, the gate or the tester reports carries a required
 boolean `inPlace`: true when it meets `IN_PLACE_RULE`.
 `followups` holds each follow-up the lane left open, one the fixer declined with
 its `declined` reason; `folded` holds those a fixer resolved.
+A path the newest scope check recorded outside the claim does not stop the lane: it comes back in
+`pathsOutsideClaim` with one `aco rescope` line in `requiredHeadActions`, and the review and the gate are
+told it is decided. A blocking finding of kind `claim` that names such a path is dropped from the round
+and listed in that history entry's `claimDecided`; a round it alone made REVISE becomes APPROVE.
+Every other finding on the path, and a `claim` finding on a path the scope check did not record, stays blocking.
 The tester's history entry of a surface lane carries `design: { capture, note? }`, `capture` being `not reported` when the tester gave none.
 
 A result `ci-red` or `unresolved` from a spent budget carries `resume`: `pr`,

@@ -16,6 +16,11 @@ function guardCourierStop(answer, reviewer, gateStandIn) {
   return refused ? { ...rest, refusal: { model: reviewer.routing.model, line: refusal.line } } : rest
 }
 
+const SPEC_ID_LINE =
+  `For each spec ID whose rule sentence or citing test the range adds, changes or deletes (\`git grep -w <ID>\` finds both): ` +
+  `a change to the sentence that no line of the Contract states is a blocking finding; ` +
+  `so is a citing test that does not prove its sentence, reported only with one behaviour change that breaks the sentence while its citing tests pass.`
+
 // Runs every reviewer of one review round (a fresh Claude reviewer, a Codex courier) in parallel and returns their results with the round verdict.
 export async function laneReview(A) {
   const MECHANICAL = A.mechanical
@@ -70,11 +75,6 @@ export async function laneReview(A) {
   const STOPGAP_LINE =
     `Refuse (blocking defect) a new file of 800 lines or more; a new test whose name does not state the behaviour it pins; ` +
     `and a new patch or monkeypatch at an import location or on a private attribute where a fake on PATH or an injected port works.`
-
-  const SPEC_ID_LINE =
-    `For each spec ID whose rule sentence or citing test the range adds, changes or deletes (\`git grep -w <ID>\` finds both): ` +
-    `a change to the sentence that no line of the Contract states is a blocking finding; ` +
-    `so is a citing test that does not prove its sentence, reported only with one behaviour change that breaks the sentence while its citing tests pass.`
 
   const TEST_VOLUME_LINE =
     `If the range adds more than three test lines for each source line, or test lines and no source line (git diff --numstat over the range; test files are those under a tests directory or named as tests), ` +

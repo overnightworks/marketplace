@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -25,6 +26,7 @@ PLUGIN_DIRECTORY = Path("plugins") / "atelier"
 AGENTS_DIRECTORY = PLUGIN_DIRECTORY / "agents"
 WORKFLOWS_DIRECTORY = PLUGIN_DIRECTORY / "workflows"
 MANIFEST = PLUGIN_DIRECTORY / ".claude-plugin" / "plugin.json"
+MCP_SERVERS = PLUGIN_DIRECTORY / ".mcp.json"
 SETTINGS = Path(".claude") / "settings.json"
 WORKFLOW_LINE_NAME = "atelier-workflow"
 WORKFLOW_LINE_PREFIX = f"// {WORKFLOW_LINE_NAME} "
@@ -34,6 +36,7 @@ DEFAULT_LOAD = CONTRACT.relative_to(REPO_ROOT).as_posix()
 CONTRACT_DIRECTORY = CONTRACT.parent.relative_to(REPO_ROOT)
 WORKFLOW_TOOL = "Workflow"
 OMIT_CLAUDE_MD = "omitClaudeMd"
+HOST_TOOL_NAME_UNSAFE = re.compile(r"[^A-Za-z0-9_-]")
 
 
 class ReferenceKind(StrEnum):
@@ -74,7 +77,8 @@ class Role(Member):
     session: bool
     judge: tuple[Reference, ...]
     workflows: tuple[Reference, ...]
-    holds_workflow_tool: bool
+    tools: tuple[str, ...] | None
+    disallowed_tools: tuple[str, ...] | None
 
     def named_references(self) -> dict[str, tuple[Reference, ...]]:
         return {**super().named_references(), "judge": self.judge, "workflows": self.workflows}
@@ -107,6 +111,7 @@ def main(argv: list[str]) -> int:
     refusals.extend(dangling_references([*roles, *workflows], names))
     refusals.extend(workflow_refusals(roles, workflows))
     refusals.extend(settings_refusals(root, roles))
+    refusals.extend(server_tool_refusals(root, roles))
 
     if refusals:
         for refusal in refusals:
@@ -168,8 +173,6 @@ def read_role(path: Path, root: Path) -> Role:
         if reference.kind != ReferenceKind.WORKFLOW:
             raise Refusal(f"{source} `workflows` entry {reference} is no workflow:<name> reference.")
     read_loads(agent, session, root, source)
-    tools = agent.frontmatter.get("tools")
-    holds_workflow_tool = tools is None or WORKFLOW_TOOL in tools
     return Role(
         path.stem,
         source,
@@ -177,8 +180,18 @@ def read_role(path: Path, root: Path) -> Role:
         session,
         judge,
         workflows,
-        holds_workflow_tool,
+        read_tool_list(agent, "tools", source),
+        read_tool_list(agent, "disallowedTools", source),
     )
+
+
+def read_tool_list(agent: AgentFile, key: str, source: str) -> tuple[str, ...] | None:
+    names = agent.frontmatter.get(key)
+    if names is None:
+        return None
+    if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+        raise Refusal(f"{source} `{key}` must be a list of tool names.")
+    return tuple(names)
 
 
 def read_loads(agent: AgentFile, session: bool, root: Path, source: str) -> None:
@@ -256,7 +269,7 @@ def workflow_refusals(roles: list[Role], workflows: list[Workflow]) -> list[str]
                 f"{role.source} `workflows` differs from the workflows that name it as starter: "
                 f"it lists {list(map(str, role.workflows))}, they are {list(map(str, starting))}."
             )
-        if starting and not role.holds_workflow_tool:
+        if starting and not (role.tools is None or WORKFLOW_TOOL in role.tools):
             started = ", ".join(map(str, starting))
             refusals.append(f"{role.source} lists no `{WORKFLOW_TOOL}` tool but starts {started}.")
     return refusals
@@ -277,15 +290,60 @@ def check_settings_agent(root: Path, roles: list[Role]) -> None:
     agent = read_json_object(root, SETTINGS).get("agent")
     if agent is None:
         return
-    plugin = read_json_object(root, MANIFEST).get("name")
-    if not (isinstance(plugin, str) and plugin):
-        raise Refusal(f"{MANIFEST.as_posix()} names no plugin, so `agent` in {SETTINGS.as_posix()} cannot resolve.")
+    plugin = read_plugin_name(root, f"`agent` in {SETTINGS.as_posix()} cannot resolve")
     session_agents = {f"{plugin}:{role.name}" for role in roles if role.session}
     if not isinstance(agent, str) or agent not in session_agents:
         raise Refusal(
             f"{SETTINGS.as_posix()} `agent` {agent!r} is no <plugin>:<role> of a session role; "
             f"use one of {sorted(session_agents)}."
         )
+
+
+def read_plugin_name(root: Path, consequence: str) -> str:
+    plugin = read_json_object(root, MANIFEST).get("name")
+    if not (isinstance(plugin, str) and plugin):
+        raise Refusal(f"{MANIFEST.as_posix()} names no plugin, so {consequence}.")
+    return plugin
+
+
+def server_tool_refusals(root: Path, roles: list[Role]) -> list[str]:
+    """Refuse a helper that names a tool of a server the plugin registers, and a session role that names one by wildcard."""
+    try:
+        prefixes = server_tool_prefixes(root)
+    except Refusal as refusal:
+        return [str(refusal)]
+    return [
+        f"{role.source} `{key}` entry {name!r} names the plugin's server {prefix!r}; "
+        "a helper names none of its tools, a session role names it only tool by tool."
+        for role in roles
+        for key, names in (("tools", role.tools), ("disallowedTools", role.disallowed_tools))
+        for name in names or ()
+        for prefix in prefixes
+        if names_server(name, prefix, session=role.session) and (role.session or key == "tools")
+    ]
+
+
+def names_server(name: str, prefix: str, *, session: bool) -> bool:
+    if name == prefix:
+        return True
+    return ("*" in name and name.startswith(prefix)) if session else name.startswith(f"{prefix}__")
+
+
+def server_tool_prefixes(root: Path) -> list[str]:
+    """The host's tool-name prefix of each server `.mcp.json` registers."""
+    if not (root / MCP_SERVERS).is_file():
+        return []
+    servers = read_json_object(root, MCP_SERVERS).get("mcpServers")
+    if not isinstance(servers, dict):
+        raise Refusal(f"{MCP_SERVERS.as_posix()} must hold an `mcpServers` object.")
+    plugin = read_plugin_name(root, f"the tool names of the servers in {MCP_SERVERS.as_posix()} cannot resolve")
+    if "mcpServers" in read_json_object(root, MANIFEST):
+        raise Refusal(f"{MANIFEST.as_posix()} holds `mcpServers`; the plugin's servers belong in {MCP_SERVERS.as_posix()}.")
+    return [f"mcp__plugin_{host_name(plugin)}_{host_name(server)}" for server in servers]
+
+
+def host_name(name: str) -> str:
+    return HOST_TOOL_NAME_UNSAFE.sub("_", name)
 
 
 def read_json_object(root: Path, relative_path: Path) -> dict[str, object]:

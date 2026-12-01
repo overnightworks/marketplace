@@ -27,6 +27,12 @@ PLUGIN = "demo"
 MANIFEST_TEXT = json.dumps({"name": PLUGIN})
 HELPER_STARTER = ["workflow:flow", "role:boss"]
 NO_WORKFLOW_TOOL = "tools:\n  - Read\n"
+MCP_SERVERS = organisation.MCP_SERVERS.as_posix()
+SERVER = "aco"
+SERVER_TOOL_PREFIX = f"mcp__plugin_{PLUGIN}_{SERVER}"
+SERVER_TOOL = f"{SERVER_TOOL_PREFIX}__ask"
+SERVER_WILDCARD = f"{SERVER_TOOL_PREFIX}__*"
+OTHER_SERVER_TOOL = f"mcp__plugin_{PLUGIN}_other__ask"
 OMIT_CLAUDE_MD = "omitClaudeMd: true\n"
 
 
@@ -87,6 +93,7 @@ def tree(tmp_path: Path) -> Path:
         OUTSIDE_LOAD: "Not in the contract directory.\n",
         SECOND_CONTRACT_FILE: "The head's part.\n",
         MANIFEST: MANIFEST_TEXT,
+        MCP_SERVERS: mcp_servers_file(SERVER),
     }
     for relative_path, text in files.items():
         write(root, relative_path, text)
@@ -97,6 +104,14 @@ def write(root: Path, relative_path: str, text: str) -> None:
     path = root / relative_path
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
+
+
+def mcp_servers_file(*servers: str) -> str:
+    return json.dumps({"mcpServers": {server: {"command": server} for server in servers}})
+
+
+def list_key(key: str, *names: str) -> str:
+    return f"{key}:\n" + "".join(f"  - {name}\n" for name in names)
 
 
 def settings_file(**settings: object) -> str:
@@ -283,6 +298,125 @@ REFUSALS = [
     ("settings_are_not_json", SETTINGS, "{not json", "cannot be read as JSON"),
     ("settings_are_json_but_no_object", SETTINGS, "[]", "is not a JSON object"),
 ]
+
+HELPER = f"{AGENTS}/helper.md"
+BOSS = f"{AGENTS}/boss.md"
+BOSS_TOOLS = ("Workflow", SERVER_TOOL)
+
+TOOL_REFUSALS = [
+    ("helper_tools_name_a_tool_of_the_server", {HELPER: helper_file(frontmatter=list_key("tools", SERVER_TOOL))}, HELPER),
+    (
+        "helper_tools_name_the_server_by_wildcard",
+        {HELPER: helper_file(frontmatter=list_key("tools", SERVER_WILDCARD))},
+        HELPER,
+    ),
+    (
+        "helper_tools_name_the_bare_server",
+        {HELPER: helper_file(frontmatter=list_key("tools", SERVER_TOOL_PREFIX))},
+        HELPER,
+    ),
+    (
+        "helper_names_a_tool_of_a_server_whose_key_the_host_rewrites",
+        {
+            MCP_SERVERS: mcp_servers_file("my.server"),
+            HELPER: helper_file(frontmatter=list_key("tools", f"mcp__plugin_{PLUGIN}_my_server__ask")),
+        },
+        HELPER,
+    ),
+    (
+        "session_role_tools_name_the_server_by_wildcard",
+        {BOSS: boss_file(frontmatter=list_key("tools", "Workflow", SERVER_WILDCARD))},
+        BOSS,
+    ),
+    (
+        "session_role_tools_name_the_bare_server",
+        {BOSS: boss_file(frontmatter=list_key("tools", "Workflow", SERVER_TOOL_PREFIX))},
+        BOSS,
+    ),
+    (
+        "session_role_disallowed_tools_name_the_server_by_wildcard",
+        {BOSS: boss_file(frontmatter=list_key("disallowedTools", SERVER_WILDCARD))},
+        BOSS,
+    ),
+    (
+        "helper_tools_are_a_comma_string",
+        {HELPER: helper_file(frontmatter=f"tools: Read, {SERVER_TOOL}\n")},
+        HELPER,
+    ),
+    (
+        "session_role_disallowed_tools_are_a_comma_string",
+        {BOSS: boss_file(frontmatter=f"disallowedTools: {SERVER_TOOL}\n")},
+        BOSS,
+    ),
+    ("session_role_tools_are_a_string", {BOSS: boss_file(frontmatter="tools: Workflow\n")}, BOSS),
+    ("mcp_servers_are_not_json", {MCP_SERVERS: "{not json"}, MCP_SERVERS),
+    ("mcp_servers_are_no_object", {MCP_SERVERS: "[]"}, MCP_SERVERS),
+    ("mcp_servers_hold_no_mcp_servers_object", {MCP_SERVERS: json.dumps({"mcpServers": []})}, MCP_SERVERS),
+    (
+        "manifest_holds_mcp_servers",
+        {MANIFEST: json.dumps({"name": PLUGIN, "mcpServers": {}})},
+        MANIFEST,
+    ),
+    ("manifest_names_no_plugin_beside_mcp_servers", {MANIFEST: "{}"}, MANIFEST),
+]
+
+
+@pytest.mark.parametrize(
+    ("files", "relative_path"),
+    [case[1:] for case in TOOL_REFUSALS],
+    ids=[case[0] for case in TOOL_REFUSALS],
+)
+def test_reader_refuses_a_role_tool_list_that_breaks_the_servers_form_and_prints_no_graph(
+    tree: Path, capsys: pytest.CaptureFixture[str], files: dict[str, str], relative_path: str
+) -> None:
+    for path, text in files.items():
+        write(tree, path, text)
+
+    exit_code, stdout, stderr = run_reader(tree, capsys)
+
+    assert (exit_code, stdout) == (1, "")
+    assert relative_path in stderr
+
+
+def test_reader_names_the_refused_tool_entry(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    write(tree, HELPER, helper_file(frontmatter=list_key("tools", SERVER_TOOL)))
+
+    _, _, stderr = run_reader(tree, capsys)
+
+    assert SERVER_TOOL in stderr
+
+
+TOOL_PASSES = [
+    ("helper_tools_name_a_tool_of_another_server", {HELPER: helper_file(frontmatter=list_key("tools", OTHER_SERVER_TOOL))}),
+    (
+        "helper_disallowed_tools_name_the_server",
+        {HELPER: helper_file(frontmatter=list_key("disallowedTools", SERVER_WILDCARD))},
+    ),
+    (
+        "session_role_disallowed_tools_name_one_tool_of_the_server",
+        {BOSS: boss_file(frontmatter=list_key("disallowedTools", SERVER_TOOL))},
+    ),
+    ("session_role_tools_name_one_tool_of_the_server", {BOSS: boss_file(frontmatter=list_key("tools", *BOSS_TOOLS))}),
+    (
+        "no_mcp_servers_file",
+        {HELPER: helper_file(frontmatter=list_key("tools", SERVER_TOOL)), MCP_SERVERS: None},
+    ),
+]
+
+
+@pytest.mark.parametrize("files", [case[1] for case in TOOL_PASSES], ids=[case[0] for case in TOOL_PASSES])
+def test_reader_passes_a_tree_whose_tool_lists_keep_the_servers_form(
+    tree: Path, capsys: pytest.CaptureFixture[str], files: dict[str, str | None]
+) -> None:
+    for path, text in files.items():
+        if text is None:
+            (tree / path).unlink()
+        else:
+            write(tree, path, text)
+
+    exit_code, _, stderr = run_reader(tree, capsys)
+
+    assert (exit_code, stderr) == (0, "")
 
 
 @pytest.mark.parametrize(

@@ -259,7 +259,10 @@ def batches(candidates: Sequence[Candidate]) -> Iterator[list[Candidate]]:
 
 def ask_quality(arguments: Sequence[str], names: bytes = b"", scratch: Path | None = None) -> subprocess.CompletedProcess[bytes]:
     """Runs quality; with a scratch directory it is the child's TMPDIR and working folder, so its copies land there."""
-    environment = None if scratch is None else {**os.environ, "TMPDIR": str(scratch)}
+    # On a GitHub runner quality opens every stream with a `::stop-commands::` line that this script's parse has no row for.
+    environment = {name: value for name, value in os.environ.items() if name != "GITHUB_ACTIONS"}
+    if scratch is not None:
+        environment["TMPDIR"] = str(scratch)
     try:
         return subprocess.run(  # noqa: S603 - quality with fixed words; the operator's PATH decides which quality runs
             [QUALITY, *arguments], input=names, capture_output=True, env=environment, cwd=scratch,  # noqa: S607 - found on PATH like every tool here

@@ -31,6 +31,8 @@ FAKE_QUALITY_BODY = '''
 import json, os, re, sys, time
 arguments = sys.argv[1:]
 mode = os.environ.get("FAKE_MODE", "")
+if os.environ.get("GITHUB_ACTIONS") == "true":
+    print("::stop-commands::" + "0" * 32)
 if arguments == ["--version"]:
     print("quality " + os.environ.get("FAKE_VERSION", "0.30.0") + " · this repository's gate pins v0.30.0")
     sys.exit(0)
@@ -185,6 +187,13 @@ def test_a_planted_key_is_reported_as_file_line_and_rule_and_no_value_is_written
     assert (code, row in scene.page) == (1, True)
     assert_value_free(value, streams, scene.written())
     assert not (scene.state / scan_home.SCRATCH_DIRECTORY).exists()
+
+
+def test_a_run_on_a_github_runner_is_judged_like_any_other(scene, monkeypatch):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    scene.plant("notes/config.txt", f"token = {FAKE_KEY}\n")
+    assert scene.run() == 1
+    assert "~/notes/config.txt:1  aws-access-token" in scene.page
 
 
 @pytest.mark.parametrize(

@@ -315,6 +315,24 @@ test('run-record: the stored runs of a segmented lane sum to the totals and the 
   assert.deepEqual(stored.misses, { review: 0, gate: 0, ci: 0, test: 1 })
 })
 
+// A deterministic CI finding whose fix is proven to change no behaviour is no miss; the same finding raised again after a later review approval has no proof and is one.
+const lintRed = (round) => () => ({ head: roundTip(round), green: false, failing: [{ ...defectWithoutDraft, where: 'ci.py:1', deterministic: true, text: `lint fails in run ${round}` }] })
+const lintRaisedAgain = {
+  ...roundReviews, 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': lintRed(0), 'ci-1': lintRed(1), 'ci-2': greenCi(roundTip(2)),
+  'fix-1': { ...reviewedRoundFix(1), noBehaviourChange: [1] }, 'fix-2': { ...reviewedRoundFix(2), parents: [roundTip(1)] },
+}
+
+test('run-record: a ci finding proven unchanged in one segment and raised again in a later one leaves its miss in the later record without its blocking finding, and the records sum to the unsplit run', async () => {
+  const run = await runLane(resumeArgs, lintRaisedAgain, probed)
+  assert.equal(run.result.status, 'ready-to-land', run.result.reason)
+  // The two records written after the review-round segments: the ci-0 finding's segment, then the ci-1 finding's.
+  const [earlier, later] = [2, 3].map(index => recordAdded(run, index))
+  assert.deepEqual([earlier.blocking.ci, earlier.misses.ci], [1, 0])
+  assert.deepEqual([later.blocking.ci, later.misses.ci], [0, 1])
+  const stored = storedLane(run)
+  for (const kind of ['blocking', 'misses']) assert.deepEqual(stored[kind], unsplitOf(run)[kind])
+})
+
 test('run-record: each segment of a lane begins at the end tip of the one before and its id derives from the run\'s minted id', async () => {
   const { laneRecordCalls } = await runLane(resumeArgs, segmentedAnswers)
   const begins = callsOf(laneRecordCalls, 'begin')

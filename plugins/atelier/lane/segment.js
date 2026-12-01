@@ -26,7 +26,7 @@ async function writeRecord() {
   const label = `record-${++recordsWritten}`
   const nonce = label
   const { brief, before, fileArgument } = recordCourier({ record, file, scratch: A.scratch, label })
-  const relayed = await relay({ label, phase: 'Record', step: 'record', relayArgs: [fileArgument, `'${nonce}'`], nonce, requiredKeys: ['check'], brief, before })
+  const relayed = await relay({ label, phase: 'Record', step: 'record', relayArgs: [fileArgument, `'${nonce}'`], nonce, brief, before })
   if (!relayed || relayed.problem) return { problem: `the record courier ${relayed?.problem ?? 'ended without a result'}${relayed ? printedLine(relayed) : ''}` }
   const { code, err } = relayed.values.check
   return code === 0 ? { file, fileArgument } : { problem: `aco lane-record check exited ${code}: ${err}` }

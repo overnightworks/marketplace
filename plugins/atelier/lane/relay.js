@@ -61,7 +61,7 @@ async function waitForRateLimitReset(A, spentBefore, callsBefore) {
   const firstOfRound = callsBefore
   while (waitCalls < MAX_RATE_LIMIT_WAIT_CALLS) {
     const nonce = `${A.nonce}-wait-${waitCalls}`
-    const waited = await relayStep({ delegatedLine: A.delegatedLine, worktree: A.worktree, agentOptions: A.agentOptions, reread: A.reread, label: `${A.label}-wait-${waitCalls}`, phase: A.phase, step: 'wait', relayArgs: [`'${nonce}'`], nonce, requiredKeys: ['rate'], brief: 'Change nothing in the files;' })
+    const waited = await relayStep({ delegatedLine: A.delegatedLine, worktree: A.worktree, agentOptions: A.agentOptions, reread: A.reread, label: `${A.label}-wait-${waitCalls}`, phase: A.phase, step: 'wait', relayArgs: [`'${nonce}'`], nonce, brief: 'Change nothing in the files;' })
     waitCalls++
     if (!waited || waited.problem || waited.unreachable || waited.values.rate.code !== 0) return { stop: "Its rate limit could not be read with `gh api rate_limit`, so no reset is known." }
     const { exhausted, now, reset, slept } = waited.values
@@ -136,7 +136,7 @@ const isProduction = (path, productionPaths) => productionPaths ? productionPath
 
 // Builds the briefs of the sync and fix steps and owns the schemas of their reports, runs one printer command through an agent and returns the answer of the agent together with the CRC-checked values of the line it relays; for the fix step it judges the fixer's answer against the findings and fold-ins it answered, and for the ci step it reads those values and splits the failing checks into own and shared.
 async function relayStep(A) {
-  const { label, phase: phaseName, step, relayArgs, nonce, requiredKeys, agentOptions, reread, before } = A
+  const { label, phase: phaseName, step, relayArgs, nonce, agentOptions, reread, before } = A
 
   // A value a command prints reaches a decision only through one line the PRINTER wrote: the agent runs it and relays the
   // line unchanged, and a retyped or edited line fails its CRC32. The printer holds no single quote, so the shell passes
@@ -553,7 +553,7 @@ async function relayStep(A) {
   // The values of a relay line, or why the line cannot be trusted: checked as text first (shape, CRC32), parsed after.
   // A caller stops at the stage of the step that ran the printer, so an unreadable scope line stops at scope, because it
   // proves nothing about the push; push is only for a readable line that shows the push failed or the remote lacks the tip.
-  function readRelay(printed, nonce, requiredKeys = []) {
+  function readRelay(printed, nonce) {
     const match = RELAY_LINE.exec((printed || '').trim())
     if (!match) return { problem: 'is not a relay line' }
     const printedPayload = withAnyClosingBraces(match[2]).find(text => crc32(text) === match[1])
@@ -565,8 +565,6 @@ async function relayStep(A) {
     const echoed = echoedInputProblem(step, { paths: A.sentPaths, word: A.sentWord }, values)
     if (echoed) return { problem: echoed }
     const complete = step === 'ci' ? { files: values.changed_index.map(position => A.sentPaths?.[position]).filter(Boolean), ...values } : values
-    const missing = requiredKeys.find(key => !complete[key])
-    if (missing) return { problem: `lacks the ${missing} entry` }
     return { values: complete, commandFailed: gitCommandFailed(complete), unreachable: unreachableReason(complete), ...(step === 'ci' && complete.view.code === 0 && { ci: readCi(complete) }) }
   }
 
@@ -578,7 +576,7 @@ async function relayStep(A) {
   if (!answer) return null
   // Only a readable line of a fixer that was not blocked and ran no failed git command is judged.
   const fixJudgement = (fixerAnswer, readLine) => A.answerKind === 'fix' && !fixerAnswer.blocked && !readLine.problem && !readLine.commandFailed ? judgeFix(fixerAnswer, readLine.values) : {}
-  const read = readRelay(answer.printed, nonce, requiredKeys)
+  const read = readRelay(answer.printed, nonce)
   if (!read.problem) return { ...answer, ...read, ...fixJudgement(answer, read) }
 
   // An agent that copied the line badly is asked once more, by an agent that only runs the printer: the printer reads the state that is there now, and the CRC and the nonce still guard the second line.
@@ -588,7 +586,7 @@ async function relayStep(A) {
     schema: { type: 'object', required: ['printed'], properties: { printed: PRINTED } },
     ...reread,
   })
-  const secondRead = second ? readRelay(second.printed, nonce, requiredKeys) : read
+  const secondRead = second ? readRelay(second.printed, nonce) : read
   return secondRead.problem ? { ...answer, ...read } : { ...answer, printed: second.printed, ...secondRead, ...fixJudgement(answer, secondRead) }
 }
 

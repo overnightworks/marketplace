@@ -1,5 +1,5 @@
 claim_id = "be77e162657d492098e5c2123e721fb6"
-agent = "Claude 03bcd5bd-8723-4a1a-9cd2-2b4f6f1ed544"
+agent = "Claude 053e57f9-fc76-4072-bb28-7bddc36dd5c3"
 role = "builder"
 base = "a6be78d191e1f2917b261c25f05a164b630c0d5b"
 branch = "claude/issue-1203-red-on-main-advisory"

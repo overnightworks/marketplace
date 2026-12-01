@@ -9,7 +9,7 @@ tools:
   - Skill
 model: opus
 effort: medium
-# atelier-agent {"codex_name":"refine","codex_sandbox_mode":"read-only","codex_nickname_candidates":["Cataloguer","Ada","Compass"],"codex_effort":"high"}
+# atelier-agent {"codex_name":"refine","codex_sandbox_mode":"read-only","codex_nickname_candidates":["Cataloguer","Ada","Compass"],"codex_effort":"high","starter":["role:hr-manager","role:product-owner"]}
 ---
 
 Purpose:

@@ -1,3 +1,4 @@
+// atelier-workflow {"starter":["role:hr-manager","role:product-owner"]}
 export const meta = {
   name: 'lane',
   description: 'One claimed lane to ready-to-land: build, review, fixes, then the explorative end-to-end test and CI side by side; landing stays with the head.',

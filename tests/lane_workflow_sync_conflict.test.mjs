@@ -1,7 +1,7 @@
 // Drives the atelier lane workflow script through a sync that hits a merge conflict, with a stub agent runner.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, storedLane, APPROVE, PASS, greenCi, resumeArgs, resumeFix, resumeTip, olderTip, mergedOnlyTip, mainMovedTip, defectWithoutDraft, conflictsWithMain, tidy, unchangedFix, reachesTheEnd, resumeFixedTip, judgingAgent, redOnHead, ciAnswer, check, required } from './lane_workflow_harness.mjs'
+import { runLane, storedLane, storedGateRun, storedOwnRun, APPROVE, PASS, greenCi, resumeArgs, resumeFix, resumeTip, olderTip, mergedOnlyTip, mainMovedTip, defectWithoutDraft, conflictsWithMain, tidy, unchangedFix, reachesTheEnd, resumeFixedTip, judgingAgent, redOnHead, ciAnswer, check, required } from './lane_workflow_harness.mjs'
 
 const conflictTree = 'ab'.repeat(20)
 const conflicted = 'docs/ARCHITECTURE.md'
@@ -176,6 +176,20 @@ test('a syncOnly run with a red check other than the door goes to a fixer, then 
   const { launchedAgents } = await runLane(syncOnlyArgs, { sync: cleanMerge, 'ci-0': red, 'fix-1': resumeFix, 'r1-review': APPROVE, 'e2e-0': PASS, 'ci-1': greenCi(resumeFixedTip) })
   assert.ok(launchedAgents.includes('fix-1') && launchedAgents.includes('r1-review'), launchedAgents.join(','))
 })
+
+const gateRange = (result) => result.requiredHeadActions.find(action => action.includes('the final gate did not see that range'))
+for (const [what, begin, range] of [
+  ['names the range past the stored gate approval', { stored_runs: [storedGateRun(['approve', olderTip]), storedOwnRun()] }, `${olderTip}..${resumeFixedTip}`],
+  ['names no range when no stored run ran the gate', { stored_runs: [storedOwnRun()] }, undefined]
+]) {
+  test(`a material syncOnly run whose CI fix stays off production paths ${what}`, async () => {
+    const red = ciAnswer([check(required, 'pass'), check('Python: tests', 'fail')], { green: false, failing: [redOnHead('Python: tests')], head: mergedOnlyTip })
+    const { result } = await runLane({ ...syncOnlyArgs, risk: 'material' }, { sync: cleanMerge, 'ci-0': red, 'fix-1': resumeFix, 'r1-review': APPROVE, 'e2e-0': PASS, 'ci-1': greenCi(resumeFixedTip), begin })
+    assert.equal(result.status, 'ready-to-land')
+    const named = gateRange(result)
+    assert.equal(range ? named.includes(range) : named, range ? true : undefined)
+  })
+}
 
 for (const [what, extra] of [
   ['build', { build: 'b', pr: undefined, tip: undefined }],

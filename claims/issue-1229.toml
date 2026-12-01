@@ -1,8 +1,0 @@
-claim_id = "d07d0638f48e4c20985b6a0798b33ca4"
-agent = "Claude 053e57f9-fc76-4072-bb28-7bddc36dd5c3"
-role = "builder"
-base = "e4285ce12805d2edcfc08e500417319ed1ea8086"
-branch = "claude/issue-1229-agent-line-frontmatter"
-scope = ["README.md", "plugins/atelier/agents", "scripts", "tests"]
-opened_commit = "ae45e0b032706c1641acea3b39107803a4f18503"
-whole_reason = "The twelve agent files, the parser that refuses the old place and the script and tests that read through it change together."

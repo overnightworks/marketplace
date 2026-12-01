@@ -121,7 +121,7 @@ contract and this skill.
   `specs/landing-grammar.spec.md`); set the parent's type with `gh api -X PATCH
   repos/<owner>/<repo>/issues/<parent> -f type=Container`.
 - `aco --repo OWNER/NAME item new ...` opens the item in another repository
-  whose checkout sits under aco's configured root, under that repository's storage and rules; one
+  whose checkout sits directly under aco's configured root, under that repository's storage and rules; one
   it cannot find is refused by name and nothing is written. It prints only the
   item id, so name the repository with it when you report. Only `item new` takes
   a foreign `--repo` this way; every other command acts on the checkout it runs in.
@@ -143,6 +143,14 @@ contract and this skill.
   in the fenced `aco` block (`specs/check.spec.md`, `specs/body-block.spec.md`).
 - `aco check <issue>` judges a written issue body's contract.
 - A slice becomes an item with `aco cut` (`specs/cut.spec.md`).
+- Before writing a card, and before deciding a line the operator may have ruled
+  on another board, call the `read_rulings` tool of `aco mcp`
+  (`specs/mcp.spec.md`): it quotes his nearest ruled lines across the boards,
+  closed items included. Pass the question with the area and topic words its card
+  would carry; the tool searches with the question's longest words. Its list
+  comes from the forge's search index and is no proof that no ruling exists, and
+  a quote from a private repository enters a public item only as its source. A
+  session without the tool reads one item it already knows with `aco rulings <n>`.
 - An operator question is written only as an option line in the item body (shape:
   `specs/body-block.spec.md`, "Option lines"), never as a yes/no line. Put it on an
   existing open item with the `ask` tool of `aco mcp` (`specs/mcp.spec.md`). A

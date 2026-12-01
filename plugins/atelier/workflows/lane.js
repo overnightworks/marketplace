@@ -1027,7 +1027,8 @@ async function relayStep(A) {
   // The half of a proof the fixer did not run, for the raiser to judge from the test's text; CI on the tip runs the test.
   const notRunNote = ({ proof, finding }) => {
     const mutation = (proof.mutation || '').trim()
-    const unrunHalf = finding.kind === 'test-gap' ? `fails under the mutation ${mutation ? `"${mutation}"` : 'it names'}` : 'fails on the pre-fix code'
+    const namedMutation = mutation ? `"${mutation}"` : 'it names'
+    const unrunHalf = finding.kind === 'test-gap' ? `fails under the mutation ${namedMutation}` : 'fails on the pre-fix code'
     const unrunHalves = [proof.before === TEST_STATES.notRun && unrunHalf, proof.after === TEST_STATES.notRun && 'passes after the fix'].filter(Boolean).join(' and ')
     return `\nThe fixer did not run the test ${proof.test} for ${finding.where} (${proof.notRun.trim()}); read its text and judge the half that was not run: it ${unrunHalves}.`
   }

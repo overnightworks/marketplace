@@ -254,7 +254,7 @@ becomes its own item first (`aco cut`).
 
 ## Land
 
-Gates are green and you hold the tip the reviewers saw. After a merge of the default branch into a ready-to-land lane the tip changed, so the head re-runs the lane with `pr`, the new `tip` and `deltaFrom` the judged tip, which yields a fresh stored record; a lane that stored its record lands without `--record`, which aco refuses on a claim with stored runs; a lane without stored runs lands with `--record <file>`, since aco refuses a landing on a claim with neither (`specs/lane-record.spec.md`, LANREC-100). A run that stopped awaiting-head or was lost may already be approved at the head: the landing path is in `workflows/lane.md`, Awaiting-head results. Landing is delegated as a
+Gates are green, or red only as step 2 allows, and you hold the tip the reviewers saw. After a merge of the default branch into a ready-to-land lane the tip changed, so the head re-runs the lane with `pr`, the new `tip` and `deltaFrom` the judged tip, which yields a fresh stored record; a lane that stored its record lands without `--record`, which aco refuses on a claim with stored runs; a lane without stored runs lands with `--record <file>`, since aco refuses a landing on a claim with neither (`specs/lane-record.spec.md`, LANREC-100). A run that stopped awaiting-head or was lost may already be approved at the head: the landing path is in `workflows/lane.md`, Awaiting-head results. Landing is delegated as a
 named task, but the precondition is aco's. The landing task runs under the claim's
 identity. A subagent of the claiming head's own provider inherits it and passes neither
 `ACO_AGENT` nor `--agent`; an agent started through another provider's CLI (`grok`,
@@ -288,12 +288,16 @@ releases and rescopes it as the holder with no override (specs/handover.spec.md 
    A pull request red only in `quality / verdict`, alone or with `quality / sonar`,
    lands with this same `aco land <pr> --head <sha>`, which runs quality's merge
    door itself after every other preflight check. The head and the landing agent
-   run no `quality merge` by hand and are never sent to one; a landing that stops says what to do. A repository lands through the door
-   only once its own gate pin is at quality v0.29.0 or later (older releases'
-   `quality merge` has no `--head`); until then such a pull request waits for the
-   pin bump, reported to the head. aco's `specs/land.spec.md`, "Merge, through
-   the quality door", owns the details; quality's `docs/runbooks/merge.md` has the
-   dry run that reads such a red before the landing.
+   run no `quality merge` by hand and are never sent to one; when a landing
+   stops, aco's refusal sentence names the action. A repository lands through
+   the door only once its own gate pin is at quality v0.29.0 or later (older
+   releases' `quality merge` has no `--head`). `quality --version` run in the
+   repository prints the pinned version, and the pin stands in its CI workflow.
+   aco's door path (LANDCMD-79) does not check the pin, so the agent checks it
+   before `aco land`; below v0.29.0 the pull request waits for the pin bump,
+   reported to the head. aco's `specs/land.spec.md`, "Merge, through the quality
+   door", owns the details; the dry run in step 1 of quality's
+   `docs/runbooks/merge.md` is the only part of that runbook an agent runs.
 3. The landing agent reports the follow-up lines `aco land` prints (`freed:`,
    `next:`, in aco also `reinstall:`) to the head and runs none of
    them. The head acts on them as `HEAD.md`'s "Landing" says, then

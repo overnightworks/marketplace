@@ -390,29 +390,19 @@ test('ci-door-dry-run: a refused dry run with a Sonar red shared with main ends 
   assert.ok(!launchedAgents.includes(ciFixer))
 })
 
-for (const [code, error] of doorRefusals) {
-  test(`ci-door-dry-run: a dry run that exits ${code} with no Sonar red and only declared loosenings ends awaiting-head at ci with the door's line and the pin move, and starts no fixer`, async (t) => {
-    const { result, launchedAgents } = await driveDoor(t, { door: { code, error } })
-    assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
-    assert.equal(typeof result.noResume, 'string')
-    assert.match(result.reason, new RegExp(`\\(exit ${code}\\b`))
-    assert.ok(result.reason.includes(error))
-    assert.match(result.reason, /quality v0\.29\.0/)
-    assert.ok(!launchedAgents.includes(ciFixer))
-  })
-}
-
-for (const [code, error] of doorRefusals) {
-  test(`ci-door-dry-run: a dry run that exits ${code} with the verdict red on main too and only declared loosenings ends at the door's line and the pin move, not as red on main too`, async (t) => {
-    const { result, launchedAgents } = await driveDoor(t, { baseRuns: verdictRedOnBase, door: { code, error } })
-    assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
-    assert.equal(typeof result.noResume, 'string')
-    assert.match(result.reason, new RegExp(`\\(exit ${code}\\b`))
-    assert.ok(result.reason.includes(error))
-    assert.match(result.reason, /quality v0\.29\.0/)
-    assert.doesNotMatch(result.reason, /red on main too/)
-    assert.ok(!launchedAgents.includes(ciFixer))
-  })
+for (const [base, baseRuns] of [['', undefined], [' with the verdict red on main too', verdictRedOnBase]]) {
+  for (const [code, error] of doorRefusals) {
+    test(`ci-door-dry-run: a dry run that exits ${code}${base} and only declared loosenings ends awaiting-head at ci with the door's line and the pin move, not as red on main too, and starts no fixer`, async (t) => {
+      const { result, launchedAgents } = await driveDoor(t, { baseRuns, door: { code, error } })
+      assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
+      assert.equal(typeof result.noResume, 'string')
+      assert.match(result.reason, new RegExp(`\\(exit ${code}\\b`))
+      assert.ok(result.reason.includes(error))
+      assert.match(result.reason, /quality v0\.29\.0/)
+      assert.doesNotMatch(result.reason, /red on main too/)
+      assert.ok(!launchedAgents.includes(ciFixer))
+    })
+  }
 }
 
 const ownCauses = [

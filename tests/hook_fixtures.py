@@ -23,17 +23,22 @@ def contract_text(rule: str = "rule one") -> str:
 
 def fire_hook(
     hook: ModuleType, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], event: str, session: str, **fields: object
-) -> str:
-    """Run the hook once as the host does and return the context it injected, or an empty string."""
+) -> dict[str, object]:
+    """Run the hook once as the host does and return the whole output it printed, or an empty dict."""
     payload = {"session_id": session, "hook_event_name": event, **fields}
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(payload)))
     hook.main()
     printed = capsys.readouterr().out
-    if not printed:
+    return json.loads(printed) if printed else {}
+
+
+def injected_context(output: dict[str, object], event: str) -> str:
+    """Return the `additionalContext` of a hook's output, or an empty string when it printed nothing."""
+    if not output:
         return ""
-    output = json.loads(printed)["hookSpecificOutput"]
-    assert output["hookEventName"] == event
-    return output["additionalContext"]
+    specific = output["hookSpecificOutput"]
+    assert specific["hookEventName"] == event
+    return specific["additionalContext"]
 
 
 def install_fake(bin_directory: Path, name: str, script: str) -> None:

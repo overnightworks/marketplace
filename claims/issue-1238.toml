@@ -1,0 +1,8 @@
+claim_id = "df44d61e01dd49a69d3e5ba973941cac"
+agent = "Claude 053e57f9-fc76-4072-bb28-7bddc36dd5c3"
+role = "builder"
+base = "7c61bf123f47c93f78ce2c2a49439172a80cde73"
+branch = "claude/issue-1238-judge-workflows-loads"
+scope = ["docs/ARCHITECTURE.md", "plugins/atelier/agents", "scripts/agent_line.py", "scripts/organisation_graph.py", "tests"]
+opened_commit = "39101a1e7bcbc140d5bfb620d36ebdd452535e0a"
+whole_reason = "The check cannot land before every file meets it nor the fields before the check, so the fourteen role-file lines and the reader's rules are one change."

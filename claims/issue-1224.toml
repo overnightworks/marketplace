@@ -1,0 +1,7 @@
+claim_id = "59fd120ffe704324bf6ec59d51d7eaff"
+agent = "Claude 053e57f9-fc76-4072-bb28-7bddc36dd5c3"
+role = "builder"
+base = "7c307f2a60c99ff96940a153e6c834e58161ae94"
+branch = "claude/issue-1224-aco-skill-read-rulings"
+scope = ["plugins/atelier/skills/aco/SKILL.md", "plugins/atelier/skills/aco/references/decision-cards.md"]
+opened_commit = "376a1bfa758a54181f860ba9188427bb3cd62a84"

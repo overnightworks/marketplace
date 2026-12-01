@@ -296,8 +296,9 @@ releases and rescopes it as the holder with no override (specs/handover.spec.md 
    aco's door path (LANDCMD-79) does not check the pin, so the agent checks it
    before `aco land`; below v0.29.0 the pull request waits for the pin bump,
    reported to the head. aco's `specs/land.spec.md`, "Merge, through the quality
-   door", owns the details; the dry run in step 1 of quality's
-   `docs/runbooks/merge.md` is the only part of that runbook an agent runs.
+   door", owns the details; the dry run in step 1 of the Fix
+   section of quality's `docs/runbooks/merge.md` is the only part of that runbook
+   an agent runs.
 3. The landing agent reports the follow-up lines `aco land` prints (`freed:`,
    `next:`, in aco also `reinstall:`) to the head and runs none of
    them. The head acts on them as `HEAD.md`'s "Landing" says, then

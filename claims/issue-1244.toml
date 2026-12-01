@@ -1,0 +1,8 @@
+claim_id = "57651256c7b44fcab817f2b19c10fcf7"
+agent = "Claude 053e57f9-fc76-4072-bb28-7bddc36dd5c3"
+role = "builder"
+base = "f4b9cac5b5f3e03e02120ca02f32d736d6befad2"
+branch = "claude/issue-1244-outside-path-head-action"
+scope = ["plugins/atelier/lane/main.js", "plugins/atelier/lane/review.js", "plugins/atelier/lane/schemas.js", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests/lane_workflow_review_outside.test.mjs"]
+opened_commit = "682730cef9510b212ac46a408bc34554da775b22"
+whole_reason = "The kind, the filter, the brief line and the docs are one behaviour, and lane.js is regenerated from the lane sources."

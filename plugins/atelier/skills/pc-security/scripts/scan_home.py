@@ -52,7 +52,9 @@ MARK_SLACK_SECONDS = 2
 STATE_VERSION = 1
 STATE_FILE = "state.json"
 PAGE_FILE = "page.md"
-SCRATCH_DIRECTORY = "scratch"
+# Named so that no directory of the operator's is mistaken for it: the script empties it at every start.
+SCRATCH_DIRECTORY = ".pc-security-scratch"
+OWN_NAMES = frozenset({STATE_FILE, PAGE_FILE, SCRATCH_DIRECTORY})
 
 # Stores whose job is holding a key: listed by name, mode, owner and date, never opened. Relative to the home.
 STORE_PATHS = frozenset({
@@ -185,6 +187,10 @@ class Survey:
         except FileNotFoundError:
             self.skipped["gone during the walk"] += 1
             return
+        except OSError:
+            self.skipped["entries not readable"] += 1
+            self.complete = False
+            return
         path = Path(entry.path)
         relative = path.relative_to(self.home).as_posix()
         if relative in STORE_PATHS:
@@ -209,7 +215,7 @@ class Survey:
         if key in self.previous.found:
             self.seen[key] = path
         if info.st_size > FILE_BYTES_CAP:
-            self.skipped["files larger than 64 MiB"] += 1
+            self.skipped[f"files larger than {FILE_BYTES_CAP // 2**20} MiB"] += 1
         elif self.full or key in self.previous.unread or max(info.st_mtime_ns, info.st_ctime_ns) >= self.previous.mark:
             self.handed.append(Candidate(key, path, info.st_size))
         else:
@@ -401,6 +407,9 @@ def keep(state_directory: Path, scratch: Path, files: dict[str, str]) -> None:
 
 
 def prepare(state_directory: Path) -> Path:
+    """Makes the state directory private and its scratch empty; refuses a directory that holds anything not this script's."""
+    if state_directory.exists() and any(entry.name not in OWN_NAMES for entry in state_directory.iterdir()):
+        raise ScanFailed("the state directory holds files that are not this script's; name an empty or a new directory")
     state_directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     state_directory.chmod(0o700)
     scratch = state_directory / SCRATCH_DIRECTORY
@@ -452,6 +461,9 @@ def main(argv: Sequence[str] | None = None, clock: Callable[[], float] = time.ti
         return scan(arguments.home.absolute(), arguments.state.absolute(), arguments.full, clock)
     except ScanFailed as failure:
         print(f"error: {failure}", file=sys.stderr)
+        return 2
+    except OSError as failure:
+        print(f"error: the scan could not read the home or write the state: {failure.strerror}", file=sys.stderr)
         return 2
 
 

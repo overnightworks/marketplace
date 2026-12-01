@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import pwd
 import re
 import shutil
 import stat
@@ -12,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from hook_fixtures import install_fake
 from script_under_test import REPOSITORY_ROOT, load_script
 
 
@@ -121,9 +123,7 @@ class Scene:
 
     def install_fake(self) -> None:
         self.bin.mkdir()
-        fake = self.bin / "quality"
-        fake.write_text(f"#!{sys.executable}\n{FAKE_QUALITY_BODY}")
-        fake.chmod(0o755)
+        install_fake(self.bin, "quality", f"#!{sys.executable}\n{FAKE_QUALITY_BODY}")
         self.monkeypatch.setenv("PATH", f"{self.bin}{os.pathsep}{os.environ['PATH']}")
 
     def plant(self, relative: str, text: str = "nothing here\n") -> Path:
@@ -239,7 +239,7 @@ def test_a_missing_or_older_quality_exits_two_naming_the_upgrade_and_writes_no_s
     "store",
     [".ssh/id_ed25519", ".gnupg/private-keys/key", ".config/gh/hosts.yml", ".docker/config.json", ".kube/config",
      ".config/sops/age/keys.txt", ".claude/.credentials.json", ".codex/auth.json", ".pki/nssdb/key4.db",
-     ".config/mozilla/firefox/abc.default/logins.json", ".config/Code/Cookies", "snap/opera/profile/Login Data"],
+     ".config/mozilla/firefox/abc.default/logins.json", ".config/Code/Cookies", "snap/some-browser/profile/Login Data"],
 )
 def test_a_store_planted_readable_is_never_handed_over_and_is_listed_by_name_mode_owner_and_date(scene, store):
     path = scene.plant(store, f"token = {FAKE_KEY}\n")
@@ -249,7 +249,7 @@ def test_a_store_planted_readable_is_never_handed_over_and_is_listed_by_name_mod
     listed = [line for line in scene.page.splitlines() if line.startswith("- ~/") and "  mode " in line]
     assert len(listed) == 1
     assert re.search(r"  mode [0-7]{3,4}  ", listed[0])
-    assert scan_home.owner_name(os.getuid()) in listed[0]
+    assert pwd.getpwuid(os.getuid()).pw_name in listed[0]
     assert datetime.fromtimestamp(path.stat().st_mtime, UTC).strftime("%Y-%m-%d") in listed[0]
 
 
@@ -364,7 +364,7 @@ def test_the_state_directory_inside_the_home_is_not_scanned(scene):
     inside = scene.home / ".local" / "state" / "pc-security"
     assert scene.run(state=inside) == 0
     assert scene.run(state=inside) == 0
-    assert [name for name in scene.handed() if not name.startswith(".local/state/pc-security/scratch/")] == []
+    assert [name for name in scene.handed() if not name.startswith(f".local/state/pc-security/{scan_home.SCRATCH_DIRECTORY}/")] == []
     assert "- directories not opened: this script's own state: 1" in (inside / scan_home.PAGE_FILE).read_text()
 
 
@@ -399,16 +399,43 @@ def test_a_state_file_that_is_not_this_scripts_stops_the_run_and_is_left_alone(s
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads every directory")
-def test_an_unreadable_directory_is_counted_and_keeps_the_findings_below_it(scene):
+@pytest.mark.parametrize(
+    ("mode", "counted"), [(0, "directories not readable"), (0o600, "entries not readable")],
+    ids=["no access", "listable but not enterable"],
+)
+def test_an_unreadable_directory_is_counted_and_keeps_the_findings_below_it(scene, mode, counted):
     scene.plant("locked/config.txt", f"token = {FAKE_KEY}\n")
     scene.run()
-    (scene.home / "locked").chmod(0)
+    (scene.home / "locked").chmod(mode)
     try:
         assert scene.run() == 1
-        assert "- directories not readable: 1" in scene.page
+        assert f"- {counted}: 1" in scene.page
         assert "~/locked/config.txt:1  aws-access-token" in scene.page
     finally:
         (scene.home / "locked").chmod(0o700)
+
+
+def test_a_home_that_cannot_be_read_exits_two_and_leaves_the_earlier_page(scene):
+    scene.plant("a.txt")
+    scene.run()
+    kept = scene.page
+    scene.home.rename(scene.root / "moved")
+    assert scene.run() == 2
+    assert "error: " in scene.streams()
+    assert scene.page == kept
+
+
+@pytest.mark.parametrize("foreign", ["scratch/mine.txt", "notes.txt"], ids=["a scratch of the operator's", "a stray file"])
+def test_a_state_directory_holding_anything_not_the_scripts_is_refused_and_left_untouched(scene, foreign):
+    kept = scene.state / foreign
+    kept.parent.mkdir(parents=True)
+    kept.write_text("mine")
+    scene.state.chmod(0o755)
+    assert scene.run() == 2
+    assert "are not this script's" in scene.streams()
+    assert kept.read_text() == "mine"
+    assert stat.S_IMODE(scene.state.stat().st_mode) == 0o755
+    assert not (scene.state / scan_home.PAGE_FILE).exists()
 
 
 def test_control_and_bidi_characters_in_a_name_are_escaped_on_the_page(scene):

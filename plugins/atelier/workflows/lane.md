@@ -310,8 +310,8 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
 - When the open checks of a CI read are `quality / verdict` (with a job link) and at most
   `quality / sonar`, all red, the ci step runs quality's merge door as
   `quality merge <owner>/<repo>#<pr> --head <head> --dry-run` (never without `--dry-run`) and relays only its exit
-  code and `error:` line, as `door`; a call it cannot make or finish is the `unreachable`
-  ending. Exit 0 ends the read as green for the lane: the red entries are no finding,
+  code and `error:` line, as `door`; a call the printer's bound cuts, or one that fails with a network or
+  rate-limit marker, is the `unreachable` ending. Exit 0 ends the read as green for the lane: the red entries are no finding,
   the history records `DOOR` with none, no fixer starts, also when main shares the red,
   and the ready-to-land `aco land` action says the pull request lands through the door,
   which `aco land` runs itself and which needs the head to hold the base's tip. Any other

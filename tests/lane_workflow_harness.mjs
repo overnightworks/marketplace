@@ -121,8 +121,8 @@ const pullEnvironment = (scenario) => ({
   FAKE_PR_TITLE: scenario.pr_title ?? 'Add the feature', FAKE_PR_TITLE_JSON: JSON.stringify('pr_title' in scenario ? scenario.pr_title : 'Add the feature'), FAKE_ITEM_TITLE: scenario.item_title ?? 'The item title', FAKE_PATCH_CODE: scenario.patch_code ?? 0, FAKE_PATCH_ERROR: scenario.patch_error ?? '',
   FAKE_PR_MALFORMED: scenario.pull_output ?? '', FAKE_PULL_CODE: scenario.pull_code ?? 0, FAKE_PULL_ERROR: scenario.pull_error ?? '', FAKE_PR_DRAFT: 'draft' in scenario ? scenario.draft : false, FAKE_READY_CODE: scenario.ready_code ?? 0, FAKE_READY_ERROR: scenario.ready_error ?? '',
 })
-// What `aco brief --json` prints: the claim's outside paths and, when the scenario lists touched surfaces, those too (an absent key is an older aco).
-const briefOutput = (scenario) => JSON.stringify({ outside_claim: 'outside_claim' in scenario ? scenario.outside_claim : [], ...('touched_surfaces' in scenario && { touched_surfaces: scenario.touched_surfaces }) })
+// What `aco brief --json` prints: the claim's outside paths and its touched surfaces, an empty list for a lane that touches none (a scenario's undefined `touched_surfaces` leaves the key off, as an older aco does).
+const briefOutput = (scenario) => JSON.stringify({ outside_claim: 'outside_claim' in scenario ? scenario.outside_claim : [], touched_surfaces: 'touched_surfaces' in scenario ? scenario.touched_surfaces : [] })
 // The lines a fake command appended to its log, or none.
 const loggedLines = (fakeBin, name) => fakeBin && fs.existsSync(path.join(fakeBin, name)) ? fs.readFileSync(path.join(fakeBin, name), 'utf8').trim().split('\n') : []
 // How many times each fake program was called.

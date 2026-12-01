@@ -94,7 +94,7 @@ function relayDefaults(step) {
     wait: { rate: exited(), exhausted: [], slept: 0 },
     retitle: { pull: { ...exited(), draft: false }, item: exited(), retitle: exitedWithOutput(), ready: exitedWithOutput() },
     branch: { branch: exitedWithOutput(), top: exitedWithOutput(), common: exitedWithOutput(), run: exitedWithOutput(), item: exited() },
-    scope: { push: exitedWithOutput(), remote: exitedWithOutput(), head: exitedWithOutput(), parents: exitedWithOutput(), second_parent_in_main: exitedWithOutput(), brief: exited(), outside_claim: [], count: 0, surfaces: null },
+    scope: { push: exitedWithOutput(), remote: exitedWithOutput(), head: exitedWithOutput(), parents: exitedWithOutput(), second_parent_in_main: exitedWithOutput(), brief: exited(), outside_claim: [], count: 0, surfaces: 0 },
     record: { check: exited() },
     begin: { start: exitedWithOutput(), begin: exitedWithOutput(), lane: storedRuns() },
     show: { lane: storedRuns() },

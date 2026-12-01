@@ -663,7 +663,7 @@ const designSkill = /atelier:design-interface/
 const surfaceCases = [
   ['a touched surface path makes the tester load the design skill', { touched_surfaces: ['frontend/src/app.tsx'] }, true],
   ['an empty touched_surfaces leaves the tester without the design skill', { touched_surfaces: [] }, false],
-  ['an absent touched_surfaces leaves the tester without the design skill', {}, false],
+  ['an absent touched_surfaces leaves the tester without the design skill', { touched_surfaces: undefined }, false],
   ['a non-list touched_surfaces leaves the tester without the design skill', { touched_surfaces: 'frontend/src/app.tsx' }, false],
 ]
 for (const [name, briefExtras, told] of surfaceCases) {

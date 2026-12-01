@@ -120,6 +120,8 @@ contract and this skill.
   which is not a container; only a container holds children` (LAND-27,
   `specs/landing-grammar.spec.md`); set the parent's type with `gh api -X PATCH
   repos/<owner>/<repo>/issues/<parent> -f type=Container`.
+- Name who asked for an item with `aco item new|edit --caller <kind>`; the kinds
+  and what each means are in `specs/body-block.spec.md`, `[caller]`.
 - `aco --repo OWNER/NAME item new ...` opens the item in another repository
   whose checkout sits directly under aco's configured root, under that repository's storage and rules; one
   it cannot find is refused by name and nothing is written. It prints only the

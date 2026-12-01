@@ -173,9 +173,13 @@ Every review finding is marked **blocking** or **follow-up**.
   damage estimate, but a proposed remedy still has to earn its complexity.
 - The exception is a **tripwire**: a protective component whose owning spec, by
   operator ruling, declares it an aid for cooperative agents and names the
-  boundary that stops a non-cooperative one. Its contract is the cases it lists;
-  a gap outside them is a follow-up for its owning item and makes no lane
-  material risk. An undeclared component counts as a boundary.
+  boundary that stops a non-cooperative one. While agents act under the
+  operator's identity, a component that can be bypassed only under that
+  identity, filters no outside text (bound 6 of `OPERATORS.md`) and serves no
+  check on the list of protective checks (bound 4) needs no such ruling. A
+  tripwire's contract is the cases it lists; a gap outside them is a follow-up
+  for its owning item and makes no lane material risk. An undeclared component
+  counts as a boundary.
 - **Follow-up** is polish with no behavioural effect, pre-existing behaviour the
   lane did not change (cite the unchanged evidence), or work outside the lane's
   scope (name its owning item). One inside a file the lane already changed,
@@ -211,22 +215,19 @@ Every review finding is marked **blocking** or **follow-up**.
   Thinking, editing, review and landing stay allowed.
 - Probe stacks are limited by load alone, not by slots: a browser proof, live
   Docker probe stack or targeted E2E run drives only as `probe-run [-k K CAP]
-  <command>`, which waits up to an hour for the 1-minute load to fall below
-  1.5 × cores, then runs `setpriv --pdeathsig TERM timeout -k K CAP <command>`
-  (default K 30, CAP 1800). Building, installing and starting a throwaway
-  database run before `probe-run`, which wraps only the drive, under the
-  `setpriv`/`timeout` cap and the trapped teardown but without a load wait. A
-  targeted test run's own throwaway database container is no probe stack: it
-  keeps the load check too, without `probe-run`. A repository script may
-  choose its own `-k K CAP` with CAP + K ≤ 1830 and K at least its measured
-  teardown, stated next to the numbers. `<command>` is an executable (a script
-  or `bash -c '…'`); a script that starts containers tears them and the images
-  it built down in `trap '<teardown>' EXIT TERM` and stops a child that detaches
-  itself by pid. The cap ends the stack even if you stop, and a stack that needs
-  longer is cut, not raised. Never skip the proof, never point at the operator's
-  live stack, except a live check through platform's live-check command. Drive
-  only the slice's flow, at the widths the brief names. A test that starts a
-  process ends it before its worktree is removed.
+  <command>`. Building, installing and starting a throwaway database run before
+  `probe-run`, which wraps only the drive, under `setpriv --pdeathsig TERM
+  timeout -k K CAP` and the trapped teardown, without a load wait. A targeted
+  test run's own throwaway database container is no probe stack: it keeps the
+  load check too, without `probe-run`. K CAP is 30 1800; a repository script may
+  choose its own with CAP + K ≤ 1830 and K at least its measured teardown,
+  stated next to the numbers. `<command>` is an executable (a script or `bash -c
+  '…'`); a script that starts containers tears them and the images it built down
+  in `trap '<teardown>' EXIT TERM` and stops a child that detaches itself by
+  pid. A stack that needs longer is cut, not raised. Never skip the proof, never
+  point at the operator's live stack, except a live check through platform's
+  live-check command. Drive only the slice's flow, at the widths the brief
+  names. A test that starts a process ends it before its worktree is removed.
 - Only a delegated agent reads the operator's live store: through a role that
   can only read, or, in a store without one, in a read-only transaction once
   he allowed it in this session. It reads only the rows and columns needed,
@@ -325,9 +326,8 @@ before the work is called done.
   repository beside its reason (a rule-specific line marker, or a properties
   entry naming its stronger owner); never a SonarCloud status change or a
   file-wide ignore. A program's one output owner, the file whose job is
-  printing, declares itself as `# ruff: noqa: T201 - <reason>`, the form
-  quality's `python-print` rule accepts; that names the owner and is no
-  file-wide ignore.
+  printing, declares itself in the form quality's `python-print` rule accepts;
+  that names the owner and is no file-wide ignore.
 - Size, complexity and duplication are held by ratchets over a baseline, not by
   repository-wide allowlists: files from 800 lines, functions from 60,
   cyclomatic complexity above 15 and near-identical function pairs are debt,

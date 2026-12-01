@@ -77,7 +77,7 @@ def parse_simple_yaml(lines: list[str], source: str) -> dict[str, Any]:
 
 def parse_scalar(value: str, source: str) -> str:
     # A value starting with `"` is a JSON string literal; a leading `'` is not JSON.
-    # Both refuse instead of raising, so a reader lists every file's refusal.
+    # A value that does not parse refuses instead of raising, so a reader lists every file's refusal.
     if value and value[0] in {'"', "'"}:
         try:
             return json.loads(value)

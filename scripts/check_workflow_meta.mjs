@@ -3,6 +3,8 @@
 // parses fine still cannot start. This walks each meta object token by token
 // and accepts only strings, numbers, true/false/null, keys and punctuation.
 import fs from 'node:fs'
+import path from 'node:path'
+import vm from 'node:vm'
 import { pathToFileURL } from 'node:url'
 
 const META_DECLARATION = 'export const meta = {'
@@ -30,14 +32,29 @@ const ANY_TRIVIA = /(?:\s|\/\/[^\n]*)*/y
 // A binary operator spelled as a word would still extend the initializer.
 const STATEMENT_START = /^(?!(?:in|instanceof)\b)[A-Za-z_$]/
 
+/** The text of the script's meta object, or why it is not a pure literal. */
+function metaLiteral(source) {
+  const declaration = source.indexOf(META_DECLARATION)
+  if (declaration < 0) return { problem: `no ${META_DECLARATION} ... }` }
+  const objectStart = declaration + META_DECLARATION.length - 1
+  const objectEnd = endOfLiteralObject(source, objectStart)
+  if (objectEnd.problemAt !== undefined) return { problem: notPureLiteralNear(source, objectEnd.problemAt) }
+  if (!endsDeclaration(source, objectEnd.at)) return { problem: notPureLiteralNear(source, objectEnd.at) }
+  return { text: source.slice(objectStart, objectEnd.at) }
+}
+
 /** Returns why the script's meta is not a pure literal, or null when it is. */
 export function metaLiteralProblem(source) {
-  const declaration = source.indexOf(META_DECLARATION)
-  if (declaration < 0) return `no ${META_DECLARATION} ... }`
-  const objectEnd = endOfLiteralObject(source, declaration + META_DECLARATION.length - 1)
-  if (objectEnd.problemAt !== undefined) return notPureLiteralNear(source, objectEnd.problemAt)
-  if (!endsDeclaration(source, objectEnd.at)) return notPureLiteralNear(source, objectEnd.at)
-  return null
+  return metaLiteral(source).problem ?? null
+}
+
+/** Returns why the script's `meta.name` is not its file stem, or null when it is or when the literal check reports the meta. */
+export function metaNameProblem(source, stem) {
+  const { text } = metaLiteral(source)
+  if (text === undefined) return null
+  // The text holds only literals, so evaluating it runs no code and the bundle, which holds top-level returns, stays unimported.
+  const { name } = vm.runInNewContext(`(${text})`)
+  return name === stem ? null : `meta.name ${JSON.stringify(name)} differs from the file stem ${JSON.stringify(stem)}`
 }
 
 function endOfLiteralObject(source, openingBrace) {
@@ -78,8 +95,9 @@ function notPureLiteralNear(source, at) {
 function main(files) {
   let failed = false
   for (const file of files) {
-    const problem = metaLiteralProblem(fs.readFileSync(file, 'utf8'))
-    if (problem) { console.error(`${file}: ${problem}`); failed = true }
+    const source = fs.readFileSync(file, 'utf8')
+    const problems = [metaLiteralProblem(source), metaNameProblem(source, path.basename(file, '.js'))]
+    for (const problem of problems.filter(Boolean)) { console.error(`${file}: ${problem}`); failed = true }
   }
   return failed ? 1 : 0
 }

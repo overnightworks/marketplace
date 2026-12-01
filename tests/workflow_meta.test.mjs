@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { metaLiteralProblem } from '../scripts/check_workflow_meta.mjs'
+import { metaLiteralProblem, metaNameProblem } from '../scripts/check_workflow_meta.mjs'
 
 const literalMetas = [
   ['strings, numbers, booleans and null', `export const meta = { name: 'lane', whenToUse: "one string", turns: 3, ratio: -1.5, ok: true, no: false, none: null }`],
@@ -38,6 +38,20 @@ test('refuses a script without an exported meta object', () => {
   assert.match(metaLiteralProblem(`const meta = { name: 'x' }`), /no export const meta/)
 })
 
+const nameProblems = [
+  ['a name equal to the file stem', `export const meta = { name: 'lane', phases: [{ title: 'a' }] }`, 'lane', null],
+  ['a name that differs from the file stem', `export const meta = { name: 'lane' }`, 'other', /meta\.name "lane" differs from the file stem "other"/],
+  ['no name', `export const meta = { description: 'x' }`, 'lane', /differs from the file stem "lane"/],
+  ['a meta that is not a pure literal, which the literal check reports', `export const meta = { name: 'a' + 'b' }`, 'lane', null],
+]
+for (const [shape, source, stem, expected] of nameProblems) {
+  test(`name check of ${shape}`, () => {
+    const problem = metaNameProblem(source, stem)
+    if (expected === null) assert.equal(problem, null)
+    else assert.match(problem, expected)
+  })
+}
+
 test('every shipped workflow carries a pure literal meta', () => {
   const workflows = new URL('../plugins/atelier/workflows/', import.meta.url)
   for (const file of fs.readdirSync(workflows).filter(name => name.endsWith('.js'))) {
@@ -50,13 +64,30 @@ test('the guard names each workflow with a non-literal meta and fails the run', 
   try {
     const literal = path.join(dir, 'literal.js')
     const computed = path.join(dir, 'computed.js')
-    fs.writeFileSync(literal, `export const meta = { name: 'lane' }\n`)
+    fs.writeFileSync(literal, `export const meta = { name: 'literal' }\n`)
     fs.writeFileSync(computed, `export const meta = { name: 'a' + 'b' }\n`)
     const guard = fileURLToPath(new URL('../scripts/check_workflow_meta.mjs', import.meta.url))
     const run = spawnSync(process.execPath, [guard, literal, computed], { encoding: 'utf8' })
     assert.equal(run.status, 1)
     assert.match(run.stderr, /computed\.js: meta is not a pure literal/)
     assert.doesNotMatch(run.stderr, /literal\.js/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the guard names a workflow whose meta name differs from its file stem', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'workflow-meta-'))
+  try {
+    const matching = path.join(dir, 'matching.js')
+    const renamed = path.join(dir, 'renamed.js')
+    fs.writeFileSync(matching, `export const meta = { name: 'matching' }\n`)
+    fs.writeFileSync(renamed, `export const meta = { name: 'original' }\n`)
+    const guard = fileURLToPath(new URL('../scripts/check_workflow_meta.mjs', import.meta.url))
+    const run = spawnSync(process.execPath, [guard, matching, renamed], { encoding: 'utf8' })
+    assert.equal(run.status, 1)
+    assert.match(run.stderr, /renamed\.js: meta\.name "original" differs from the file stem "renamed"/)
+    assert.doesNotMatch(run.stderr, /matching\.js/)
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }

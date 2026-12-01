@@ -163,16 +163,27 @@ class Survey:
         self.skipped: Counter[str] = Counter()
         self.unchanged = 0
         self.complete = True
-        self.unopened: list[tuple[Path, os.stat_result]] = []
+        self.pruned: list[tuple[Path, os.stat_result]] = []
 
     def walk(self) -> "Survey":
+        self.recognize_findings_in_place()
         self.explore([(self.home, self.home.lstat())], locating=False)
-        self.explore(self.unopened, locating=True)
+        self.explore(self.pruned, locating=True)
         return self
 
+    def recognize_findings_in_place(self) -> None:
+        """A finding whose file still lies at its recorded path is seen there, though the walk may not open that directory."""
+        for key, found in self.previous.found.items():
+            try:
+                info = found.path.lstat()
+            except OSError:
+                continue
+            if (info.st_dev, info.st_ino) == key:
+                self.seen[key] = found.path
+
     def explore(self, pending: list[tuple[Path, os.stat_result]], locating: bool) -> None:
-        """Opens the directories in `pending`. A locating pass goes through the directories the first pass did not open,
-        and only for the standing findings whose file that pass did not see: a file that moved into one is there, not gone."""
+        """Opens the directories in `pending`. A locating pass goes through the directories the first pass pruned,
+        and only for the standing findings whose file was not seen: a file that moved into one is there, not gone."""
         while pending and (not locating or self.missing()):
             directory, info = pending.pop()
             try:
@@ -183,7 +194,6 @@ class Survey:
                 continue
             if not locating and any(entry.name in PROFILE_MARKERS for entry in entries):
                 self.stores.append(Store(directory, stat.S_IMODE(info.st_mode), info.st_uid, info.st_mtime))
-                self.unopened.append((directory, info))
                 continue
             for entry in entries:
                 self.visit(entry, pending, locating)
@@ -214,8 +224,6 @@ class Survey:
         relative = path.relative_to(self.home).as_posix()
         if relative in STORE_PATHS:
             self.stores.append(Store(path, stat.S_IMODE(info.st_mode), info.st_uid, info.st_mtime))
-            if stat.S_ISDIR(info.st_mode):
-                self.unopened.append((path, info))
         elif path == self.own_directory:
             self.skipped["directories not opened: this script's own state"] += 1
         elif stat.S_ISLNK(info.st_mode):
@@ -224,7 +232,7 @@ class Survey:
             reason = PRUNED_DIRECTORIES.get(entry.name) or PRUNED_DIRECTORIES.get(relative)
             if reason:
                 self.skipped[f"directories not opened: {reason}"] += 1
-                self.unopened.append((path, info))
+                self.pruned.append((path, info))
             else:
                 pending.append((path, info))
         elif stat.S_ISREG(info.st_mode):

@@ -343,10 +343,9 @@ def test_a_finding_stands_at_the_new_path_after_a_parent_rename_and_leaves_when_
     [
         (".cache/deep/moved", "~/.cache/deep/moved/key.txt:1  aws-access-token"),
         ("node_modules/moved", "~/node_modules/moved/key.txt:1  aws-access-token"),
-        (".ssh", "~/.ssh/key.txt:1  aws-access-token"),
         (None, "~/work/key.txt:1  aws-access-token"),
     ],
-    ids=["pruned cache", "pruned dependencies", "key store", "directory that became a profile"],
+    ids=["pruned cache", "pruned dependencies", "directory that became a profile"],
 )
 def test_a_finding_stands_when_its_file_moves_where_the_walk_does_not_open_or_its_directory_stops_being_opened(
     scene, destination, row,
@@ -361,6 +360,27 @@ def test_a_finding_stands_when_its_file_moves_where_the_walk_does_not_open_or_it
     assert scene.run() == 1
     assert row in scene.page
     assert scene.handed() == []
+
+
+@pytest.mark.parametrize("destination", [".ssh", "profile"], ids=["key store", "browser profile"])
+def test_a_finding_leaves_when_its_file_moves_into_a_store_the_walk_never_opens(scene, destination):
+    scene.plant("work/key.txt", f"token = {FAKE_KEY}\n")
+    assert scene.run() == 1
+    scene.plant(f"{destination}/other.txt")
+    scene.plant("profile/Cookies")
+    (scene.home / "work" / "key.txt").rename(scene.home / destination / "key.txt")
+    assert scene.run() == 0
+    assert "key.txt" not in scene.page
+    assert scene.handed() == []
+
+
+def test_a_finding_leaves_when_another_file_takes_its_path_and_the_scan_finds_it_clean(scene):
+    scene.plant("work/key.txt", f"token = {FAKE_KEY}\n")
+    assert scene.run() == 1
+    (scene.home / "work" / "saved.txt").write_text("clean now\n")
+    (scene.home / "work" / "saved.txt").replace(scene.home / "work" / "key.txt")
+    assert scene.run() == 0
+    assert "key.txt" not in scene.page
 
 
 def test_a_finding_leaves_when_its_file_is_gone_although_directories_stay_unopened(scene):

@@ -1,8 +1,0 @@
-claim_id = "775b7dd3c9704de38403fdcf7188745e"
-agent = "Claude 788650e6-f9f0-47f7-bf09-53259cc8a671"
-role = "builder"
-base = "1e22f244a61400e92710343ed9314b1013d01e3b"
-branch = "claude/issue-1256-heads-start-under-their-roles"
-scope = [".claude/settings.json", ".github/workflows/ci.yml", "AGENTS.md", "README.md", "docs/ARCHITECTURE.md", "scripts/organisation_graph.py", "tests/test_organisation_graph.py"]
-opened_commit = "feda7232bbb4f16b2fa063b3e0c55eb267304b2e"
-whole_reason = "The role setting and the reader's refusal of a dangling setting land together, so the new reference is never unchecked."

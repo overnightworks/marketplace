@@ -80,15 +80,35 @@ const pathsDigest = (paths) => ({ count: paths.length, hash: asciiJsonHash(paths
 const wordDigest = (word) => ({ count: [...word].length, hash: asciiJsonHash(word) })
 const sameDigest = (echoed, sent) => echoed?.count === sent.count && echoed?.hash === sent.hash
 
-// The printer leaves out the values equal to their default (an empty list, no finding paths), so a copy that drops them is the printed line.
-function withPrinterDefaults(step, values) {
-  if (step === 'ci') return { paths: pathsDigest([]), shared: [], changed_index: [], ...values }
-  if (step === 'fix') return { paths: pathsDigest([]), ...values }
-  return values
+// What a relay line leaves off: the value a key holds when it reports nothing (exit code 0 with no error text or output, an empty list, no finding paths, a stored-runs view with nothing stored). Copying agents tidy such values away,
+// so the printer never prints them and the reader puts them back once the CRC passed. A value with no declared default (`lane.follows`, a null `outside_claim`, the fix step's `diff` entries) is always printed.
+function relayDefaults(step) {
+  const exited = () => ({ code: 0, err: '' })
+  const exitedWithOutput = () => ({ ...exited(), out: '' })
+  const quiet = () => ({ code: 0 })
+  const storedRuns = () => ({ ...exited(), approved: [], gateRan: false, lastGate: null, gateTip: null, lost: false })
+  const listedChecks = () => ({ ...quiet(), open: [] })
+  return {
+    wait: { rate: exited(), exhausted: [], slept: 0 },
+    retitle: { pull: exited(), item: exited(), retitle: exitedWithOutput(), ready: exitedWithOutput() },
+    branch: { branch: exitedWithOutput(), top: exitedWithOutput(), common: exitedWithOutput(), run: exitedWithOutput(), item: exited() },
+    scope: { push: exitedWithOutput(), remote: exitedWithOutput(), head: exitedWithOutput(), parents: exitedWithOutput(), second_parent_in_main: exitedWithOutput(), brief: exited(), outside_claim: [], count: 0, surfaces: null },
+    record: { check: exited() },
+    begin: { start: exitedWithOutput(), begin: exitedWithOutput(), lane: storedRuns() },
+    show: { lane: storedRuns() },
+    add: { end: exitedWithOutput(), add: exitedWithOutput() },
+    sync: { head: exitedWithOutput(), parents: exitedWithOutput(), main: exitedWithOutput(), conflict: exited() },
+    fix: { head: exitedWithOutput(), parents: exitedWithOutput(), main: exitedWithOutput(), remote: exitedWithOutput(), diffall: { ...exited(), size: 0 }, tree: exitedWithOutput(), mergetree: exitedWithOutput(), merged: exited(), paths: pathsDigest([]) },
+    ci: { view: quiet(), runs: quiet(), rules: quiet(), changed: quiet(), headruns: quiet(), checks: listedChecks(), shared: [], changed_index: [], paths: pathsDigest([]) },
+  }[step]
 }
+const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+// The values of a line whose CRC passed with the declared defaults under them; an entry that has defaults of its own is completed key by key.
+const withDefaults = (defaults, printed) => ({ ...defaults, ...Object.fromEntries(Object.entries(printed).map(([key, value]) => [key, isPlainObject(value) && isPlainObject(defaults[key]) ? withDefaults(defaults[key], value) : value])) })
 
-// Why a printed line echoes other inputs than the lane sent (the finding paths of the ci and fix steps, the operator word of the branch step), or null.
+// Why a printed line is not the one this step's printer printed for what the lane sent (the step name, which keeps a restored default from completing another step's line; the finding paths of the ci and fix steps; the operator word of the branch step), or null.
 function echoedInputProblem(step, sent, values) {
+  if (values.step !== step) return `carries the step ${values.step}, not ${step}`
   if (['ci', 'fix'].includes(step) && sent.paths && !sameDigest(values.paths, pathsDigest(sent.paths))) return 'echoes other finding paths than the lane sent'
   if (step === 'branch' && sent.word && !sameDigest(values.word, wordDigest(sent.word))) return 'echoes another operator word than the lane sent'
   return null
@@ -171,13 +191,13 @@ async function relayStep(A) {
     'values.update(**(dict(head=view["headRefOid"],changed_index=[i for i,p in enumerate(received) if p in {f["filename"] for page in parsed("changed") or [] for f in page}],shared=[c["name"] for c in listing or [] if c["bucket"]=="fail" and c["name"] in failed_on_base]) if view else {}))',
     'values.update(**({"lane":{**values["lane"],**laneview(ran["lane"].stdout,rest[1])}} if "lane" in ran and ran["lane"].returncode==0 else {}))',
     String.raw`stripped=[re.sub(r"^[^\t]*\t[^\t]*\t\S+ ","",re.sub(r"\x1b\[[0-9;]*m","",l)) for l in ran["log"].stdout.splitlines()] if "log" in ran else [];values.update(**({"log":{**values["log"],"pull_only":any(re.search(r"^! red .*[0-9]+ (undeclared loosenings?|declarations? unmatched)\b",l) for l in stripped),"loosenings":any(re.search(r"^! red\b",l) and "only declared loosenings" in l for l in stripped),"merge":next((m[1] for l in ran["log"].stderr.splitlines()+ran["log"].stdout.splitlines() if "next:" in l and (m:=re.search("(quality merge [A-Za-z0-9._-]+/[A-Za-z0-9._-]+#[0-9]+)",l))),"")}} if "log" in ran else {}))`,
-    'values.update(nonce=nonce,**({"unreachable":sorted(n for n,p in ran.items() if getattr(p,"down",0))} if any(getattr(p,"down",0) for p in ran.values()) else {}),**({"limited":sorted(n for n,p in ran.items() if getattr(p,"down",0) and limit.search(p.stderr))} if any(getattr(p,"down",0) and limit.search(p.stderr) for p in ran.values()) else {}),**(dict(outside_claim=claim[:path_limit] if isinstance(claim,list) else claim,count=len(claim) if isinstance(claim,list) else None,surfaces=len(s) if isinstance(s:=(brief or {}).get("touched_surfaces"),list) else None) if "brief" in ran else {}))',
-    'values={n:v for n,v in values.items() if v!={"code":0} and not(n in("shared","changed_index") and v==[])}',
-    'values.update(**(dict(paths=dict(count=len(received or diffed),hash="%08x"%zlib.crc32(json.dumps(received or diffed,ensure_ascii=True,separators=(",",":")).encode()))) if step in("ci","fix") and (received or diffed) else {}))',
+    'values.update(nonce=nonce,step=step,**({"unreachable":sorted(n for n,p in ran.items() if getattr(p,"down",0))} if any(getattr(p,"down",0) for p in ran.values()) else {}),**({"limited":sorted(n for n,p in ran.items() if getattr(p,"down",0) and limit.search(p.stderr))} if any(getattr(p,"down",0) and limit.search(p.stderr) for p in ran.values()) else {}),**(dict(outside_claim=claim[:path_limit] if isinstance(claim,list) else claim,count=len(claim) if isinstance(claim,list) else None,surfaces=len(s) if isinstance(s:=(brief or {}).get("touched_surfaces"),list) else None) if "brief" in ran else {}))',
+    'values.update(**(dict(paths=dict(count=len(received or diffed),hash="%08x"%zlib.crc32(json.dumps(received or diffed,ensure_ascii=True,separators=(",",":")).encode()))) if step in("ci","fix") else {}))',
     // The item body quotes the word when it stands between quotation marks, whitespace runs folded to one space on both sides; only the outcome and the word's count and CRC32 leave the printer, never the body.
     String.raw`exec("def folded(s):return \" \".join(s.split())\nquotes=((\"\\\"\",\"\\\"\"),(\"\\u201e\",\"\\u201c\"),(\"\\u201c\",\"\\u201d\"))")`,
     'word=urllib.parse.unquote(rest[2]) if step=="branch" and len(rest)>2 else None',
     'values.update(**(dict(quoted=ran["item"].returncode==0 and any(o+folded(word)+c in folded(ran["item"].stdout) for o,c in quotes),word=dict(count=len(word),hash="%08x"%zlib.crc32(json.dumps(word,ensure_ascii=True).encode()))) if word is not None and "item" in ran else {}))',
+    `trim=lambda v,d:{k:(trim(w,d[k]) if isinstance(w,dict) and isinstance(d.get(k),dict) else w) for k,w in v.items() if d.get(k,trim)!=w};values=trim(values,json.loads(r"""${JSON.stringify(relayDefaults(step))}"""))`,
     'payload=json.dumps(values,ensure_ascii=True,separators=(",",":"),sort_keys=True)',
     'print("""{"crc":"%08x","v":%s}"""%(zlib.crc32(payload.encode()),payload))',
   ].join(';')
@@ -541,11 +561,10 @@ async function relayStep(A) {
     try { values = JSON.parse(printedPayload ?? match[2]) } catch { return printedPayload === undefined ? { problem: 'fails its CRC check' } : { problem: 'does not hold JSON' } }
     if (printedPayload === undefined && crc32(printerText(sortedListing(values))) !== match[1]) return { problem: 'fails its CRC check' }
     if (values?.nonce !== nonce) return { problem: `carries the nonce ${values?.nonce}, not ${nonce}` }
-    values = withPrinterDefaults(step, values)
+    values = withDefaults(relayDefaults(step), values)
     const echoed = echoedInputProblem(step, { paths: A.sentPaths, word: A.sentWord }, values)
     if (echoed) return { problem: echoed }
-    // The printer leaves out an entry of the ci step that carries only exit code 0, so its absence reads as that code.
-    const complete = step === 'ci' ? { view: { code: 0 }, runs: { code: 0 }, rules: { code: 0 }, changed: { code: 0 }, headruns: { code: 0 }, files: values.changed_index.map(position => A.sentPaths?.[position]).filter(Boolean), ...values } : values
+    const complete = step === 'ci' ? { files: values.changed_index.map(position => A.sentPaths?.[position]).filter(Boolean), ...values } : values
     const missing = requiredKeys.find(key => !complete[key])
     if (missing) return { problem: `lacks the ${missing} entry` }
     return { values: complete, commandFailed: gitCommandFailed(complete), unreachable: unreachableReason(complete), ...(step === 'ci' && complete.view.code === 0 && { ci: readCi(complete) }) }

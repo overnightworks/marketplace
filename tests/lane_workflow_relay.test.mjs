@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { runLane, partReplaced, runCommandLine, installFake, FAKE_ACO, resumedLane, resumeArgs, resumeTip, resumeFix, defectWithoutDraft, finding, reachesTheEnd, greenCi, APPROVE, PASS, resumeFixedTip, tidy, unchangedFix, satisfied, builtLane } from './lane_workflow_harness.mjs'
+import { runLane, copiedWith, withoutEmpty, withoutEmptyEntries, noWait, partReplaced, runCommandLine, installFake, FAKE_ACO, resumedLane, resumeArgs, resumeTip, resumeFix, defectWithoutDraft, finding, reachesTheEnd, greenCi, APPROVE, PASS, resumeFixedTip, tidy, unchangedFix, satisfied, builtLane } from './lane_workflow_harness.mjs'
 
 const BRANCH = 'lane'
 const LONGEST_PATH_COMPONENT = 255
@@ -92,13 +92,13 @@ test('AC-scope-relay: the printer pushes the lane tip to a real remote and the l
   }
 })
 
-test('AC-scope-relay: the scope line keeps an empty err for the push and the brief', async (t) => {
+test('AC-relay-defaults: the scope line leaves off the exit code 0 and the empty list it would print', async (t) => {
   const lane = laneRepository(t)
   const printedLines = []
-  await runScopeStep(lane, [], printedLines)
-  const { push, brief } = JSON.parse(printedLines[0]).v
-  assert.equal(brief.err, '')
-  assert.equal(typeof push.err, 'string')
+  const { result } = await runScopeStep(lane, [], printedLines)
+  const { push, brief, outside_claim: outsideClaim } = JSON.parse(printedLines[0]).v
+  assert.deepEqual([brief, push.code, outsideClaim], [undefined, undefined, undefined])
+  assert.notEqual(result.stage, 'scope', result.reason)
 })
 
 test('AC-scope-relay: a rejected push stops the lane at push quoting git, and the remote branch stays as it was', async (t) => {
@@ -424,10 +424,6 @@ test('AC-relay-list-order: a relay line whose checks.open entries were swapped v
 })
 
 // The ci line as one run of a copying agent garbled it: the keys after nonce are gone, or view is renamed to video with a null.
-const copiedWith = (change) => (line) => {
-  const [, crc, payload] = /^\{"crc":"(\w+)","v":(.*)\}$/.exec(line)
-  return `{"crc":"${crc}","v":${JSON.stringify(change(JSON.parse(payload)))}}`
-}
 const dropsKeysAfterNonce = copiedWith(({ head: _head, rules: _rules, runs: _runs, shared: _shared, view: _view, ...kept }) => kept)
 const renamesView = copiedWith(({ view: _view, ...kept }) => ({ ...kept, video: null }))
 
@@ -505,8 +501,8 @@ for (const [what, change] of [['one more', (count) => count + 1], ['one fewer', 
 }
 
 for (const [what, edit] of [
-  ['a brace added elsewhere', (line) => line.replace('"code":0', '"code":0}')],
-  ['a changed value', (line) => line.replace('"code":0', '"code":7')],
+  ['a brace added elsewhere', (line) => line.replace('"count":', '}"count":')],
+  ['a changed value', (line) => line.replace('"count":', '"count":1')],
 ]) {
   test(`AC-relay-brace-count: ${what} still fails the relay check`, async () => {
     const { result } = await driveCiRead(edit)
@@ -676,5 +672,38 @@ for (const [name, briefExtras, told] of surfaceCases) {
     const { agentCalls, result } = await runLane(laneArgs(lane), { 'scope-resume': agentRunning(lane, [], [], briefExtras), 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(lane.tip) })
     assert.ok(agentCalls['e2e-0'], result.reason)
     assert.equal(designSkill.test(agentCalls['e2e-0'].prompt), told)
+  })
+}
+
+// Every relay step's line holds no value equal to its default, and a copy that tidies null, empty lists and texts and exit codes 0 away reads like the printed line.
+const stepsRun = { ...resumeArgs, foldIn: [tidy] }
+const stepFlow = { ...reachesTheEnd, 'fix-1': { ...unchangedFix, resolved: [satisfied(tidy)] } }
+const bareBegin = (prompt) => ({ printed: `BEGAN run ${prompt.match(/'([0-9a-f]{32}(?:-\d+)?)'/)[1]} of #1` })
+const exhaustedRateLimit = { network_error: 'gh: API rate limit exceeded for user ID 1. (HTTP 403)', network_fails: 3, rate_exhausted_calls: 1, rate_reset_in: 1800 }
+const relayStepRuns = {
+  branch: (edit) => [stepsRun, { ...stepFlow, branch: { edit } }],
+  sync: (edit) => [stepsRun, { ...stepFlow, sync: { edit } }],
+  scope: (edit) => [stepsRun, { ...stepFlow, 'scope-1': { edit } }],
+  record: (edit) => [stepsRun, { ...stepFlow, 'record-1': { edit } }],
+  begin: (edit) => [stepsRun, { ...stepFlow, begin: { edit } }],
+  show: (edit) => [stepsRun, { ...stepFlow, begin: bareBegin, 'begin-show': { edit } }],
+  add: (edit) => [stepsRun, { ...stepFlow, add: { edit } }],
+  fix: (edit) => [stepsRun, { ...stepFlow, 'fix-1': { ...stepFlow['fix-1'], edit } }],
+  ci: (edit) => [stepsRun, { ...stepFlow, 'ci-read-0': { edit } }],
+  retitle: (edit) => [stepsRun, { ...stepFlow, retitle: { edit } }],
+  wait: (edit) => [resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip), 'scope-resume': { ...exhaustedRateLimit, edit: (line) => line.includes('"step":"wait"') ? edit(line) : line } }, noWait],
+}
+const settled = ({ result, launchedAgents }) => [result.status, result.stage, result.reason, launchedAgents]
+
+for (const [step, runWith] of Object.entries(relayStepRuns)) {
+  test(`AC-relay-defaults: the ${step} line holds no empty value, and a copy without them reads like the printed line`, async () => {
+    const printedPayloads = []
+    const tidied = (line) => { printedPayloads.push(JSON.parse(/^\{"crc":"\w+","v":(.*)\}$/.exec(line)[1])); return withoutEmpty(line) }
+    const [args, answers, options] = runWith(tidied)
+    const whole = await runLane(...runWith((line) => line))
+    const copied = await runLane(args, answers, options)
+    assert.ok(printedPayloads.length > 0, `no ${step} line was printed`)
+    assert.deepEqual(printedPayloads.map(withoutEmptyEntries), printedPayloads)
+    assert.deepEqual(settled(copied), settled(whole))
   })
 }

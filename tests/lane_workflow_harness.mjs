@@ -93,6 +93,19 @@ export const courierBriefOf = (prompt) => {
 
 export const installFake = (directory, program, script) => fs.writeFileSync(path.join(directory, program), script, { mode: 0o755 })
 
+// A relay line as one run of a copying agent edits it: the payload changes and the printed CRC stays.
+export const copiedWith = (change) => (line) => {
+  const [, crc, payload] = /^\{"crc":"(\w+)","v":(.*)\}$/.exec(line)
+  return `{"crc":"${crc}","v":${JSON.stringify(change(JSON.parse(payload)))}}`
+}
+// The payload of a relay line as a tidying copier leaves it: every entry that holds null, an empty list, an empty text or an exit code 0 is gone, in nested objects too.
+const isEmptyEntry = ([key, value]) => value === null || value === '' || (Array.isArray(value) && value.length === 0) || (key === 'code' && value === 0)
+export const withoutEmptyEntries = (values) => Object.fromEntries(Object.entries(values)
+  .filter(entry => !isEmptyEntry(entry))
+  .map(([key, value]) => [key, value && typeof value === 'object' && !Array.isArray(value) ? withoutEmptyEntries(value) : value]))
+export const withoutEmpty = copiedWith(withoutEmptyEntries)
+const editedBy = (scenario, printed) => scenario.edit ? scenario.edit(printed) : printed
+
 // Runs a command line the way the agent does and returns what it printed (its error output when it printed nothing).
 export const runCommandLine = (line, { cwd, env, shell = 'sh' }) => {
   const ran = spawnSync(shell, ['-c', line], { cwd, env, encoding: 'utf8' })
@@ -215,13 +228,13 @@ export async function runLane(args, answers = {}, options = {}) {
       ...transportEnvironment(scenario),
       ...itemEnvironment(scenario), FAKE_RECORD_ERROR: scenario.record_error ?? '', FAKE_BEGIN_ERROR: scenario.begin_error ?? '', FAKE_ADD_ERROR: scenario.add_error ?? '', FAKE_SHOW_CODE: scenario.show_code ?? 0, FAKE_SHOW_ERROR: scenario.show_error ?? '', FAKE_SHOW_OUTPUT: showOutput(scenario, line, storedBefore), FAKE_RESOLVE_CODE: scenario.resolve_code ?? 0, ...pullEnvironment(scenario), FAKE_BRIEF_OUTPUT: briefOutput(scenario), ...ghEnv(scenario),
     }
-    if (label.startsWith('record-')) return recordPrinted(prompt, line, env, scenario)
+    if (label.startsWith('record-')) return editedBy(scenario, recordPrinted(prompt, line, env, scenario))
     const sleepless = line.replace('time.sleep(slept)', '0')
     if (sleepless === line) throw new Error(`the printer line of ${label} no longer holds time.sleep(slept), so the harness cannot skip its sleep`)
     const typed = typedLine(scenario, reread, sleepless)
     const asked = scenario.printerMode ? typed.replace(/' scope .* ('[^']*')$/, `' ${scenario.printerMode} $1`) : typed
     const printed = runCommandLine(scenario.nonce ? asked.replace(/'[^']*'$/, `'${scenario.nonce}'`) : asked, { cwd: os.tmpdir(), env })
-    return scenario.edit ? scenario.edit(printed) : printed
+    return editedBy(scenario, printed)
   }
   // A -reread agent is the printer-only second read of a relay line: it answers its own label, else repeats its relay agent's scenario, and returns the printed line only.
   const answerFor = (label, prompt) => {
@@ -233,7 +246,7 @@ export async function runLane(args, answers = {}, options = {}) {
     if (answer?.tip && label === 'build') newestTip = answer.tip
     if (!isRelayed(label) || !answer) return answer
     const printed = printedBy(prompt, answer, reread, label)
-    if (/-wait-\d+$/.test(label)) rateLimitSleeps.push(JSON.parse(printed).v.slept)
+    if (/-wait-\d+$/.test(label)) rateLimitSleeps.push({ slept: 0, ...JSON.parse(printed).v }.slept)
     if (answer.head && !base.startsWith('scope-')) newestTip = answer.head
     const { pr_title: _prTitle, item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, patch_code: _patchCode, draft: _draft, ready_code: _readyCode, ready_error: _readyError, patch_error: _patchError, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, rate_exhausted_calls: _rateExhaustedCalls, rate_exhausted_again_at: _rateExhaustedAgainAt, rate_reset_in: _rateResetIn, rate_error: _rateError, outside_claim: _outsideClaim, printed: _printed, ...report } = answer
     return reread ? { printed } : { ...report, printed }

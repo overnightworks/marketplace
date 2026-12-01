@@ -199,7 +199,7 @@ const editedLines = [
   ['incident 2: the agent answered "" for a non-empty outside_claim', line => line.replace(/"outside_claim":\[[^\]]*\]/, '"outside_claim":""')],
   ['incident 2: the agent answered [] for a non-empty outside_claim', line => line.replace(/"outside_claim":\[[^\]]*\]/, '"outside_claim":[]')],
   ['a path of the outside_claim was dropped', line => line.replace('"board.py",', '')],
-  ['the exit status of the remote command was edited', line => line.replace('"remote":{"code":0', '"remote":{"code":1')],
+  ['the exit status of the remote command was edited', line => line.replace('"remote":{"out"', '"remote":{"code":1,"out"')],
 ]
 
 for (const [edit, edited] of editedLines) {
@@ -231,7 +231,7 @@ for (const [difference, labelPart, tipPart] of nonceMismatches) {
 test('AC-scope-relay: a line the sync printer printed for the scope nonce fails at scope and quotes the line', async () => {
   const { result, launchedAgents } = await aBuiltLaneWith({ printerMode: 'sync' })
   stopsBeforeAnyReview(result, launchedAgents, 'scope')
-  assert.match(result.reason, /lacks the push entry/)
+  assert.match(result.reason, /carries the step sync, not scope/)
   assert.match(result.reason, /the printed line: \{"crc"/)
 })
 

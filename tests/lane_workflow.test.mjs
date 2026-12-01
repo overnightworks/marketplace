@@ -699,7 +699,7 @@ test('lane-record: a file whose CRC32 differs from the record stops at the compa
   assert.doesNotMatch(result.recordProblem, /invalid/)
 })
 
-test('lane-record: the relayed line of the record step carries the exit code and no stdout of aco lane-record check', async (t) => {
+test('lane-record: the relayed line of the record step carries no stdout and no exit code 0 of aco lane-record check', async (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-record-line-'))
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }))
   const printedLine = path.join(directory, 'line')
@@ -707,8 +707,7 @@ test('lane-record: the relayed line of the record step carries the exit code and
   const { result } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, 'record-1': teeing })
   assert.equal(result.record, recordFile)
   const relayed = JSON.parse(fs.readFileSync(printedLine, 'utf8')).v
-  assert.equal(relayed.check.code, 0)
-  assert.equal('out' in relayed.check, false)
+  assert.equal(relayed.check, undefined)
 })
 
 test('lane-record: a lane that ends once writes one record per proven point and one for its end', async () => {

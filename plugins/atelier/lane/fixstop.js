@@ -14,6 +14,16 @@ async function awaitHeadOnRejectedMerge(fixed) {
   return openResult('awaiting-head', 'fix', { ...rejection, reason: `${rejection.reason}; the fixer pushed a merge of main, so the branch head is now ${fixed.tip}: start a new run with pr ${pr} and tip ${fixed.tip}` })
 }
 
+// A fixer's commits that the remote branch lacks are pushed once more through the scope step; a push that fails again hands the tip to the head, never reads as a fix that changed nothing.
+async function retryFixerPush(fixed) {
+  const retried = await scopeRelay(`scope-push-${spent.total}`, 'Fix', `scope-push-${spent.total}-${fixed.tip}`, ['push', 'remote', 'head'])
+  if (!retried || retried.problem) return await openResult('failed', 'fix', { reason: `the push of the fixer's commits was retried and its relay line ${retried ? retried.problem : 'came back empty'}${retried ? printedLine(retried) : ''}` })
+  const { push, remote, head } = retried.values
+  if (push.code === 0 && sameCommit(remote.out, head.out)) return null
+  adoptFixerTip(fixed)
+  return await openResult('awaiting-head', 'fix', { reason: `push failed: git push exited ${push.code} on the retry (${push.err}), origin/${A.branch} is ${remote.out || 'unreadable'} and lacks the fixer's tip ${fixed.tip}; push it, then start a new run with pr ${pr} and tip ${fixed.tip}` })
+}
+
 // What the fixer says it found already done is only reported to the head: an unaccepted fix folds nothing in.
 const unaccepted = (answered, result) => ({ stop: (answered.resolved || []).length ? { ...result, resolved: answered.resolved } : result })
 
@@ -22,6 +32,10 @@ async function fixAnswerStop(answered, blocking, foldIn, tipBeforeFix) {
   // A blocked fixer may have run out of turns before the relay line, and the blocked answer reads no tip.
   if (answered.blocked) return unaccepted(answered, await openResult('escalated', 'fix', { reason: `${answered.blockedReason} Start a new run with the arguments in resume and the branch's current head as tip: a blocked answer reads no tip.`, resume: { ...claudeLimitResume('fix', { lastBlocking: blocking, withoutTip: true, foldIn: blocking.length ? [] : foldIn }), deltaFrom: blocking.some(isSyncConflictFinding) ? A.deltaFrom : tipBeforeFix } }))
   if (answered.problem || answered.commandFailed) return { stop: await openResult('failed', 'fix', { reason: `the fixer's relay line ${answered.problem || 'reports a failed git command'}${printedLine(answered)}` }) }
+  if (answered.unpushed) {
+    const pushStop = await retryFixerPush(answered)
+    if (pushStop) return unaccepted(answered, pushStop)
+  }
   if (answered.outcome === 'flake') return { flakes: answered.flakes, fixed: answered }
   if (answered.outcome === 'disputed') return unaccepted(answered, await awaitHeadOnDispute(answered, blocking))
   if (answered.outcome === 'rejected') return unaccepted(answered, answered.mergeOnly ? await awaitHeadOnRejectedMerge(answered) : await openResult('failed', 'fix', answered.rejection))

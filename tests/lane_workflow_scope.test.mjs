@@ -422,7 +422,8 @@ test('resume-wording: the shared-red stop names a new run with pr and tip, not a
     baseChecks: [{ id: 1, name: sharedRed, status: 'completed', conclusion: 'failure' }],
   }
   const { result } = await runLane({ ...resumeArgs, foldIn: [tidy] }, { 'fix-1': { ...unchangedFix, resolved: [satisfied(tidy)] }, 'r1-review': APPROVE, 'e2e-0': PASS, 'ci-0': red })
-  assert.match(result.reason, /new run with pr and tip and fixFirst/)
+  assert.match(result.reason, /new run with pr and tip/)
+  assert.match(result.reason, /add fixFirst/)
   assert.doesNotMatch(result.reason, /resume with/)
 })
 

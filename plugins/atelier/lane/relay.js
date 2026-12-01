@@ -476,13 +476,11 @@ async function relayStep(A) {
 
   // The sync step and the fix step have an agent that works before the printer runs: each brings its own brief and the schema of the report that brief asks for.
   const ANSWER_KINDS = {
-    sync: { schema: SYNC_ANSWER, need: ['facts', 'branch', 'hasLedgers', 'hasGenerated'], brief: syncBrief },
-    checkpoint: { schema: CHECKPOINT_ANSWER, need: ['facts', 'stage', 'startRef', 'branch', 'item', 'repo'], brief: checkpointBrief },
-    fix: { schema: FIX, need: ['facts', 'branch', 'pr', 'tip', 'source', 'round', 'blocking', 'findings', 'foldIns', 'foldInEntries', 'flakeRerunUsed', 'carried'], brief: fixerBrief },
+    sync: { schema: SYNC_ANSWER, brief: syncBrief },
+    checkpoint: { schema: CHECKPOINT_ANSWER, brief: checkpointBrief },
+    fix: { schema: FIX, brief: fixerBrief },
   }
   const answerKind = ANSWER_KINDS[A.answerKind]
-  const kindMissing = (answerKind ? answerKind.need : ['brief']).filter(key => A[key] === undefined || A[key] === null)
-  if (kindMissing.length) return { refused: `missing args: ${kindMissing.join(', ')}` }
   const answerSchema = answerKind?.schema || {}
   const brief = answerKind ? answerKind.brief(A) : A.brief
 

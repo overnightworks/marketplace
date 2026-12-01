@@ -304,7 +304,11 @@ BOSS = f"{AGENTS}/boss.md"
 BOSS_TOOLS = ("Workflow", SERVER_TOOL)
 
 TOOL_REFUSALS = [
-    ("helper_tools_name_a_tool_of_the_server", {HELPER: helper_file(frontmatter=list_key("tools", SERVER_TOOL))}, HELPER),
+    (
+        "helper_tools_name_a_tool_of_the_server",
+        {HELPER: helper_file(frontmatter=list_key("tools", SERVER_TOOL))},
+        HELPER,
+    ),
     (
         "helper_tools_name_the_server_by_wildcard",
         {HELPER: helper_file(frontmatter=list_key("tools", SERVER_WILDCARD))},
@@ -387,7 +391,10 @@ def test_reader_names_the_refused_tool_entry(tree: Path, capsys: pytest.CaptureF
 
 
 TOOL_PASSES = [
-    ("helper_tools_name_a_tool_of_another_server", {HELPER: helper_file(frontmatter=list_key("tools", OTHER_SERVER_TOOL))}),
+    (
+        "helper_tools_name_a_tool_of_another_server",
+        {HELPER: helper_file(frontmatter=list_key("tools", OTHER_SERVER_TOOL))},
+    ),
     (
         "helper_disallowed_tools_name_the_server",
         {HELPER: helper_file(frontmatter=list_key("disallowedTools", SERVER_WILDCARD))},

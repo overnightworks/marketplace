@@ -307,7 +307,7 @@ def read_plugin_name(root: Path, consequence: str) -> str:
 
 
 def server_tool_refusals(root: Path, roles: list[Role]) -> list[str]:
-    """Refuse a helper that names a tool of a server the plugin registers, and a session role that names one by wildcard."""
+    """Refuse a helper naming a tool of a plugin server and a session role naming one by wildcard."""
     try:
         prefixes = server_tool_prefixes(root)
     except Refusal as refusal:
@@ -338,7 +338,7 @@ def server_tool_prefixes(root: Path) -> list[str]:
         raise Refusal(f"{MCP_SERVERS.as_posix()} must hold an `mcpServers` object.")
     plugin = read_plugin_name(root, f"the tool names of the servers in {MCP_SERVERS.as_posix()} cannot resolve")
     if "mcpServers" in read_json_object(root, MANIFEST):
-        raise Refusal(f"{MANIFEST.as_posix()} holds `mcpServers`; the plugin's servers belong in {MCP_SERVERS.as_posix()}.")
+        raise Refusal(f"{MANIFEST.as_posix()} holds `mcpServers`; {MCP_SERVERS.as_posix()} owns them.")
     return [f"mcp__plugin_{host_name(plugin)}_{host_name(server)}" for server in servers]
 
 

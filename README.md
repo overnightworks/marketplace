@@ -20,7 +20,8 @@ Licensed under the [MIT License](LICENSE).
   its prompt names a repository action such as a rename or a publication.
   `oom_first.py` raises the session's `oom_score_adj` to 1000 at its start, so
   at an out-of-memory kill the session and what it started rank with the
-  platform's BestEffort pods.
+  platform's BestEffort pods. `resume_cap.py` refuses a `SendMessage` resume
+  of a finished subagent past the context limit of `HEAD.md`, Steps.
 - `plugins/atelier/.mcp.json` registers aco's MCP server (`aco mcp`) for both
   hosts.
 - `plugins/atelier/.codex/agents/` is generated from `agents/`; change the

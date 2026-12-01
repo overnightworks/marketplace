@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from hook_fixtures import CONTRACT_MARKER, DELEGATED_LINE, contract_text, fire_hook
+from hook_fixtures import CONTRACT_MARKER, DELEGATED_LINE, contract_text, fire_hook, injected_context
 from script_under_test import HOOKS_DIRECTORY, load_script
 
 
@@ -69,7 +69,7 @@ class Machine:
 
     def fire(self, event: str, session: str = "head-session", **fields: object) -> str:
         """Run the hook once as the host does and return the context it injected, or an empty string."""
-        return fire_hook(contract_change, self.monkeypatch, self.capsys, event, session, **fields)
+        return injected_context(fire_hook(contract_change, self.monkeypatch, self.capsys, event, session, **fields), event)
 
     def start(self, session: str = "head-session", source: str = "startup") -> str:
         return self.fire("SessionStart", session, source=source)

@@ -1,7 +1,0 @@
-claim_id = "3b3e6ba7293049e2a47ed9886b8e4f0e"
-agent = "Claude 053e57f9-fc76-4072-bb28-7bddc36dd5c3"
-role = "builder"
-base = "275de2ef5af1d5eaf9810faa13d85c796997b65e"
-branch = "claude/issue-1151-distributor-opens-as-container"
-scope = ["plugins/atelier/skills/audit/SKILL.md", "plugins/atelier/skills/sonar-distributor/SKILL.md"]
-opened_commit = "d3c410a7003e4d9a5134e65f96cad9d83baba63c"

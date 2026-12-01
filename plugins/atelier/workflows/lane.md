@@ -422,6 +422,8 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
 
 ## Result
 
+The result lists the action fields first (`status`, `stage`, `reason`, `requiredHeadActions`, `resume` or `noResume`) and `routing` and `history` last, because the host cuts a long result.
+
 `sampled` is `true` when the lane's gate ran as the sample or as the re-check an earlier run owed,
 `false` when none was due and `"skipped"` when the sampled look gave no verdict, with the reason in
 `sampledReason`.

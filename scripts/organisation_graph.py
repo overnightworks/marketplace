@@ -21,8 +21,11 @@ from install_marketplace import CONTRACT
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-AGENTS_DIRECTORY = Path("plugins") / "atelier" / "agents"
-WORKFLOWS_DIRECTORY = Path("plugins") / "atelier" / "workflows"
+PLUGIN_DIRECTORY = Path("plugins") / "atelier"
+AGENTS_DIRECTORY = PLUGIN_DIRECTORY / "agents"
+WORKFLOWS_DIRECTORY = PLUGIN_DIRECTORY / "workflows"
+MANIFEST = PLUGIN_DIRECTORY / ".claude-plugin" / "plugin.json"
+SETTINGS = Path(".claude") / "settings.json"
 WORKFLOW_LINE_NAME = "atelier-workflow"
 WORKFLOW_LINE_PREFIX = f"// {WORKFLOW_LINE_NAME} "
 WORKFLOW_LINE_KEYS = frozenset({"starter"})
@@ -103,6 +106,7 @@ def main(argv: list[str]) -> int:
     }
     refusals.extend(dangling_references([*roles, *workflows], names))
     refusals.extend(workflow_refusals(roles, workflows))
+    refusals.extend(settings_refusals(root, roles))
 
     if refusals:
         for refusal in refusals:
@@ -256,6 +260,43 @@ def workflow_refusals(roles: list[Role], workflows: list[Workflow]) -> list[str]
             started = ", ".join(map(str, starting))
             refusals.append(f"{role.source} lists no `{WORKFLOW_TOOL}` tool but starts {started}.")
     return refusals
+
+
+def settings_refusals(root: Path, roles: list[Role]) -> list[str]:
+    """Refuse an `agent` in the project settings that names no session role of this tree's plugin."""
+    try:
+        check_settings_agent(root, roles)
+    except Refusal as refusal:
+        return [str(refusal)]
+    return []
+
+
+def check_settings_agent(root: Path, roles: list[Role]) -> None:
+    if not (root / SETTINGS).is_file():
+        return
+    agent = read_json_object(root, SETTINGS).get("agent")
+    if agent is None:
+        return
+    plugin = read_json_object(root, MANIFEST).get("name")
+    if not (isinstance(plugin, str) and plugin):
+        raise Refusal(f"{MANIFEST.as_posix()} names no plugin, so `agent` in {SETTINGS.as_posix()} cannot resolve.")
+    session_agents = {f"{plugin}:{role.name}" for role in roles if role.session}
+    if not isinstance(agent, str) or agent not in session_agents:
+        raise Refusal(
+            f"{SETTINGS.as_posix()} `agent` {agent!r} is no <plugin>:<role> of a session role; "
+            f"use one of {sorted(session_agents)}."
+        )
+
+
+def read_json_object(root: Path, relative_path: Path) -> dict[str, object]:
+    source = relative_path.as_posix()
+    try:
+        value = json.loads((root / relative_path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise Refusal(f"{source} cannot be read as JSON: {error}.") from error
+    if not isinstance(value, dict):
+        raise Refusal(f"{source} must hold a JSON object.")
+    return value
 
 
 if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own

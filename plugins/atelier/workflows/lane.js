@@ -995,8 +995,7 @@ async function relayStep(A) {
     if (proof.after === TEST_STATES.failed) return kind === 'test-gap' ? testGapProofGap(proof, finding) : 'a regression test did not pass after its fix'  // a test that ran and failed stops the fix, whatever else is not run
     if (isNotRun(proof)) return proof.notRun?.trim() ? null : `a test for ${finding.where} was not run and names no reason in notRun`  // with a reason it reaches the delta re-check as a note, see notRunNote
     if (kind === 'test-gap') return testGapProofGap(proof, finding)
-    const missing = [proof.before !== TEST_STATES.failed && needsProof(finding) && 'fail before', proof.after !== TEST_STATES.passed && 'pass after'].filter(Boolean)
-    return missing.length ? `a regression test did not ${missing.join(' and ')} its fix` : null
+    return proof.before !== TEST_STATES.failed && needsProof(finding) ? 'a regression test did not fail before its fix' : null  // after is passed here: a failed or not-run test returned above
   }
 
   const isNotRun = (proof) => proof.before === TEST_STATES.notRun || proof.after === TEST_STATES.notRun

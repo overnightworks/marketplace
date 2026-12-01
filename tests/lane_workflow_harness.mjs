@@ -130,6 +130,8 @@ const pullEnvironment = (scenario) => ({
   FAKE_PR_TITLE: scenario.pr_title ?? 'Add the feature', FAKE_PR_TITLE_JSON: JSON.stringify('pr_title' in scenario ? scenario.pr_title : 'Add the feature'), FAKE_ITEM_TITLE: scenario.item_title ?? 'The item title', FAKE_PATCH_CODE: scenario.patch_code ?? 0, FAKE_PATCH_ERROR: scenario.patch_error ?? '',
   FAKE_PR_MALFORMED: scenario.pull_output ?? '', FAKE_PULL_CODE: scenario.pull_code ?? 0, FAKE_PULL_ERROR: scenario.pull_error ?? '', FAKE_PR_DRAFT: 'draft' in scenario ? scenario.draft : false, FAKE_READY_CODE: scenario.ready_code ?? 0, FAKE_READY_ERROR: scenario.ready_error ?? '',
 })
+// The fake quality's answer to the dry run of the merge door: refused (exit 1) unless the scenario says door_code, with its error line door_error.
+const doorEnvironment = (scenario) => ({ FAKE_DOOR_CODE: scenario.door_code ?? 1, FAKE_DOOR_ERROR: scenario.door_error ?? '' })
 // What `aco brief --json` prints: the claim's outside paths and its touched surfaces, an empty list for a lane that touches none (a scenario's undefined `touched_surfaces` leaves the key off, as an older aco does).
 const briefOutput = (scenario) => JSON.stringify({ outside_claim: 'outside_claim' in scenario ? scenario.outside_claim : [], touched_surfaces: 'touched_surfaces' in scenario ? scenario.touched_surfaces : [] })
 // The lines a fake command appended to its log, or none.
@@ -207,14 +209,11 @@ export async function runLane(args, answers = {}, options = {}) {
   const fakeCommands = () => {
     if (!fakeBin) {
       fakeBin = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-fake-'))
-      installFake(fakeBin, 'git', FAKE_GIT)
-      installFake(fakeBin, 'aco', FAKE_ACO)
-      installFake(fakeBin, 'gh', FAKE_GH)
-      installFake(fakeBin, 'quality', FAKE_QUALITY)
+      Object.entries({ git: FAKE_GIT, aco: FAKE_ACO, gh: FAKE_GH, quality: FAKE_QUALITY }).forEach(([program, script]) => installFake(fakeBin, program, script))
     }
     return fakeBin
   }
-  // The gh side of a ci-read answer, and the quality merge dry run behind it (door_code, door_error): pr_head, view_code/view_error, checks (the listing), checks_code/checks_error, required
+  // The gh side of a ci-read answer: pr_head, view_code/view_error, checks (the listing), checks_code/checks_error, required
   // (the contexts of the rules), rules_code/rules_error and base_runs (the base tip's check runs, one page each).
   const ghEnv = (scenario) => ({
     FAKE_PR_HEAD: scenario.pr_head ?? newestTip, FAKE_VIEW_CODE: scenario.view_code ?? 0, FAKE_VIEW_ERROR: scenario.view_error ?? '',
@@ -225,7 +224,6 @@ export async function runLane(args, answers = {}, options = {}) {
     FAKE_CHANGED_CODE: scenario.changed_code ?? 0, FAKE_CHANGED_ERROR: scenario.changed_error ?? '',
     FAKE_RUNLIST: JSON.stringify(scenario.head_runs ?? []), FAKE_RUNLIST_CODE: scenario.runlist_code ?? 0, FAKE_RUNLIST_ERROR: scenario.runlist_error ?? '',
     FAKE_BASE_RUNS: JSON.stringify((scenario.base_runs ?? []).map(run => ({ check_runs: [run] }))),
-    FAKE_DOOR_CODE: scenario.door_code ?? 1, FAKE_DOOR_ERROR: scenario.door_error ?? '',
   })
   // A ci-read answer defaults to the world the same round's watcher answer describes with its head, checks, requiredChecks and baseChecks, which the lane must not read from the watcher.
   const ciWorldOf = (label) => {
@@ -265,7 +263,7 @@ export async function runLane(args, answers = {}, options = {}) {
       ...process.env, PATH: `${fakeCommands()}:${process.env.PATH}`, FAKE_HEAD: scenario.head ?? newestTip, FAKE_BRANCH: scenario.branch ?? args.branch, FAKE_BRANCH_CODE: scenario.branch_code ?? 0, ...checkoutEnvironment(scenario), FAKE_REMOTE: scenario.remote_tip ?? scenario.head ?? newestTip,
       FAKE_HEAD_CODE: scenario.head_code ?? 0, FAKE_PARENTS: (scenario.parents ?? []).join('\n'), FAKE_MAIN_CODE: scenario.main_code ?? 0, FAKE_TREE: scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE: scenario.merge_tree ?? scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE_CODE: scenario.merge_tree_code ?? 0, FAKE_TOUCHED: (scenario.touched_paths ?? []).join('\n'), FAKE_MERGE_PATHS: (scenario.merge_paths ?? []).join('\n'),
       ...transportEnvironment(scenario),
-      ...itemEnvironment(scenario), FAKE_RECORD_ERROR: scenario.record_error ?? '', FAKE_BEGIN_ERROR: scenario.begin_error ?? '', FAKE_ADD_ERROR: scenario.add_error ?? '', FAKE_SHOW_CODE: scenario.show_code ?? 0, FAKE_SHOW_ERROR: scenario.show_error ?? '', FAKE_SHOW_OUTPUT: showOutput(scenario, line, storedBefore), FAKE_RESOLVE_CODE: scenario.resolve_code ?? 0, ...pullEnvironment(scenario), FAKE_BRIEF_OUTPUT: briefOutput(scenario), ...ghEnv(scenario),
+      ...itemEnvironment(scenario), FAKE_RECORD_ERROR: scenario.record_error ?? '', FAKE_BEGIN_ERROR: scenario.begin_error ?? '', FAKE_ADD_ERROR: scenario.add_error ?? '', FAKE_SHOW_CODE: scenario.show_code ?? 0, FAKE_SHOW_ERROR: scenario.show_error ?? '', FAKE_SHOW_OUTPUT: showOutput(scenario, line, storedBefore), FAKE_RESOLVE_CODE: scenario.resolve_code ?? 0, ...pullEnvironment(scenario), ...doorEnvironment(scenario), FAKE_BRIEF_OUTPUT: briefOutput(scenario), ...ghEnv(scenario),
     }
     if (label.startsWith('record-')) return editedBy(scenario, recordPrinted(prompt, line, env, scenario))
     const sleepless = line.replace('time.sleep(slept)', '0')

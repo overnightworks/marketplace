@@ -395,7 +395,7 @@ for (const [code, error] of doorRefusals) {
     const { result, launchedAgents } = await driveDoor(t, { door: { code, error } })
     assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
     assert.equal(typeof result.noResume, 'string')
-    assert.match(result.reason, new RegExp(`exited ${code}`))
+    assert.match(result.reason, new RegExp(`\\(exit ${code}\\b`))
     assert.ok(result.reason.includes(error))
     assert.match(result.reason, /quality v0\.29\.0/)
     assert.ok(!launchedAgents.includes(ciFixer))
@@ -476,23 +476,25 @@ test('ci-door-dry-run: a tester still running when the dry run accepts the red i
   const answers = { ...reachesCi, 'e2e-0': tester.answer, 'ci-0': () => { tester.resolve({ ...PASS, followups: [lateFollowup] }); return verdictRedCi }, 'ci-read-0': printingWith(gh, redVerdict, tip, [], { code: 0 }) }
   const { result } = await runLane({ ...lane, foldIn: [tidy] }, answers)
   assert.equal(result.status, 'ready-to-land', result.reason)
-  assert.deepEqual(result.raisedBeforeTip.map(f => f.where), ['late.py:1'])
+  assert.deepEqual(result.followups.map(f => f.where), ['late.py:1'])
 })
 
-test('ci-door-dry-run: a tester PASS on an older production tip does not end the lane before a tester ran on the current tip', tolerates, async (t) => {
-  const gh = harnessGhWithRunLog(t, { logLines: [declaredOnly] })
-  const tester = heldTester()
-  const doorCi = (round) => ({ head: roundTip(round), green: false, failing: verdictFailing, checks: redVerdict })
-  const answers = {
-    'r0-review': APPROVE, 'e2e-0': tester.answer, 'e2e-1': PASS,
-    'ci-0': roundRed(0), 'ci-1': () => { tester.resolve(PASS); return doorCi(1) }, 'ci-2': doorCi(1),
-    'ci-read-1': printingWith(gh, redVerdict, roundTip(1), [], { code: 0 }), 'ci-read-2': printingWith(gh, redVerdict, roundTip(1), [], { code: 0 }),
-    'fix-1': { ...resumeFix, head: roundTip(1), files: ['src/x.py'], regression: [] }, 'r1-review': APPROVE,
-  }
-  const { result, launchedAgents } = await runLane(resumeArgs, answers)
-  assert.equal(result.status, 'ready-to-land', result.reason)
-  assert.deepEqual(testerLabels(launchedAgents), ['e2e-0', 'e2e-1'])
-})
+for (const [what, door, ending] of [['accepts the red', { code: 0 }, 'ready-to-land'], ['refuses a red of declared loosenings', { code: 1, error: 'error: base behind' }, 'awaiting-head']]) {
+  test(`ci-door-dry-run: a tester PASS on an older production tip does not end the lane before a tester ran on the current tip when the dry run ${what}`, tolerates, async (t) => {
+    const gh = harnessGhWithRunLog(t, { logLines: [declaredOnly] })
+    const tester = heldTester()
+    const doorCi = (round) => ({ head: roundTip(round), green: false, failing: verdictFailing, checks: redVerdict })
+    const answers = {
+      'r0-review': APPROVE, 'e2e-0': tester.answer, 'e2e-1': PASS,
+      'ci-0': roundRed(0), 'ci-1': () => { tester.resolve(PASS); return doorCi(1) }, 'ci-2': doorCi(1),
+      'ci-read-1': printingWith(gh, redVerdict, roundTip(1), [], door), 'ci-read-2': printingWith(gh, redVerdict, roundTip(1), [], door),
+      'fix-1': { ...resumeFix, head: roundTip(1), files: ['src/x.py'], regression: [] }, 'r1-review': APPROVE,
+    }
+    const { result, launchedAgents } = await runLane(resumeArgs, answers)
+    assert.equal(result.status, ending)
+    assert.deepEqual(testerLabels(launchedAgents), ['e2e-0', 'e2e-1'])
+  })
+}
 
 test('ci-door-dry-run: a fixer round after a Sonar red the dry run refused is followed by a new dry run at the new tip', tolerates, async (t) => {
   const gh = harnessGhWithRunLog(t, { logLines: [declaredOnly] })

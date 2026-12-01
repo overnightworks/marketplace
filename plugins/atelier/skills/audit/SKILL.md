@@ -148,6 +148,13 @@ names the call and its reason.
   `gh issue list -R <that repository> --state all --limit 1 --search 'in:title "Distributor:" <goal> sort:created-desc'`,
   which prints the newest created one, open or closed, and the report says
   new, resolved and unchanged.
+  A distributor is opened as a container (`aco item new --kind container`),
+  and each dispatchable finding or planned cut stands in its `aco` block as an
+  uncut `[[slice]]` row: the head's `aco cut` turns a row into its child, and
+  a landing passes while rows remain. A run that finds nothing closes its issue
+  at once and needs no rows. Grammar: aco's `specs/body-block.spec.md`
+  (`[[slice]]`), `specs/cut.spec.md`, `specs/landing-grammar.spec.md` (LAND-21,
+  LAND-22).
 - **Standing audit.** A recurring audit is declared as an `[[audit]]` entry in
   the repository's `.aco/board.toml`, and `aco next` names it when due (grammar
   and due rule: aco's `specs/storage-pin.spec.md` and `specs/next.spec.md`). The
@@ -224,7 +231,8 @@ ranked list of cuts and never executes them.
 4. **Report** the distributor text. The head finds the goal's latest
    `Distributor:` item, open or closed, as the delta rule above says, or the
    newest issue with the audit's label; if none exists it opens the labelled
-   distributor. Shape:
+   distributor as a container with one uncut `[[slice]]` row per dispatchable
+   finding (Distributor hand-off). Shape:
 
    ```text
    Measurements: <counts, counting rule, commands, growth per area>

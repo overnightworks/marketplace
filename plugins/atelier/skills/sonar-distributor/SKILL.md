@@ -88,6 +88,9 @@ README owns how.
    ```
 
    Sharpen whichever distributor exists rather than opening a twin.
+   Open it as a container with each slice as an uncut `[[slice]]` row in its
+   `aco` block, as the `audit` skill's "Distributor hand-off" says; a run that
+   finds nothing closes its issue at once and needs no rows.
 4. **Cut slices** in corridor size, one owner each, and dispatch them one at a
    time from the distributor. A finding becomes its own issue only when it is
    dispatched.

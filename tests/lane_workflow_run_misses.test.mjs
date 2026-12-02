@@ -80,9 +80,14 @@ const missesOf = async (history, earlier) => {
 const unapprovedRound = [{ after: 1, by: 'review', tip: resumeTip, verdict: 'REVISE', blocking: ['t.py:9'] }]
 const followingApproval = { follows: true, approved: [olderTip] }
 
-for (const [stage, entry] of [['ci', { after: 1, by: 'ci-0', verdict: 'red', blocking: ['ci.py:1'], deterministic: [] }], ['test', { after: 1, by: 'e2e-0', verdict: 'FAIL', blocking: ['probe: login'] }]]) {
-  test(`run-misses: a ${stage} finding is a miss unless a fix proof clears it`, async () => {
-    assert.equal((await missesOf([...unapprovedRound, entry], followingApproval))[stage], 1)
+const unclearedFindings = {
+  ci: ['a ci finding without a fix proof for it is a miss', { after: 1, by: 'ci-0', verdict: 'red', blocking: ['ci.py:1'], deterministic: [] }],
+  test: ['a tester finding is always a miss', { after: 1, by: 'e2e-0', verdict: 'FAIL', blocking: ['probe: login'] }],
+}
+
+for (const [stage, [name, entry]] of Object.entries(unclearedFindings)) {
+  test(`run-misses: ${name}`, async () => {
+    assert.equal((await missesOf([...unapprovedRound, entry], null))[stage], 1)
   })
 }
 

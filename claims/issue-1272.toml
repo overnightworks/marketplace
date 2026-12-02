@@ -1,8 +1,0 @@
-claim_id = "88495eac593a4f229d2b2c203f06e452"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "3b3de9252e1cf5d37ebf03245c06085c0b6e4f27"
-branch = "claude/issue-1272-door-dry-run"
-scope = [".github/workflows/ci.yml", "plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "quality/baseline.toml", "tests"]
-opened_commit = "e85e8038e013a6d2f775f4d560619a5ab5a9460c"
-whole_reason = "The dry run, its decision and the deletion of the door ending and syncOnly are one handoff: each deletion has no caller without the dry run, and all of it lives in one bundle and its harness."

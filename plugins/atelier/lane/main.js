@@ -184,8 +184,8 @@ function openFollowups() {
 }
 const raisedBeforeTip = (open) => open.filter(f => f.tip && !sameCommit(f.tip, tip))
 const gateUnseenView = () => gateUnseen ? { gateUnseen: { ...gateUnseen, tip } } : {}
-// The range a material lane's tip holds past the last tip a gate judged (this run's own, else the last stored by an earlier run), when no stand-in already names it: commits no gate saw, which only a mechanical or test-only delta may be.
-const lastGateTip = () => gateRounds.at(-1)?.tip ?? began?.gateTip
+// The range a material lane's tip holds past the last tip a gate judged, when no stand-in already names it: commits no gate saw, which only a mechanical or test-only delta may be.
+const lastGateTip = () => gateRounds.at(-1)?.tip
 const gateMissedRange = () => MATERIAL && !gateUnseen && lastGateTip() && !sameCommit(lastGateTip(), tip) ? `${lastGateTip()}..${tip}` : null
 // The Routing line comes from laneRouting (aco's specs/lane-record.spec.md owns the grammar); the head pastes it as is.
 async function routingLine() {

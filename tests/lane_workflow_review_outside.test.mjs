@@ -17,15 +17,15 @@ const noOutside = { 'scope-0': { outside_claim: [] } }
 const gateClaim = (where) => ({ 'r0-review': APPROVE, 'r0-gate': { ...reviseWith(claimOn(where)), codexExit: 0 } })
 
 const decided = [
-  ['a recorded path from the review', builtLane, recorded, { 'r0-review': reviseWith(claimOn(outsidePath)) }, 'review', [outsidePath]],
-  ['a recorded path with a line number from the review', builtLane, recorded, { 'r0-review': reviseWith(claimOn(`${outsidePath}:12`)) }, 'review', [outsidePath]],
-  ['a recorded path from the gate', materialBuilt, recorded, gateClaim(outsidePath), 'gate', [outsidePath]],
-  ['a free-text where with no recorded path', builtLane, noOutside, { 'r0-review': reviseWith(skatClaim) }, 'review', []],
-  ['a path the scope check did not record', builtLane, recorded, { 'r0-review': reviseWith(claimOn(otherPath)) }, 'review', [outsidePath]],
-  ['a where that names no path', builtLane, recorded, { 'r0-review': reviseWith(claimOn('scope check')) }, 'review', [outsidePath]],
+  ['a recorded path from the review', builtLane, recorded, { 'r0-review': reviseWith(claimOn(outsidePath)) }, 'review', [outsidePath], [outsidePath]],
+  ['a recorded path with a line number from the review', builtLane, recorded, { 'r0-review': reviseWith(claimOn(`${outsidePath}:12`)) }, 'review', [outsidePath], [`${outsidePath}:12`]],
+  ['a recorded path from the gate', materialBuilt, recorded, gateClaim(outsidePath), 'gate', [outsidePath], [outsidePath]],
+  ['a free-text where with no recorded path', builtLane, noOutside, { 'r0-review': reviseWith(skatClaim) }, 'review', [], [skatClaim.where]],
+  ['a path the scope check did not record', builtLane, recorded, { 'r0-review': reviseWith(claimOn(otherPath)) }, 'review', [outsidePath], [otherPath]],
+  ['a where that names no path', builtLane, recorded, { 'r0-review': reviseWith(claimOn('scope check')) }, 'review', [outsidePath], ['scope check']],
 ]
 
-for (const [behaviour, args, scope, answers, label, pathsOutsideClaim] of decided) {
+for (const [behaviour, args, scope, answers, label, pathsOutsideClaim, claimDecided] of decided) {
   test(`a claim finding with ${behaviour} is dropped and no fixer runs`, async () => {
     const { result, launchedAgents } = await runLane(args, { build: built, ...scope, ...answers, ...endsGreen })
     assert.equal(result.status, 'ready-to-land', result.reason)
@@ -35,7 +35,7 @@ for (const [behaviour, args, scope, answers, label, pathsOutsideClaim] of decide
     const entry = result.history.find(row => row.by === label)
     assert.equal(entry.verdict, 'APPROVE')
     assert.deepEqual(entry.blocking, [])
-    assert.equal(entry.claimDecided.length, 1)
+    assert.deepEqual(entry.claimDecided, claimDecided)
   })
 }
 
@@ -50,7 +50,7 @@ test('a claim finding beside a defect keeps the round REVISE with only the defec
   const entry = result.history.find(row => row.by === 'review')
   assert.equal(entry.verdict, 'REVISE')
   assert.deepEqual(entry.blocking, [defect.where])
-  assert.equal(entry.claimDecided.length, 1)
+  assert.deepEqual(entry.claimDecided, [outsidePath])
 })
 
 test('the review prompt lists the recorded paths, names kind claim and lane-shared paths as inside', async () => {
@@ -73,5 +73,4 @@ test('the review prompt states that aco lists no path outside the claim when non
 test('the tester prompt does not tell the tester its claim finding is dropped', async () => {
   const { agentCalls } = await runLane(builtLane, { build: built, ...recorded, 'r0-review': APPROVE, ...endsGreen })
   assert.doesNotMatch(agentCalls['e2e-0'].prompt, /(?<!gate's claim finding) is dropped/)
-  assert.match(agentCalls['r0-review'].prompt, /kind \*\*claim\*\*/)
 })

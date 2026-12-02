@@ -1057,10 +1057,13 @@ async function relayStep(A) {
     if (kind === 'docs') return null
     if (proof.after === TEST_STATES.failed) return kind === 'test-gap' ? testGapProofGap(proof, finding) : 'a regression test did not pass after its fix'  // a test that ran and failed stops the fix, whatever else is not run
     if (!needsProof(finding) && proof.after === TEST_STATES.passed) return null  // its diff is the proof: no failing test before the fix exists to report, so an unexplained not-run before is no gap
-    if (isNotRun(proof)) return proof.notRun?.trim() ? null : `a test for ${finding.where} was not run and names no reason in notRun`  // with a reason it reaches the delta re-check as a note, see notRunNote
+    if (isNotRun(proof) && !provenByMutation(proof, finding)) return proof.notRun?.trim() ? null : `a test for ${finding.where} was not run and names no reason in notRun`  // with a reason it reaches the delta re-check as a note, see notRunNote
     if (kind === 'test-gap') return testGapProofGap(proof, finding)
     return proof.before !== TEST_STATES.failed ? 'a regression test did not fail before its fix' : null  // a defect with a test draft, after is passed here: a failed or not-run test returned above
   }
+
+  // A test-gap's proof is its mutation and a passing test after the fix, so an unrun before beside a named mutation proves nothing less.
+  const provenByMutation = (proof, finding) => finding.kind === 'test-gap' && proof.after === TEST_STATES.passed && Boolean((proof.mutation || '').trim())
 
   // Whether a fix must prove the finding with a test: a test-gap is nothing but a missing test, a defect's test draft
   // asks for one, and a docs finding needs none even when a draft came with it.

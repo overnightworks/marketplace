@@ -1,7 +1,0 @@
-claim_id = "a029221c35b34421a5f9d156bd93f3ea"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "04558df8579021fb2e4680771fafb536c7f9a04b"
-branch = "claude/issue-1259-restart-stopped-heads"
-scope = ["plugins/atelier/skills/session-restart/SKILL.md", "plugins/atelier/skills/session-restart/scripts/restart_sessions.py", "tests/test_session_restart.py"]
-opened_commit = "4455a4a1b6929ba0a47b2c812dd10f31ab9c6220"

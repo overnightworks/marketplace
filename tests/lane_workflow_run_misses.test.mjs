@@ -81,7 +81,7 @@ const unapprovedRound = [{ after: 1, by: 'review', tip: resumeTip, verdict: 'REV
 const followingApproval = { follows: true, approved: [olderTip] }
 
 for (const [stage, entry] of [['ci', { after: 1, by: 'ci-0', verdict: 'red', blocking: ['ci.py:1'], deterministic: [] }], ['test', { after: 1, by: 'e2e-0', verdict: 'FAIL', blocking: ['probe: login'] }]]) {
-  test(`run-misses: a ${stage} finding of a run without an own approval is a miss after an earlier run's approval`, async () => {
+  test(`run-misses: a ${stage} finding is a miss unless a fix proof clears it`, async () => {
     assert.equal((await missesOf([...unapprovedRound, entry], followingApproval))[stage], 1)
   })
 }

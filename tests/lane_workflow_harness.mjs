@@ -18,7 +18,7 @@ export const partReplaced = (part, statements) => (source) => {
   return source.replace(declaration, `${declaration}\n${statements}\n`)
 }
 
-// Stand-ins for the three programs the printer runs, steered by environment variables the harness sets for the child only.
+// Stand-ins for the programs the printer runs, steered by environment variables the harness sets for the child only.
 const FAKE_GIT = `#!/bin/sh
 case "$1 $2" in
   "push origin") [ -z "$FAKE_PUSH_ERROR" ] || { printf '%s\\n' "$FAKE_PUSH_ERROR" >&2; exit 1; } ;;
@@ -63,12 +63,21 @@ case "$1 $2" in
     case "$2" in
     */rules/branches/main) [ "$FAKE_RULES_CODE" = 0 ] || fail "$FAKE_RULES_CODE" "$FAKE_RULES_ERROR"; printf '%s' "$FAKE_RULES" ;;
     */pulls/*/files) [ "$FAKE_CHANGED_CODE" = 0 ] || fail "$FAKE_CHANGED_CODE" "$FAKE_CHANGED_ERROR"; printf '%s' "$FAKE_FILES" ;;
-    */pulls/[0-9]*) [ "$FAKE_VIEW_CODE" = 0 ] || fail "$FAKE_VIEW_CODE" "$FAKE_VIEW_ERROR"; printf '{"baseRefName":"main","headRefOid":"%s"}' "$FAKE_PR_HEAD" ;;
+    */pulls/[0-9]*) [ "$FAKE_VIEW_CODE" = 0 ] || fail "$FAKE_VIEW_CODE" "$FAKE_VIEW_ERROR"; printf '{"baseRefName":"main","baseRepo":"o/n","headRefOid":"%s"}' "$FAKE_PR_HEAD" ;;
     */commits/main/check-runs) printf '%s' "$FAKE_BASE_RUNS" ;;
     *) fail 1 "unexpected gh api path $2" ;;
   esac ;;
   *) fail 1 "unexpected gh call $*" ;;
 esac
+`
+// quality merge logs its argument list in a file beside the fake, prints a row on stdout, prints FAKE_DOOR_ERROR on stderr and exits FAKE_DOOR_CODE, or sleeps FAKE_DOOR_SLEEP seconds first; without --dry-run it prints REAL DOOR and exits 99, as a door that merged.
+export const FAKE_QUALITY = `#!/bin/sh
+printf '%s\\n' "$*" >> "$0.door"
+case " $* " in *" --dry-run "*) ;; *) printf 'REAL DOOR\\n'; exit 99 ;; esac
+[ -z "$FAKE_DOOR_SLEEP" ] || exec sleep "$FAKE_DOOR_SLEEP"
+printf 'row: a stdout row the lane never reads\\n'
+[ -z "$FAKE_DOOR_ERROR" ] || printf '%s\\n' "$FAKE_DOOR_ERROR" >&2
+exit "$FAKE_DOOR_CODE"
 `
 // aco lane-record reads no network: check prints the file path on success and FAKE_RECORD_ERROR makes it refuse the file, as aco does; begin and add log their arguments in a file beside the fake and
 // FAKE_BEGIN_ERROR and FAKE_ADD_ERROR make them refuse, as aco does, and FAKE_LATER_BEGIN_ERROR makes a begin refuse once FAKE_ADDS_BEFORE_REFUSAL adds are logged; show prints FAKE_SHOW_OUTPUT with the run id of the logged begin in place of @RUN@, or fails with FAKE_SHOW_CODE and FAKE_SHOW_ERROR.
@@ -121,17 +130,19 @@ const pullEnvironment = (scenario) => ({
   FAKE_PR_TITLE: scenario.pr_title ?? 'Add the feature', FAKE_PR_TITLE_JSON: JSON.stringify('pr_title' in scenario ? scenario.pr_title : 'Add the feature'), FAKE_ITEM_TITLE: scenario.item_title ?? 'The item title', FAKE_PATCH_CODE: scenario.patch_code ?? 0, FAKE_PATCH_ERROR: scenario.patch_error ?? '',
   FAKE_PR_MALFORMED: scenario.pull_output ?? '', FAKE_PULL_CODE: scenario.pull_code ?? 0, FAKE_PULL_ERROR: scenario.pull_error ?? '', FAKE_PR_DRAFT: 'draft' in scenario ? scenario.draft : false, FAKE_READY_CODE: scenario.ready_code ?? 0, FAKE_READY_ERROR: scenario.ready_error ?? '',
 })
+// The fake quality's answer to the dry run of the merge door: refused (exit 1) without an error line unless the caller gives the exit code and error line.
+export const doorEnvironment = ({ code = 1, error = '' } = {}) => ({ FAKE_DOOR_CODE: code, FAKE_DOOR_ERROR: error })
 // What `aco brief --json` prints: the claim's outside paths and its touched surfaces, an empty list for a lane that touches none (a scenario's undefined `touched_surfaces` leaves the key off, as an older aco does).
 const briefOutput = (scenario) => JSON.stringify({ outside_claim: 'outside_claim' in scenario ? scenario.outside_claim : [], touched_surfaces: 'touched_surfaces' in scenario ? scenario.touched_surfaces : [] })
 // The lines a fake command appended to its log, or none.
-const loggedLines = (fakeBin, name) => fakeBin && fs.existsSync(path.join(fakeBin, name)) ? fs.readFileSync(path.join(fakeBin, name), 'utf8').trim().split('\n') : []
+export const loggedLines = (fakeBin, name) => fakeBin && fs.existsSync(path.join(fakeBin, name)) ? fs.readFileSync(path.join(fakeBin, name), 'utf8').trim().split('\n') : []
 // How many times each fake program was called.
 const callsOf = (fakeBin) => Object.fromEntries(['aco', 'gh'].map(program => [program, fakeBin && fs.existsSync(path.join(fakeBin, `${program}.calls`)) ? Number(fs.readFileSync(path.join(fakeBin, `${program}.calls`), 'utf8')) : 0]))
 // The printer line a scenario's typedCommand rewrites; a reread keeps the line unless the scenario types it always.
 const typedLine = (scenario, reread, line) => scenario.typedCommand && (!reread || scenario.typedAlways) ? scenario.typedCommand(line) : line
 
 // The keys of a run that a resume replaces as a whole (lane.md, Awaiting-head results).
-const RUN_FORM_KEYS = ['build', 'pr', 'tip', 'deltaFrom', 'answers', 'fixFirst', 'foldIn', 'syncOnly']
+const RUN_FORM_KEYS = ['build', 'pr', 'tip', 'deltaFrom', 'answers', 'fixFirst', 'foldIn']
 
 // The lane's own start refuses an input no run can start from before its first agent, so a start that reaches an agent has passed every input check.
 async function startsFrom(source, args) {
@@ -198,9 +209,7 @@ export async function runLane(args, answers = {}, options = {}) {
   const fakeCommands = () => {
     if (!fakeBin) {
       fakeBin = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-fake-'))
-      installFake(fakeBin, 'git', FAKE_GIT)
-      installFake(fakeBin, 'aco', FAKE_ACO)
-      installFake(fakeBin, 'gh', FAKE_GH)
+      Object.entries({ git: FAKE_GIT, aco: FAKE_ACO, gh: FAKE_GH, quality: FAKE_QUALITY }).forEach(([program, script]) => installFake(fakeBin, program, script))
     }
     return fakeBin
   }
@@ -254,7 +263,7 @@ export async function runLane(args, answers = {}, options = {}) {
       ...process.env, PATH: `${fakeCommands()}:${process.env.PATH}`, FAKE_HEAD: scenario.head ?? newestTip, FAKE_BRANCH: scenario.branch ?? args.branch, FAKE_BRANCH_CODE: scenario.branch_code ?? 0, ...checkoutEnvironment(scenario), FAKE_REMOTE: scenario.remote_tip ?? scenario.head ?? newestTip,
       FAKE_HEAD_CODE: scenario.head_code ?? 0, FAKE_PARENTS: (scenario.parents ?? []).join('\n'), FAKE_MAIN_CODE: scenario.main_code ?? 0, FAKE_TREE: scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE: scenario.merge_tree ?? scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE_CODE: scenario.merge_tree_code ?? 0, FAKE_TOUCHED: (scenario.touched_paths ?? []).join('\n'), FAKE_MERGE_PATHS: (scenario.merge_paths ?? []).join('\n'),
       ...transportEnvironment(scenario),
-      ...itemEnvironment(scenario), FAKE_RECORD_ERROR: scenario.record_error ?? '', FAKE_BEGIN_ERROR: scenario.begin_error ?? '', FAKE_ADD_ERROR: scenario.add_error ?? '', FAKE_SHOW_CODE: scenario.show_code ?? 0, FAKE_SHOW_ERROR: scenario.show_error ?? '', FAKE_SHOW_OUTPUT: showOutput(scenario, line, storedBefore), FAKE_RESOLVE_CODE: scenario.resolve_code ?? 0, ...pullEnvironment(scenario), FAKE_BRIEF_OUTPUT: briefOutput(scenario), ...ghEnv(scenario),
+      ...itemEnvironment(scenario), FAKE_RECORD_ERROR: scenario.record_error ?? '', FAKE_BEGIN_ERROR: scenario.begin_error ?? '', FAKE_ADD_ERROR: scenario.add_error ?? '', FAKE_SHOW_CODE: scenario.show_code ?? 0, FAKE_SHOW_ERROR: scenario.show_error ?? '', FAKE_SHOW_OUTPUT: showOutput(scenario, line, storedBefore), FAKE_RESOLVE_CODE: scenario.resolve_code ?? 0, ...pullEnvironment(scenario), ...doorEnvironment(), FAKE_BRIEF_OUTPUT: briefOutput(scenario), ...ghEnv(scenario),
     }
     if (label.startsWith('record-')) return editedBy(scenario, recordPrinted(prompt, line, env, scenario))
     const sleepless = line.replace('time.sleep(slept)', '0')
@@ -319,7 +328,7 @@ export const storedEarlierRun = storedVerdictsRun('review', ['build', 'review'])
 export const storedGateRun = storedVerdictsRun('gate', ['review', 'gate'])
 
 // The pattern of the continue line every awaiting-head result with a resume names right before its abandon line.
-export const goOnLine = /^to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst, foldIn and syncOnly are those in resume and no others, with every other argument as before/
+export const goOnLine = /^to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst and foldIn are those in resume and no others, with every other argument as before/
 
 export const WORKTREE_CHECK = 'branch'
 

@@ -43,8 +43,8 @@ function fixProofEntries(answered, blocking, after) {
 
 const approvesRange = (entry) => entry.by === 'review' && entry.verdict === 'APPROVE'
 
-// A finding of the gate, CI or the tester is a miss when a review approved the range before it (HEAD.md's Misses rule), in this run or, when the run follows, in an earlier run stored on the claim (approvedBefore holds those shas).
-// A gate finding in the round of the approving review, or on a sha an earlier run approved, is no miss; a CI finding is none either when its check is deterministic and the fixer's proof for it reports no behaviour change. The review stage has no misses.
+// A finding of the gate is a miss when a review approved the range before it (HEAD.md's Misses rule), in this run or, when the run follows, in an earlier run stored on the claim (approvedBefore holds those shas).
+// A gate finding in the round of the approving review, or on a sha an earlier run approved, is no miss; a CI finding is none either when its check is deterministic and the fixer's proof for it reports no behaviour change. The review stage has no misses; a CI or tester finding checks no approval, because the review runs before the tester and CI in every run.
 function missPredicate(history, index, stage, approvedBefore) {
   const entry = history[index]
   if (stage === 'review') return () => false
@@ -53,7 +53,6 @@ function missPredicate(history, index, stage, approvedBefore) {
     const sameRound = history.some(approval => approvesRange(approval) && approval.after === entry.after) || approvedBefore.includes(entry.tip)
     return () => !sameRound && (earlier.some(approval => approval.after < entry.after) || approvedBefore.length > 0)
   }
-  if (!earlier.length && !approvedBefore.length) return () => false
   if (stage === 'test') return () => true
   const following = history.slice(index + 1)
   const nextWatch = following.findIndex(next => stageOf(next.by) === 'ci')
@@ -200,13 +199,13 @@ function storeProblem(verb, relayed, printedLine, { item, runId }) {
   const { code, err } = relayed.values[verb]
   return code === 0 ? null : `aco lane-record ${verb} exited ${code}: ${err}`
 }
-// What the begin step relayed of `aco lane-record show`: whether this run follows, the shas the earlier runs' stored review verdicts approve, whether an earlier run ran the gate with its last gate verdict and the commit that verdict judged and whether a run is lost,
+// What the begin step relayed of `aco lane-record show`: whether this run follows, the shas the earlier runs' stored review verdicts approve, whether an earlier run ran the gate with its last gate verdict and whether a run is lost,
 // or the gap that a failed or unreadable read leaves.
 function storedRunsRead(values) {
-  const { code, err, follows, approved, gateRan, lastGate, gateTip, lost } = values.lane
+  const { code, err, follows, approved, gateRan, lastGate, lost } = values.lane
   if (code !== 0) return { gap: `aco lane-record show exited ${code}: ${err}` }
-  if (typeof follows !== 'boolean' || !Array.isArray(approved) || typeof gateRan !== 'boolean' || typeof lost !== 'boolean' || ![null, 'approve', 'revise'].includes(lastGate) || (gateTip !== null && typeof gateTip !== 'string')) return { gap: 'aco lane-record show printed stored runs the lane cannot read' }
-  return { follows, approved, gateRan, lastGate, gateTip, lost }
+  if (typeof follows !== 'boolean' || !Array.isArray(approved) || typeof gateRan !== 'boolean' || typeof lost !== 'boolean' || ![null, 'approve', 'revise'].includes(lastGate)) return { gap: 'aco lane-record show printed stored runs the lane cannot read' }
+  return { follows, approved, gateRan, lastGate, lost }
 }
 // The outcome of a begin: the problem that ends the run, or what the run read of the stored runs. A begin answered bare (aco's own line, no relay line) carries no stored runs, so a read-back through the relay supplies them,
 // and a read-back that fails or cannot be read ends the run like a refused begin.
@@ -238,7 +237,7 @@ const abandonActions = (item, written, began) => {
   return [began ? `to abandon the lane instead, run \`${release}\`` : `to abandon the lane instead, run \`${release} --record ${written.file}\`; drop --record when aco refuses it because the claim holds stored runs`]
 }
 
-const GO_ON_LINE = 'to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst, foldIn and syncOnly are those in resume and no others, with every other argument as before; first do what the reason and the actions above ask'
+const GO_ON_LINE = 'to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst and foldIn are those in resume and no others, with every other argument as before; first do what the reason and the actions above ask'
 // A resume with a pull request and no tip is a blocked fixer's: its answer reads no tip, so the line asks for the branch's current head.
 const asksForTip = (resume) => resume.pr && !resume.tip
 const goOnAction = ({ resume, noResume }) => {

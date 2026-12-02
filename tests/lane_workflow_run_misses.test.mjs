@@ -55,7 +55,7 @@ test('run-misses: the printer relays this run\'s follows, the approving shas and
   const lines = []
   const withNoise = { ...storedEarlierRun(['approve', olderTip], ['revise', resumeTip], ['approve', olderTip]), record: { ...storedEarlierRun().record, risk: 'material', note: 'free text', verdicts: [{ stage: 'review', verdict: 'approve', sha: olderTip }, { stage: 'gate', verdict: 'approve', sha: resumeTip }, { stage: 'review', verdict: 'revise', sha: resumeTip }] } }
   await runLane(materialRun, { ...gateAfterNoOwnApproval, begin: { stored_runs: [withNoise, storedOwnRun(true)], edit: (printed) => { lines.push(printed); return printed } } })
-  assert.deepEqual(JSON.parse(lines[0]).v.lane, { follows: true, approved: [olderTip], lastGate: 'approve', gateTip: resumeTip })
+  assert.deepEqual(JSON.parse(lines[0]).v.lane, { follows: true, approved: [olderTip], lastGate: 'approve' })
 })
 
 test('run-misses: the printer reports lost for an earlier run that does not follow', async () => {
@@ -80,11 +80,14 @@ const missesOf = async (history, earlier) => {
 const unapprovedRound = [{ after: 1, by: 'review', tip: resumeTip, verdict: 'REVISE', blocking: ['t.py:9'] }]
 const followingApproval = { follows: true, approved: [olderTip] }
 
-for (const [stage, entry] of [['ci', { after: 1, by: 'ci-0', verdict: 'red', blocking: ['ci.py:1'], deterministic: [] }], ['test', { after: 1, by: 'e2e-0', verdict: 'FAIL', blocking: ['probe: login'] }]]) {
-  test(`run-misses: a ${stage} finding of a run without an own approval is a miss after an earlier run's approval`, async () => {
-    assert.equal((await missesOf([...unapprovedRound, entry], followingApproval))[stage], 1)
-    assert.equal((await missesOf([...unapprovedRound, entry], { ...followingApproval, follows: false }))[stage], 0)
-    assert.equal((await missesOf([...unapprovedRound, entry], { follows: true, approved: [] }))[stage], 0)
+const unclearedFindings = {
+  ci: ['a ci finding without a fix proof for it is a miss', { after: 1, by: 'ci-0', verdict: 'red', blocking: ['ci.py:1'], deterministic: [] }],
+  test: ['a tester finding is always a miss', { after: 1, by: 'e2e-0', verdict: 'FAIL', blocking: ['probe: login'] }],
+}
+
+for (const [stage, [name, entry]] of Object.entries(unclearedFindings)) {
+  test(`run-misses: ${name}`, async () => {
+    assert.equal((await missesOf([...unapprovedRound, entry], null))[stage], 1)
   })
 }
 

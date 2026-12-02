@@ -5,9 +5,6 @@ const missing = need.filter(k => !A[k])
 if (missing.length) return { status: 'failed', stage: 'input', reason: `missing args: ${missing.join(', ')}` }
 if (!/^[1-9]\d*$/.test(String(A.item))) return { status: 'failed', stage: 'input', reason: 'item must be a GitHub issue number: the lane carries only issue items, and an issue-less claim runs by hand' }
 if (A.pr && !A.tip) return { status: 'failed', stage: 'input', reason: 'with pr, pass tip (the PR head sha) so the first delta range is right' }
-// A sync-only run keeps an approved lane current with main; a batch, a delta or a build names work that needs a review.
-if (A.syncOnly !== undefined && A.syncOnly !== true) return { status: 'failed', stage: 'input', reason: 'syncOnly must be true when given' }
-if (A.syncOnly && (A.build || A.fixFirst || A.foldIn || A.deltaFrom)) return { status: 'failed', stage: 'input', reason: 'syncOnly starts no build, fixer or review, so it takes no build, fixFirst, foldIn or deltaFrom; it merges main into an approved lane and watches CI' }
 if (A.build && (A.pr || A.tip)) return { status: 'failed', stage: 'input', reason: 'build starts a lane and pr + tip start a new run on an open pull request; pass one of them' }
 if (!A.pr && !A.build) return { status: 'failed', stage: 'input', reason: 'pass build (a brief) or pr + tip' }
 const isCommandMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) && Object.entries(value).every(([path, command]) => path.length > 0 && typeof command === 'string' && command.length > 0)
@@ -187,8 +184,8 @@ function openFollowups() {
 }
 const raisedBeforeTip = (open) => open.filter(f => f.tip && !sameCommit(f.tip, tip))
 const gateUnseenView = () => gateUnseen ? { gateUnseen: { ...gateUnseen, tip } } : {}
-// The range a material lane's tip holds past the last tip a gate judged (this run's own, else the last stored by an earlier run), when no stand-in already names it: commits no gate saw, which only a mechanical or test-only delta may be.
-const lastGateTip = () => gateRounds.at(-1)?.tip ?? began?.gateTip
+// The range a material lane's tip holds past the last tip a gate judged, when no stand-in already names it: commits no gate saw, which only a mechanical or test-only delta may be.
+const lastGateTip = () => gateRounds.at(-1)?.tip
 const gateMissedRange = () => MATERIAL && !gateUnseen && lastGateTip() && !sameCommit(lastGateTip(), tip) ? `${lastGateTip()}..${tip}` : null
 // The Routing line comes from laneRouting (aco's specs/lane-record.spec.md owns the grammar); the head pastes it as is.
 async function routingLine() {
@@ -196,7 +193,7 @@ async function routingLine() {
   // The lane's own result stays; the placeholder names why the line is missing.
   return typeof line === 'string' ? line : `Routing: not printed (${String(line?.problem ?? JSON.stringify(line)).replace(/\s+/g, ' ').slice(0, 200)})`
 }
-// The one owner of the next run's form: the arguments that replace this run's build, pr, tip, deltaFrom, answers, fixFirst, foldIn and syncOnly as a whole (lane.md, Awaiting-head results).
+// The one owner of the next run's form: the arguments that replace this run's build, pr, tip, deltaFrom, answers, fixFirst and foldIn as a whole (lane.md, Awaiting-head results).
 // A stop names only what its next review would have been told: its batch as fixFirst or foldIn, its delta as deltaFrom with the answers that go with it; without them the next run reviews the whole lane.
 // A deltaFrom at the tip with no batch is dropped, since the lane's input check refuses it; a blocked fixer's answer reads no tip, so its resume has none.
 function resumeOf(next) {
@@ -204,10 +201,10 @@ function resumeOf(next) {
   const resumeTip = next.tip ?? tip
   const hasBatch = Boolean(next.fixFirst?.length || next.foldIn?.length)
   const deltaFrom = hasBatch || !sameCommit(next.deltaFrom, resumeTip) ? next.deltaFrom : undefined
-  return Object.fromEntries(Object.entries({ pr, tip: next.withoutTip ? undefined : resumeTip, fixFirst: next.fixFirst, foldIn: next.foldIn, deltaFrom, answers: next.answers, syncOnly: next.syncOnly }).filter(([, value]) => value && value.length !== 0))
+  return Object.fromEntries(Object.entries({ pr, tip: next.withoutTip ? undefined : resumeTip, fixFirst: next.fixFirst, foldIn: next.foldIn, deltaFrom, answers: next.answers }).filter(([, value]) => value && value.length !== 0))
 }
 // What a stop before any work hands back: the run's own arguments again. A build run has run its builder by every stop that calls it with a pull request, so it resumes at pr and tip.
-const headsRunForm = () => A.build ? {} : { tip: A.tip, deltaFrom: A.deltaFrom, answers: A.answers, fixFirst: A.fixFirst, foldIn: A.foldIn, syncOnly: A.syncOnly }
+const headsRunForm = () => A.build ? {} : { tip: A.tip, deltaFrom: A.deltaFrom, answers: A.answers, fixFirst: A.fixFirst, foldIn: A.foldIn }
 const claudeLimitResetText = () => claudeLimit.resetsAt ? 'The account resets ' + claudeLimit.resetsAt + '.' : 'The error names no reset time.'
 const claudeLimitReason = (stage) =>
   `a Claude agent hit its usage limit at stage ${stage}; the lane never moves a role to another model or provider. ${claudeLimitResetText()} After the reset`
@@ -334,7 +331,6 @@ if (A.build) {
     carriesBatch = true
     history.push({ after: 0, by: 'sync', conflict: conflict.paths, tip: values.head.out })
   }
-  if (A.syncOnly && !carriesBatch && sameCommit(values.head.out, tip)) return await openResult('awaiting-head', 'sync', { reason: `the tip ${tip} already contains origin/main, so the sync-only run changed nothing.`, noResume: 'the lane is current, so no run has anything to change; the head first checks whether it is approved at its head and lands it as lane.md\'s Awaiting-head results give' })
   if (!sameCommit(values.head.out, tip) && !mergedOnto(values, tip)) history.push({ after: 0, by: 'sync', from: tip, tip: values.head.out })
   tip = values.head.out
   syncedTip = tip
@@ -547,9 +543,7 @@ if (!carriesBatch && A.build) {
 if (firstScopeCheck?.stop) return firstScopeCheck.stop
 const synchronizedBeginStop = syncedTip && !carriesBatch ? await beginRun(syncedTip) : null
 if (synchronizedBeginStop) return synchronizedBeginStop
-// A sync-only run whose merge needs no fixer has nothing for a reviewer, the gate or the tester to read: it goes straight to the scope check's CI.
-const syncOnlyClean = Boolean(A.syncOnly) && !carriesBatch
-const dutyOfGate = syncOnlyClean ? { take: false, owed: false } : await sampledDuty(firstBegan)
+const dutyOfGate = await sampledDuty(firstBegan)
 if (dutyOfGate.stop) return dutyOfGate.stop
 // Re-entry after the head settled an awaiting-head result: review only the fix commits no reviewer has seen yet.
 // Re-entry at the fix: the head hands over blocking findings from an earlier run (for example the tester's), and
@@ -564,11 +558,11 @@ if (carriesBatch) {
   const f = await fixRound(carriedOver, carriedFrom, carriedOver.some(isCiFinding) ? ROUND.mixed : ROUND.head, conflictOnly ? 'ci' : 'test', true)
   if (f.stop) return f.stop
   firstReview = firstReviewRange({ deltaFrom: A.deltaFrom, answers: A.answers, tip, item: A.item, pr, repoFlag: R, fix: { ...f, findingsText: listFindings(carriedOver), foldInsText: foldInsInRange(f.foldIn, f.declinedBy) } })
-} else if (!syncOnlyClean) {
+} else {
   firstReview = firstReviewRange({ deltaFrom: A.deltaFrom, answers: A.answers })
 }
 const firstStages = dutyOfGate.owed ? [REVIEW, GATE] : ALL
-const firstStop = syncOnlyClean ? null : await reviewUntilClean(firstStages, firstReview.range, firstReview.from)
+const firstStop = await reviewUntilClean(firstStages, firstReview.range, firstReview.from)
 if (firstStop) return firstStop
 const lookStop = dutyOfGate.take ? await sampledLook() : null
 if (lookStop) return lookStop
@@ -587,6 +581,11 @@ const redOnMainReason = (shared, withheld) => [
   shared.length && `the CI check(s) ${shared.map(name => '"' + name + '"').join(', ')} are red on the base branch tip too`,
   withheld.length && `the advisory finding(s) ${[...new Set(withheld.map(finding => finding.where))].map(where => withheldPath(withheld, where)).join(', ')} name a path this pull request does not change`,
 ].filter(Boolean).join(', and ') + ': red on main too, fix it on main, then start a new run with pr and tip; no fixer was launched. If this lane\'s item is that repair, add fixFirst.'
+// A door that refuses a red of declared loosenings alone: no fixer can remove it, so the head acts on the door's own line.
+const doorRefusalReason = ({ code, line }) => {
+  const refusedWith = line ? `exit ${code}: ${line}` : `exit ${code}`
+  return `the red checks are the quality verdict alone, red because the diff holds only declared loosenings, and quality's merge door, asked with --dry-run, refused it (${refusedWith}), so no fixer was launched. Remove the cause the line names, then land with \`aco land ${pr} --head ${tip}\` as the Awaiting-head results of lane.md give; a lane behind main starts a new run with pr and tip. A repository whose gate pin is below quality v0.29.0 has no --head and answers no pull request <sha>, so its pin moves first.`
+}
 async function watchCi(n, rerun) {
   const watched = await runPart('lane-ci', laneCi, { delegatedLine: DELEGATED_LINE, pr, n, rerun, repo: A.repo, repoFlag: R, inRepo: IN_REPO, repoApi: REPO_API, worktree: A.worktree, roots: checkoutRoots, finding: FINDING, mechanical: MECHANICAL })
   if (!watched || watched.problem) return watched
@@ -605,7 +604,8 @@ async function watchCi(n, rerun) {
 // has nothing of its own to fix. The tester judges the tip it started on, which later fixes may move. One tester runs at a time.
 let n = 0
 let testCalls = 0
-let needTest = !syncOnlyClean
+let needTest = true
+let doorOpened = false  // the last CI read was a verdict red that quality's merge door accepted
 let lockRetried = false
 let rerunRed  // the red jobs a flake dispute hands to the next watch for one re-run
 function startTest() {
@@ -650,8 +650,11 @@ while (true) {
   }
   if (!sameCommit(ci.head, tip)) return await openResult('failed', 'ci', { reason: `the pull request head ${ci.head} is not the lane tip ${tip}` })
   const { shared, withheld = [], unproven, ownRed, sharedOnly } = ci
-  if (pendingTest && (testSettled || ci.green || sharedOnly || ci.operatorDoor)) {
-    const stop = await settleTest(ci, ci.green || sharedOnly || Boolean(ci.operatorDoor))
+  // A door that opens leaves no red for a fixer, as a green read does.
+  const clear = ci.green || Boolean(ci.doorOpens)
+  doorOpened = Boolean(ci.doorOpens)
+  if (pendingTest && (testSettled || clear || sharedOnly || ci.doorRefusal)) {
+    const stop = await settleTest(ci, clear || sharedOnly || Boolean(ci.doorRefusal))
     if (stop) return stop
   }
   history.push({ after: spent.total, by: `ci-${n - 1}`, verdict: ci.verdict, blocking: (ci.failing || []).map(f => f.where), deterministic: (ci.failing || []).filter(f => f.deterministic === true).map(f => f.where) })
@@ -659,21 +662,21 @@ while (true) {
   if (ci.pending) return await openResult('awaiting-head', 'ci', { reason: `${ci.pending} Start a new run with pr ${pr} and tip ${tip} once CI has finished.` })
   if (unproven) return await openResult('failed', 'ci', { reason: `CI reported green, but the check listing does not prove it: ${unproven}` })
   // The one re-run of a disputed flake came back red (a red shared with main aside): the disagreement between the fixer and CI is the head's.
-  if (rerunBatch && !ci.green && !sharedOnly) return await awaitHeadOnDispute(rerunBatch.fixed, rerunBatch.blocking)
-  if (testBlocking.length === 0 && ci.green) {
+  if (rerunBatch && !clear && !sharedOnly) return await awaitHeadOnDispute(rerunBatch.fixed, rerunBatch.blocking)
+  if (testBlocking.length === 0 && clear) {
     if (!needTest) break
     continue
+  }
+  if (ci.doorRefusal && testBlocking.length === 0) {
+    if (needTest) continue
+    return await openResult('awaiting-head', 'ci', { noResume: 'the head removes the cause the door names first, which the reason names; no run continues the lane', reason: doorRefusalReason(ci.doorRefusal) })
   }
   if (sharedOnly && testBlocking.length === 0) {
     return await openResult('awaiting-head', 'ci', { reason: redOnMainReason(shared, withheld) })
   }
-  if (ci.operatorDoor && testBlocking.length === 0) {
-    if (needTest) continue
-    return await openResult('awaiting-head', 'ci', { noResume: 'the head runs the merge door\'s command first, which the reason names; no run continues the lane', reason: `the only red check is the quality verdict, red because the diff holds only declared loosenings, which quality's merge door alone merges, so no fixer was launched. It waits at that door: run \`${ci.operatorDoor}\`.` })
-  }
   const taken = takeTestBlocking()
-  const ciBlocking = ci.green || sharedOnly ? [] : ownRed
-  const f = await fixRound(taken.concat(ciBlocking), taken.length ? 'the end-to-end test and CI' : 'CI', taken.length ? ROUND.mixed : ROUND.ci, ci.green || sharedOnly ? 'test' : 'ci')
+  const ciBlocking = clear || sharedOnly ? [] : ownRed
+  const f = await fixRound(taken.concat(ciBlocking), taken.length ? 'the end-to-end test and CI' : 'CI', taken.length ? ROUND.mixed : ROUND.ci, clear || sharedOnly ? 'test' : 'ci')
   if (f.stop) return f.stop
   if (f.flakes) {
     const isOwn = finding => ownRed.some(own => own.where === finding.where && own.rule === finding.rule)
@@ -707,7 +710,7 @@ const rescopeCommand = 'aco rescope ' + A.item + ' ' + passedOutsidePaths.map(pa
 const stillOpen = openFollowups()
 // A clean merge of main moves the tip without a verdict, and aco refuses a landing whose head the record's last verdict did not judge.
 const lastJudged = lastVerdictSha(history)
-if (lastJudged !== tip) return await openResult('awaiting-head', 'record', { ...(A.syncOnly && { noResume: 'only aco\'s record knows the commit it approves, which the command in the reason reads' }), reason: A.syncOnly ? `a sync-only run carries no verdict aco's record accepts for the tip ${tip}. Land through quality's merge door, or read the approved sha in \`aco lane-record show ${A.item} --json\` and start a new run with pr ${pr}, tip ${tip} and that sha as deltaFrom.` : `the tip ${tip} carries commits no review or gate verdict judged (the last verdict judged ${lastJudged ?? 'nothing'}), so aco would refuse to land it. Start a new run with pr ${pr} and tip ${tip} for a review of the whole lane.` })
+if (lastJudged !== tip) return await openResult('awaiting-head', 'record', { reason: `the tip ${tip} carries commits no review or gate verdict judged (the last verdict judged ${lastJudged ?? 'nothing'}), so aco would refuse to land it. Start a new run with pr ${pr} and tip ${tip} for a review of the whole lane.` })
 const finalRoutingLine = await routingLine()
 const finalRecord = await writeRecord()
 // The landing needs the file aco accepts, so a record that fails its check leaves the lane for the head.
@@ -720,7 +723,7 @@ return resultInOrder({
   requiredHeadActions: [
     ...(passedOutsidePaths.length ? [`write these paths into the scope of item #${A.item}'s body (and a one-sentence whole there when the combined scope is wide), then run \`${rescopeCommand}\` from ${A.worktree} before landing: these paths are outside the claim and passed the scope check`] : []),
     ...await checkpointRenameActions(),
-    `land with \`aco land ${pr} --head ${tip}\` only while the pull request head is still ${tip}`,
+    `land with \`aco land ${pr} --head ${tip}\` only while the pull request head is still ${tip}${doorOpened ? '; the pull request is red only where quality\'s merge door accepts it, so aco land merges it through that door, which it runs itself and which needs the head to hold the base\'s tip' : ''}`,
     ...(OPERATOR_WORD ? [`quote the operatorWord with its source in the body of pull request #${pr}: the lane may have run above the effort cap or on fable on the operator's word`] : []),
     ...(gateRefused || (MATERIAL && isGateStandIn('gate', ROUTING.gate.model, ROUTING.gate.effort)) ? [`name the Opus 5.5 stand-in as the final gate in the body of pull request #${pr}: ${gateRefused ? 'Codex refused the gate model' : 'the lane ran no Codex gate'}`] : []),
     ...(gateUnseen ? [`name ${gateUnseen.seenTip}..${tip} in the body of pull request #${pr}: the final gate, at its usage limit, did not see that range`] : []),

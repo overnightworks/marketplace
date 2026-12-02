@@ -219,3 +219,9 @@ test('a fixer that really changed nothing still reads as no change', async () =>
   assert.deepEqual([result.status, result.stage], ['failed', 'fix'])
   assert.match(result.reason, /changed nothing/)
 })
+
+test('a fixer that reports a path outside the worktree ends failed at fix naming the path', async () => {
+  const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': { ...resumeFix, files: ['/elsewhere/x.py'] } })
+  assert.deepEqual([result.status, result.stage], ['failed', 'fix'])
+  assert.match(result.reason, /outside the worktree: \/elsewhere\/x\.py/)
+})

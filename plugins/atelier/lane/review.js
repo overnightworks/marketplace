@@ -104,7 +104,7 @@ export async function laneReview(A) {
 
   function reviewerBrief(role, range) {
     return `You are the ${role} for work item #${A.item}: a fresh, independent reviewer who did not write this change. ` +
-      `Contract:\n${A.contract}\n\nReview ${range}.\n\n${reuseParagraph()}${testerParagraph()}${outsidePathsParagraph(A)}${A.blockingLine}\n\n${STOPGAP_LINE}\n\n${SPEC_ID_LINE}\n\n${TEST_VOLUME_LINE}\n\n` +
+      `Contract:\n${A.contract}\n\nReview ${range}.\n\n${reuseParagraph()}${testerParagraph()}${claimParagraph(A)}${A.blockingLine}\n\n${STOPGAP_LINE}\n\n${SPEC_ID_LINE}\n\n${TEST_VOLUME_LINE}\n\n` +
       `verdict is APPROVE with no blocking findings, REVISE with at least one, or architectural when the cut itself is wrong.`
   }
 
@@ -283,7 +283,7 @@ export async function laneReview(A) {
 }
 
 // The brief paragraph on the claim: aco's scope check decides it, and a lane-shared path counts as inside it.
-function outsidePathsParagraph(A) {
+function claimParagraph(A) {
   const outsidePaths = [...new Set(A.outsidePaths)]
   const laneShared = 'A path the lane-shared line of `aco brief` lists counts as inside the claim. '
   const closing = 'If a finding must name the claim, give it kind **claim**: it is dropped. Whether the change belongs in the lane and every defect, test-gap or docs problem in a path are findings of their own kind.\n\n'

@@ -432,7 +432,7 @@ A path the newest scope check recorded outside the claim does not stop the lane:
 `pathsOutsideClaim` with one `aco rescope` line in `requiredHeadActions`. aco's scope check alone decides the claim, and a lane-shared path counts as inside it:
 the review brief always says so, and names the recorded paths when there are some. A blocking finding of kind `claim` is dropped from the round, whatever its `where`,
 and listed in the review's or the gate's history entry under `claimDecided`; a round it alone made REVISE becomes APPROVE and counts no REVISE toward the gate stop.
-Every other finding on the path stays blocking.
+Every finding of another kind stays blocking, on any path.
 The tester's history entry of a surface lane carries `design: { capture, note? }`, `capture` being `not reported` when the tester gave none.
 
 A result `ci-red` or `unresolved` from a spent budget carries `resume`: `pr`,

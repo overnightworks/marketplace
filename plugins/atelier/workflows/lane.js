@@ -1938,7 +1938,7 @@ const FINDING = {
   required: ['where', 'kind', 'text', 'rule', 'evidence'],
   properties: {
     where: { type: 'string', description: 'file:line, or the check or scenario name' },
-    kind: { type: 'string', enum: FINDING_KINDS, description: 'defect: the code breaks a rule or its promise; test-gap: a behaviour without a test, the code is right and only the test pinning it is missing; docs: only text is wrong; claim: any remark about the claim, which the scope check of aco decides and the lane drops from a reviewer's answer (a real problem in a file is its own defect, test-gap or docs finding)' },
+    kind: { type: 'string', enum: FINDING_KINDS, description: 'defect: the code breaks a rule or its promise; test-gap: a behaviour without a test, the code is right and only the test pinning it is missing; docs: only text is wrong; claim: any remark about the claim, which the scope check of aco decides and the lane drops from the answer of a review or gate part (a real problem in a file is its own defect, test-gap or docs finding)' },
     text: { type: 'string' },
     rule: { type: 'string', description: 'the contract sentence, spec criterion, repository rule or check it breaks' },
     evidence: { type: 'string', description: 'what was observed: the code, the output, the failing log lines' },

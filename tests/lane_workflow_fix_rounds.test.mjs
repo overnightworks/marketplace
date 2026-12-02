@@ -72,6 +72,21 @@ test('a gate APPROVE between REVISEs breaks the streak, so a later gate REVISE i
   assert.ok(afterApprove.launchedAgents.includes('fix-4'))
 })
 
+test('a gate round of only a claim finding after two REVISEs is dropped, so no stop and no third fixer', async () => {
+  const claimOnly = { verdict: 'REVISE', blocking: [{ ...finding('claim of #1066: tests/a.py', 'the path lies outside the claim'), kind: 'claim' }], followups: [], codexExit: 0 }
+  const { result, launchedAgents } = await runLane(materialResume, {
+    'r0-review': APPROVE,
+    'r0-gate': reviseWith('a.py:1'),
+    'fix-1': fixFrom(resumeTip, tipAfter(1)),
+    'r1-gate': reviseWith('b.py:2'),
+    'fix-2': fixFrom(tipAfter(1), tipAfter(2)),
+    'r2-gate': claimOnly,
+    'e2e-0': PASS, 'ci-0': greenCi(tipAfter(2)),
+  })
+  assert.ok(!launchedAgents.includes('fix-3'), launchedAgents.join(' '))
+  assert.equal(result.status, 'ready-to-land', result.reason)
+})
+
 test('three consecutive reviewer REVISEs with different findings do not stop at three', async () => {
   const { result, launchedAgents } = await runLane(resumeArgs, {
     'r0-review': reviseWith('a.py:1', { codexExit: undefined }),

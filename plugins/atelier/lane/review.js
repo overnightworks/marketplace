@@ -104,7 +104,7 @@ export async function laneReview(A) {
 
   function reviewerBrief(role, range) {
     return `You are the ${role} for work item #${A.item}: a fresh, independent reviewer who did not write this change. ` +
-      `Contract:\n${A.contract}\n\nReview ${range}.\n\n${reuseParagraph()}${testerParagraph()}${outsidePathsParagraph(A)}${A.blockingLine}\n\n${STOPGAP_LINE}\n\n${SPEC_ID_LINE}\n\n${TEST_VOLUME_LINE}\n\n` +
+      `Contract:\n${A.contract}\n\nReview ${range}.\n\n${reuseParagraph()}${testerParagraph()}${claimParagraph(A)}${A.blockingLine}\n\n${STOPGAP_LINE}\n\n${SPEC_ID_LINE}\n\n${TEST_VOLUME_LINE}\n\n` +
       `verdict is APPROVE with no blocking findings, REVISE with at least one, or architectural when the cut itself is wrong.`
   }
 
@@ -267,7 +267,7 @@ export async function laneReview(A) {
   // parallel() turns a throwing reviewer into null, so a usage limit is kept and rethrown for the lane once every reviewer ended,
   // carrying what the reviewers that finished returned.
   let usageLimitError = null
-  const results = await parallel(A.reviewers.map(reviewer => () => reviewBy(reviewer, reviewer.range ?? A.range).then(answer => withoutDecidedClaim(A, relativeAnswer(answer, A.roots))).catch(error => {
+  const results = await parallel(A.reviewers.map(reviewer => () => reviewBy(reviewer, reviewer.range ?? A.range).then(answer => withoutDecidedClaim(relativeAnswer(answer, A.roots))).catch(error => {
     if (claudeUsageLimitOf(error)) usageLimitError ??= error
     throw error
   })))
@@ -282,18 +282,18 @@ export async function laneReview(A) {
   return { ...outcome, verdict: classify(results, A.reviewers.length) }
 }
 
-// The brief paragraph that names the paths the scope check recorded outside the claim.
-function outsidePathsParagraph(A) {
+// The brief paragraph on the claim: aco's scope check decides it, and a lane-shared path counts as inside it.
+function claimParagraph(A) {
   const outsidePaths = [...new Set(A.outsidePaths)]
-  if (!outsidePaths.length) return ''
-  return `The scope check recorded these paths as edited outside the claim: ${outsidePaths.join(', ')}. The head adds them with \`aco rescope\` before landing, so the claim is decided and is no blocking finding. ` +
-    `If a finding must name it, give it kind **claim** and the path as where. Whether the change belongs in the lane and every defect, test-gap or docs problem in those paths are findings of their own kind.\n\n`
+  const laneShared = 'A path the lane-shared line of `aco brief` lists counts as inside the claim. '
+  const closing = 'If a finding must name the claim, give it kind **claim**: it is dropped. Whether the change belongs in the lane and every defect, test-gap or docs problem in a path are findings of their own kind.\n\n'
+  if (!outsidePaths.length) return `aco's scope check lists none outside the claim, so the claim is decided and is no blocking finding. ${laneShared}${closing}`
+  return `The scope check recorded these paths as edited outside the claim: ${outsidePaths.join(', ')}. The head adds them with \`aco rescope\` before landing, so the claim is decided and is no blocking finding. ${laneShared}${closing}`
 }
 
-// A claim finding on a path the scope check recorded is decided (the head rescopes it), so it leaves the blocking findings; a round it alone made REVISE becomes APPROVE.
-function withoutDecidedClaim(A, answer) {
-  const outsidePaths = new Set(A.outsidePaths)
-  const isDecided = f => f.kind === 'claim' && outsidePaths.has(A.findingPath(f.where))
+// aco's scope check decides the claim, so every claim finding leaves the blocking findings; a round it alone made REVISE becomes APPROVE.
+function withoutDecidedClaim(answer) {
+  const isDecided = f => f.kind === 'claim'
   const decided = (answer.blocking || []).filter(isDecided)
   if (!decided.length) return answer
   const blocking = (answer.blocking || []).filter(f => !isDecided(f))

@@ -863,6 +863,9 @@ const isTestOrDocumentation = (path) => {
 }
 const isProduction = (path, productionPaths) => productionPaths ? productionPaths.some(prefix => path.startsWith(prefix)) : !isTestOrDocumentation(path)
 
+// A test-gap's proof is its mutation and a passing test after the fix, so an unrun before beside a named mutation proves nothing less.
+const provenByMutation = (proof, finding) => finding.kind === 'test-gap' && proof.after === TEST_STATES.passed && Boolean((proof.mutation || '').trim())
+
 // Builds the briefs of the sync and fix steps and owns the schemas of their reports, runs one printer command through an agent and returns the answer of the agent together with the CRC-checked values of the line it relays; for the fix step it judges the fixer's answer against the findings and fold-ins it answered, and for the ci step it reads those values and splits the failing checks into own and shared.
 async function relayStep(A) {
   const { label, phase: phaseName, step, relayArgs, nonce, agentOptions, reread, before } = A
@@ -1061,9 +1064,6 @@ async function relayStep(A) {
     if (kind === 'test-gap') return testGapProofGap(proof, finding)
     return proof.before !== TEST_STATES.failed ? 'a regression test did not fail before its fix' : null  // a defect with a test draft, after is passed here: a failed or not-run test returned above
   }
-
-  // A test-gap's proof is its mutation and a passing test after the fix, so an unrun before beside a named mutation proves nothing less.
-  const provenByMutation = (proof, finding) => finding.kind === 'test-gap' && proof.after === TEST_STATES.passed && Boolean((proof.mutation || '').trim())
 
   // Whether a fix must prove the finding with a test: a test-gap is nothing but a missing test, a defect's test draft
   // asks for one, and a docs finding needs none even when a draft came with it.

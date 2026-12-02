@@ -1050,8 +1050,7 @@ async function relayStep(A) {
   }
 
   // What a proof still has to show for the finding it names, or null when it shows it. A test-gap's code was already
-  // right, so its test passes after the fix and pins the behaviour when a mutation, or the pre-fix code, makes it fail.
-  // Dead code or a test that pins nothing may be removed instead, for a finding of any kind, with the size of the diff of its path (of the whole range when the finding names no path or its path carries no diff) in the fixer's commits as the proof.
+  // right, so its test passes after the fix and pins the behaviour when a mutation, or the pre-fix code, makes it fail. Dead code or a test that pins nothing may be removed instead, for a finding of any kind, with the size of the diff of its path (of the whole range when the finding names no path or its path carries no diff) in the fixer's commits as the proof.
   function proofGap(proof, finding, outsideAnswered) {
     const kind = finding.kind
     if (proof.resolution === 'removed') return outsideAnswered || proof.removal?.size > 0 ? null : `the removal for ${finding.where} carried no diff; an answer written into the item body or the pull request body belongs in outside, never in removed`

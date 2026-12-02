@@ -1,7 +1,0 @@
-claim_id = "22a15d10364449c2b3005259828d4608"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "a744dab9a390ec135745508f007e8eef9f0b2b45"
-branch = "dependabot/uv/check-jsonschema-0.40.0"
-scope = ["pyproject.toml", "uv.lock"]
-opened_commit = "a408e2db8441f3ecad5a3d90bb14d06a43eddbb1"

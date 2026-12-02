@@ -1,8 +1,0 @@
-claim_id = "c86fb6b5aafb4f2a95e705969dece0a7"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "c50b080595a2d53a97098329ed2d0ae3afc4c059"
-branch = "claude/issue-1277-fix-proof-not-run"
-scope = ["plugins/atelier/lane/relay.js", "plugins/atelier/workflows/lane.js", "tests"]
-opened_commit = "b530813448ffa96c682da5811118f0e1079874d4"
-whole_reason = "The proof rule in relay.js, its regenerated bundle and the harness cases that pin it are one change."

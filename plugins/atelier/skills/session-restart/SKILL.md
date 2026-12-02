@@ -1,6 +1,6 @@
 ---
 name: session-restart
-description: Close every open Claude session tab and start one fresh head session per repository that takes over from the old transcript and reports its state. Use when the operator switched accounts (/login), asks to restart, renew or replace all sessions or tabs, or to reopen the sessions a reboot, crash or power-off stopped.
+description: Close every open Claude session tab and start one fresh head session per repository that takes over from the old transcript and reports its state. Use when the operator switched accounts (/login), asks to restart, renew or replace all sessions or tabs, or to reopen the sessions an account switch, reboot, crash or power-off stopped.
 ---
 
 # Session restart
@@ -27,13 +27,14 @@ nothing is lost, because the transcript and the items hold everything.
    path, and every one marked DIRECTORY GONE has no checkout any more: it gets
    no new tab. Tell the operator before you go on.
 
-   After a reboot, crash or power-off no session is live, and the dry run says
-   so. Then dry-run again with `--after-reboot`. It lists, per repository, the
-   newest transcript written before the boot, with its last write time, plus any
-   session that ran beside it there. A repository where a session ran after the
-   boot is left out, and so is one whose last write is more than a day older than
-   the last write before the boot. Your own repository's old transcript stays with
-   you: read its end.
+   With no live session (after an account switch, a reboot, a crash or a
+   power-off) the dry run itself lists the sessions that stopped: per repository,
+   the newest operator transcript with its last write time, plus any session that
+   ran beside it there. Only repositories whose last write is within a day of the
+   newest write are listed. `--after-reboot` lists the same, but leaves out a
+   repository where a session ran after the boot. Your own repository's old
+   transcript stays with you: read its end. If the operator closed the tabs on
+   purpose, ask him before `--apply`.
 3. Run the same command with `--apply`. It goes one repository at a time. It
    closes the repository's tabs: it hangs up each tab's `bash -c` shell and
    terminates claude, then waits up to 10 seconds until no process with that pid

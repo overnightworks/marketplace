@@ -153,7 +153,7 @@ The design skill is advice and never blocks a landing:
   strings: `where` starts with the path of the file (then `:LINE`, a comma, a
   space and text, or a parenthesis may follow; a `where` without a leading path,
   such as a CI check name, is judged by the fixer's whole commit range), `kind`
-  is `defect`, `test-gap`, `docs` or `claim` (a path the scope stage recorded outside the claim, nothing else wrong with it), `rule` the rule it breaks, `text` and
+  is `defect`, `test-gap`, `docs` or `claim` (any remark about the claim, which aco's scope check decides), `rule` the rule it breaks, `text` and
   `evidence` what is wrong and how it shows; `testDraft` (a path) is optional.
   A finding the item body or the pull request body answers, settled by the head,
   is passed here with `deltaFrom` = `tip` and `answers`; the fixer names the body
@@ -429,10 +429,10 @@ boolean `inPlace`: true when it meets `IN_PLACE_RULE`.
 `followups` holds each follow-up the lane left open, one the fixer declined with
 its `declined` reason; `folded` holds those a fixer resolved.
 A path the newest scope check recorded outside the claim does not stop the lane: it comes back in
-`pathsOutsideClaim` with one `aco rescope` line in `requiredHeadActions`, and the review and the gate are
-told it is decided. A blocking finding of kind `claim` that names such a path is dropped from the round
-and listed in the review's or the gate's history entry under `claimDecided`; a round it alone made REVISE becomes APPROVE.
-Every other finding on the path, and a `claim` finding on a path the scope check did not record, stays blocking.
+`pathsOutsideClaim` with one `aco rescope` line in `requiredHeadActions`. aco's scope check alone decides the claim, and a lane-shared path counts as inside it:
+the review brief always says so, and names the recorded paths when there are some. A blocking finding of kind `claim` is dropped from the round, whatever its `where`,
+and listed in the review's or the gate's history entry under `claimDecided`; a round it alone made REVISE becomes APPROVE and counts no REVISE toward the gate stop.
+Every other finding on the path stays blocking.
 The tester's history entry of a surface lane carries `design: { capture, note? }`, `capture` being `not reported` when the tester gave none.
 
 A result `ci-red` or `unresolved` from a spent budget carries `resume`: `pr`,

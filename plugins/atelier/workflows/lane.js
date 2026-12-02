@@ -1696,7 +1696,7 @@ async function laneReview(A) {
   // parallel() turns a throwing reviewer into null, so a usage limit is kept and rethrown for the lane once every reviewer ended,
   // carrying what the reviewers that finished returned.
   let usageLimitError = null
-  const results = await parallel(A.reviewers.map(reviewer => () => reviewBy(reviewer, reviewer.range ?? A.range).then(answer => withoutDecidedClaim(A, relativeAnswer(answer, A.roots))).catch(error => {
+  const results = await parallel(A.reviewers.map(reviewer => () => reviewBy(reviewer, reviewer.range ?? A.range).then(answer => withoutDecidedClaim(relativeAnswer(answer, A.roots))).catch(error => {
     if (claudeUsageLimitOf(error)) usageLimitError ??= error
     throw error
   })))
@@ -1711,18 +1711,18 @@ async function laneReview(A) {
   return { ...outcome, verdict: classify(results, A.reviewers.length) }
 }
 
-// The brief paragraph that names the paths the scope check recorded outside the claim.
+// The brief paragraph on the claim: aco's scope check decides it, and a lane-shared path counts as inside it.
 function outsidePathsParagraph(A) {
   const outsidePaths = [...new Set(A.outsidePaths)]
-  if (!outsidePaths.length) return ''
-  return `The scope check recorded these paths as edited outside the claim: ${outsidePaths.join(', ')}. The head adds them with \`aco rescope\` before landing, so the claim is decided and is no blocking finding. ` +
-    `If a finding must name it, give it kind **claim** and the path as where. Whether the change belongs in the lane and every defect, test-gap or docs problem in those paths are findings of their own kind.\n\n`
+  const laneShared = 'A path the lane-shared line of `aco brief` lists counts as inside the claim. '
+  const closing = 'If a finding must name the claim, give it kind **claim**: it is dropped. Whether the change belongs in the lane and every defect, test-gap or docs problem in a path are findings of their own kind.\n\n'
+  if (!outsidePaths.length) return `aco's scope check lists none outside the claim, so the claim is decided and is no blocking finding. ${laneShared}${closing}`
+  return `The scope check recorded these paths as edited outside the claim: ${outsidePaths.join(', ')}. The head adds them with \`aco rescope\` before landing, so the claim is decided and is no blocking finding. ${laneShared}${closing}`
 }
 
-// A claim finding on a path the scope check recorded is decided (the head rescopes it), so it leaves the blocking findings; a round it alone made REVISE becomes APPROVE.
-function withoutDecidedClaim(A, answer) {
-  const outsidePaths = new Set(A.outsidePaths)
-  const isDecided = f => f.kind === 'claim' && outsidePaths.has(A.findingPath(f.where))
+// aco's scope check decides the claim, so every claim finding leaves the blocking findings; a round it alone made REVISE becomes APPROVE.
+function withoutDecidedClaim(answer) {
+  const isDecided = f => f.kind === 'claim'
   const decided = (answer.blocking || []).filter(isDecided)
   if (!decided.length) return answer
   const blocking = (answer.blocking || []).filter(f => !isDecided(f))
@@ -1938,7 +1938,7 @@ const FINDING = {
   required: ['where', 'kind', 'text', 'rule', 'evidence'],
   properties: {
     where: { type: 'string', description: 'file:line, or the check or scenario name' },
-    kind: { type: 'string', enum: FINDING_KINDS, description: 'defect: the code breaks a rule or its promise; test-gap: a behaviour without a test, the code is right and only the test pinning it is missing; docs: only text is wrong; claim: the path lies outside the claim and nothing else is wrong with it (a defect in that path is its own defect, test-gap or docs finding)' },
+    kind: { type: 'string', enum: FINDING_KINDS, description: 'defect: the code breaks a rule or its promise; test-gap: a behaviour without a test, the code is right and only the test pinning it is missing; docs: only text is wrong; claim: any remark about the claim, which the scope check of aco decides and the lane drops (a real problem in a file is its own defect, test-gap or docs finding)' },
     text: { type: 'string' },
     rule: { type: 'string', description: 'the contract sentence, spec criterion, repository rule or check it breaks' },
     evidence: { type: 'string', description: 'what was observed: the code, the output, the failing log lines' },
@@ -2383,7 +2383,7 @@ const BLOCKING_LINE =
   `does not do what the contract, its docs or its own text promise — a mismatch between promise and code is defect unless the contract says the code is right, ` +
   `and then it is **docs**, as is any finding where only documentation or a comment is wrong; **test-gap** when the code already does what the contract says ` +
   `and a behaviour has no test that pins it, a test beside its real entry point (a private reader or helper instead of the surface the contract names) included, because that behaviour has no test at its boundary; its proof is a mutation, as for any test-gap. Hygiene in test code (a needless monkeypatch, a new test whose name does not state the behaviour it pins) is a **defect** whose proof is the diff, not a mutation; it carries no test draft. ` +
-  `Kind **claim** is only for a path the lane brief lists as recorded outside the claim, when nothing else is wrong with it.`
+  `Kind **claim** is for any remark about the claim, which aco's scope check decides: such a finding is dropped, so a real problem in a file is a defect, test-gap or docs finding instead.`
 
 const findingKey = (f) => `${f.where}::${f.text}`
 // A finding from a run that predates kinds (a resumed run) keeps the rule it was raised under.
@@ -2607,7 +2607,7 @@ async function reviewRound(which, range, from, sampledLook) {
   const after = sampledLook?.after ?? spent.total
   const owedRange = takeOwedGateRange()
   const reviewers = which.map(r => reviewerRow(r, owedRange))
-  const answer = await runPart('lane-review', laneReview, { item: A.item, pr, repo: A.repo, repoFlag: R, after, tip, delegatedLine: DELEGATED_LINE, worktree: A.worktree, roots: checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, reuse: buildReuse, e2e: A.e2e, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, outsidePaths: passedOutsidePaths, findingPath, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
+  const answer = await runPart('lane-review', laneReview, { item: A.item, pr, repo: A.repo, repoFlag: R, after, tip, delegatedLine: DELEGATED_LINE, worktree: A.worktree, roots: checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, reuse: buildReuse, e2e: A.e2e, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, outsidePaths: passedOutsidePaths, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
   // A Codex gate that refused its model was replaced in its round by the stand-in; the run keeps it, so a re-check has the gate's row and the record names the one gate that ran.
   // A skipped sampled look gave no verdict, so no gate ran and the stand-in is neither held nor named.
   const skippedLook = sampledLook && LOOK_WITHOUT_VERDICT.has(answer?.verdict?.state)

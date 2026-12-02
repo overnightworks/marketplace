@@ -582,7 +582,10 @@ const redOnMainReason = (shared, withheld) => [
   withheld.length && `the advisory finding(s) ${[...new Set(withheld.map(finding => finding.where))].map(where => withheldPath(withheld, where)).join(', ')} name a path this pull request does not change`,
 ].filter(Boolean).join(', and ') + ': red on main too, fix it on main, then start a new run with pr and tip; no fixer was launched. If this lane\'s item is that repair, add fixFirst.'
 // A door that refuses a red of declared loosenings alone: no fixer can remove it, so the head acts on the door's own line.
-const doorRefusalReason = ({ code, line }) => `the red checks are the quality verdict alone, red because the diff holds only declared loosenings, and quality's merge door, asked with --dry-run, refused it (exit ${code}${line ? `: ${line}` : ''}), so no fixer was launched. Remove the cause the line names, then land with \`aco land ${pr} --head ${tip}\` as the Awaiting-head results of lane.md give; a lane behind main starts a new run with pr and tip. A repository whose gate pin is below quality v0.29.0 has no --head and answers no pull request <sha>, so its pin moves first.`
+const doorRefusalReason = ({ code, line }) => {
+  const refusedWith = line ? `exit ${code}: ${line}` : `exit ${code}`
+  return `the red checks are the quality verdict alone, red because the diff holds only declared loosenings, and quality's merge door, asked with --dry-run, refused it (${refusedWith}), so no fixer was launched. Remove the cause the line names, then land with \`aco land ${pr} --head ${tip}\` as the Awaiting-head results of lane.md give; a lane behind main starts a new run with pr and tip. A repository whose gate pin is below quality v0.29.0 has no --head and answers no pull request <sha>, so its pin moves first.`
+}
 async function watchCi(n, rerun) {
   const watched = await runPart('lane-ci', laneCi, { delegatedLine: DELEGATED_LINE, pr, n, rerun, repo: A.repo, repoFlag: R, inRepo: IN_REPO, repoApi: REPO_API, worktree: A.worktree, roots: checkoutRoots, finding: FINDING, mechanical: MECHANICAL })
   if (!watched || watched.problem) return watched

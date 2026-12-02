@@ -863,6 +863,9 @@ const isTestOrDocumentation = (path) => {
 }
 const isProduction = (path, productionPaths) => productionPaths ? productionPaths.some(prefix => path.startsWith(prefix)) : !isTestOrDocumentation(path)
 
+// A test-gap's proof is its mutation and a passing test after the fix, so an unrun before beside a named mutation proves nothing less.
+const provenByMutation = (proof, finding) => finding.kind === 'test-gap' && proof.after === TEST_STATES.passed && Boolean((proof.mutation || '').trim())
+
 // Builds the briefs of the sync and fix steps and owns the schemas of their reports, runs one printer command through an agent and returns the answer of the agent together with the CRC-checked values of the line it relays; for the fix step it judges the fixer's answer against the findings and fold-ins it answered, and for the ci step it reads those values and splits the failing checks into own and shared.
 async function relayStep(A) {
   const { label, phase: phaseName, step, relayArgs, nonce, agentOptions, reread, before } = A
@@ -980,7 +983,7 @@ async function relayStep(A) {
       regression: {
         type: 'array',
         description: "empty only when no blocking finding needs a proof; otherwise every test you add, strengthen or keep for a blocking finding, and every probe cell you run for it, under that finding's number in the blocking list you were given",
-        items: { type: 'object', required: ['finding', 'test', 'before', 'after'], properties: { finding: { type: 'integer', minimum: 1, description: 'the number of the blocking finding in the list you were given' }, resolution: { type: 'string', enum: ['removed'], description: 'for a finding of any kind whose fix only deletes dead code or a test that pins no behaviour, instead of changing behaviour or adding a test' }, test: { type: 'string' }, before: TEST_STATE, after: TEST_STATE, notRun: { type: 'string', description: 'required when before or after is not run: why this machine could not run the test (a refused command, a machine another lane holds); CI on the pushed tip is its proof' }, mutation: { type: 'string', description: 'for a test-gap finding: the production change, made and reverted, under which the test fails; it goes here and not inside test' } } },
+        items: { type: 'object', required: ['finding', 'test', 'before', 'after'], properties: { finding: { type: 'integer', minimum: 1, description: 'the number of the blocking finding in the list you were given' }, resolution: { type: 'string', enum: ['removed'], description: 'for a finding of any kind whose fix only deletes dead code or a test that pins no behaviour, instead of changing behaviour or adding a test' }, test: { type: 'string' }, before: TEST_STATE, after: TEST_STATE, notRun: { type: 'string', description: 'required when before or after is not run, except for a test-gap whose test passed after the fix and names a mutation: why this machine could not run the test (a refused command, a machine another lane holds); CI on the pushed tip is its proof' }, mutation: { type: 'string', description: 'for a test-gap finding: the production change, made and reverted, under which the test fails; it goes here and not inside test' } } },
       },
       noBehaviourChange: { type: 'array', items: { type: 'integer', minimum: 1 }, description: 'the numbers of the blocking findings whose fix changes no behaviour of the code (formatting, lint, a ratchet baseline, a clone pair, a coverage floor, a code-smell rule, an ID marker); leave out a finding whose fix changes behaviour, and list none when unsure' },
       briefMet: { type: 'boolean', description: `true only when the one finding is the unfinished checkpoint of the build brief (where "${CHECKPOINT_FINDING_WHERE}") and the checkpoint already meets the brief with its checks green, so you changed nothing` },
@@ -1057,7 +1060,7 @@ async function relayStep(A) {
     if (kind === 'docs') return null
     if (proof.after === TEST_STATES.failed) return kind === 'test-gap' ? testGapProofGap(proof, finding) : 'a regression test did not pass after its fix'  // a test that ran and failed stops the fix, whatever else is not run
     if (!needsProof(finding) && proof.after === TEST_STATES.passed) return null  // its diff is the proof: no failing test before the fix exists to report, so an unexplained not-run before is no gap
-    if (isNotRun(proof)) return proof.notRun?.trim() ? null : `a test for ${finding.where} was not run and names no reason in notRun`  // with a reason it reaches the delta re-check as a note, see notRunNote
+    if (isNotRun(proof) && !provenByMutation(proof, finding)) return proof.notRun?.trim() ? null : `a test for ${finding.where} was not run and names no reason in notRun`  // with a reason it reaches the delta re-check as a note, see notRunNote
     if (kind === 'test-gap') return testGapProofGap(proof, finding)
     return proof.before !== TEST_STATES.failed ? 'a regression test did not fail before its fix' : null  // a defect with a test draft, after is passed here: a failed or not-run test returned above
   }

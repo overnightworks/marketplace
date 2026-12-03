@@ -193,6 +193,13 @@ test('reviewer-retry: two failures end the round at review and the reason carrie
   assert.match(result.reason, /no diff was supplied/)
 })
 
+test('reviewer-retry: two failures that carry no note end the round at review and the reason says so', async () => {
+  const noNote = () => ({ verdict: 'failed', blocking: [], followups: [] })
+  const { result } = await runLane(resumedLane, reviewerAnswerWith(noNote, noNote))
+  failedAtReview(result)
+  assert.equal(result.reason.match(/no note/g).length, 2, result.reason)
+})
+
 test('reviewer-retry: a failure text longer than a sane length is shortened in the reason', async () => {
   const { result } = await runLane(resumedLane, reviewerAnswerWith(throwing('e'.repeat(5000)), () => null))
   failedAtReview(result)

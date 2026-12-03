@@ -29,8 +29,8 @@ test('a run that ends at fix while its tester runs carries the tester verdict in
 })
 
 for (const [name, testerAnswer, named] of [
-  ['returns no verdict', { verdict: 'failed', followups: [] }, /tester returned no usable result/],
-  ['was kept from running by the load wait', { verdict: 'failed', lockBusy: true, followups: [] }, /load wait kept the tester from running/],
+  ['returns no verdict', { verdict: 'failed', blocking: [], followups: [], cells: [] }, /tester returned no usable result/],
+  ['was kept from running by the load wait', { verdict: 'failed', lockBusy: true, blocking: [], followups: [], cells: [] }, /load wait kept the tester from running/],
   ['passes without a driven cell', { verdict: 'PASS', blocking: [], followups: [], cells: [] }, /PASS without driven cells/],
   ['fails without a blocking finding', { verdict: 'FAIL', blocking: [], followups: [], cells: [] }, /FAIL verdict came without any blocking finding/],
 ]) {

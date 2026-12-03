@@ -1461,7 +1461,7 @@ async function laneReview(A) {
   async function safeAgent(prompt, opts) {
     const { answer, error } = await settledAgent(prompt, opts)
     if (answer) return answer
-    const label = opts?.label || 'agent'
+    const { label } = opts
     return failedVerdict(error ? `${label} threw: ${String(error).slice(0, 300)}` : `${label} ended without a usable answer`)
   }
 
@@ -1562,14 +1562,11 @@ async function laneReview(A) {
     },
   })
 
-  // The courier's one command line writes the schema inside single quotes.
-  if (CODEX_SCHEMA.includes("'")) throw new Error('CODEX_SCHEMA holds a single quote')
-
   const STRUCTURED_OUTPUT_ONLY_LINE = `Your only final action is the StructuredOutput call; never write a text answer first.`
 
   // A courier that reports failed, or a REVISE without a finding, beside a clean Codex exit contradicts itself; one read-only courier reads the same files again.
   function rereadContradictoryCourier(answer, label, base) {
-    const emptyRevise = answer?.verdict === 'REVISE' && (answer.blocking || []).length === 0
+    const emptyRevise = answer?.verdict === 'REVISE' && answer.blocking.length === 0
     if (!((answer?.verdict === 'failed' || emptyRevise) && answer.codexExit === 0)) return answer
     const rereading = safeAgent(
       `${A.delegatedLine}\nYou are a courier re-reading a finished Codex review. Do not start Codex, do not review anything yourself and do not edit anything.\n` +
@@ -1671,25 +1668,25 @@ async function laneReview(A) {
     }
     if (got.some(v => v.verdict === 'architectural')) return { state: 'architectural' }
     // An evidenced blocking finding outranks its label (APPROVE with a finding counts as REVISE); a REVISE with nothing to fix stays broken, which catches a courier's placeholder.
-    const emptyRevise = got.find(v => v.verdict === 'REVISE' && (v.blocking || []).length === 0)
+    const emptyRevise = got.find(v => v.verdict === 'REVISE' && v.blocking.length === 0)
     if (emptyRevise) {
       const readHint = emptyRevise.reportPath ? '; read the report ' + emptyRevise.reportPath : ''
       return { state: 'failed', reason: 'a REVISE verdict came without any blocking finding' + readHint }
     }
     if (got.some(v => v.limit)) return { state: 'limited' }
-    return { state: got.some(v => (v.blocking || []).length > 0) ? 'revise' : 'approve' }
+    return { state: got.some(v => v.blocking.length > 0) ? 'revise' : 'approve' }
   }
 
   // What the lane records of one result that came back: its history entry, the final gate's round when the gate ran to the end, and the follow-ups it raised at the reviewed tip.
   function recordOf(reviewer, result) {
-    const blocking = result.blocking || []
+    const blocking = result.blocking
     const reportPath = result.reportPath || ''
     // An evidenced blocking finding outranks the label, as classify counts it: the record never states an approval of a tip with an open finding.
     const verdict = result.verdict === 'APPROVE' && blocking.length > 0 ? 'REVISE' : result.verdict
     return {
       history: { after: A.after, by: reviewer.key, tip: A.tip, verdict, blocking: blocking.map(f => f.where), reportPath, ...(result.claimDecided && { claimDecided: result.claimDecided }) },
       gateRounds: reviewer.isGate && !result.limit ? [{ after: A.after, verdict, blocking, reportPath, tip: A.tip }] : [],
-      followups: (result.followups || []).map(f => ({ ...f, stage: VERDICT_STAGES[reviewer.key], tip: A.tip })),
+      followups: result.followups.map(f => ({ ...f, stage: VERDICT_STAGES[reviewer.key], tip: A.tip })),
     }
   }
 
@@ -1723,9 +1720,9 @@ function claimParagraph(A) {
 // aco's scope check decides the claim, so every claim finding leaves the blocking findings; a round it alone made REVISE becomes APPROVE.
 function withoutDecidedClaim(answer) {
   const isDecided = f => f.kind === 'claim'
-  const decided = (answer.blocking || []).filter(isDecided)
+  const decided = answer.blocking.filter(isDecided)
   if (!decided.length) return answer
-  const blocking = (answer.blocking || []).filter(f => !isDecided(f))
+  const blocking = answer.blocking.filter(f => !isDecided(f))
   const verdict = answer.verdict === 'REVISE' && !blocking.length ? 'APPROVE' : answer.verdict
   return { ...answer, verdict, blocking, claimDecided: decided.map(f => f.where) }
 }
@@ -2142,13 +2139,13 @@ async function laneTest(A) {
   function recordedAnswer(raw) {
     if (!raw) return raw
     const answer = relativeAnswer(raw, A.roots)
-    const blocking = answer.blocking || []
+    const blocking = answer.blocking
     const design = designRecord(answer, A.surfaced, tip)
     return {
       ...answer,
       emptyVerdictReason: emptyVerdictReason(answer),
-      historyEntry: { by: `e2e-${A.n}`, verdict: blocking.length ? 'FAIL' : 'PASS', blocking: blocking.map(f => f.where), cells: answer.cells || [], reportPath: answer.evidencePath || '', ...design.entry },
-      followups: [...(answer.followups || []).map(f => ({ ...f, stage: 'test', tip })), ...design.followups],
+      historyEntry: { by: `e2e-${A.n}`, verdict: blocking.length ? 'FAIL' : 'PASS', blocking: blocking.map(f => f.where), cells: answer.cells, reportPath: answer.evidencePath || '', ...design.entry },
+      followups: [...answer.followups.map(f => ({ ...f, stage: 'test', tip })), ...design.followups],
     }
   }
 
@@ -2157,8 +2154,8 @@ async function laneTest(A) {
 
 // A blocking finding outranks a PASS label, as in the classifier of review.js.
 function emptyVerdictReason(answer) {
-  if (answer.verdict === 'PASS' && !(answer.cells || []).some(c => c.result === 'held')) return 'a PASS without driven cells: the tester named no held cell'
-  if (answer.verdict === 'FAIL' && (answer.blocking || []).length === 0) return 'a FAIL verdict came without any blocking finding'
+  if (answer.verdict === 'PASS' && !answer.cells.some(c => c.result === 'held')) return 'a PASS without driven cells: the tester named no held cell'
+  if (answer.verdict === 'FAIL' && answer.blocking.length === 0) return 'a FAIL verdict came without any blocking finding'
   return ''
 }
 
@@ -2184,14 +2181,13 @@ const takePendingTest = () => pendingTest.then(e2e => {
 // Why the tester's answer cannot be used, or '' when it can; the one judge of an answer, for the stage and for an early stop.
 function unusableTesterReason(e2e) {
   if (e2e?.problem) return `the tester ${e2e.problem}`
-  if (e2e && typeof e2e.verdict !== 'string') return `lane-test answered without a verdict: ${JSON.stringify(e2e).slice(0, 200)}`
   if (e2e?.verdict === 'failed' && e2e.lockBusy) return 'the load wait kept the tester from running: the load stayed above the limit'
   if (!e2e || e2e.verdict === 'failed') return 'the tester returned no usable result'
   return e2e.emptyVerdictReason || ''
 }
 // A usable verdict joins the round state, the history and the follow-ups.
 function recordUsableTest(e2e) {
-  recordTestRound(e2e.blocking || [])
+  recordTestRound(e2e.blocking)
   history.push({ after: spent.total, ...e2e.historyEntry })
   followups.push(...e2e.followups)
 }
@@ -2202,7 +2198,7 @@ async function settleTesterAtStop() {
   const unusable = unusableTesterReason(e2e)
   if (unusable) return { unusable }
   recordUsableTest(e2e)
-  return { testerAtStop: { verdict: e2e.verdict, blocking: e2e.blocking || [] } }
+  return { testerAtStop: { verdict: e2e.verdict, blocking: e2e.blocking } }
 }
 function recordTestRound(blocking) {
   testBlocking = blocking

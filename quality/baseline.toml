@@ -9,7 +9,6 @@
 "readCi" = 25
 
 [ccn."plugins/atelier/lane/review.js"]
-"classify" = 16
 "firstReviewRange" = 21
 
 [ccn."tests/lane_workflow_harness.mjs"]
@@ -24,7 +23,7 @@
 "relayStep" = 452
 
 [function_lines."plugins/atelier/lane/review.js"]
-"laneReview" = 259
+"laneReview" = 256
 
 [function_lines."plugins/atelier/lane/routing.js"]
 "laneRouting" = 61

@@ -28,13 +28,16 @@ But: "Soll dein Song beim Sprung zum Ursprungs-Take offen bleiben?"
 
 - `problem` says what a person loses, risks or cannot do today, never what the code
   lacks. If no person is hurt, the card is not a product question.
+- `rollback` (only beside `recording`, section 3) says in the person's words what is
+  undone if he rejects the recording, in at most 20 words, and is judged like `problem`:
+  a person can say what his "no" undoes.
 - No field that aco judges (BODY-95) names a repository or carries an internal label:
   a ruling, slice, spec or item ID, or a word only the team knows ("der E8-Satz").
   Say what the thing does instead.
 - Technical names, paths and numbers stand only in `contract` (aco BODY-100 leaves it
   unjudged), where the head binds itself to what "yes" builds.
 
-## 3. Pictures
+## 3. Pictures and recordings
 
 A card's pictures are optional; the rules below apply to a picture that is given.
 
@@ -53,6 +56,21 @@ because each card draws its own case.
   `@media (prefers-color-scheme: dark)` rule. aco refuses `url()`, so `marker-end`
   arrowheads do not work; draw arrowheads as paths.
 - Columns made of spaces need `white-space:pre` on `text`; on `svg`, Chrome collapses them.
+
+A card may instead present a recording of the real surface. aco's
+`specs/recording.spec.md` owns the command and the store; the rules for the card:
+
+- `recording` and `rollback` go together on every option line (BODY-138..BODY-140),
+  never one alone.
+- The digest is copied from the lane result: the `recording.digest` of the tester's
+  history entry of the surface PASS, with its `tip` showing which tip was driven. It is
+  never typed or recomputed. An entry with `recording.gap` or none has no recording to
+  present; the card then carries none.
+- A line that presents a recording takes no default answer (RULE-46).
+- The question check, a fresh agent briefed from this section, compares the card's
+  digest with the lane result's and drops a card whose recording digest is missing or
+  differs. aco's `ask` only proves that the store holds the file, so this comparison is
+  the check's alone.
 
 ## 4. Faithful options
 

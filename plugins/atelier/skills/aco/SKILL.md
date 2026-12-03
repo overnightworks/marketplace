@@ -180,6 +180,15 @@ contract and this skill.
   and the item is malformed until the body is fixed: `aco next` lists it under SKIPPED
   (NEXT-36), `aco board` names it with its defect (BODY-50), and `aco claim` refuses it
   (BODY-52).
+- A card that presents a recording of a real surface carries the keys `recording` and
+  `rollback` together on every option line. `aco recording add FILE` stores the WebM or
+  MP4 file and prints its digest; the lane does it for a surface lane's tester recording
+  and keeps the digest in the tester's history entry, so copy it from there and never
+  type it. `rollback` says in the person's words what is undone if he rejects the
+  recording, and a line that presents a recording takes no default answer. These are
+  aco's: `specs/recording.spec.md`, `specs/body-block.spec.md` (BODY-138..BODY-140) and
+  `specs/rule.spec.md` (RULE-46). `references/decision-cards.md` (section 3) says how
+  a head writes the card.
 - Record a chat answer with the `record_answer` tool of `aco mcp`, from `option` or
   `other` and the `card_hash` that `read_inbox` shows (`specs/mcp.spec.md`). A session
   without the tool transcribes it with `aco rule <n> --line <k> --option <letter> --via chat
@@ -235,7 +244,7 @@ missing, doubled or fenced line (`specs/landing-grammar.spec.md`); a pass proves
 classification, the closing reference, a claim on the head branch and the default-branch
 target, not that the work is reviewed or the checks are green.
 
-The lane writes its record file (`record` in the result, `<scratch>/lane-record.json`) itself and checks it with `aco lane-record check`; a lane whose record fails the check ends `awaiting-head` at `record`. Each run also stores its record on the claim (`aco lane-record begin` and `add`, which aco's `specs/lane-record.spec.md` owns); a refused begin or add ends the run `awaiting-head` at `record`. A lane outside the workflow (run by hand, issue-less, or an adopted `--no-item` lane) can store its runs with `aco lane-record begin` and `add` given `--branch <branch>` in place of the item, and land without `--record`; or it writes `lane-record.json` itself, with its independent review's verdict on the landed head and `risk` `material` or `normal`, runs `aco lane-record check` on it and lands with `--record` (Land; `specs/lane-record.spec.md`, LANREC-102). An adopted lane a dependency bot built writes `"build": "none"` (aco's `specs/lane-record.spec.md` owns the grammar). One more line records the routing, beside the file until the paste is dropped: the head pastes the lane result's `routingLine` as is. Its
+The lane writes its record file (`record` in the result, `<scratch>/lane-record.json`) itself and checks it with `aco lane-record check`; a lane whose record fails the check ends `awaiting-head` at `record`. Each run also stores its record on the claim (`aco lane-record begin` and `add`, which aco's `specs/lane-record.spec.md` owns); a refused begin or add ends the run `awaiting-head` at `record`. A lane outside the workflow (run by hand, issue-less, or an adopted `--no-item` lane) can store its runs with `aco lane-record begin` and `add` given `--branch <branch>` in place of the item, and land without `--record`; or it writes `lane-record.json` itself, with its independent review's verdict on the landed head and `risk` `material` or `normal` and its `sample` and `recut` (LANREC-107 to LANREC-111), runs `aco lane-record check` on it and lands with `--record` (Land; `specs/lane-record.spec.md`, LANREC-102). An adopted lane a dependency bot built writes `"build": "none"` (aco's `specs/lane-record.spec.md` owns the grammar). One more line records the routing, beside the file until the paste is dropped: the head pastes the lane result's `routingLine` as is. Its
 grammar belongs to aco's `specs/lane-record.spec.md` (LANREC-*), which is not copied here.
 The head writes it before the landing, because a landing agent does not know the routing.
 The fix and gate slots each hold one value, the last model that ran; an earlier fixer or gate stays out.

@@ -726,6 +726,48 @@ const badEntry = (name, entries, schema) => {
   return name === 'foldIn' ? unstagedProblem(name, entries) : null
 }
 
+// The recording of a surface lane's drive: the tester writes the file the lane names, the lane's relay step stores it with `aco recording add` (aco's specs/recording.spec.md owns the command and its digest),
+// and the tester's history entry keeps the printed digest or the gap, so no agent retypes a digest.
+const RECORDING_DIGEST = /^sha256:[0-9a-f]{64}$/
+const RECORDING_FILE_TYPE = 'webm'
+const recordingFile = ({ scratch, tag, n }) => `${scratch}/${tag}-e2e-${n}.${RECORDING_FILE_TYPE}`
+
+// The tester's sentence about its recording, opening with a line break, while the lane changes a surface; the file lies outside the tester's own directory, which it removes before it reports.
+const recordingTesterFacts = (names) => `\nRecord your real-browser drive with the browser's own video capture into ${recordingFile(names)}, a WebM file outside your own directory, and leave it there. ` +
+  'Report it in recording: recorded true, or false with a note when no capture was possible; a missing recording never decides a cell or the run\'s exit.'
+
+const RECORDING_RESULT = {
+  type: 'object', required: ['recorded'], description: 'only when the lane changes a surface',
+  properties: { recorded: { type: 'boolean' }, note: { type: 'string', description: 'why nothing was recorded' } },
+}
+
+// What the lane keeps of a tester's recording report: the tested tip and, for a recording the tester reported, the relay request that stores it.
+function recordingPlan(answer, { onSurface, names, tip, facts }) {
+  if (!onSurface) return null
+  const { recorded = false, note } = answer.recording || {}
+  const request = recorded ? { label: `recording-${names.n}`, phase: 'Test and CI', step: 'recording', relayArgs: [shellQuoted(recordingFile(names)), "'recording'"], nonce: 'recording', brief: `${facts}\nChange nothing in the files;` } : null
+  return { tip, note, request }
+}
+
+// The problem with a stored recording through its relay line (the step ended without a result, the line was unreadable, aco refused the file, or it printed no digest), or null.
+function recordingProblem(relayed) {
+  if (!relayed) return 'the recording step ended without a result'
+  if (relayed.problem) return `the recording step ${relayed.problem}`
+  const { code, err, out } = relayed.values.add
+  if (code !== 0) return `aco recording add exited ${code}: ${err}`
+  return RECORDING_DIGEST.test(out) ? null : `aco recording add printed no sha256 digest: ${out.slice(0, 200)}`
+}
+
+// The tester's history key for its recording, or null where none belongs (a round that does not pass, a lane without a surface): the digest aco printed with the tested tip, or the named gap; none is ever invented.
+async function storedRecording(e2e, relay) {
+  if (e2e.historyEntry.verdict !== 'PASS' || !e2e.recordingPlan) return null
+  const { tip, note, request } = e2e.recordingPlan
+  if (!request) return { gap: note || 'the tester reported no recording' }
+  const relayed = await relay(request)
+  const problem = recordingProblem(relayed)
+  return problem ? { gap: problem } : { digest: relayed.values.add.out, tip }
+}
+
 // The one finding the lane writes when a builder ends without a result (checkpointOrFail) and a fixer reading it may find already met, and the title of the draft pull request its checkpoint opens.
 const CHECKPOINT_FINDING_WHERE = 'the build brief'
 const CHECKPOINT_TITLE_PREFIX = 'Unfinished checkpoint of #'
@@ -831,6 +873,7 @@ function relayDefaults(step) {
     begin: { start: exitedWithOutput(), begin: exitedWithOutput(), lane: storedRuns() },
     show: { lane: storedRuns() },
     add: { end: exitedWithOutput(), add: exitedWithOutput() },
+    recording: { add: exitedWithOutput() },
     sync: { head: exitedWithOutput(), parents: exitedWithOutput(), main: exitedWithOutput(), conflict: exited() },
     fix: { head: exitedWithOutput(), parents: exitedWithOutput(), main: exitedWithOutput(), remote: exitedWithOutput(), diffall: { ...exited(), size: 0 }, tree: exitedWithOutput(), mergetree: exitedWithOutput(), merged: exited(), paths: pathsDigest([]) },
     ci: { view: quiet(), runs: quiet(), rules: quiet(), changed: quiet(), headruns: quiet(), checks: listedChecks(), shared: [], changed_index: [], paths: pathsDigest([]) },
@@ -877,7 +920,7 @@ async function relayStep(A) {
 
   // A value a command prints reaches a decision only through one line the PRINTER wrote: the agent runs it and relays the
   // line unchanged, and a retyped or edited line fails its CRC32. The printer holds no single quote, so the shell passes
-  // it as one argument. Its first argument names the step whose commands it runs; the branch step reports the branch the worktree has checked out, its resolved top directory (`top`) and the git directory it shares with the main checkout (`common`), and, when a word is passed, also reads the item body through api(repo) and relays only whether the body quotes the word, that read's exit code and error output, and the word's count and CRC32, and mints the run id the begin and add steps pass to aco, the begin step runs `aco lane-record begin` and the add step `aco lane-record add`, each with the tip resolved by `git rev-parse` to 40 digits and each reporting its exit code and error output; after a begin that exited 0, the begin step runs `aco lane-record show --json` and reports only its exit code and error output, this run's own `follows`, the shas of the earlier runs' stored review verdicts `approve` (the stored runs other than this run's id), whether an earlier run ran the gate (`gateRan`), the verdict of the last stored gate verdict (`lastGate`) and whether a stored run is lost (`lost`: an earlier run without a record, or an earlier run that does not follow), the scope step never forces a push,
+  // it as one argument. Its first argument names the step whose commands it runs; the branch step reports the branch the worktree has checked out, its resolved top directory (`top`) and the git directory it shares with the main checkout (`common`), and, when a word is passed, also reads the item body through api(repo) and relays only whether the body quotes the word, that read's exit code and error output, and the word's count and CRC32, and mints the run id the begin and add steps pass to aco, the recording step runs `aco recording add` on the file it is given and reports its exit code, error output and printed line, the begin step runs `aco lane-record begin` and the add step `aco lane-record add`, each with the tip resolved by `git rev-parse` to 40 digits and each reporting its exit code and error output; after a begin that exited 0, the begin step runs `aco lane-record show --json` and reports only its exit code and error output, this run's own `follows`, the shas of the earlier runs' stored review verdicts `approve` (the stored runs other than this run's id), whether an earlier run ran the gate (`gateRan`), the verdict of the last stored gate verdict (`lastGate`) and whether a stored run is lost (`lost`: an earlier run without a record, or an earlier run that does not follow), the scope step never forces a push,
   // relays HEAD's parents and whether its second parent is in origin/main, at most PRINTED_PATH_LIMIT paths and no text of aco brief but its exit code and error output, the record step reports the exit code and error output of `aco lane-record check` on the record file, the sync step reports the lane tip, its parents and whether it contains origin/main and, only when git's own merge of the lane tip and origin/main does not come out clean, that merge's exit code, its tree line and its conflicted paths (at most PRINTED_PATH_LIMIT, with their count), the fix step reports those sync values and, per finding path the lane sent, the size in characters of the diff of that path in the first-parent commits between the held tip and HEAD, a merge showing only its conflict resolution, and the same size for the whole range, never the diff text, and the tree of HEAD and the tree git itself produces by merging HEAD's first two parents (the first line of `git merge-tree --write-tree`), and the count and CRC32 of those paths like the ci step, and the paths the first-parent merge commits since the held tip change against their remerge (at most PRINTED_PATH_LIMIT, with their count, left out when none), and the ci step reports the pull request head, the count of listed checks, the checks that are neither pass nor skipping, each required context of the base whose bucket is not pass, with its bucket or missing, the exit code of each gh call, left out when it is 0 and the call has nothing else to carry, and its error output where it is not empty, the positions, among the finding paths the lane sent, of those that the pull request changes (the lane passes the finding paths as the last argument but one, each percent-encoded and joined by commas, so the argument holds no quote or backslash a copier could break; the file listing is paginated and never relayed), the exit code and error output of the head's workflow run listing, and the checks red on head that failed on the base tip too; a failed read of the pull request (gh api pulls/<n>, which spends no GraphQL points) ends its reads. A call that fails with a network marker or with GitHub's rate limit is retried (see NETWORK_WAIT_SECONDS) and, still failing, puts its name into unreachable, and into limited when the rate limit refused it. Only when the verdict check (the check named quality / verdict) is red, the ci step also reads that job log with gh run view and relays two values of it, never its text: whether a line closes the verdict red with `only declared loosenings`, and whether its closing line counts an undeclared loosening or an unmatched declaration (a cause only a pull request has); the lines come in any order and carry a job name, a step and a timestamp before their text. The door's dry run is the one place the printer names the door: when the open checks are the verdict (with that job link) and at most `quality / sonar`, all red, the ci step also runs `quality merge <owner>/<repo>#<pr> --head <head> --dry-run` (the base repository and head of the same pull read), never without --dry-run, and reports as door its exit code and the `error:` line of its error output, nothing of its output; the step stays out of the printed values when it did not run.
   // A git or gh call that fails with one of these untranslated network or rate-limit markers, or an aco brief call whose stdout JSON has the reason unreachable, is run again after this many seconds; the tests rewrite the constant to 0.
   const NETWORK_WAIT_SECONDS = 30
@@ -901,7 +944,7 @@ async function relayStep(A) {
     'api=lambda repo:"repos/"+(repo or "{owner}/{repo}")',
     'viewed=lambda r,key:json.loads(r["view"].stdout)[key]',
     `retitle=lambda pr,item,repo:(("pull",("gh","api",api(repo)+"/pulls/"+pr,"--jq","{title:.title,draft:.draft}")),("item",("gh","api",api(repo)+"/issues/"+item,"--jq",".title")),("retitle",lambda r:("gh","api","-X","PATCH",api(repo)+"/pulls/"+pr,"-f","title="+r["item"].stdout.strip()) if pulled(r).get("title")==${JSON.stringify(CHECKPOINT_TITLE_PREFIX)}+item and r["item"].stdout.strip() else ("true",)),("ready",lambda r:("gh","pr","ready",pr,*target(repo)) if pulled(r).get("draft") is True else ("true",)))`,
-    'steps=dict(wait=lambda:(("rate",("gh","api","rate_limit")),),retitle=retitle,branch=lambda*word:(("branch",("git","branch","--show-current")),("top",("git","rev-parse","--show-toplevel")),("common",("git","rev-parse","--path-format=absolute","--git-common-dir")))+((("item",("gh","api",api(word[1])+"/issues/"+word[0],"--jq",".body")),) if word else ()),scope=lambda item,branch:(("push",("git","push","origin",branch)),("remote",("git","rev-parse","origin/"+branch)),("head",("git","rev-parse","HEAD")),("parents",("git","rev-parse","HEAD^@")),("second_parent_in_main",("git","merge-base","--is-ancestor","HEAD^2","origin/main")),("brief",("aco","brief",item,"--json"))),record=lambda file:(("check",("aco","lane-record","check",file)),),begin=lambda item,run,*ref:((("start",("git","rev-parse","--verify",ref[0]+"^{commit}")),) if ref else ())+(("begin",lambda r:("aco","lane-record","begin",item,"--run",run,*(("--start-tip",r["start"].stdout.strip()) if ref else ()))),*steps["show"](item,run)),show=lambda item,run:(("lane",("aco","lane-record","show",item,"--json")),),add=lambda item,file,run,ref,*stages:(("end",("git","rev-parse","--verify",ref+"^{commit}")),("add",lambda r:("aco","lane-record","add",item,file,"--run",run,"--end-tip",r["end"].stdout.strip(),"--ran",*stages))),sync=lambda:(("head",("git","rev-parse","HEAD")),("parents",("git","rev-parse","HEAD^@")),("main",("git","merge-base","--is-ancestor","origin/main","HEAD")),("conflict",("git","-c","core.quotePath=false","merge-tree","--write-tree","--name-only","--no-messages","HEAD","origin/main"))),fix=lambda start,paths,branch:(*steps["sync"]()[:3],("remote",("git","rev-parse","origin/"+branch)),*((f"diff{i}",("git","log","-p","--first-parent","--remerge-diff","--format=","%s..HEAD"%start,"--",p)) for i,p in enumerate(diffed)),("diffall",("git","log","-p","--first-parent","--remerge-diff","--format=","%s..HEAD"%start)),("tree",("git","rev-parse","HEAD^{tree}")),("mergetree",("git","merge-tree","--write-tree","HEAD^1","HEAD^2")),("merged",("git","-c","core.quotePath=false","log","--first-parent","--merges","--remerge-diff","--name-only","--format=","%s..HEAD"%start))),ci=lambda pr,repo,paths:(("view",("gh","api",api(repo)+"/pulls/"+pr,"--jq","{headRefOid:.head.sha,baseRefName:.base.ref,baseRepo:.base.repo.full_name}")),("changed",("gh","api",api(repo)+"/pulls/"+pr+"/files","--paginate","--slurp")),("headruns",lambda r:("gh","run","list","--commit",json.loads(r["view"].stdout)["headRefOid"],"--json","status,name","--limit","100",*target(repo))),("checks",("gh","pr","checks",pr,"--json","name,bucket,link",*target(repo))),("rules",lambda r:("gh","api",api(repo)+"/rules/branches/"+viewed(r,"baseRefName"))),("runs",lambda r:("gh","api",api(repo)+"/commits/"+viewed(r,"baseRefName")+"/check-runs","--paginate","--slurp"))))',
+    'steps=dict(wait=lambda:(("rate",("gh","api","rate_limit")),),retitle=retitle,branch=lambda*word:(("branch",("git","branch","--show-current")),("top",("git","rev-parse","--show-toplevel")),("common",("git","rev-parse","--path-format=absolute","--git-common-dir")))+((("item",("gh","api",api(word[1])+"/issues/"+word[0],"--jq",".body")),) if word else ()),scope=lambda item,branch:(("push",("git","push","origin",branch)),("remote",("git","rev-parse","origin/"+branch)),("head",("git","rev-parse","HEAD")),("parents",("git","rev-parse","HEAD^@")),("second_parent_in_main",("git","merge-base","--is-ancestor","HEAD^2","origin/main")),("brief",("aco","brief",item,"--json"))),record=lambda file:(("check",("aco","lane-record","check",file)),),begin=lambda item,run,*ref:((("start",("git","rev-parse","--verify",ref[0]+"^{commit}")),) if ref else ())+(("begin",lambda r:("aco","lane-record","begin",item,"--run",run,*(("--start-tip",r["start"].stdout.strip()) if ref else ()))),*steps["show"](item,run)),show=lambda item,run:(("lane",("aco","lane-record","show",item,"--json")),),recording=lambda file:(("add",("aco","recording","add",file)),),add=lambda item,file,run,ref,*stages:(("end",("git","rev-parse","--verify",ref+"^{commit}")),("add",lambda r:("aco","lane-record","add",item,file,"--run",run,"--end-tip",r["end"].stdout.strip(),"--ran",*stages))),sync=lambda:(("head",("git","rev-parse","HEAD")),("parents",("git","rev-parse","HEAD^@")),("main",("git","merge-base","--is-ancestor","origin/main","HEAD")),("conflict",("git","-c","core.quotePath=false","merge-tree","--write-tree","--name-only","--no-messages","HEAD","origin/main"))),fix=lambda start,paths,branch:(*steps["sync"]()[:3],("remote",("git","rev-parse","origin/"+branch)),*((f"diff{i}",("git","log","-p","--first-parent","--remerge-diff","--format=","%s..HEAD"%start,"--",p)) for i,p in enumerate(diffed)),("diffall",("git","log","-p","--first-parent","--remerge-diff","--format=","%s..HEAD"%start)),("tree",("git","rev-parse","HEAD^{tree}")),("mergetree",("git","merge-tree","--write-tree","HEAD^1","HEAD^2")),("merged",("git","-c","core.quotePath=false","log","--first-parent","--merges","--remerge-diff","--name-only","--format=","%s..HEAD"%start))),ci=lambda pr,repo,paths:(("view",("gh","api",api(repo)+"/pulls/"+pr,"--jq","{headRefOid:.head.sha,baseRefName:.base.ref,baseRepo:.base.repo.full_name}")),("changed",("gh","api",api(repo)+"/pulls/"+pr+"/files","--paginate","--slurp")),("headruns",lambda r:("gh","run","list","--commit",json.loads(r["view"].stdout)["headRefOid"],"--json","status,name","--limit","100",*target(repo))),("checks",("gh","pr","checks",pr,"--json","name,bucket,link",*target(repo))),("rules",lambda r:("gh","api",api(repo)+"/rules/branches/"+viewed(r,"baseRefName"))),("runs",lambda r:("gh","api",api(repo)+"/commits/"+viewed(r,"baseRefName")+"/check-runs","--paginate","--slurp"))))',
     'ran={"run":subprocess.CompletedProcess(("uuid",),0,uuid.uuid4().hex,"")} if step=="branch" else {}',
     '[ran.__setitem__(n,run(*(c(ran) if callable(c) else c))) for n,c in steps[step](*rest) if not any(ran[k].returncode for k in("view","start","end","begin") if k in ran)]',
     'checked=json.loads(ran["checks"].stdout) if step=="ci" and "checks" in ran and ran["checks"].returncode==0 else []',
@@ -2100,36 +2143,22 @@ function mergeReading({ conflicted, merged, mergedCut, generatedPaths }) {
 // Runs the explorative end-to-end tester of one pull request tip, with a fallback agent, and returns its answer with the history entry, the follow-ups at the tested tip and the reason an empty verdict is unusable; the lane judges the rest itself.
 async function laneTest(A) {
   const { pr, tip } = A
+  const names = { scratch: A.scratch, tag: A.tag, n: A.n }
 
   // An end without a result is a null the lane reports.
   const agentOrNull = (prompt, opts) => agentAnswer(`${A.delegatedLine}\n${prompt}`, opts)
 
-  const E2E = {
-    type: 'object',
-    required: ['verdict', 'blocking', 'followups', 'cells'],
-    properties: {
-      verdict: { type: 'string', enum: ['PASS', 'FAIL', 'failed'] },
-      blocking: { type: 'array', items: A.finding },
-      followups: { type: 'array', items: A.followup },
-      cells: {
-        type: 'array', description: 'every cell you drove or chose not to drive; the head reads your verdict from here; scratch is only transport',
-        items: { type: 'object', required: ['cell', 'result', 'command', 'exit'], properties: { cell: { type: 'string', description: 'what was driven' }, result: { type: 'string', enum: ['held', 'failed', 'not driven'] }, command: { type: 'string', description: 'the command or action' }, exit: { type: 'string', description: 'its exit code or observed outcome' } } },
-      },
-      evidencePath: { type: 'string' },
-      design: DESIGN_RESULT,
-      lockBusy: { type: 'boolean', description: 'true when probe-run exited 75 without starting the stack because the load stayed above the limit, and the live part could not run' },
-    },
-  }
+  const E2E = testerSchema(A)
 
   function explore() {
     const fixRange = A.fixRange && `This is a delta re-check of a fix: the fix is \`git diff ${A.fixRange.from}..HEAD\` and answers these findings of your earlier round:\n${A.fixRange.findings}\n` +
       `Judge whether the repair holds and opened nothing new, and still drive the real flow in full. Mark a new finding against the lane's whole diff, \`git diff origin/main...HEAD\`, not the fix range.\n\n`
     const prompt =
       `${A.laneFacts}\nYou test PR #${pr} at its lane tip ${tip} through the real entry point, like a curious user, before it lands. ` +
-      `Run the lane's code, not the installed tool (from ${A.worktree}). What to drive:\n${A.e2e}\n\nContract:\n${A.contract}\n\n${fixRange || ''}${A.blockingLine}${A.surfaceFacts}\n` +
+      `Run the lane's code, not the installed tool (from ${A.worktree}). What to drive:\n${A.e2e}\n\nContract:\n${A.contract}\n\n${fixRange || ''}${A.blockingLine}${A.surfaceFacts}${A.surfaced ? recordingTesterFacts(names) : ''}\n` +
       `For every blocking finding give a scenario name in where, unique within your report, the command that shows it in repro, and — when it can be automated stably — a failing test draft ` +
       `under your scratch path in testDraft (a live or UI case stays a manual proof; leave testDraft empty then). ` +
-      `First create your own directory with \`mktemp -d ${A.scratch}/${A.tag}-e2e-${A.n}-XXXXXX\` and write only there, besides the environment the repository's own sync command creates in ${A.worktree}. For any server, browser or E2E run load the atelier:explorative-testing skill and follow its Probe stack section; use a free port above 8790 and keep your pid files in your directory. ` +
+      `First create your own directory with \`mktemp -d ${A.scratch}/${A.tag}-e2e-${A.n}-XXXXXX\` and write only there, besides ${A.surfaced ? 'the recording file and ' : ''}the environment the repository's own sync command creates in ${A.worktree}. For any server, browser or E2E run load the atelier:explorative-testing skill and follow its Probe stack section; use a free port above 8790 and keep your pid files in your directory. ` +
       `Never touch another session's server. ` +
       `Drive only the cells no named CI test proves; for every cell you skip, name the CI test that proves it, judge that test against the cell and mark the cell held or failed on that reading. ` +
       `The state of a CI check (green, red, pending) is the CI step's to judge and never your finding; a CI test counts only as the proof of one of your cells. ` +
@@ -2149,6 +2178,7 @@ async function laneTest(A) {
     const design = designRecord(answer, A.surfaced, tip)
     return {
       ...answer,
+      recordingPlan: recordingPlan(answer, { onSurface: A.surfaced, names, tip, facts: A.laneFacts }),
       emptyVerdictReason: emptyVerdictReason(answer),
       historyEntry: { by: `e2e-${A.n}`, verdict: blocking.length ? 'FAIL' : 'PASS', blocking: blocking.map(f => f.where), cells: answer.cells, reportPath: answer.evidencePath || '', ...design.entry },
       followups: [...answer.followups.map(f => ({ ...f, stage: 'test', tip })), ...design.followups],
@@ -2156,6 +2186,27 @@ async function laneTest(A) {
   }
 
   return recordedAnswer(await explore())
+}
+
+// The schema of the tester's answer.
+function testerSchema(A) {
+  return {
+    type: 'object',
+    required: ['verdict', 'blocking', 'followups', 'cells'],
+    properties: {
+      verdict: { type: 'string', enum: ['PASS', 'FAIL', 'failed'] },
+      blocking: { type: 'array', items: A.finding },
+      followups: { type: 'array', items: A.followup },
+      cells: {
+        type: 'array', description: 'every cell you drove or chose not to drive; the head reads your verdict from here; scratch is only transport',
+        items: { type: 'object', required: ['cell', 'result', 'command', 'exit'], properties: { cell: { type: 'string', description: 'what was driven' }, result: { type: 'string', enum: ['held', 'failed', 'not driven'] }, command: { type: 'string', description: 'the command or action' }, exit: { type: 'string', description: 'its exit code or observed outcome' } } },
+      },
+      evidencePath: { type: 'string' },
+      design: DESIGN_RESULT,
+      recording: RECORDING_RESULT,
+      lockBusy: { type: 'boolean', description: 'true when probe-run exited 75 without starting the stack because the load stayed above the limit, and the live part could not run' },
+    },
+  }
 }
 
 // A blocking finding outranks a PASS label, as in the classifier of review.js.
@@ -2192,9 +2243,9 @@ function unusableTesterReason(e2e) {
   return e2e.emptyVerdictReason || ''
 }
 // A usable verdict joins the round state, the history and the follow-ups.
-function recordUsableTest(e2e) {
+function recordUsableTest(e2e, recording = null) {
   recordTestRound(e2e.blocking)
-  history.push({ after: spent.total, ...e2e.historyEntry })
+  history.push({ after: spent.total, ...e2e.historyEntry, ...(recording && { recording }) })
   followups.push(...e2e.followups)
 }
 // A run that ends early waits for a tester still running: a usable verdict is recorded and its findings go to the result; any other answer comes back as `unusable` for the run's reason. Returns nothing when no tester runs.
@@ -2867,7 +2918,7 @@ async function settleTest(ci, awaitRetry = true) {
     return openResult('awaiting-head', 'test', { reason: `load wait: the load stayed above the limit for both tries, so the end-to-end test did not run; CI of this round: ${ci && !ci.problem && !ci.unreachable ? ci.state : 'not readable'}. Start a new run with pr and tip once the load falls.` })
   }
   if (unusable) return openResult('failed', 'test', { reason: unusable })
-  recordUsableTest(e2e)
+  recordUsableTest(e2e, await storedRecording(e2e, relay))
   // A PASS on a tip a fix has since changed in production is stale: a new tester runs on the current tip.
   if (productionSinceTest) needTest = true
   if (e2e.verdict === 'PASS') return await storeProvenPoint()

@@ -437,6 +437,9 @@ the review brief always says so, and names the recorded paths when there are som
 and listed in the review's or the gate's history entry under `claimDecided`; a round it alone made REVISE becomes APPROVE and counts no REVISE toward the gate stop.
 Every finding of another kind stays blocking, on any path.
 The tester's history entry of a surface lane carries `design: { capture, note? }`, `capture` being `not reported` when the tester gave none.
+On a PASS the entry also carries `recording: { digest, tip }` or `recording: { gap }`: the tester of a surface lane records its drive into `<scratch>/<tag>-e2e-<n>.webm` and reports `recording: { recorded, note? }`,
+the lane's `recording` relay step runs `aco recording add` on the file, and the digest is the `sha256:` line aco printed, with the tip the tester drove. A tester that reports none, a refused file, a relay step that ends without a result or an unreadable line,
+and a printed digest that is no `sha256:` and 64 lowercase hex digits each end in a `gap` naming the cause; none stops the lane, and no digest is ever invented. A round that does not pass, and a lane without a surface, write no `recording` key.
 
 A result `ci-red` or `unresolved` from a spent budget carries `resume`: `pr`,
 `tip`, `fixFirst` holding the remaining blocking findings and `deltaFrom` where the

@@ -618,7 +618,7 @@ async function settleTest(ci, awaitRetry = true) {
     return openResult('awaiting-head', 'test', { reason: `load wait: the load stayed above the limit for both tries, so the end-to-end test did not run; CI of this round: ${ci && !ci.problem && !ci.unreachable ? ci.state : 'not readable'}. Start a new run with pr and tip once the load falls.` })
   }
   if (unusable) return openResult('failed', 'test', { reason: unusable })
-  recordUsableTest(e2e)
+  recordUsableTest(e2e, await storedRecording(e2e, relay))
   // A PASS on a tip a fix has since changed in production is stale: a new tester runs on the current tip.
   if (productionSinceTest) needTest = true
   if (e2e.verdict === 'PASS') return await storeProvenPoint()

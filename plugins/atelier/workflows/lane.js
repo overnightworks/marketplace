@@ -809,7 +809,10 @@ function draftReadyProblem(relayed) {
   return !draft || ready.code === 0 ? null : `gh pr ready exited ${ready.code}: ${ready.err}`
 }
 // The relay request of a step that only runs commands: the facts of the lane when it has any, then the sentence that keeps the relaying agent from editing files.
-const commandRequest = ({ facts, ...request }) => ({ ...request, brief: `${facts ? `${facts}\n` : ''}Change nothing in the files;` })
+const commandRequest = ({ facts, ...request }) => {
+  const factsLine = facts ? `${facts}\n` : ''
+  return { ...request, brief: `${factsLine}Change nothing in the files;` }
+}
 // Runs one relay step and, when GitHub's rate limit refused a call of a step that changes nothing the lane could not repeat, waits for the reset GitHub names and runs the step again, repeating until the RATE_LIMIT_WAIT_BOUND_SECONDS total wait or the 16 wait calls end it; the callers see only the final read.
 async function laneRelay(A) {
   const relayed = await relayStep(A)

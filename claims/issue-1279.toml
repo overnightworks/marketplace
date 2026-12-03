@@ -1,7 +1,0 @@
-claim_id = "9c2146d8aa3f4faa938922456628556a"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "618b71c33cbf49c58b738079cb334fe410cb9011"
-branch = "claude/issue-1279-frozen-code-caller-pull"
-scope = ["plugins/atelier/skills/aco/SKILL.md"]
-opened_commit = "805d24947617ace94653cd0399c238b3ed9dbe6e"

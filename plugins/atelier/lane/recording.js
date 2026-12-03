@@ -17,7 +17,7 @@ const RECORDING_RESULT = {
 function recordingPlan(answer, { onSurface, names, tip, facts }) {
   if (!onSurface) return null
   const { recorded = false, note } = answer.recording || {}
-  const request = recorded ? { label: `recording-${names.n}`, phase: 'Test and CI', step: 'recording', relayArgs: [shellQuoted(recordingFile(names)), "'recording'"], nonce: 'recording', brief: `${facts}\nChange nothing in the files;` } : null
+  const request = recorded ? commandRequest({ label: `recording-${names.n}`, phase: 'Test and CI', step: 'recording', relayArgs: [shellQuoted(recordingFile(names)), "'recording'"], nonce: 'recording', facts }) : null
   return { tip, note, request }
 }
 

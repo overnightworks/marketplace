@@ -183,10 +183,10 @@ const segmentRunId = (runId, number) => number === 1 ? runId : `${runId}-${numbe
 const fixRoundsSince = (counts, from) => Object.fromEntries(Object.entries(counts).map(([stage, count]) => [stage, count - from[stage]]))
 
 // The relay requests of aco lane-record begin, with the start tip when the run has one, and of aco add, with the stages the run started; both resolve their tip with git rev-parse first.
-const beginRequest = ({ item, runId, startTip, facts }) => ({ label: 'begin', phase: 'Record', step: 'begin', relayArgs: [item, `'${runId}'`, ...(startTip ? [`'${startTip}'`] : []), "'begin'"], nonce: 'begin', brief: `${facts}\nChange nothing in the files;` })
+const beginRequest = ({ item, runId, startTip, facts }) => commandRequest({ label: 'begin', phase: 'Record', step: 'begin', relayArgs: [item, `'${runId}'`, ...(startTip ? [`'${startTip}'`] : []), "'begin'"], nonce: 'begin', facts })
 // The read-back of the stored runs after a begin whose relay line carried none: the same read the begin step makes, as a step of its own.
-const showRequest = ({ item, runId, facts }) => ({ label: 'begin-show', phase: 'Record', step: 'show', relayArgs: [item, `'${runId}'`, "'show'"], nonce: 'show', brief: `${facts}\nChange nothing in the files;` })
-const addRequest = ({ item, runId, fileArgument, tip, ran, facts }) => ({ label: 'add', phase: 'Record', step: 'add', relayArgs: [item, fileArgument, `'${runId}'`, `'${tip ?? 'HEAD'}'`, ...ran.map(stage => `'${stage}'`), "'add'"], nonce: 'add', brief: `${facts}\nChange nothing in the files;` })
+const showRequest = ({ item, runId, facts }) => commandRequest({ label: 'begin-show', phase: 'Record', step: 'show', relayArgs: [item, `'${runId}'`, "'show'"], nonce: 'show', facts })
+const addRequest = ({ item, runId, fileArgument, tip, ran, facts }) => commandRequest({ label: 'add', phase: 'Record', step: 'add', relayArgs: [item, fileArgument, `'${runId}'`, `'${tip ?? 'HEAD'}'`, ...ran.map(stage => `'${stage}'`), "'add'"], nonce: 'add', facts })
 // aco's own success answers (its specs/lane-record.spec.md owns them): a relay agent that ran aco itself and printed its answer instead of the relay line still proves the run began or was added.
 // A begin answered ALREADY BEGUN and an add answered ALREADY ADDED are retries that changed nothing.
 const acoSuccessAnswer = (verb, item, runId) => verb === 'begin'

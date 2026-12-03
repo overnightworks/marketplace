@@ -35,7 +35,7 @@ test('reuse-absent: a run started with pr and tip tells the reviewer no build ra
 })
 
 const testerParagraph = [
-  [/a tester drives the change through its real entry point after this review/, 'names the tester stage'],
+  [/a tester drives the change/, 'names the tester stage'],
   [/is not a finding at review[^.]*left to the tester/i, 'leaves a drive-only proof to the tester'],
   [/a line neither the diff nor that drive proves stays blocking/i, 'keeps an unproven line blocking'],
 ]

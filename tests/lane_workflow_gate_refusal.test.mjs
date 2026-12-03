@@ -19,6 +19,7 @@ const refusedGate = { 'r0-review': APPROVE, 'r0-gate': refused(), 'r0-gate-stand
 const isCodexCourier = (call) => call.prompt.includes('codex exec')
 
 const failedStandIn = { verdict: 'failed', blocking: [], followups: [], note: 'ended' }
+
 test('gate-refusal: a refused gate beside an approving review is replaced in its round by an opus/high gate and the lane reaches ready-to-land', async () => {
   const { result, agentCalls, launchedAgents } = await runLane(materialLane, refusedGate)
   assert.equal(result.status, 'ready-to-land')

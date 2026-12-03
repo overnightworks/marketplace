@@ -1,0 +1,8 @@
+claim_id = "6f3cd2a91a6d486c868e64334826284a"
+agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
+role = "builder"
+base = "ce3f014103ac607b3d1b154973715867ca543d89"
+branch = "claude/issue-1289-record-sample-recut"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
+opened_commit = "0b4611a1433809b3ea053054d95af34ea86f1b84"
+whole_reason = "The two record keys, the argument that feeds one of them, its documentation and the regenerated bundle are one record change."

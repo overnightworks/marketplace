@@ -204,18 +204,9 @@ def first_message(cwd: Path, order: str, transcripts: list[Path]) -> str:
     return (
         f'The operator ordered in the git session: "{order}" '
         f"You are the new head of {cwd.name}; you replace the closed session(s) whose "
-        f"transcripts are {sources}. Run the session-start routine from HEAD.md. Then read "
-        "the end of each transcript (tail it, do not read it whole) and the items it names, "
-        "to take over the lanes, claims and runs it left. Resume each workflow run that "
-        "stopped with its session where it stood, before anything else touches its lane: "
-        "commit uncommitted lane work as a checkpoint, take over its claims with aco "
-        "handover, copy the run's directory subagents/workflows/<run id> from the old "
-        "session's project directory into yours, recreate its scratch path, and call "
-        "Workflow with resumeFromRunId, the old session's workflows/scripts/lane-<run id>.js "
-        "as scriptPath and the run's original args verbatim (from the old transcript's "
-        "Workflow call). Only where a resume cannot work, take the lane on as the lane "
-        "workflow's Awaiting-head results say: land a lane approved at its pull request's "
-        "head, otherwise start a new run that repeats only what is not yet proven. Then "
+        f"transcripts are {sources}. Continue that session as HEAD.md, Session start, says. "
+        "Before anything else touches a lane whose run stopped, continue it as "
+        "plugins/atelier/workflows/lane.md says under \"The same run again\". Then "
         "report to the operator: "
         "the state 0/10 per topic, what comes next, and what you need from him."
     )

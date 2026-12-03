@@ -55,8 +55,5 @@ A plugin update that lands after the tabs started reaches a session only through
 `/reload-plugins`, a CLI command only the operator can type; a session cannot run
 it. Ask him to type it in each tab where no lane workflow runs.
 
-Workflow runs stop with their session; a new session cannot resume them by run
-id. The new head commits uncommitted lane work as a checkpoint, then takes each
-stopped lane on as the lane workflow's Awaiting-head results say: it lands a lane
-approved at its pull request's head, otherwise it starts a new run that repeats
-only what is not yet proven.
+Before anything else touches a lane whose run stopped, the new head continues it as
+plugins/atelier/workflows/lane.md says under "The same run again".

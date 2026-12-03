@@ -1,0 +1,8 @@
+claim_id = "a6e3f91b7bd843178c96f42ffca182d7"
+agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
+role = "builder"
+base = "1326bda1a904c01b1c08d41e36ad46bf7aa85fa6"
+branch = "claude/issue-1304-lane-test-tidy"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "quality/config.toml", "tests"]
+opened_commit = "f85471948dc5fddac3781832b87132af286be77d"
+whole_reason = "One test tidy over the lane's suite: the shared builders, the named sentence constants and the split file meet in the same test files, so split lanes would conflict on every file."

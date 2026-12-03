@@ -118,8 +118,8 @@ contract and this skill.
   non-container (ITEM-29, ITEM-45). A sub-issue linked by hand under a parent
   that has no type makes `aco check` refuse `has parent <ref> of kind <kind>,
   which is not a container; only a container holds children` (LAND-27,
-  `specs/landing-grammar.spec.md`); set the parent's type with `gh api -X PATCH
-  repos/<owner>/<repo>/issues/<parent> -f type=Container`.
+  `specs/landing-grammar.spec.md`); set the parent's type with `gh issue edit <parent> --type Container`
+  (gh 2.103 or later).
 - Name who asked for an item with `aco item new|edit --caller <kind>`; the kinds
   and what each means are in `specs/body-block.spec.md`, `[caller]`.
 - `aco --repo OWNER/NAME item new ...` opens the item in another repository
@@ -136,10 +136,9 @@ contract and this skill.
   storages. A stale-base refusal means read again and apply your change to the new
   body. A PR body uses `gh pr view` and `gh pr edit`.
 - Record each blocker as a GitHub issue dependency, never as a body line: `aco next`
-  and `aco board` read only those (`specs/body-block.spec.md`). `gh api -X POST
-  repos/<owner>/<repo>/issues/<n>/dependencies/blocked_by -F issue_id=<id>`, where
-  `<id>` is `gh api repos/<owner>/<repo>/issues/<m> --jq .id` of the blocker; a
-  blocker in another repository works the same way. For a brief, read an item's
+  and `aco board` read only those (`specs/body-block.spec.md`). `gh issue edit <n>
+  --add-blocked-by <m|URL>` (`--remove-blocked-by` removes it; gh 2.103 or later); a
+  URL names a blocker in another repository. For a brief, read an item's
   open blockers with `aco check <n>` (`specs/check.spec.md`, CHECK-08).
 - Pipe the new body through `aco check -` before writing it; it reports defects
   in the fenced `aco` block (`specs/check.spec.md`, `specs/body-block.spec.md`).

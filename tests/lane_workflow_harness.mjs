@@ -287,8 +287,7 @@ export async function runLane(args, answers = {}, options = {}) {
     if (label.startsWith('record-')) return editedBy(scenario, recordPrinted(prompt, line, env, scenario))
     const printerOnly = (text, from, to) => { const replaced = text.replace(from, to); if (replaced === text) throw new Error(`the printer line of ${label} no longer holds ${from}, so the harness cannot skip it`); return replaced }
     // The lane's worktree is absent here, and the printer's sleeps would hold the run.
-    const stubbed = printerOnly(printerOnly(line, 'time.sleep(slept)', '0'), 'os.chdir(worktree)', '0')
-    const typed = typedLine(scenario, reread, stubbed)
+    const typed = typedLine(scenario, reread, printerOnly(printerOnly(line, 'time.sleep(slept)', '0'), 'os.chdir(worktree)', '0'))
     const asked = scenario.printerMode ? resigned(typed.replace(/ 'scope' .* ('[^']*') [0-9a-f]{8}$/, ` '${scenario.printerMode}' $1 0`)) : typed
     const printed = runCommandLine(scenario.nonce ? resigned(asked.replace(/'[^']*' [0-9a-f]{8}$/, `'${scenario.nonce}' 0`)) : asked, { cwd: os.tmpdir(), env })
     return editedBy(scenario, printed)

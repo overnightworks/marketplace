@@ -42,8 +42,8 @@ test('sampled-gate: a first sample on a run with deltaFrom hands the gate the wh
 
 for (const item of [1, 11, 99]) {
   test(`sampled-gate: item ${item}, not divisible by ten, starts no gate`, async () => {
-    const { launchedAgents, result, ...run } = await runLane({ ...resumeArgs, item }, { 'r0-review': APPROVE, ...reachesTheEnd })
-    assert.deepEqual([gateLabels(launchedAgents), result.sampled, storedLane({ ...run, launchedAgents, result }).sample], [[], false, 'none'])
+    const run = await runLane({ ...resumeArgs, item }, { 'r0-review': APPROVE, ...reachesTheEnd })
+    assert.deepEqual([gateLabels(run.launchedAgents), run.result.sampled, storedLane(run).sample], [[], false, 'none'])
   })
 }
 

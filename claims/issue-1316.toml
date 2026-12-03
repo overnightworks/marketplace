@@ -1,0 +1,8 @@
+claim_id = "dbd8436026ca438cbfe119682be94f45"
+agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
+role = "builder"
+base = "3b2c2d25ca4842d24654feedc63826499a9821cf"
+branch = "claude/issue-1316-claim-flag"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
+opened_commit = "a6b492e8562abdca410bb13ffcc97ef43c565c44"
+whole_reason = "One key swap across the scope probe, the printer, its reader, the bundle and the harness."

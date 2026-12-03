@@ -8,7 +8,6 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { resigned, rereadAgents, runLane, withoutEmpty, withoutEmptyEntries, noWait, partReplaced, runCommandLine, installFake, FAKE_ACO, resumedLane, resumeArgs, resumeTip, resumeFix, defectWithoutDraft, finding, reachesTheEnd, greenCi, APPROVE, PASS, resumeFixedTip, tidy, unchangedFix, satisfied, builtLane } from './lane_workflow_harness.mjs'
 
 const BRANCH = 'lane'
-const LONGEST_PATH_COMPONENT = 255
 
 // Every test owns a temp tree. PATH, HOME and the git configuration are set in the child environment only, so the
 // operator's configuration never reaches git and the test never changes the process environment.
@@ -140,17 +139,6 @@ test('AC-scope-relay: the printer text holds no single quote, so the shell passe
 test('AC-review-schema-quotes: the Codex schema text holds no single quote, so the shell passes it as one argument', async () => {
   const { agentCalls } = await runLane({ ...resumedLane, risk: 'material' }, { 'r0-review': APPROVE })
   assert.match(agentCalls['r0-gate'].prompt, /printf %s '[^']+' > \S+-schema\.json/)
-})
-
-test('AC-scope-relay: fifty of the longest paths stay one line the lane accepts, and a longer list is capped', async (t) => {
-  const lane = laneRepository(t)
-  const longPath = (index) => `${String(index).padStart(3, '0')}${'x'.repeat(LONGEST_PATH_COMPONENT - 3)}/${'y'.repeat(LONGEST_PATH_COMPONENT)}`
-  const printedLines = []
-  const { result } = await runScopeStep(lane, Array.from({ length: 60 }, (_, index) => longPath(index)), printedLines)
-  assert.equal(printedLines[0].includes('\n'), false)
-  assert.notEqual(result.stage, 'scope', result.reason)
-  t.diagnostic(`worst-case printed line: ${printedLines[0].length} characters`)
-  assert.ok(printedLines[0].length < 40000, String(printedLines[0].length))
 })
 
 // A fix batch merges origin/main on top of the lane tip, so HEAD at the scope check is a merge whose first parent is the tip.

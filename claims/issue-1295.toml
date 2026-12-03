@@ -1,0 +1,8 @@
+claim_id = "7453b16a70534a218d3fdf4a97671776"
+agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
+role = "builder"
+base = "7000ff6a2b16a37cad5c5c330bb27b3a24d2f43e"
+branch = "claude/issue-1295-drop-lane-scope-stop"
+scope = ["docs/contract/CONTRACT.md", "plugins/atelier/lane", "plugins/atelier/skills/aco/SKILL.md", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
+opened_commit = "f569851027f9f14fdf708e454de39765825b4738"
+whole_reason = "The lane's scope stop, its rescope action, the skill passage and the contract sentence all serve the one landing refusal aco#1242 removes."

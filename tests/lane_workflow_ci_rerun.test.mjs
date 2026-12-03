@@ -84,8 +84,15 @@ test('ci-flake-rerun: a dispute names its finding by number, so a where worded d
   assert.match(agentCalls['ci-1-rerun-1'].prompt, /gh run rerun 11 --job 22/)
 })
 
+const rerunRed = { link: 'https://github.com/o/n/actions/runs/11/job/99', bucket: 'fail', findings: [redOnHead('Node: tests')] }
+
+test('ci-flake-rerun: a setup failure whose re-run stays red and whose findings the fixer then disputes goes to the head', async () => {
+  const { result, launchedAgents } = await driveCi(redWatch([setupFailure]), lane, undefined, { 'ci-0-rerun-1': rerunRed, 'fix-2': flakeFix('Node: tests') })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
+  assert.deepEqual(rerunLabels(launchedAgents), ['ci-0-rerun-1'])
+})
+
 test('ci-flake-rerun: a red after the re-run goes to the head', async () => {
-  const rerunRed = { link: 'https://github.com/o/n/actions/runs/11/job/99', bucket: 'fail', findings: [redOnHead('Node: tests')] }
   const { result, launchedAgents } = await driveCi(redWatch([redJob('Node: tests', 'Run the node tests')]), lane, undefined, { 'fix-2': flakeFix('Node: tests'), 'ci-1-rerun-1': rerunRed })
   assert.equal(result.status, 'awaiting-head', result.reason)
   assert.equal(result.stage, 'fix')
@@ -135,4 +142,18 @@ test('ci-flake-rerun: a disputed non-CI finding goes to the head without a re-ru
   assert.equal(result.resume, undefined)
   assert.match(result.noResume, /committed nothing/)
   assert.deepEqual(launchedAgents.filter(label => label.includes('rerun')), [])
+})
+
+test('ci-flake-rerun: a disputed CI finding of a check the watcher listed no red job for goes to the head without a re-run', async () => {
+  const unlisted = ciAnswer([check(required, 'pass'), check('Node: tests', 'fail')], { green: false, failing: [redOnHead('Node: tests')] })
+  const { result, launchedAgents } = await driveCi(unlisted, lane, undefined, { 'fix-2': flakeFix('Node: tests') })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
+  assert.deepEqual(launchedAgents.filter(label => label.includes('rerun')), [])
+})
+
+test('ci-flake-rerun: an add of the final record that aco refuses after a re-run ends awaiting-head at record naming ready-to-land', async () => {
+  const refusal = 'only the holder may add a run to #1'
+  const { result } = await driveCi(redWatch([redJob('Node: tests', 'Run the node tests')]), lane, undefined, { 'fix-2': flakeFix('Node: tests'), 'ci-1-rerun-1': reranPass, 'ci-read-1': { checks: [check(required, 'pass'), check('Node: tests', 'pass')] }, add: { add_error: refusal, adds_before_add_refusal: 2 } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.match(result.reason, new RegExp(`${refusal}[\\s\\S]*would have ended ready-to-land`))
 })

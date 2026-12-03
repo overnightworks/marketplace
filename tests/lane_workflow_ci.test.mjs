@@ -751,3 +751,9 @@ test('ci-orphaned-entry: a fixer that removes the entry of a baseline-file findi
   const { result } = await driveOrphanedEntry(['quality/baseline.toml'])
   assert.equal(result.status, 'ready-to-land', result.reason)
 })
+
+test('a CI read that answers nothing fails the lane at ci naming the missing read', async () => {
+  const { result } = await driveCi(greenCi(tip), lane, undefined, { 'ci-read-0': null })
+  assert.deepEqual([result.status, result.stage], ['failed', 'ci'])
+  assert.match(result.reason, /ended without reading the CI values/)
+})

@@ -80,7 +80,7 @@ printf 'row: a stdout row the lane never reads\\n'
 exit "$FAKE_DOOR_CODE"
 `
 // aco lane-record reads no network: check prints the file path on success and FAKE_RECORD_ERROR makes it refuse the file, as aco does; begin and add log their arguments in a file beside the fake and
-// FAKE_BEGIN_ERROR and FAKE_ADD_ERROR make them refuse, as aco does, and FAKE_LATER_BEGIN_ERROR makes a begin refuse once FAKE_ADDS_BEFORE_REFUSAL adds are logged; show prints FAKE_SHOW_OUTPUT with the run id of the logged begin in place of @RUN@, or fails with FAKE_SHOW_CODE and FAKE_SHOW_ERROR.
+// FAKE_BEGIN_ERROR and FAKE_ADD_ERROR make them refuse, as aco does (an add only once FAKE_ADDS_BEFORE_ADD_REFUSAL adds are logged), and FAKE_LATER_BEGIN_ERROR makes a begin refuse once FAKE_ADDS_BEFORE_REFUSAL adds are logged; show prints FAKE_SHOW_OUTPUT with the run id of the logged begin in place of @RUN@, or fails with FAKE_SHOW_CODE and FAKE_SHOW_ERROR.
 export const FAKE_ACO = `#!/bin/sh
 logged() { printf '%s\\n' "$*" >> "$0.lane-record"; }
 refuse() { logged "$@"; [ -z "$FAKE_REFUSAL" ] || { printf '%s\\n' "$FAKE_REFUSAL" >&2; exit 2; }; }
@@ -88,7 +88,7 @@ case "$1 $2" in
   "lane-record check") [ -z "$FAKE_RECORD_ERROR" ] || { printf '%s\\n' "$FAKE_RECORD_ERROR" >&2; exit 2; }; printf 'lane record %s\\n' "$3"; exit 0 ;;
   "lane-record begin") FAKE_REFUSAL=$FAKE_BEGIN_ERROR; [ -z "$FAKE_LATER_BEGIN_ERROR" ] || [ "$(cat "$0.lane-record" 2>/dev/null | grep -c '^lane-record add ')" -lt "$FAKE_ADDS_BEFORE_REFUSAL" ] || FAKE_REFUSAL=$FAKE_LATER_BEGIN_ERROR; refuse "$@"; printf 'BEGAN run\\n'; exit 0 ;;
   "lane-record show") [ "$FAKE_SHOW_CODE" = 0 ] || { printf '%s\\n' "$FAKE_SHOW_ERROR" >&2; exit "$FAKE_SHOW_CODE"; }; run=$(sed -n 's/.* --run \\([0-9a-f-]*\\).*/\\1/p' "$0.lane-record" | tail -1); printf '%s' "$FAKE_SHOW_OUTPUT" | sed "s/@RUN@/$run/g"; exit 0 ;;
-  "lane-record add") FAKE_REFUSAL=$FAKE_ADD_ERROR refuse "$@"; printf 'ADDED run\\n'; exit 0 ;;
+  "lane-record add") FAKE_REFUSAL=$FAKE_ADD_ERROR; [ "$(cat "$0.lane-record" 2>/dev/null | grep -c '^lane-record add ')" -ge "$FAKE_ADDS_BEFORE_ADD_REFUSAL" ] || FAKE_REFUSAL=; refuse "$@"; printf 'ADDED run\\n'; exit 0 ;;
 esac
 ${NETWORK_DOWN}[ -z "$FAKE_BRIEF_ERROR" ] || printf '%s\\n' "$FAKE_BRIEF_ERROR" >&2
 printf '%s' "$FAKE_BRIEF_OUTPUT"
@@ -201,7 +201,7 @@ export async function runLane(args, answers = {}, options = {}) {
   // git and aco print (scope: push_error, remote_tip, brief_error, outside_claim; sync and fixer: head, parents, head_code,
   // main_code; a fixer's answer also holds its own report, which is returned with the printed line) and how the agent mishandled the printed line (nonce, edit, printed, printerMode: the printer mode it ran instead); the line itself always comes from
   // running the real printer the prompt carries. Without answers a sync leaves an up-to-date lane as it is.
-  let newestTip = args.tip
+  let newestTip = args?.tip
   const writtenRecords = []
   // The seconds each rate-limit wait printed as slept (undefined when it printed none, the printer leaving off a default); the printer's own sleep is skipped, so no test waits on the wall clock.
   const rateLimitSleeps = []
@@ -317,7 +317,7 @@ export const storedLane = (run) => {
 }
 
 const transportEnvironment = (scenario) => ({
-  FAKE_LATER_BEGIN_ERROR: scenario.later_begin_error ?? '', FAKE_ADDS_BEFORE_REFUSAL: scenario.adds_before_refusal ?? 1, FAKE_PUSH_ERROR: scenario.push_error ?? '', FAKE_NETWORK_ERROR: scenario.network_error ?? '', FAKE_NETWORK_STDOUT: scenario.network_stdout ?? '', FAKE_NETWORK_FAILS: scenario.network_fails ?? 1, FAKE_BRIEF_ERROR: scenario.brief_error ?? '', FAKE_RATE_EXHAUSTED_CALLS: scenario.rate_exhausted_calls ?? 0, FAKE_RATE_EXHAUSTED_AGAIN_AT: scenario.rate_exhausted_again_at ?? 0, FAKE_RATE_RESET_IN: scenario.rate_reset_in ?? 600, FAKE_RATE_ERROR: scenario.rate_error ?? '',
+  FAKE_LATER_BEGIN_ERROR: scenario.later_begin_error ?? '', FAKE_ADDS_BEFORE_REFUSAL: scenario.adds_before_refusal ?? 1, FAKE_ADDS_BEFORE_ADD_REFUSAL: scenario.adds_before_add_refusal ?? 0, FAKE_PUSH_ERROR: scenario.push_error ?? '', FAKE_NETWORK_ERROR: scenario.network_error ?? '', FAKE_NETWORK_STDOUT: scenario.network_stdout ?? '', FAKE_NETWORK_FAILS: scenario.network_fails ?? 1, FAKE_BRIEF_ERROR: scenario.brief_error ?? '', FAKE_RATE_EXHAUSTED_CALLS: scenario.rate_exhausted_calls ?? 0, FAKE_RATE_EXHAUSTED_AGAIN_AT: scenario.rate_exhausted_again_at ?? 0, FAKE_RATE_RESET_IN: scenario.rate_reset_in ?? 600, FAKE_RATE_ERROR: scenario.rate_error ?? '',
 })
 
 // The runs `aco lane-record show --json` lists for the claim: this run's own entry (the printer's run id replaces @RUN@) and the earlier runs with the review verdicts their stored records hold.

@@ -237,6 +237,8 @@ const abandonActions = (item, written, began) => {
   return [began ? `to abandon the lane instead, run \`${release}\`` : `to abandon the lane instead, run \`${release} --record ${written.file}\`; drop --record when aco refuses it because the claim holds stored runs`]
 }
 
+const NO_BLOCKED_REASON = 'the agent reported blocked without a reason'
+const blockedReasonOf = (answered) => answered.blockedReason ?? NO_BLOCKED_REASON
 const GO_ON_LINE = 'to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst and foldIn are those in resume and no others, with every other argument as before; first do what the reason and the actions above ask'
 // A resume with a pull request and no tip is a blocked fixer's: its answer reads no tip, so the line asks for the branch's current head.
 const asksForTip = (resume) => resume.pr && !resume.tip
@@ -250,7 +252,7 @@ const goOnAction = ({ resume, noResume }) => {
 function openEnd({ status, stage, extra, refusedAdd, abandon }) {
   const kept = { ...extra }
   if (refusedAdd) delete kept.requiredHeadActions
-  const cause = extra.reason ? `: ${extra.reason}` : ''
+  const cause = `: ${extra.reason}`
   const end = refusedAdd
     ? { status: 'awaiting-head', stage: 'record', extra: { ...kept, reason: refusedAddReason(refusedAdd, `${status} at stage ${stage}${cause}`) } }
     : { status, stage, extra }

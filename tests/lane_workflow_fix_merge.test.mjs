@@ -116,6 +116,12 @@ test('a blocked fixer that ran out of turns before the relay line stays escalate
   assert.ok(result.reason.startsWith('out of turns'))
 })
 
+test('a blocked fixer that gave no reason stays escalated with the standard reason', async () => {
+  const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': { ...resumeFix, printed: '', blocked: true } })
+  assert.deepEqual([result.status, result.stage], ['escalated', 'fix'])
+  assert.match(result.reason, /the agent reported blocked without a reason/)
+})
+
 test('the builder and the fixer are told to run the targeted tests and fast static checks and to use their turn budget, the reviewer is not', async () => {
   const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': resumeFix })
   const { agentCalls: buildCalls } = await runLane({ item: 358, worktree: '/w', branch: 'b', contract: 'c', e2e: 'e', scratch: '/s', build: 'recorded' }, { build: built })
@@ -132,4 +138,11 @@ test('the builder and the fixer are told to run the targeted tests and fast stat
 test('the fixer prompt says a finding whose message covers the whole file is fixed at every occurrence in that file', async () => {
   const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': resumeFix })
   assert.match(agentCalls['fix-1'].prompt, /message covers the whole file[^.]*every occurrence in that file, not only at the reported line/)
+})
+
+test('a mergeable review finding answered by a clean merge of main fails the lane at review without a delta to re-check', async () => {
+  const { result, launchedAgents } = await runLane(resumeArgs, { 'r0-review': { verdict: 'REVISE', blocking: [conflictsWithMain], followups: [] }, 'fix-1': mergeOnlyFix })
+  assert.deepEqual([result.status, result.stage], ['failed', 'review'])
+  assert.match(result.reason, /answered by a merge alone/)
+  assert.ok(!launchedAgents.includes('r1-review'))
 })

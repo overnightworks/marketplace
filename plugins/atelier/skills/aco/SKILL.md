@@ -118,8 +118,8 @@ contract and this skill.
   non-container (ITEM-29, ITEM-45). A sub-issue linked by hand under a parent
   that has no type makes `aco check` refuse `has parent <ref> of kind <kind>,
   which is not a container; only a container holds children` (LAND-27,
-  `specs/landing-grammar.spec.md`); set the parent's type with `gh issue edit <parent> --type Container`
-  (gh 2.103 or later).
+  `specs/landing-grammar.spec.md`); set the parent's type with
+  `gh issue edit <parent> --type Container` (gh 2.103 or later).
 - Name who asked for an item with `aco item new|edit --caller <kind>`; the kinds
   and what each means are in `specs/body-block.spec.md`, `[caller]`.
 - `aco --repo OWNER/NAME item new ...` opens the item in another repository

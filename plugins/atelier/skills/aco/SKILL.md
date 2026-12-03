@@ -61,9 +61,11 @@ claimed, reviewed and landed; this says *how*.
 - `--whole REASON` is required for a wide scope (any directory, more than three
   paths); aco refuses the claim without it. One sentence why it does not split.
   Prefer a body `whole` field.
-- `--out-of-order REASON` is required when a higher-ranked item is free or a
+- `--out-of-order REASON` is required when an item aco ranks higher is free or a
   blocker is open; aco refuses the start without it (`HEAD.md`: "Session
-  start").
+  start"). Never pass it for an item ahead only by its container or lower issue
+  number; the rank's parts are in aco's `specs/next.spec.md` (NEXT-85 to
+  NEXT-87) and `specs/claim.spec.md` (CLM-08).
 - Issue-less work: create the `fix/<slug>` or `docs/<slug>` worktree yourself, then
   `aco claim --scope PATH` in lane mode from inside it (`specs/claim.spec.md`).
   Release with `aco release --merged <pr>` or `--abandoned REASON`

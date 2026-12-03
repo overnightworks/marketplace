@@ -870,7 +870,10 @@ const HEAD_ERROR_FRONT = 200
 // The first failed command that carries an error text in a relay line that cannot be trusted, read from the printed text itself: its exit and the front of its error.
 function failureSeen(printed) {
   const seen = /"code":([1-9]\d*),"err":"((?:[^"\\]|\\.)+)/.exec(String(printed))
-  return seen ? `; its first failed command exited ${seen[1]} with the error ${seen[2].length > HEAD_ERROR_FRONT ? seen[2].slice(0, HEAD_ERROR_FRONT - ERROR_CUT_MARKER.length) + ERROR_CUT_MARKER : seen[2]}` : ''
+  if (!seen) return ''
+  let text = seen[2]
+  try { text = JSON.parse(`"${seen[2]}"`) } catch { /* the raw text stays when the escapes do not parse */ }
+  return `; its first failed command exited ${seen[1]} with the error ${text.length > HEAD_ERROR_FRONT ? text.slice(0, HEAD_ERROR_FRONT - ERROR_CUT_MARKER.length) + ERROR_CUT_MARKER : text}`
 }
 
 // Runs the wait step, which reads `gh api rate_limit` (it costs no quota) and sleeps toward the named reset, until nothing is exhausted or the reset has passed; returns the seconds slept and the calls made, or why the lane stops waiting.

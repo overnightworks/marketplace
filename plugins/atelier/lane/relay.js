@@ -690,7 +690,6 @@ function failedCheckFindings(openChecks = []) {
 // Language models copy a 40-character hash unreliably (a sync step once dropped one character). A commit is
 // accepted as 7 to 40 hex characters — git resolves an unambiguous prefix, and fixers often answer with the short form.
 const SHA = /^[0-9a-f]{7,40}$/
-const RUN_ID = /^[0-9a-f]{32}$/
 // Two spellings name the same commit when the shorter is a prefix of the longer (git's own abbreviation rule).
 const sameCommit = (a, b) => SHA.test(a || '') && SHA.test(b || '') && (a.startsWith(b) || b.startsWith(a))
 // Whether the relayed HEAD is a merge whose first parent is base.

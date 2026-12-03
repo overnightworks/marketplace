@@ -250,7 +250,7 @@ const goOnAction = ({ resume, noResume }) => {
 function openEnd({ status, stage, extra, refusedAdd, abandon }) {
   const kept = { ...extra }
   if (refusedAdd) delete kept.requiredHeadActions
-  const cause = extra.reason ? `: ${extra.reason}` : ''
+  const cause = `: ${extra.reason}`
   const end = refusedAdd
     ? { status: 'awaiting-head', stage: 'record', extra: { ...kept, reason: refusedAddReason(refusedAdd, `${status} at stage ${stage}${cause}`) } }
     : { status, stage, extra }

@@ -483,3 +483,10 @@ test('run-record: a review that answers APPROVE with a blocking finding is store
   assert.deepEqual(run.writtenRecords.map(written => JSON.parse(written).verdicts), [[{ stage: 'review', verdict: 'revise', sha: resumeTip }]])
   assert.deepEqual(run.laneRecordCalls.map(call => call[1]), ['begin', 'add'])
 })
+
+test('run-record: a final record that aco lane-record check refuses ends the run awaiting-head at record with the refusal quoted', async () => {
+  const refusal = 'lane record is invalid: version 2 is unknown'
+  const { result } = await runLane(resumeArgs, { ...readyAnswers, 'record-3': { record_error: refusal } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.match(result.reason, new RegExp(`aco lane-record check exited 2: ${refusal}`))
+})

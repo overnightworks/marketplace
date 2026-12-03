@@ -153,6 +153,11 @@ test('AC-scope-relay: the printer text holds no single quote, so the shell passe
   assert.match(commandLine, new RegExp(`^cd '${lane.worktree}' && python3 -c '[^']+' scope 7 '${BRANCH}' 'scope-resume-${lane.tip}'$`))
 })
 
+test('AC-review-schema-quotes: the Codex schema text holds no single quote, so the shell passes it as one argument', async () => {
+  const { agentCalls } = await runLane({ ...resumedLane, risk: 'material' }, { 'r0-review': APPROVE })
+  assert.match(agentCalls['r0-gate'].prompt, /printf %s '[^']+' > \S+-schema\.json/)
+})
+
 test('AC-scope-relay: fifty of the longest paths stay one line the lane accepts, and a longer list is capped at fifty', async (t) => {
   const lane = laneRepository(t)
   const longPath = (index) => `${String(index).padStart(3, '0')}${'x'.repeat(LONGEST_PATH_COMPONENT - 3)}/${'y'.repeat(LONGEST_PATH_COMPONENT)}`

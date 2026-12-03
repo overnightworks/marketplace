@@ -133,3 +133,10 @@ test('the fixer prompt says a finding whose message covers the whole file is fix
   const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': resumeFix })
   assert.match(agentCalls['fix-1'].prompt, /message covers the whole file[^.]*every occurrence in that file, not only at the reported line/)
 })
+
+test('a mergeable review finding answered by a clean merge of main fails the lane at review without a delta to re-check', async () => {
+  const { result, launchedAgents } = await runLane(resumeArgs, { 'r0-review': { verdict: 'REVISE', blocking: [conflictsWithMain], followups: [] }, 'fix-1': mergeOnlyFix })
+  assert.deepEqual([result.status, result.stage], ['failed', 'review'])
+  assert.match(result.reason, /answered by a merge alone/)
+  assert.ok(!launchedAgents.includes('r1-review'))
+})

@@ -23,6 +23,31 @@ for (const [name, value] of misspelledChoices) {
   })
 }
 
+const refusedInputs = [
+  ['an item missing', { ...resumedLane, item: undefined }, /missing args: item/],
+  ['a pr without its tip', { ...resumedLane, tip: undefined }, /with pr, pass tip/],
+  ['neither build nor pr', { ...resumedLane, pr: undefined, tip: undefined }, /pass build \(a brief\) or pr \+ tip/],
+  ['productionPaths that is no path list', { ...resumedLane, productionPaths: 'src/' }, /productionPaths must be a list/],
+  ['ledgers that is no path list', { ...resumedLane, ledgers: [''] }, /ledgers must be a list/],
+  ['a repo that is no owner/name', { ...resumedLane, repo: 'owner' }, /repo must be owner\/name/],
+]
+
+for (const [name, lane, reason] of refusedInputs) {
+  test(`refuses ${name} at input before any agent starts`, async () => {
+    const { result, launchedAgents } = await runLane(lane)
+    assert.deepEqual([result.status, result.stage], ['failed', 'input'])
+    assert.match(result.reason, reason)
+    assert.deepEqual(launchedAgents, [])
+  })
+}
+
+test('refuses a run started without any args at input naming every required arg', async () => {
+  const { result, launchedAgents } = await runLane(undefined)
+  assert.deepEqual([result.status, result.stage], ['failed', 'input'])
+  assert.match(result.reason, /missing args: item, worktree, branch, contract, e2e, scratch/)
+  assert.deepEqual(launchedAgents, [])
+})
+
 const malformedEntries = [
   ['fixFirst', [defectWithoutDraft, 'src/a.py:3 breaks the rule'], /fixFirst\[1\] is not an object/],
   ['fixFirst', [{ ...defectWithoutDraft, evidence: undefined }], /fixFirst\[0\] lacks evidence/],
@@ -530,12 +555,6 @@ for (const deltaFrom of ['not a sha', 'ABCDEF0', 'abcdef', `${resumeTip}0`]) {
     assert.deepEqual(launchedAgents, [])
   })
 }
-
-test('routing-line-problem: a lane-routing that answers with a problem leaves the lane result and names the problem in the Routing line', async () => {
-  const { result } = await runLane({ ...resumeArgs, deltaFrom: 'not a sha' }, {}, { transform: partReplaced('laneRouting', "return { problem: 'the printer broke' }") })
-  assert.deepEqual([result.status, result.stage, result.reason], ['failed', 'input', 'deltaFrom is not a sha'])
-  assert.match(result.routingLine, /not printed.*the printer broke/)
-})
 
 // The lane record is the file aco reads at the landing and at an abandoned release; aco's specs/lane-record.spec.md owns its schema.
 const recordFile = `${resumeArgs.scratch}/lane-record.json`

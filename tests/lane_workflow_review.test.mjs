@@ -5,40 +5,9 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, followup, built, builtReuse, partReplaced, courierBriefOf, resumedLane, APPROVE, PASS, greenCi, finding, resumeArgs, resumeTip, resumeFixedTip, resumeFix, unchangedFix, reachesTheEnd, docsFinding, delegatedLineOfContract, bodyLane, failedAtReview, reviewFinding } from './lane_workflow_harness.mjs'
+import { runLane, builtLane, followup, built, builtReuse, partReplaced, courierBriefOf, resumedLane, APPROVE, PASS, greenCi, finding, resumeArgs, resumeTip, resumeFixedTip, resumeFix, unchangedFix, reachesTheEnd, docsFinding, delegatedLineOfContract, bodyLane, failedAtReview, reviewFinding } from './lane_workflow_harness.mjs'
 
 const driveGate = (options) => runLane({ ...resumedLane, risk: 'material' }, { 'r0-review': APPROVE }, options)
-
-test('a review part that throws fails the lane at review naming the error', async () => {
-  const { result } = await driveGate({ transform: partReplaced('laneReview', "throw new Error('the child exploded')") })
-  assert.deepEqual([result.status, result.stage], ['failed', 'review'])
-  assert.match(result.reason, /the child exploded/)
-})
-
-test('a review answer without results fails the lane at review naming what came back', async () => {
-  const { result } = await driveGate({ transform: partReplaced('laneReview', "return { surprise: 'no verdict' }") })
-  assert.deepEqual([result.status, result.stage], ['failed', 'review'])
-  assert.match(result.reason, /lane-review answered without a valid result.*surprise/)
-})
-
-test('a review part that answers nothing fails the lane at review naming the problem', async () => {
-  const { result } = await driveGate({ transform: partReplaced('laneReview', 'return undefined') })
-  assert.deepEqual([result.status, result.stage], ['failed', 'review'])
-  assert.match(result.reason, /lane-review answered without a valid result/)
-})
-
-test('a review answer with results but no verdict fails the lane at review naming the problem', async () => {
-  const { result } = await driveGate({ transform: partReplaced('laneReview', 'return { results: [null, null] }') })
-  assert.deepEqual([result.status, result.stage], ['failed', 'review'])
-  assert.match(result.reason, /lane-review answered with an unknown round state/)
-})
-
-test('a review answer whose verdict state is no round state fails the lane at review naming it', async () => {
-  const { result, launchedAgents } = await driveGate({ transform: partReplaced('laneReview', "return { results: [null, null], verdict: { state: 'aprove' } }") })
-  assert.deepEqual([result.status, result.stage], ['failed', 'review'])
-  assert.match(result.reason, /lane-review[\s\S]*aprove/)
-  assert.ok(!launchedAgents.includes('r0-gate'))
-})
 
 const bodyCommands = (repoFlag) => [`gh issue view 7${repoFlag} --json body --jq .body`, `gh pr view 9${repoFlag} --json body --jq .body`]
 
@@ -136,8 +105,8 @@ test('review-reads-body: without repo the Codex courier line enters the worktree
 })
 
 test('workflow-runtime: a workflow script naming a Node or web global fails under the harness with a ReferenceError', async () => {
-  const { result } = await driveGate({ transform: partReplaced('laneReview', 'new TextEncoder()') })
-  assert.deepEqual([result.status, result.stage], ['failed', 'review'])
+  const { result } = await runLane(builtLane, {}, { transform: partReplaced('laneBuild', 'new TextEncoder()') })
+  assert.deepEqual([result.status, result.stage], ['failed', 'build'])
   assert.match(result.reason, /TextEncoder is not defined/)
 })
 

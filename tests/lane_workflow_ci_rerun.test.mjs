@@ -136,3 +136,17 @@ test('ci-flake-rerun: a disputed non-CI finding goes to the head without a re-ru
   assert.match(result.noResume, /committed nothing/)
   assert.deepEqual(launchedAgents.filter(label => label.includes('rerun')), [])
 })
+
+test('ci-flake-rerun: a disputed CI finding of a check the watcher listed no red job for goes to the head without a re-run', async () => {
+  const unlisted = ciAnswer([check(required, 'pass'), check('Node: tests', 'fail')], { green: false, failing: [redOnHead('Node: tests')] })
+  const { result, launchedAgents } = await driveCi(unlisted, lane, undefined, { 'fix-2': flakeFix('Node: tests') })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
+  assert.deepEqual(launchedAgents.filter(label => label.includes('rerun')), [])
+})
+
+test('ci-flake-rerun: an add of the final record that aco refuses after a re-run ends awaiting-head at record naming ready-to-land', async () => {
+  const refusal = 'only the holder may add a run to #1'
+  const { result } = await driveCi(redWatch([redJob('Node: tests', 'Run the node tests')]), lane, undefined, { 'fix-2': flakeFix('Node: tests'), 'ci-1-rerun-1': reranPass, 'ci-read-1': { checks: [check(required, 'pass'), check('Node: tests', 'pass')] }, add: { add_error: refusal, adds_before_add_refusal: 2 } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.match(result.reason, new RegExp(`${refusal}[\\s\\S]*would have ended ready-to-land`))
+})

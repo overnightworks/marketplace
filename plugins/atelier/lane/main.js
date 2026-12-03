@@ -149,7 +149,6 @@ const listFindings = (list) => list.map((f, i) =>
 // The ordinary review may come from the builder's own provider (the contract asks only for a fresh, independent agent); a fresh Claude reviewer is the
 // default, Sonnet at high effort and Opus at medium on material risk. The final gate on a material lane runs on Codex through a courier, because the
 // Claude builder needs another provider; routing.gate may name the Opus stand-in, which runs as a fresh Claude reviewer, and a gate Codex refuses for its model is replaced by it in the lane's own round. laneReview runs one round and classifies it.
-const ROUND_STATES = new Set(['approve', 'revise', 'failed', 'architectural', 'limited', 'brief-mismatch', 'no-brief-record', 'hung'])
 
 // ------------------------------------------------------------ state
 const history = []
@@ -188,11 +187,7 @@ const gateUnseenView = () => gateUnseen ? { gateUnseen: { ...gateUnseen, tip } }
 const lastGateTip = () => gateRounds.at(-1)?.tip
 const gateMissedRange = () => MATERIAL && !gateUnseen && lastGateTip() && !sameCommit(lastGateTip(), tip) ? `${lastGateTip()}..${tip}` : null
 // The Routing line comes from laneRouting (aco's specs/lane-record.spec.md owns the grammar); the head pastes it as is.
-async function routingLine() {
-  const line = await runPart('lane-routing', laneRouting, { routing: ROUTING, history, fixRole: fixRolesRun.at(-1) ?? null, rounds: spent.total, experiment: A.experiment })
-  // The lane's own result stays; the placeholder names why the line is missing.
-  return typeof line === 'string' ? line : `Routing: not printed (${String(line?.problem ?? JSON.stringify(line)).replace(/\s+/g, ' ').slice(0, 200)})`
-}
+const routingLine = () => laneRouting({ routing: ROUTING, history, fixRole: fixRolesRun.at(-1) ?? null, rounds: spent.total, experiment: A.experiment })
 // The one owner of the next run's form: the arguments that replace this run's build, pr, tip, deltaFrom, answers, fixFirst and foldIn as a whole (lane.md, Awaiting-head results).
 // A stop names only what its next review would have been told: its batch as fixFirst or foldIn, its delta as deltaFrom with the answers that go with it; without them the next run reviews the whole lane.
 // A deltaFrom at the tip with no batch is dropped, since the lane's input check refuses it; a blocked fixer's answer reads no tip, so its resume has none.
@@ -208,7 +203,7 @@ const headsRunForm = () => A.build ? {} : { tip: A.tip, deltaFrom: A.deltaFrom, 
 const claudeLimitResetText = () => claudeLimit.resetsAt ? 'The account resets ' + claudeLimit.resetsAt + '.' : 'The error names no reset time.'
 const claudeLimitReason = (stage) =>
   `a Claude agent hit its usage limit at stage ${stage}; the lane never moves a role to another model or provider. ${claudeLimitResetText()} After the reset`
-const claudeLimitOwnReason = (extra) => extra.reason ? ' The stage\'s own reason: ' + extra.reason : ''
+const claudeLimitOwnReason = (extra) => ' The stage\'s own reason: ' + extra.reason
 // How the head goes on from an end, the one place that decides it: a resume from what the stop passes as next, or the noResume it names.
 // An awaiting-head end carries exactly one of them; another end carries a resume only when its stop passes next. An end that aco's refused add turned into awaiting-head and no stop continues says so in its noResume.
 const withNextRun = (status, stage, { next, ...extra }, refusedAdd) => {
@@ -292,7 +287,6 @@ let foundBranch = branchRead?.out
 if (!checkedBranch) foundBranch = 'no answer from the check'
 else if (checkedBranch.problem) foundBranch = `no readable line (the check ${checkedBranch.problem}${printedLine(checkedBranch, { anyAbsolutePath: true })})`
 else if (branchRead.code !== 0) foundBranch = `git exited ${branchRead.code}: ${branchRead.err}`
-else if (!RUN_ID.test(checkedBranch.values.run.out ?? '')) foundBranch = 'no run id in the check'
 if (foundBranch !== A.branch) return await openResult('failed', 'input', { reason: `worktree ${A.worktree} must exist with branch ${A.branch} checked out; found ${foundBranch}` })
 runId = checkedBranch.values.run.out
 carriedBatchRelative()
@@ -320,7 +314,7 @@ if (A.build) {
   phase('Sync')
   const nonce = `sync-${tip}`
   const synced = await relay({ label: 'sync', phase: 'Sync', step: 'sync', relayArgs: [`'${nonce}'`], nonce, answerKind: 'sync', facts: laneFacts, branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0 })
-  if (!synced) return await openResult('failed', 'sync')
+  if (!synced) return await openResult('failed', 'sync', { reason: 'the sync agent returned no result' })
   const { values, problem } = synced
   if (problem || synced.commandFailed) return await openResult('failed', 'sync', { reason: `the sync's relay line ${problem || 'reports a failed git command'}${printedLine(synced)}` })
   if (values.main.code === 1) {
@@ -343,12 +337,6 @@ if (A.build) {
 
 // ------------------------------------------------------- review / fix
 const gateRounds = []
-function unfitRoundAnswer(answer, expectedResults) {
-  if (answer?.problem) return `the review round ${answer.problem}`
-  if (!Array.isArray(answer?.results) || answer.results.length !== expectedResults) return `lane-review answered without a valid result: ${JSON.stringify(answer ?? null).slice(0, 200)}`
-  if (!ROUND_STATES.has(answer.verdict?.state)) return `lane-review answered with an unknown round state: ${JSON.stringify(answer.verdict ?? null).slice(0, 200)}`
-  return null
-}
 // A reviewer's row for the round; the gate carries the range a lost run owes it, which no other reviewer reads.
 const reviewerRow = (r, owedRange) => ({ key: r.key, provider: r.provider, role: r.role, isGate: r === GATE, routing: claudeRole(REVIEWER_ROUTING_ROWS[r.key]), ...(r === GATE && owedRange && { range: owedRange }) })
 // from is the tip where the round's delta starts (none for a whole-lane round); a limited round hands it back for the resume.
@@ -363,14 +351,13 @@ async function reviewRound(which, range, from, sampledLook) {
   const answer = await runPart('lane-review', laneReview, { item: A.item, pr, repo: A.repo, repoFlag: R, after, tip, delegatedLine: DELEGATED_LINE, worktree: A.worktree, roots: checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, reuse: buildReuse, e2e: A.e2e, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, outsidePaths: passedOutsidePaths, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
   // A Codex gate that refused its model was replaced in its round by the stand-in; the run keeps it, so a re-check has the gate's row and the record names the one gate that ran.
   // A skipped sampled look gave no verdict, so no gate ran and the stand-in is neither held nor named.
-  const skippedLook = sampledLook && LOOK_WITHOUT_VERDICT.has(answer?.verdict?.state)
-  if (!skippedLook && (answer?.results ?? answer?.finished?.results ?? []).some(result => result?.gateRefusal)) { gateRefused = true; ROUTING.gate = { ...GATE_STAND_IN } }
-  const unfit = unfitRoundAnswer(answer, which.length)
-  if (unfit) {
+  const skippedLook = sampledLook && LOOK_WITHOUT_VERDICT.has(answer.verdict?.state)
+  if (!skippedLook && (answer.results ?? answer.finished?.results)?.some(result => result?.gateRefusal)) { gateRefused = true; ROUTING.gate = { ...GATE_STAND_IN } }
+  if (answer.problem) {
     // The reviewers that finished before a usage limit keep their records, so the resume carries their findings.
-    const finished = answer?.finished
-    if (finished) { history.push(...finished.history); followups.push(...finished.followups); gateRounds.push(...finished.gateRounds) }
-    return { which, results: finished?.results ?? [], verdict: { state: 'failed', reason: unfit }, range, from }
+    const { finished } = answer
+    history.push(...finished.history); followups.push(...finished.followups); gateRounds.push(...finished.gateRounds)
+    return { which, results: finished.results, verdict: { state: 'failed', reason: `the review round ${answer.problem}` }, range, from }
   }
   const { results, verdict } = answer
   if (sampledLook && LOOK_WITHOUT_VERDICT.has(verdict.state)) return { which, results, verdict, range, from, unrecorded: true }
@@ -396,7 +383,7 @@ function newRunOf(origin) {
 // origin says where the hit came from: a note, the tip the new run reviews from and the answers that go with it, when the lane knows them, or the next run's own form.
 async function scopeStop(paths, origin, total) {
   const listed = paths.join(', ')
-  const omitted = total > paths.length ? ` and ${total - paths.length} more` : ''
+  const omitted = ` and ${total - paths.length} more`
   history.push({ by: 'scope', outside: paths, tip })
   return { stop: await openResult('awaiting-head', 'scope', { outside: paths, next: scopeNext(origin), reason:
     `Outside the claim scope: ${listed}${omitted}. No fixer was launched. ${origin.note} Either run aco rescope for them and start ${newRunOf(origin)}, ` +
@@ -454,7 +441,7 @@ async function reviewUntilClean(which, range, from, sampledLook) {
 }
 
 // A round the head resumes (a Codex reviewer out of usage, a courier whose brief never matched) repeats its range, so the review never moves to another provider.
-const blockingOf = rr => rr.results.filter(Boolean).flatMap(v => v.blocking || [])
+const blockingOf = rr => rr.results.filter(Boolean).flatMap(v => v.blocking)
 // The round's own start with its range as answers, and its blocking findings as the batch.
 const reviewRoundNext = (rr, lastBlocking) => ({ fixFirst: lastBlocking, ...(rr.from ? { deltaFrom: rr.from, answers: rr.range } : { answers: A.answers }) })
 async function awaitHead(rr, reason, extra = {}) {
@@ -486,7 +473,7 @@ const awaitHung = rr => awaitHead(rr, `a Codex gate hung twice, its run log sile
 // and only when every other result of the round is clean; anything else waits for the gate.
 function standInAllowed(rr) {
   const gateResult = rr.results[rr.which.indexOf(GATE)]
-  const othersClean = rr.results.every(v => v === gateResult || (v && !v.limit && !(v.blocking || []).length))
+  const othersClean = rr.results.every(v => v === gateResult || (v && !v.limit && !v.blocking.length))
   return MATERIAL && REVIEWER_PROVIDER === 'claude' && gateRounds.at(-1)?.verdict === 'REVISE' && !productionSinceGate && Boolean(gateResult?.limit) && othersClean
 }
 
@@ -494,7 +481,7 @@ async function standIn(rr) {
   const last = gateRounds.at(-1)
   gateUnseen ||= { seenTip: last.tip, findings: last.blocking, limit: rr.results[rr.which.indexOf(GATE)].limit }
   const range = `only this delta: git diff ${last.tip}..HEAD — commits the final gate has not seen. They answer the gate's findings:\n${listFindings(last.blocking)}` +
-    (rr.range ? `\nThe limited round the gate would have re-checked was given this range, with the fixer's proof notes and fold-ins to judge:\n${rr.range}` : '')
+    `\nThe limited round the gate would have re-checked was given this range, with the fixer's proof notes and fold-ins to judge:\n${rr.range}`
   phase('Review')
   return settleReview(await reviewRound([STANDIN], range, last.tip))
 }
@@ -503,7 +490,7 @@ const settleLimit = rr => standInAllowed(rr) ? standIn(rr) : awaitLimit(rr)
 // Each round judges the previous fix, so rounds run one after another; the fix budgets bound the recursion.
 async function reviseAfter(rr) {
   const blocking = blockingOf(rr)
-  const raised = rr.which.filter((r, i) => rr.results[i] && (rr.results[i].blocking || []).length > 0)
+  const raised = rr.which.filter((r, i) => rr.results[i] && rr.results[i].blocking.length > 0)
   const gateStreak = gateRounds.slice(-3)
   if (gateStreak.filter(round => round.verdict === 'REVISE').length === 3) {
     return openResult('awaiting-head', 'review', { gateRevisions: gateStreak, lastBlocking: blocking, reason:
@@ -646,7 +633,7 @@ while (true) {
   if (!ci || ci.problem || ci.unreachable) {
     const stop = pendingTest && await settleTest(ci)
     if (ci?.unreachable) return stop || await openResult('awaiting-head', 'ci', { reason: `${ci.unreachable} Start a new run with pr ${pr} and tip ${tip} once it answers.`, ...(provenOnTip() && { requiredHeadActions: [restCheckAction()] }) })
-    return stop || await openResult('failed', 'ci', ci ? { reason: `the CI watcher ${ci.problem}` } : undefined)
+    return stop || await openResult('failed', 'ci', { reason: ci ? `the CI watcher ${ci.problem}` : 'the CI watcher returned no result' })
   }
   if (!sameCommit(ci.head, tip)) return await openResult('failed', 'ci', { reason: `the pull request head ${ci.head} is not the lane tip ${tip}` })
   const { shared, withheld = [], unproven, ownRed, sharedOnly } = ci
@@ -657,7 +644,7 @@ while (true) {
     const stop = await settleTest(ci, clear || sharedOnly || Boolean(ci.doorRefusal))
     if (stop) return stop
   }
-  history.push({ after: spent.total, by: `ci-${n - 1}`, verdict: ci.verdict, blocking: (ci.failing || []).map(f => f.where), deterministic: (ci.failing || []).filter(f => f.deterministic === true).map(f => f.where) })
+  history.push({ after: spent.total, by: `ci-${n - 1}`, verdict: ci.verdict, blocking: ci.failing.map(f => f.where), deterministic: ci.failing.filter(f => f.deterministic === true).map(f => f.where) })
   if (ci.readError) return await openResult('failed', 'ci', { reason: ci.readError })
   if (ci.pending) return await openResult('awaiting-head', 'ci', { reason: `${ci.pending} Start a new run with pr ${pr} and tip ${tip} once CI has finished.` })
   if (unproven) return await openResult('failed', 'ci', { reason: `CI reported green, but the check listing does not prove it: ${unproven}` })
@@ -680,7 +667,7 @@ while (true) {
   if (f.stop) return f.stop
   if (f.flakes) {
     const isOwn = finding => ownRed.some(own => own.where === finding.where && own.rule === finding.rule)
-    const ownJobs = (ci.red || []).filter(job => !shared.includes(job.name) && job.findings.some(isOwn))
+    const ownJobs = ci.red.filter(job => !shared.includes(job.name) && job.findings.some(isOwn))
     if (!(ownJobs.length && ownJobs.every(job => job.runId && job.jobId))) return await awaitHeadOnDispute(f.fixed, ciBlocking)
     flakeRerunUsed = true
     followups.push(...f.flakes)

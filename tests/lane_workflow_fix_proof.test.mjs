@@ -221,3 +221,9 @@ test('a removal naming a finding number beyond the blocking list does not stop t
   const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [testGap] }, { 'fix-1': { ...resumeFix, regression, touched_paths: ['t.py'] } })
   assert.ok(agentCalls['r1-review'])
 })
+
+test('the delta re-check lists a finding with its repro and test draft', async () => {
+  const reproduced = { ...defectWithDraft, repro: 'run the job twice' }
+  const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [reproduced] }, { 'fix-1': { ...resumeFix, regression: [proofOf(1, { before: 'failed' })], touched_paths: ['t.py'] } })
+  assert.match(agentCalls['r1-review'].prompt, /repro: run the job twice\n {3}test draft: \/s\/draft_test\.py/)
+})

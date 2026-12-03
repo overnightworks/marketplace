@@ -127,3 +127,10 @@ test('sampled-gate: a resumed run with no earlier stored run, whose own entry do
   const { launchedAgents, result } = await runLane(sampledLane, { 'r0-review': APPROVE, 'r0-gate': gateApprove, ...reachesTheEnd, begin: { stored_runs: [storedOwnRun(false)] } })
   assert.deepEqual([result.status, result.sampled, gateLabels(launchedAgents)], ['ready-to-land', true, ['r0-gate']])
 })
+
+test('sampled-gate: a begin refused at the look ends the run awaiting-head at record before the gate starts', async () => {
+  const { result, launchedAgents } = await runLane(sampledLane, { 'r0-review': APPROVE, 'r0-gate': gateApprove, ...reachesTheEnd, begin: { later_begin_error: 'aco: refused' } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.match(result.reason, /the next stored run of this lane run/)
+  assert.deepEqual(gateLabels(launchedAgents), [])
+})

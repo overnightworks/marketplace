@@ -305,7 +305,7 @@ async function fixRound(blocking, source, round, budgetKey, carried, stage = bud
   if (accepted.stop) return unaccepted(answered, accepted.stop)
   history.push(...fixProofEntries(answered, blocking, spent.total))
   const { deltaFrom } = batch.origin
-  const scopeStop = await pushAndCheckScope(`scope-${spent.total}`, { deltaFrom, next: fixRoundNext(batch, answered) })
+  const scopeStop = await pushAndCheckScope(`scope-${spent.total}`, fixRoundNext(batch, answered))
   if (scopeStop) return unaccepted(answered, scopeStop.stop)
   // A clean merge of main alone carries no lane change, so it cannot carry a fold-in either; an unchanged tip carries
   // them only when the fixer proved each already satisfied. A stop of the scope step folds nothing in.
@@ -2579,7 +2579,7 @@ async function checkpointOrFail(stage, startRef, failure, fixer) {
   history.push({ after: spent.total, by: 'checkpoint', stage, tip })
   const origin = fixer ? scopeOrigin(fixer.carried, fixer.tipBeforeFix) : {}
   const next = checkpointNext(fixer, origin)
-  const pushStop = await pushAndCheckScope(`scope-checkpoint-${stage}-${spent.total}`, origin, next)
+  const pushStop = await pushAndCheckScope(`scope-checkpoint-${stage}-${spent.total}`, next, next)
   if (pushStop) return pushStop.stop
   const openedDraft = fixer ? '' : ' and opened draft pull request #' + pr
   return await openResult('awaiting-head', stage, {
@@ -2688,11 +2688,9 @@ async function reviewRound(which, range, from, sampledLook) {
   return { which, results, verdict, range, from, history: answer.history }
 }
 
-// The next run of a scope stop: the stop's own next when it names one, else the delta its origin starts at with the answers that go with it.
-function scopeNext(origin) { return origin.next ?? { deltaFrom: origin.deltaFrom, answers: origin.answers } }
 // The reason names the deltaFrom the resume holds, so the two never differ.
-function newRunOf(origin) {
-  const { deltaFrom } = resumeOf(scopeNext(origin))
+function newRunOf(next) {
+  const { deltaFrom } = resumeOf(next)
   const withDelta = deltaFrom ? ` and deltaFrom ${deltaFrom}` : ''
   return `a new run with pr and tip${withDelta}`
 }
@@ -2703,15 +2701,15 @@ function scopeRelay(label, phaseName, nonce) {
   return relay(commandRequest({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, `'${A.branch}'`, `'${nonce}'`], nonce, facts: laneFacts }))
 }
 
-// failureNext is the next run of a stop that failed: only a checkpoint's push names one.
-async function pushAndCheckScope(label, origin, failureNext) {
+// unreachableNext is the next run of a stop for an unreachable forge; failureNext is the next run of a stop that failed: only a checkpoint's push names one.
+async function pushAndCheckScope(label, unreachableNext, failureNext) {
   phase('Scope')
   const checked = await scopeRelay(label, 'Scope', `${label}-${tip}`)
   if (!checked) return { stop: await openResult('failed', 'scope', { reason: 'the push and claim-scope check returned no result' }) }
   const fail = async (stage, reason) => ({ stop: await openResult('failed', stage, { reason: `${reason}${printedLine(checked)}`, next: failureNext }) })
   const { values, problem } = checked
   if (problem) return fail('scope', `the push and claim-scope check ${problem}`)
-  if (checked.unreachable) return { stop: await openResult('awaiting-head', 'scope', { next: scopeNext(origin), reason: `${checked.unreachable} Start ${newRunOf(origin)} once it answers.` }) }
+  if (checked.unreachable) return { stop: await openResult('awaiting-head', 'scope', { next: unreachableNext, reason: `${checked.unreachable} Start ${newRunOf(unreachableNext)} once it answers.` }) }
   const { push, remote, head, brief } = values
   // A fix batch may leave a clean merge of origin/main on top of the tip; the lane goes on from that merge, never from any other difference.
   const adoptedMerge = push.code === 0 && !sameCommit(remote.out, tip) && sameCommit(remote.out, head.out) && mergedOnto(values, tip) &&
@@ -2823,7 +2821,7 @@ let firstScopeCheck = null
 if (!carriesBatch && A.build) {
   firstScopeCheck = await pushAndCheckScope(`scope-${spent.total}`, {})
 } else if (!carriesBatch) {
-  firstScopeCheck = await pushAndCheckScope('scope-resume', { next: headsRunForm() })
+  firstScopeCheck = await pushAndCheckScope('scope-resume', headsRunForm())
 }
 if (firstScopeCheck?.stop) return firstScopeCheck.stop
 const synchronizedBeginStop = syncedTip && !carriesBatch ? await beginRun(syncedTip) : null

@@ -116,7 +116,7 @@ async function fixRound(blocking, source, round, budgetKey, carried, stage = bud
   if (accepted.stop) return unaccepted(answered, accepted.stop)
   history.push(...fixProofEntries(answered, blocking, spent.total))
   const { deltaFrom } = batch.origin
-  const scopeStop = await pushAndCheckScope(`scope-${spent.total}`, { deltaFrom, next: fixRoundNext(batch, answered) })
+  const scopeStop = await pushAndCheckScope(`scope-${spent.total}`, fixRoundNext(batch, answered))
   if (scopeStop) return unaccepted(answered, scopeStop.stop)
   // A clean merge of main alone carries no lane change, so it cannot carry a fold-in either; an unchanged tip carries
   // them only when the fixer proved each already satisfied. A stop of the scope step folds nothing in.

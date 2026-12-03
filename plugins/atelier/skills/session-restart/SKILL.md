@@ -56,4 +56,4 @@ A plugin update that lands after the tabs started reaches a session only through
 it. Ask him to type it in each tab where no lane workflow runs.
 
 Before anything else touches a lane whose run stopped, the new head continues it as
-plugins/atelier/workflows/lane.md says under "The same run again".
+the atelier plugin's `workflows/lane.md` says under "The same run again".

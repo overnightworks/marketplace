@@ -206,7 +206,7 @@ def first_message(cwd: Path, order: str, transcripts: list[Path]) -> str:
         f"You are the new head of {cwd.name}; you replace the closed session(s) whose "
         f"transcripts are {sources}. Continue that session as HEAD.md, Session start, says. "
         "Before anything else touches a lane whose run stopped, continue it as "
-        "plugins/atelier/workflows/lane.md says under \"The same run again\". Then "
+        "the atelier plugin's workflows/lane.md says under \"The same run again\". Then "
         "report to the operator: "
         "the state 0/10 per topic, what comes next, and what you need from him."
     )

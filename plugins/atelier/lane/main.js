@@ -399,7 +399,7 @@ async function pushAndCheckScope(label, unreachableNext, failureNext) {
   tip = adoptedMerge ? head.out : remote.out
   if (brief.code !== 0) return fail('scope', `aco brief ${A.item} --json exited ${brief.code}: ${brief.err}`)
   noteSurfaces(values.surfaces)
-  if (values.outside_claim === null) return fail('scope', 'the lane holds no live claim (outside_claim is null); a lane without a claim does not reach review')
+  if (!values.claimed) return fail('scope', 'the lane holds no live claim (aco brief reports claim null); a lane without a claim does not reach review')
   return null
 }
 

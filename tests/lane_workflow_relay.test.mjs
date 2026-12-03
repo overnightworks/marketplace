@@ -55,7 +55,7 @@ function laneRepository(t, { onMain = false } = {}) {
 
 // The scope step's agent answers by running the command line it was handed, in the lane's real worktree.
 const agentRunning = (lane, acoPrints, printedLines = [], briefExtras = {}) => (prompt) => {
-  const env = { ...lane.env, FAKE_BRIEF_OUTPUT: JSON.stringify({ outside_claim: acoPrints, ...briefExtras }) }
+  const env = { ...lane.env, FAKE_BRIEF_OUTPUT: JSON.stringify({ claim: acoPrints, ...briefExtras }) }
   const printed = runCommandLine(prompt.split('\n').at(-1), { cwd: os.tmpdir(), env })
   printedLines.push(printed)
   return { printed }
@@ -96,8 +96,8 @@ test('AC-relay-defaults: the scope line leaves off the exit code 0 and the empty
   const lane = laneRepository(t)
   const printedLines = []
   const { result } = await runScopeStep(lane, [], printedLines)
-  const { push, brief, outside_claim: outsideClaim } = JSON.parse(printedLines[0]).v
-  assert.deepEqual([brief, push.code, outsideClaim], [undefined, undefined, undefined])
+  const { push, brief } = JSON.parse(printedLines[0]).v
+  assert.deepEqual([brief, push.code], [undefined, undefined])
   assert.notEqual(result.stage, 'scope', result.reason)
 })
 
@@ -115,7 +115,7 @@ test('AC-scope-relay: a rejected push stops the lane at push quoting git, and th
   assert.equal(remoteTip(lane), foreignTip)
 })
 
-test('AC-scope-relay: a null outside_claim stops the lane without a live claim', async (t) => {
+test('AC-scope-relay: a null claim stops the lane without a live claim', async (t) => {
   const lane = laneRepository(t)
   const { result } = await runScopeStep(lane, null)
   assert.deepEqual([result.status, result.stage], ['failed', 'scope'])
@@ -242,7 +242,7 @@ test('AC-sync-relay-real-git: a scope printer line that carries the sync nonce e
   const scopePrinterAnswer = (prompt) => {
     const syncCommandLine = prompt.split('\n').at(-1)
     const scopeCommandLine = resigned(syncCommandLine.replace(/ 'sync' ('sync-[0-9a-f]+') [0-9a-f]{8}$/, ` 'scope' '7' '${BRANCH}' $1 0`))
-    return { printed: runCommandLine(scopeCommandLine, { cwd: os.tmpdir(), env: { ...lane.env, FAKE_BRIEF_OUTPUT: JSON.stringify({ outside_claim: [] }) } }) }
+    return { printed: runCommandLine(scopeCommandLine, { cwd: os.tmpdir(), env: { ...lane.env, FAKE_BRIEF_OUTPUT: JSON.stringify({ claim: [] }) } }) }
   }
   const { result, launchedAgents } = await runLane(laneArgs(lane), { sync: scopePrinterAnswer })
   assert.deepEqual([result.status, result.stage], ['failed', 'sync'])

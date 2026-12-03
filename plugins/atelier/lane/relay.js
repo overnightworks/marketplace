@@ -88,7 +88,7 @@ async function waitForRateLimitReset(A, spentBefore, callsBefore) {
 }
 
 // What a relay line leaves off: the value a key holds when it reports nothing (exit code 0 with no error text or output, an empty list, no finding paths, a stored-runs view with nothing stored, a pull request that is no draft). Copying agents tidy such values away,
-// so the printer never prints them and the reader puts them back once the CRC passed. A value with no declared default (`lane.follows`, a null `outside_claim`, the fix step's `diff` entries) is always printed.
+// so the printer never prints them and the reader puts them back once the CRC passed. A value with no declared default (`lane.follows`, the scope step's `claimed`, the fix step's `diff` entries) is always printed.
 function relayDefaults(step) {
   const exited = () => ({ code: 0, err: '' })
   const exitedWithOutput = () => ({ ...exited(), out: '' })
@@ -99,7 +99,7 @@ function relayDefaults(step) {
     wait: { rate: exited(), exhausted: [], slept: 0 },
     retitle: { pull: { ...exited(), draft: false }, item: exited(), retitle: exitedWithOutput(), ready: exitedWithOutput() },
     branch: { branch: exitedWithOutput(), top: exitedWithOutput(), common: exitedWithOutput(), run: exitedWithOutput(), item: exited() },
-    scope: { push: exitedWithOutput(), remote: exitedWithOutput(), head: exitedWithOutput(), parents: exitedWithOutput(), second_parent_in_main: exitedWithOutput(), brief: exited(), outside_claim: [], count: 0, surfaces: 0 },
+    scope: { push: exitedWithOutput(), remote: exitedWithOutput(), head: exitedWithOutput(), parents: exitedWithOutput(), second_parent_in_main: exitedWithOutput(), brief: exited(), surfaces: 0 },
     record: { check: exited() },
     begin: { start: exitedWithOutput(), begin: exitedWithOutput(), lane: storedRuns() },
     show: { lane: storedRuns() },
@@ -176,7 +176,6 @@ async function relayStep(A) {
     'ran.update({"log":run("gh","run","view","--job",verdict_jobs[0],*target(rest[1]),"--log")} if verdict_jobs else {})',
     `ran.update({"door":run("quality","merge",viewed(ran,"baseRepo")+"#"+rest[0],"--head",viewed(ran,"headRefOid"),"--dry-run")} if verdict_jobs and all(c["name"] in(${JSON.stringify(VERDICT_CHECK)},${JSON.stringify(SONAR_CHECK)}) and c["bucket"]=="fail" for c in checked if c["bucket"] not in("pass","skipping")) else {})`,
     'brief=json.loads(ran["brief"].stdout) if "brief" in ran and ran["brief"].returncode==0 else None',
-    'claim=brief and brief["outside_claim"]',
     'values={n:{"code":p.returncode,**({"err":e} if ((e:=" ".join(k for k in map(plain,p.stderr.splitlines()) if (k[:6]=="error:" if n=="door" else k[:5]!="hint:"))[-300:]) or step!="ci") and (n!="log" or p.returncode) else {}),**({} if n in("brief","view","check","checks","rules","runs","log","door","changed","headruns","lane","rate","conflict","merged","item","pull") else {"out":p.stdout.strip()[:100]} if n[:4]!="diff" else {"size":len(p.stdout.strip())})} for n,p in ran.items()}',
     'listed=lambda n,skip:list(dict.fromkeys(l for l in ran[n].stdout.splitlines()[skip:] if l))',
     'values.update(**({"conflict":dict(code=ran["conflict"].returncode,tree=(ran["conflict"].stdout.splitlines() or [""])[0],paths=listed("conflict",1)[:path_limit],count=len(listed("conflict",1)))} if "conflict" in ran and ran["conflict"].returncode else {}),**({"merged":dict(code=ran["merged"].returncode,paths=listed("merged",0)[:path_limit],count=len(listed("merged",0)))} if "merged" in ran and listed("merged",0) else {}))',
@@ -197,7 +196,7 @@ async function relayStep(A) {
     'values.update(**(dict(head=view["headRefOid"],changed_index=[i for i,p in enumerate(received) if p in {f["filename"] for page in parsed("changed") or [] for f in page}],shared=[c["name"] for c in listing or [] if c["bucket"]=="fail" and c["name"] in failed_on_base]) if view else {}))',
     'values.update(**({"lane":{**values["lane"],**laneview(ran["lane"].stdout,rest[1])}} if "lane" in ran and ran["lane"].returncode==0 else {}))',
     String.raw`stripped=[re.sub(r"^[^\t]*\t[^\t]*\t\S+ ","",plain(l)) for l in ran["log"].stdout.splitlines()] if "log" in ran else [];values.update(**({"log":{**values["log"],"pull_only":any(re.search(r"^! red .*[0-9]+ (undeclared loosenings?|declarations? unmatched)\b",l) for l in stripped),"loosenings":any(re.search(r"^! red\b",l) and "only declared loosenings" in l for l in stripped)}} if "log" in ran else {}))`,
-    'values.update(nonce=nonce,step=step,**({"unreachable":sorted(n for n,p in ran.items() if getattr(p,"down",0))} if any(getattr(p,"down",0) for p in ran.values()) else {}),**({"limited":sorted(n for n,p in ran.items() if getattr(p,"down",0) and limit.search(p.stderr))} if any(getattr(p,"down",0) and limit.search(p.stderr) for p in ran.values()) else {}),**(dict(outside_claim=claim[:path_limit] if isinstance(claim,list) else claim,count=len(claim) if isinstance(claim,list) else None,surfaces=len(s) if isinstance(s:=(brief or {}).get("touched_surfaces"),list) else None) if "brief" in ran else {}))',
+    'values.update(nonce=nonce,step=step,**({"unreachable":sorted(n for n,p in ran.items() if getattr(p,"down",0))} if any(getattr(p,"down",0) for p in ran.values()) else {}),**({"limited":sorted(n for n,p in ran.items() if getattr(p,"down",0) and limit.search(p.stderr))} if any(getattr(p,"down",0) and limit.search(p.stderr) for p in ran.values()) else {}),**(dict(claimed=(brief or {}).get("claim") is not None,surfaces=len(s) if isinstance(s:=(brief or {}).get("touched_surfaces"),list) else None) if "brief" in ran else {}))',
     // The item body quotes the word when it stands between quotation marks, whitespace runs folded to one space on both sides; only the outcome leaves the printer, never the body.
     String.raw`exec("def folded(s):return \" \".join(s.split())\nquotes=((\"\\\"\",\"\\\"\"),(\"\\u201e\",\"\\u201c\"),(\"\\u201c\",\"\\u201d\"))")`,
     'word=urllib.parse.unquote(rest[2]) if step=="branch" and len(rest)>2 else None',

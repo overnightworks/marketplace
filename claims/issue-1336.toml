@@ -3,6 +3,6 @@ agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
 role = "builder"
 base = "c8618da98fd2c38cb4621dac826b7ae812fc9d46"
 branch = "claude/issue-1336-a-lane-tester-reads-ci-tests-only-from-c"
-scope = ["plugins/atelier/lane/test.js", "plugins/atelier/workflows/lane.js", "tests"]
+scope = ["plugins/atelier/lane/main.js", "plugins/atelier/lane/test.js", "plugins/atelier/workflows/lane.js", "tests"]
 opened_commit = "ce4b8d1d38e01f9b3a086f9163794b0d3e2ef6a8"
 whole_reason = "One brief rule, its generated bundle and the node test that pins it; tests is a directory only because the pin lives there."

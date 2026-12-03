@@ -124,6 +124,13 @@ export const runCommandLine = (line, { cwd, env, shell = 'sh' }) => {
 }
 
 // The fake git's answers to the checkout's top-level directory and common git directory.
+const gitEnvironment = (scenario, newestTip, branch) => ({
+  FAKE_HEAD: scenario.head ?? newestTip, FAKE_BRANCH: scenario.branch ?? branch, FAKE_BRANCH_CODE: scenario.branch_code ?? 0, FAKE_REMOTE: scenario.remote_tip ?? scenario.head ?? newestTip,
+  FAKE_HEAD_CODE: scenario.head_code ?? 0, FAKE_PARENTS: (scenario.parents ?? []).join('\n'), FAKE_MAIN_CODE: scenario.main_code ?? 0, FAKE_TREE: scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE: scenario.merge_tree ?? scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE_CODE: scenario.merge_tree_code ?? 0, FAKE_TOUCHED: (scenario.touched_paths ?? []).join('\n'), FAKE_MERGE_PATHS: (scenario.merge_paths ?? []).join('\n'),
+})
+const recordEnvironment = (scenario) => ({
+  FAKE_RECORD_ERROR: scenario.record_error ?? '', FAKE_BEGIN_ERROR: scenario.begin_error ?? '', FAKE_ADD_ERROR: scenario.add_error ?? '', FAKE_RECORDING_ERROR: scenario.recording_error ?? '', FAKE_RECORDING_OUTPUT: scenario.recording_output ?? STORED_DIGEST, FAKE_SHOW_CODE: scenario.show_code ?? 0, FAKE_SHOW_ERROR: scenario.show_error ?? '', FAKE_RESOLVE_CODE: scenario.resolve_code ?? 0,
+})
 const checkoutEnvironment = (scenario) => ({ FAKE_TOPLEVEL: scenario.toplevel ?? '', FAKE_COMMON_DIR: scenario.common_dir ?? '' })
 // The fake gh's answer to a read of the item body.
 const itemEnvironment = (scenario) => ({ FAKE_ITEM_BODY: scenario.item_body ?? '', FAKE_ITEM_CODE: scenario.item_code ?? 0, FAKE_ITEM_ERROR: scenario.item_error ?? '' })
@@ -258,15 +265,14 @@ export async function runLane(args, answers = {}, options = {}) {
       return { run: valueOf('--run'), start_tip: null, follows: true, end_tip: valueOf('--end-tip'), ran: words.slice(words.indexOf('--ran') + 1), record: JSON.parse(writtenRecords[index]) }
     })
   }
+  const printerEnvironment = (scenario, line) => ({
+    ...process.env, PATH: `${fakeCommands()}:${process.env.PATH}`, ...gitEnvironment(scenario, newestTip, args.branch), ...checkoutEnvironment(scenario), ...transportEnvironment(scenario), ...itemEnvironment(scenario), ...recordEnvironment(scenario),
+    FAKE_SHOW_OUTPUT: showOutput(scenario, line, storedBefore), ...pullEnvironment(scenario), ...doorEnvironment(), FAKE_BRIEF_OUTPUT: briefOutput(scenario), ...ghEnv(scenario),
+  })
   const printedBy = (prompt, scenario, reread, label) => {
     if ('printed' in scenario) return scenario.printed
     const line = prompt.split('\n').at(-1).replace(/^cd '[^']*' && /, '')
-    const env = {
-      ...process.env, PATH: `${fakeCommands()}:${process.env.PATH}`, FAKE_HEAD: scenario.head ?? newestTip, FAKE_BRANCH: scenario.branch ?? args.branch, FAKE_BRANCH_CODE: scenario.branch_code ?? 0, ...checkoutEnvironment(scenario), FAKE_REMOTE: scenario.remote_tip ?? scenario.head ?? newestTip,
-      FAKE_HEAD_CODE: scenario.head_code ?? 0, FAKE_PARENTS: (scenario.parents ?? []).join('\n'), FAKE_MAIN_CODE: scenario.main_code ?? 0, FAKE_TREE: scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE: scenario.merge_tree ?? scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE_CODE: scenario.merge_tree_code ?? 0, FAKE_TOUCHED: (scenario.touched_paths ?? []).join('\n'), FAKE_MERGE_PATHS: (scenario.merge_paths ?? []).join('\n'),
-      ...transportEnvironment(scenario),
-      ...itemEnvironment(scenario), FAKE_RECORD_ERROR: scenario.record_error ?? '', FAKE_BEGIN_ERROR: scenario.begin_error ?? '', FAKE_ADD_ERROR: scenario.add_error ?? '', FAKE_RECORDING_ERROR: scenario.recording_error ?? '', FAKE_RECORDING_OUTPUT: scenario.recording_output ?? STORED_DIGEST, FAKE_SHOW_CODE: scenario.show_code ?? 0, FAKE_SHOW_ERROR: scenario.show_error ?? '', FAKE_SHOW_OUTPUT: showOutput(scenario, line, storedBefore), FAKE_RESOLVE_CODE: scenario.resolve_code ?? 0, ...pullEnvironment(scenario), ...doorEnvironment(), FAKE_BRIEF_OUTPUT: briefOutput(scenario), ...ghEnv(scenario),
-    }
+    const env = printerEnvironment(scenario, line)
     if (label.startsWith('record-')) return editedBy(scenario, recordPrinted(prompt, line, env, scenario))
     const sleepless = line.replace('time.sleep(slept)', '0')
     if (sleepless === line) throw new Error(`the printer line of ${label} no longer holds time.sleep(slept), so the harness cannot skip its sleep`)

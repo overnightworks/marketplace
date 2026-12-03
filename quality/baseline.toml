@@ -14,7 +14,6 @@
 [ccn."tests/lane_workflow_harness.mjs"]
 "answerFor" = 16
 "ghEnv" = 17
-"printedBy" = 26
 
 [function_lines."plugins/atelier/lane/ci.js"]
 "laneCi" = 93
@@ -29,7 +28,7 @@
 "laneRouting" = 61
 
 [function_lines."tests/lane_workflow_harness.mjs"]
-"runLane" = 120
+"runLane" = 119
 
 [clones]
 

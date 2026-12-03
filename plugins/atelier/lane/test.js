@@ -6,23 +6,7 @@ export async function laneTest(A) {
   // An end without a result is a null the lane reports.
   const agentOrNull = (prompt, opts) => agentAnswer(`${A.delegatedLine}\n${prompt}`, opts)
 
-  const E2E = {
-    type: 'object',
-    required: ['verdict', 'blocking', 'followups', 'cells'],
-    properties: {
-      verdict: { type: 'string', enum: ['PASS', 'FAIL', 'failed'] },
-      blocking: { type: 'array', items: A.finding },
-      followups: { type: 'array', items: A.followup },
-      cells: {
-        type: 'array', description: 'every cell you drove or chose not to drive; the head reads your verdict from here; scratch is only transport',
-        items: { type: 'object', required: ['cell', 'result', 'command', 'exit'], properties: { cell: { type: 'string', description: 'what was driven' }, result: { type: 'string', enum: ['held', 'failed', 'not driven'] }, command: { type: 'string', description: 'the command or action' }, exit: { type: 'string', description: 'its exit code or observed outcome' } } },
-      },
-      evidencePath: { type: 'string' },
-      design: DESIGN_RESULT,
-      recording: RECORDING_RESULT,
-      lockBusy: { type: 'boolean', description: 'true when probe-run exited 75 without starting the stack because the load stayed above the limit, and the live part could not run' },
-    },
-  }
+  const E2E = testerSchema(A)
 
   function explore() {
     const fixRange = A.fixRange && `This is a delta re-check of a fix: the fix is \`git diff ${A.fixRange.from}..HEAD\` and answers these findings of your earlier round:\n${A.fixRange.findings}\n` +
@@ -32,7 +16,7 @@ export async function laneTest(A) {
       `Run the lane's code, not the installed tool (from ${A.worktree}). What to drive:\n${A.e2e}\n\nContract:\n${A.contract}\n\n${fixRange || ''}${A.blockingLine}${A.surfaceFacts}${A.surfaced ? recordingTesterFacts(names) : ''}\n` +
       `For every blocking finding give a scenario name in where, unique within your report, the command that shows it in repro, and — when it can be automated stably — a failing test draft ` +
       `under your scratch path in testDraft (a live or UI case stays a manual proof; leave testDraft empty then). ` +
-      `First create your own directory with \`mktemp -d ${A.scratch}/${A.tag}-e2e-${A.n}-XXXXXX\` and write only there, besides the recording file and the environment the repository's own sync command creates in ${A.worktree}. For any server, browser or E2E run load the atelier:explorative-testing skill and follow its Probe stack section; use a free port above 8790 and keep your pid files in your directory. ` +
+      `First create your own directory with \`mktemp -d ${A.scratch}/${A.tag}-e2e-${A.n}-XXXXXX\` and write only there, besides ${A.surfaced ? 'the recording file and ' : ''}the environment the repository's own sync command creates in ${A.worktree}. For any server, browser or E2E run load the atelier:explorative-testing skill and follow its Probe stack section; use a free port above 8790 and keep your pid files in your directory. ` +
       `Never touch another session's server. ` +
       `Drive only the cells no named CI test proves; for every cell you skip, name the CI test that proves it, judge that test against the cell and mark the cell held or failed on that reading. ` +
       `The state of a CI check (green, red, pending) is the CI step's to judge and never your finding; a CI test counts only as the proof of one of your cells. ` +
@@ -60,6 +44,27 @@ export async function laneTest(A) {
   }
 
   return recordedAnswer(await explore())
+}
+
+// The schema of the tester's answer.
+function testerSchema(A) {
+  return {
+    type: 'object',
+    required: ['verdict', 'blocking', 'followups', 'cells'],
+    properties: {
+      verdict: { type: 'string', enum: ['PASS', 'FAIL', 'failed'] },
+      blocking: { type: 'array', items: A.finding },
+      followups: { type: 'array', items: A.followup },
+      cells: {
+        type: 'array', description: 'every cell you drove or chose not to drive; the head reads your verdict from here; scratch is only transport',
+        items: { type: 'object', required: ['cell', 'result', 'command', 'exit'], properties: { cell: { type: 'string', description: 'what was driven' }, result: { type: 'string', enum: ['held', 'failed', 'not driven'] }, command: { type: 'string', description: 'the command or action' }, exit: { type: 'string', description: 'its exit code or observed outcome' } } },
+      },
+      evidencePath: { type: 'string' },
+      design: DESIGN_RESULT,
+      recording: RECORDING_RESULT,
+      lockBusy: { type: 'boolean', description: 'true when probe-run exited 75 without starting the stack because the load stayed above the limit, and the live part could not run' },
+    },
+  }
 }
 
 // A blocking finding outranks a PASS label, as in the classifier of review.js.

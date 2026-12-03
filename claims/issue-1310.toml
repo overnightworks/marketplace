@@ -1,0 +1,8 @@
+claim_id = "8f1b979cb4fe47ebb30913e5363c5357"
+agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
+role = "builder"
+base = "443eb639b7b828a8eee7eb8f38478d63fd42dc49"
+branch = "claude/issue-1310-restart-text-points"
+scope = ["plugins/atelier/skills/session-restart", "tests/test_session_restart.py"]
+opened_commit = "ef23f89ae0a9af0ae5b09645fe33746293bc7b7b"
+whole_reason = "The script, its skill and its test say one restart text."

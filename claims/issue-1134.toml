@@ -1,8 +1,0 @@
-claim_id = "b97f95a7ec864ecf8378158d53d41438"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "7000ff6a2b16a37cad5c5c330bb27b3a24d2f43e"
-branch = "claude/issue-1134-begin-retry"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "tests"]
-opened_commit = "12ec862f8641a36c0e4cf44cd9904f7692f762b8"
-whole_reason = "One retry in the lane's begin outcome, its bundle and its harness cases."

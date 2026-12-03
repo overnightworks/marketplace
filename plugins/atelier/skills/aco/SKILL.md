@@ -35,6 +35,10 @@ claimed, reviewed and landed; this says *how*.
    actionable item (`specs/next.spec.md`, NEXT-62..68).
 3. `aco board --json` reads the whole board, read-only (bare `aco board` refuses);
    the browser view for deciding expectation lines is `aco serve` (`specs/serve.spec.md`).
+- To pull an item first, label it (or its nearest open container) `priority:first`
+  and name the in-force source in a comment (a ruling line, for example `#915 line 2 A`, or the operator's chat order quoted with its date).
+  An item whose caller is `operator` is already first (NEXT-80) and needs no label.
+  The levels and their order are aco's `specs/next.spec.md` (NEXT-78..83).
 
 ## Start a lane
 

@@ -30,7 +30,7 @@ case "$1 $2" in
   "rev-parse --path-format=absolute") printf '%s\\n' "$FAKE_COMMON_DIR" ;;
   "rev-parse HEAD^@") printf '%s\\n' "$FAKE_PARENTS" ;;
   "rev-parse HEAD^{tree}") printf '%s\\n' "$FAKE_TREE" ;;
-  "merge-tree --write-tree") printf '%s\\n' "$FAKE_MERGE_TREE"; exit "$FAKE_MERGE_TREE_CODE" ;;
+  "merge-tree --write-tree") printf '%s\\n' "$FAKE_MERGE_TREE"; [ "$LC_ALL" = C ] && failure=$FAKE_MERGE_TREE_ERROR || failure=\${FAKE_MERGE_TREE_ERROR_LOCALIZED:-$FAKE_MERGE_TREE_ERROR}; [ -z "$failure" ] || printf '%s\\n' "$failure" >&2; exit "$FAKE_MERGE_TREE_CODE" ;;
   "-c core.quotePath=false") case "$3" in merge-tree) printf '%s\\n' "$FAKE_MERGE_TREE"; exit "$FAKE_MERGE_TREE_CODE" ;; log) printf '%s' "$FAKE_MERGE_PATHS" ;; esac ;;
   "log -p") for last; do :; done; case "$last" in *..HEAD) [ -z "$FAKE_TOUCHED" ] || printf -- '-removed in the range\\n' ;; *) printf '%s\\n' "$FAKE_TOUCHED" | grep -qxF -- "$last" && printf -- '-removed in %s\\n' "$last" ;; esac ;;
   "merge-base --is-ancestor") exit "$FAKE_MAIN_CODE" ;;
@@ -134,10 +134,14 @@ export const runCommandLine = (line, { cwd, env, shell = 'sh' }) => {
   return (ran.stdout || ran.stderr).trim()
 }
 
-const gitEnvironment = (scenario, newestTip, branch) => ({
+const headEnvironment = (scenario, newestTip, branch) => ({
   FAKE_HEAD: scenario.head ?? newestTip, FAKE_BRANCH: scenario.branch ?? branch, FAKE_BRANCH_CODE: scenario.branch_code ?? 0, FAKE_REMOTE: scenario.remote_tip ?? scenario.head ?? newestTip,
-  FAKE_HEAD_CODE: scenario.head_code ?? 0, FAKE_PARENTS: (scenario.parents ?? []).join('\n'), FAKE_MAIN_CODE: scenario.main_code ?? 0, FAKE_TREE: scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE: scenario.merge_tree ?? scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE_CODE: scenario.merge_tree_code ?? 0, FAKE_TOUCHED: (scenario.touched_paths ?? []).join('\n'), FAKE_MERGE_PATHS: (scenario.merge_paths ?? []).join('\n'),
+  FAKE_HEAD_CODE: scenario.head_code ?? 0, FAKE_PARENTS: (scenario.parents ?? []).join('\n'), FAKE_MAIN_CODE: scenario.main_code ?? 0,
 })
+const mergeTreeEnvironment = (scenario) => ({
+  FAKE_TREE: scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE: scenario.merge_tree ?? scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE_CODE: scenario.merge_tree_code ?? 0, FAKE_MERGE_TREE_ERROR: scenario.merge_tree_error ?? '', FAKE_MERGE_TREE_ERROR_LOCALIZED: scenario.merge_tree_error_localized ?? '', FAKE_TOUCHED: (scenario.touched_paths ?? []).join('\n'), FAKE_MERGE_PATHS: (scenario.merge_paths ?? []).join('\n'),
+})
+const gitEnvironment = (scenario, newestTip, branch) => ({ ...headEnvironment(scenario, newestTip, branch), ...mergeTreeEnvironment(scenario) })
 const recordEnvironment = (scenario) => ({
   FAKE_RECORD_ERROR: scenario.record_error ?? '', FAKE_BEGIN_ERROR: scenario.begin_error ?? '', FAKE_REFUSAL_CODE: scenario.refusal_code ?? 2, FAKE_BEGIN_ANSWER: scenario.begin_answer ?? 'BEGAN run', FAKE_ADD_ERROR: scenario.add_error ?? '', FAKE_RECORDING_ERROR: scenario.recording_error ?? '', FAKE_RECORDING_OUTPUT: scenario.recording_output ?? STORED_DIGEST, FAKE_SHOW_CODE: scenario.show_code ?? 0, FAKE_SHOW_ERROR: scenario.show_error ?? '', FAKE_RESOLVE_CODE: scenario.resolve_code ?? 0,
 })
@@ -277,7 +281,7 @@ export async function runLane(args, answers = {}, options = {}) {
     })
   }
   const printerEnvironment = (scenario, line) => ({
-    ...process.env, PATH: `${fakeCommands()}:${process.env.PATH}`, ...gitEnvironment(scenario, newestTip, args.branch), ...checkoutEnvironment(scenario), ...transportEnvironment(scenario), ...itemEnvironment(scenario), ...recordEnvironment(scenario),
+    ...process.env, LC_ALL: 'de_DE.UTF-8', PATH: `${fakeCommands()}:${process.env.PATH}`, ...gitEnvironment(scenario, newestTip, args.branch), ...checkoutEnvironment(scenario), ...transportEnvironment(scenario), ...itemEnvironment(scenario), ...recordEnvironment(scenario),
     FAKE_SHOW_OUTPUT: showOutput(scenario, line, storedBefore), ...pullEnvironment(scenario), ...doorEnvironment(), FAKE_BRIEF_OUTPUT: briefOutput(scenario), ...ghEnv(scenario),
   })
   const printedBy = (prompt, scenario, reread, label) => {

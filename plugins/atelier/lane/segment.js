@@ -25,11 +25,11 @@ async function writeRecord() {
   const record = laneRecord({ routing: ROUTING, ...segmentSlice(), history, since: segmentFrom.history, fixRounds: fixRoundsSince(fixRoundsByStage, segmentFrom.fixRounds), risk: MATERIAL ? 'material' : 'normal', experiment: A.experiment, sample: recordedSample(), recut: A.recut === true, earlier: firstBegan })
   const label = `record-${++recordsWritten}`
   const nonce = label
-  const { brief, before, fileArgument } = recordCourier({ record, file, scratch: A.scratch, label })
-  const relayed = await relay({ label, phase: 'Record', step: 'record', relayArgs: [fileArgument, `'${nonce}'`], nonce, brief, before })
+  const { brief, before } = recordCourier({ record, file, scratch: A.scratch, label })
+  const relayed = await relay({ label, phase: 'Record', step: 'record', relayArgs: [file, nonce], nonce, brief, before })
   if (!relayed || relayed.problem) return { problem: `the record courier ${relayed?.problem ?? 'ended without a result'}${relayed ? printedLine(relayed) : ''}` }
   const { code, err } = relayed.values.check
-  return code === 0 ? { file, fileArgument } : { problem: `aco lane-record check exited ${code}: ${err}` }
+  return code === 0 ? { file } : { problem: `aco lane-record check exited ${code}: ${err}` }
 }
 // The first segment begins right after the run's input checks (the branch check, or the sync and, unless it starts at a fixer, the scope check), a later one right before its first stage; a refused begin ends the run, since nothing is stored for the segment.
 // The run's first segment did none of its work, so its stop hands the run's own arguments back; a later one hands back pr and tip with the batch it was about to fix, never a delta.
@@ -51,7 +51,7 @@ async function addRecord(written) {
   if (!ran.length) return null
   addAttempted = true
   const runId = segmentRunIdNow()
-  return storeProblem('add', await relay(addRequest({ item: A.item, runId, fileArgument: written.fileArgument, tip, ran, facts: laneFacts })), printedLine, { item: A.item, runId })
+  return storeProblem('add', await relay(addRequest({ item: A.item, runId, file: written.file, tip, ran, facts: laneFacts })), printedLine, { item: A.item, runId })
 }
 // A proven point adds the open segment, ending at the tip, and the next segment starts from that tip; a segment that started no stage since the last point stores nothing.
 async function storeProvenPoint() {

@@ -126,10 +126,10 @@ for (const [what, word] of hostileWords) {
 
 const wordChanged = { typedCommand: (line) => line.replace(encodeURIComponent(operatorWord), encodeURIComponent('another word')) }
 
-test('operatorWord: a printer that received another word than the lane sent fails the step before any builder starts', async () => {
+test('operatorWord: a printer that refuses another word than the lane sent fails the step before any builder starts', async () => {
   const { result, launchedAgents } = await runLane(wordLane, { ...withWordAnswers, branch: { ...itemQuoting(operatorWord).branch, ...wordChanged, typedAlways: true } })
   assert.deepEqual([result.status, result.stage], ['failed', 'input'])
-  assert.match(result.reason, /another operator word/)
+  assert.match(result.reason, /is not a relay line/)
   assert.deepEqual(launchedAgents, ['branch-reread'])
 })
 

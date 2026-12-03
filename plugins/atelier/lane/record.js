@@ -174,7 +174,7 @@ function recordCourier({ record, file, scratch, label }) {
   const before =
     `mkdir -p ${shellQuoted(scratch)} && python3 -c ${BRIEF_CUTTER_ARGUMENT} ${token} ${shellQuoted(file)}` +
     ` && { [ "$(python3 -c '${BRIEF_CRC_PRINTER}' < ${shellQuoted(file)})" = ${checksum} ] || { echo '${BRIEF_MISMATCH}' >&2; false; }; }`
-  return { brief, before, fileArgument: shellQuoted(file) }
+  return { brief, before }
 }
 
 // A run's first segment has the run's minted id; a later one adds its number, so every id stays within aco's grammar and derives from the minted one.
@@ -184,10 +184,10 @@ const fixRoundsSince = (counts, from) => Object.fromEntries(Object.entries(count
 
 // The relay requests of aco lane-record begin, with the start tip when the run has one, and of aco add, with the stages the run started; both resolve their tip with git rev-parse first.
 // The retry of a begin is a request of its own, which asks for the same run id and start tip.
-const beginRequest = ({ item, runId, startTip, facts }, label = 'begin') => commandRequest({ label, phase: 'Record', step: 'begin', relayArgs: [item, `'${runId}'`, ...(startTip ? [`'${startTip}'`] : []), "'begin'"], nonce: 'begin', facts })
+const beginRequest = ({ item, runId, startTip, facts }, label = 'begin') => commandRequest({ label, phase: 'Record', step: 'begin', relayArgs: [item, runId, ...(startTip ? [startTip] : []), 'begin'], nonce: 'begin', facts })
 // The read-back of the stored runs after a begin whose relay line carried none: the same read the begin step makes, as a step of its own.
-const showRequest = ({ item, runId, facts }) => commandRequest({ label: 'begin-show', phase: 'Record', step: 'show', relayArgs: [item, `'${runId}'`, "'show'"], nonce: 'show', facts })
-const addRequest = ({ item, runId, fileArgument, tip, ran, facts }) => commandRequest({ label: 'add', phase: 'Record', step: 'add', relayArgs: [item, fileArgument, `'${runId}'`, `'${tip ?? 'HEAD'}'`, ...ran.map(stage => `'${stage}'`), "'add'"], nonce: 'add', facts })
+const showRequest = ({ item, runId, facts }) => commandRequest({ label: 'begin-show', phase: 'Record', step: 'show', relayArgs: [item, runId, 'show'], nonce: 'show', facts })
+const addRequest = ({ item, runId, file, tip, ran, facts }) => commandRequest({ label: 'add', phase: 'Record', step: 'add', relayArgs: [item, file, runId, tip ?? 'HEAD', ...ran, 'add'], nonce: 'add', facts })
 // aco's own success answers (its specs/lane-record.spec.md owns them): a relay agent that ran aco itself and printed its answer instead of the relay line still proves the run began or was added.
 // A begin answered ALREADY BEGUN and an add answered ALREADY ADDED are retries that changed nothing.
 const acoSuccessAnswer = (verb, item, runId) => verb === 'begin'

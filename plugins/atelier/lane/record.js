@@ -183,7 +183,8 @@ const segmentRunId = (runId, number) => number === 1 ? runId : `${runId}-${numbe
 const fixRoundsSince = (counts, from) => Object.fromEntries(Object.entries(counts).map(([stage, count]) => [stage, count - from[stage]]))
 
 // The relay requests of aco lane-record begin, with the start tip when the run has one, and of aco add, with the stages the run started; both resolve their tip with git rev-parse first.
-const beginRequest = ({ item, runId, startTip, facts }) => commandRequest({ label: 'begin', phase: 'Record', step: 'begin', relayArgs: [item, `'${runId}'`, ...(startTip ? [`'${startTip}'`] : []), "'begin'"], nonce: 'begin', facts })
+// The retry of a begin is a request of its own, which asks for the same run id and start tip.
+const beginRequest = ({ item, runId, startTip, facts }, label = 'begin') => commandRequest({ label, phase: 'Record', step: 'begin', relayArgs: [item, `'${runId}'`, ...(startTip ? [`'${startTip}'`] : []), "'begin'"], nonce: 'begin', facts })
 // The read-back of the stored runs after a begin whose relay line carried none: the same read the begin step makes, as a step of its own.
 const showRequest = ({ item, runId, facts }) => commandRequest({ label: 'begin-show', phase: 'Record', step: 'show', relayArgs: [item, `'${runId}'`, "'show'"], nonce: 'show', facts })
 const addRequest = ({ item, runId, fileArgument, tip, ran, facts }) => commandRequest({ label: 'add', phase: 'Record', step: 'add', relayArgs: [item, fileArgument, `'${runId}'`, `'${tip ?? 'HEAD'}'`, ...ran.map(stage => `'${stage}'`), "'add'"], nonce: 'add', facts })
@@ -210,11 +211,23 @@ function storedRunsRead(values) {
   if (typeof follows !== 'boolean' || !Array.isArray(approved) || typeof gateRan !== 'boolean' || typeof lost !== 'boolean' || ![null, 'approve', 'revise'].includes(lastGate)) return { gap: 'aco lane-record show printed stored runs the lane cannot read' }
   return { follows, approved, gateRan, lastGate, lost }
 }
+// A begin is run once more when its relay command timed out (exit 124, which may have begun the run) or aco refused it as a concurrent write (LANREC-59: run the same command again); any other refusal stands.
+const BEGIN_RETRY_CODE = 124
+const BEGIN_RETRY_REFUSAL = 'run the same command again'
+const retriesBegin = (relayed) => {
+  const { code, err } = relayed?.values?.begin ?? {}
+  return code === BEGIN_RETRY_CODE || String(err).includes(BEGIN_RETRY_REFUSAL)
+}
 // The outcome of a begin: the problem that ends the run, or what the run read of the stored runs. A begin answered bare (aco's own line, no relay line) carries no stored runs, so a read-back through the relay supplies them,
 // and a read-back that fails or cannot be read ends the run like a refused begin.
-async function beganRun(relayed, printedLine, claim, relay) {
+// A retried begin that fails again names both attempts.
+async function beganRun(claim, printedLine, relay) {
+  const first = await relay(beginRequest(claim))
+  const retried = retriesBegin(first) ? await relay(beginRequest(claim, 'begin-retry')) : null
+  const relayed = retried ?? first
   const problem = storeProblem('begin', relayed, printedLine, claim)
-  if (problem) return { problem }
+  const firstProblem = retried && storeProblem('begin', first, printedLine, claim)
+  if (problem) return { problem: retried ? `both begin attempts failed; first attempt: ${firstProblem}; retry: ${problem}` : problem }
   if (relayed.values) return { read: storedRunsRead(relayed.values) }
   const shown = await relay(showRequest(claim))
   if (!shown) return { problem: 'the read-back of the stored runs ended without a result' }

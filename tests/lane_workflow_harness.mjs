@@ -134,10 +134,14 @@ export const runCommandLine = (line, { cwd, env, shell = 'sh' }) => {
   return (ran.stdout || ran.stderr).trim()
 }
 
-const gitEnvironment = (scenario, newestTip, branch) => ({
+const headEnvironment = (scenario, newestTip, branch) => ({
   FAKE_HEAD: scenario.head ?? newestTip, FAKE_BRANCH: scenario.branch ?? branch, FAKE_BRANCH_CODE: scenario.branch_code ?? 0, FAKE_REMOTE: scenario.remote_tip ?? scenario.head ?? newestTip,
-  FAKE_HEAD_CODE: scenario.head_code ?? 0, FAKE_PARENTS: (scenario.parents ?? []).join('\n'), FAKE_MAIN_CODE: scenario.main_code ?? 0, FAKE_TREE: scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE: scenario.merge_tree ?? scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE_CODE: scenario.merge_tree_code ?? 0, FAKE_MERGE_TREE_ERROR: scenario.merge_tree_error ?? '', FAKE_MERGE_TREE_ERROR_LOCALIZED: scenario.merge_tree_error_localized ?? '', FAKE_TOUCHED: (scenario.touched_paths ?? []).join('\n'), FAKE_MERGE_PATHS: (scenario.merge_paths ?? []).join('\n'),
+  FAKE_HEAD_CODE: scenario.head_code ?? 0, FAKE_PARENTS: (scenario.parents ?? []).join('\n'), FAKE_MAIN_CODE: scenario.main_code ?? 0,
 })
+const mergeTreeEnvironment = (scenario) => ({
+  FAKE_TREE: scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE: scenario.merge_tree ?? scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE_CODE: scenario.merge_tree_code ?? 0, FAKE_MERGE_TREE_ERROR: scenario.merge_tree_error ?? '', FAKE_MERGE_TREE_ERROR_LOCALIZED: scenario.merge_tree_error_localized ?? '', FAKE_TOUCHED: (scenario.touched_paths ?? []).join('\n'), FAKE_MERGE_PATHS: (scenario.merge_paths ?? []).join('\n'),
+})
+const gitEnvironment = (scenario, newestTip, branch) => ({ ...headEnvironment(scenario, newestTip, branch), ...mergeTreeEnvironment(scenario) })
 const recordEnvironment = (scenario) => ({
   FAKE_RECORD_ERROR: scenario.record_error ?? '', FAKE_BEGIN_ERROR: scenario.begin_error ?? '', FAKE_REFUSAL_CODE: scenario.refusal_code ?? 2, FAKE_BEGIN_ANSWER: scenario.begin_answer ?? 'BEGAN run', FAKE_ADD_ERROR: scenario.add_error ?? '', FAKE_RECORDING_ERROR: scenario.recording_error ?? '', FAKE_RECORDING_OUTPUT: scenario.recording_output ?? STORED_DIGEST, FAKE_SHOW_CODE: scenario.show_code ?? 0, FAKE_SHOW_ERROR: scenario.show_error ?? '', FAKE_RESOLVE_CODE: scenario.resolve_code ?? 0,
 })

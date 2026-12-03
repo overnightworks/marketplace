@@ -80,11 +80,6 @@ class Machine(HookMachine):
         return injected_context(output, "UserPromptSubmit")
 
 
-@pytest.fixture
-def machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> Machine:
-    return Machine(tmp_path, monkeypatch, capsys)
-
-
 @pytest.mark.parametrize(
     "prompt",
     [
@@ -212,7 +207,7 @@ def test_a_session_without_a_contract_link_gets_nothing(machine: Machine) -> Non
 def test_a_session_whose_role_cannot_be_decided_is_treated_as_a_head_as_the_contract_hook_does(
     machine: Machine,
 ) -> None:
-    (machine.root / "checkout" / "CONTRACT.md").write_text("# Contract with no delegated line\n")
+    (machine.contract_directory / "CONTRACT.md").write_text("# Contract with no delegated line\n")
     machine.aco_says([plan()])
 
     assert "acme/there#2" in machine.prompt()

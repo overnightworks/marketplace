@@ -5,7 +5,6 @@ import os
 import shlex
 import subprocess
 import time
-from pathlib import Path
 
 import pytest
 
@@ -33,11 +32,6 @@ class Machine(HookMachine):
     def running_head(self, session: str = "head-session") -> None:
         self.start(session)
         assert self.prompt(session=session) == ""
-
-
-@pytest.fixture
-def machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> Machine:
-    return Machine(tmp_path, monkeypatch, capsys)
 
 
 def read_events(machine: Machine) -> dict[str, object]:

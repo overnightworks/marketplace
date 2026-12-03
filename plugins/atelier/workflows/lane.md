@@ -117,7 +117,7 @@ The design skill is advice and never blocks a landing:
   repository. Pass `owner/name` when the head runs elsewhere.
 - `productionPaths`: none by default; every changed path then counts as production except tests (a `tests/`
   or `test/` directory, `test_*`, `*_test.*`, `*.test.*`) and documentation (a file in a `docs/` directory, or named `README` or `CHANGELOG`, with the extension `.md`, `.rst`,
-  `.txt` or none); every other Markdown file, a prompt, skill, spec or contract, counts as production.
+  `.txt` or none), except `*.spec.md` files and the files under `docs/contract/`, which count as production; every other Markdown file, a prompt, skill, spec or contract, counts as production.
   Pass path prefixes to name production instead. A change to a production path re-opens the gate on a material
   lane and re-runs the end-to-end test. A material lane whose tip holds commits past its gate's last tip names that range in `requiredHeadActions`.
 - `ledgers`: none by default. Files whose merge conflicts keep both sides, main's lines first.

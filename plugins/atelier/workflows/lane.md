@@ -308,6 +308,9 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   after a failed `aco brief`, a pull request's draft flag after a failed read) is no default: the printer
   prints it, and a copy that tidies it away stops with the CRC reason and the printed line, which a stop's reason and
   actions name.
+  The error values of a line's failed commands share one per-line budget; a value over its share keeps its front and
+  ends with `...`. A line that fails its CRC twice adds the first failed command's exit and the front of its error to
+  the stop's reason.
 - A CI answer that is not green, while the printed listing shows no failed check
   but a pending one, a run of the head not completed (the watcher's cap ended
   in a queue) or a required context missing from the listing, whatever failing

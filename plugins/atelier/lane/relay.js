@@ -66,6 +66,25 @@ const RATE_LIMIT_SLEEP_SECONDS = 240
 const MAX_RATE_LIMIT_WAIT_CALLS = 16
 // The most paths the printer lists of one git answer; the lane's briefs name the cut.
 const PRINTED_PATH_LIMIT = 50
+// The characters of error text one relay line carries, shared by its failed commands, each keeping its front (aco's and GitHub's refusals put the reason first) and ending with the marker when cut.
+// The sum of the longest error texts one line has to hold: GitHub's rate-limit answer to a run listing in the lane journals of 20 November to 3 December 2026 (533 characters, with the request id and the request URL) and the longest refusal aco printed there (212 characters; aco's own cap, REFUSAL_LINE_LENGTH_LIMIT in refusal_text.py, is 200 and a forge's foreign text can pass it).
+const GITHUB_ERROR_LONGEST = 533
+const ACO_REFUSAL_LONGEST = 212
+const ERROR_LINE_BUDGET = GITHUB_ERROR_LONGEST + ACO_REFUSAL_LONGEST
+const ERROR_CUT_MARKER = '...'
+// The printer's statements that cut each failed command's error to its share of the budget.
+const ERROR_CUT_PYTHON = `errored=[n for n,v in values.items() if isinstance(v,dict) and v.get("err")];room=${ERROR_LINE_BUDGET}//max(1,len(errored));marker=${JSON.stringify(ERROR_CUT_MARKER)};values.update({n:{**values[n],"err":values[n]["err"][:room-len(marker)]+marker} for n in errored if len(values[n]["err"])>room})`
+// The error front the head is told of a line that failed its CRC twice: aco's own cap on a refusal line.
+const HEAD_ERROR_FRONT = 200
+
+// The first failed command that carries an error text in a relay line that cannot be trusted, read from the printed text itself: its exit and the front of its error.
+function failureSeen(printed) {
+  const seen = /"code":([1-9]\d*),"err":"((?:[^"\\]|\\.)+)/.exec(String(printed))
+  if (!seen) return ''
+  let text = seen[2]
+  try { text = JSON.parse(`"${seen[2]}"`) } catch { /* the raw text stays when the escapes do not parse */ }
+  return `; its first failed command exited ${seen[1]} with the error ${text.length > HEAD_ERROR_FRONT ? text.slice(0, HEAD_ERROR_FRONT - ERROR_CUT_MARKER.length) + ERROR_CUT_MARKER : text}`
+}
 
 // Runs the wait step, which reads `gh api rate_limit` (it costs no quota) and sleeps toward the named reset, until nothing is exhausted or the reset has passed; returns the seconds slept and the calls made, or why the lane stops waiting.
 async function waitForRateLimitReset(A, spentBefore, callsBefore) {
@@ -177,7 +196,7 @@ async function relayStep(A) {
     'ran.update({"log":run("gh","run","view","--job",verdict_jobs[0],*target(rest[1]),"--log")} if verdict_jobs else {})',
     `ran.update({"door":run("quality","merge",viewed(ran,"baseRepo")+"#"+rest[0],"--head",viewed(ran,"headRefOid"),"--dry-run")} if verdict_jobs and all(c["name"] in(${JSON.stringify(VERDICT_CHECK)},${JSON.stringify(SONAR_CHECK)}) and c["bucket"]=="fail" for c in checked if c["bucket"] not in("pass","skipping")) else {})`,
     'brief=json.loads(ran["brief"].stdout) if "brief" in ran and ran["brief"].returncode==0 else None',
-    'values={n:{"code":p.returncode,**({"err":e} if ((e:=" ".join(k for k in map(plain,p.stderr.splitlines()) if (k[:6]=="error:" if n=="door" else k[:5]!="hint:"))[-300:]) or step!="ci") and (n!="log" or p.returncode) else {}),**({} if n in("brief","view","check","checks","rules","runs","log","door","changed","headruns","lane","rate","conflict","merged","item","pull") else {"out":p.stdout.strip()[:100]} if n[:4]!="diff" else {"size":len(p.stdout.strip())})} for n,p in ran.items()}',
+    'values={n:{"code":p.returncode,**({"err":e} if ((e:=" ".join(k for k in map(plain,p.stderr.splitlines()) if (k[:6]=="error:" if n=="door" else k[:5]!="hint:"))) or step!="ci") and (n!="log" or p.returncode) else {}),**({} if n in("brief","view","check","checks","rules","runs","log","door","changed","headruns","lane","rate","conflict","merged","item","pull") else {"out":p.stdout.strip()[:100]} if n[:4]!="diff" else {"size":len(p.stdout.strip())})} for n,p in ran.items()}',
     'listed=lambda n,skip:list(dict.fromkeys(l for l in ran[n].stdout.splitlines()[skip:] if l))',
     'values.update(**({"conflict":dict(code=ran["conflict"].returncode,tree=(ran["conflict"].stdout.splitlines() or [""])[0],paths=listed("conflict",1)[:path_limit],count=len(listed("conflict",1)))} if "conflict" in ran and ran["conflict"].returncode else {}),**({"merged":dict(code=ran["merged"].returncode,paths=listed("merged",0)[:path_limit],count=len(listed("merged",0)))} if "merged" in ran and listed("merged",0) else {}))',
     'parsed=lambda n:json.loads(ran[n].stdout) if n in ran and ran[n].returncode==0 else None',
@@ -202,7 +221,7 @@ async function relayStep(A) {
     String.raw`exec("def folded(s):return \" \".join(s.split())\nquotes=((\"\\\"\",\"\\\"\"),(\"\\u201e\",\"\\u201c\"),(\"\\u201c\",\"\\u201d\"))")`,
     'word=urllib.parse.unquote(rest[2]) if step=="branch" and len(rest)>2 else None',
     'values.update(**(dict(quoted=ran["item"].returncode==0 and any(o+folded(word)+c in folded(ran["item"].stdout) for o,c in quotes)) if word is not None and "item" in ran else {}))',
-    `trim=lambda v,d:{k:(trim(w,d[k]) if isinstance(w,dict) and isinstance(d.get(k),dict) else w) for k,w in v.items() if d.get(k,trim)!=w};values=trim(values,json.loads(r"""${JSON.stringify(relayDefaults(step))}"""))`,
+    `${ERROR_CUT_PYTHON};trim=lambda v,d:{k:(trim(w,d[k]) if isinstance(w,dict) and isinstance(d.get(k),dict) else w) for k,w in v.items() if d.get(k,trim)!=w};values=trim(values,json.loads(r"""${JSON.stringify(relayDefaults(step))}"""))`,
     'payload=json.dumps(values,ensure_ascii=True,separators=(",",":"),sort_keys=True)',
     'print("""{"crc":"%08x","v":%s}"""%(zlib.crc32(payload.encode()),payload))',
   ].join(';')
@@ -588,7 +607,7 @@ async function relayStep(A) {
     ...reread,
   })
   const secondRead = second ? readRelay(second.printed, nonce) : read
-  return secondRead.problem ? { ...answer, ...read } : { ...answer, printed: second.printed, ...secondRead, ...fixJudgement(answer, secondRead) }
+  return secondRead.problem ? { ...answer, ...read, problem: `${read.problem}${failureSeen(answer.printed)}` } : { ...answer, printed: second.printed, ...secondRead, ...fixJudgement(answer, secondRead) }
 }
 
 const isNotRun = (proof) => proof.before === TEST_STATES.notRun || proof.after === TEST_STATES.notRun

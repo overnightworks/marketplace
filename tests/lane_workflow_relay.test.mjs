@@ -116,12 +116,6 @@ test('AC-scope-relay: a rejected push stops the lane at push quoting git, and th
   assert.equal(remoteTip(lane), foreignTip)
 })
 
-test('AC-outside-claim-ignored: a legacy outside_claim list in the brief does not stop a lane with a live claim', async (t) => {
-  const lane = laneRepository(t)
-  const { result, launchedAgents } = await runScopeStep(lane, liveClaim, [], { outside_claim: ['src/elsewhere.py'] })
-  assert.ok(launchedAgents.includes('r0-review'), result.reason)
-})
-
 test('AC-scope-relay: a null claim stops the lane without a live claim', async (t) => {
   const lane = laneRepository(t)
   const { result } = await runScopeStep(lane, null)

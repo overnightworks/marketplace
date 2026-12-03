@@ -270,17 +270,20 @@ test('run-record: a begin whose first copy and re-read lack every null, empty-li
   assert.deepEqual(launchedAgents.filter(label => label.endsWith('-reread')), [])
 })
 
-for (const [name, edit] of [
-  ['lack a non-default key of the stored-runs view', copiedWith(({ lane: { follows: _follows, ...lane }, ...values }) => ({ ...values, lane }))],
-  ['add a default-valued key to the stored-runs view', copiedWith(({ lane, ...values }) => ({ ...values, lane: { ...lane, lastGate: null } }))],
-]) {
-  test(`run-record: a begin whose copies ${name} fails its CRC and ends the run awaiting-head at record after one re-read`, async () => {
-    const { result, launchedAgents } = await runLane(resumeArgs, { ...readyAnswers, begin: { edit } })
-    assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
-    assert.match(result.reason, /fails its CRC check/)
-    assert.deepEqual(launchedAgents.filter(label => label.endsWith('-reread')), ['begin-reread'])
-  })
-}
+test('run-record: a begin whose copies lack a non-default key of the stored-runs view fails its CRC and ends the run awaiting-head at record after one re-read', async () => {
+  const lackingFollows = copiedWith(({ lane: { follows: _follows, ...lane }, ...values }) => ({ ...values, lane }))
+  const { result, launchedAgents } = await runLane(resumeArgs, { ...readyAnswers, begin: { edit: lackingFollows } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.match(result.reason, /fails its CRC check/)
+  assert.deepEqual(launchedAgents.filter(label => label.endsWith('-reread')), ['begin-reread'])
+})
+
+test('run-record: a begin whose first copy adds a default-valued key to the stored-runs view reaches review', async () => {
+  const addingLastGate = copiedWith(({ lane, ...values }) => ({ ...values, lane: { ...lane, lastGate: null } }))
+  const { result, launchedAgents } = await runLane(resumeArgs, { ...readyAnswers, begin: { edit: addingLastGate } })
+  assert.equal(result.status, 'ready-to-land', result.reason)
+  assert.deepEqual(launchedAgents.filter(label => label.endsWith('-reread')), [])
+})
 
 // A relay agent that ran aco itself and printed its answer instead of the relay line.
 const acoSays = (answer) => (prompt) => ({ printed: answer(prompt.match(/'([0-9a-f]{32}(?:-\d+)?)'/)[1]) })

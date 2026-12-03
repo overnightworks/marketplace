@@ -246,7 +246,7 @@ async function checkpointOrFail(stage, startRef, failure, fixer) {
   const failed = () => openResult('failed', stage, failure)
   phase('Checkpoint')
   const nonce = `checkpoint-${stage}-${spent.total}`
-  const saved = await relay({ label: `checkpoint-${stage}`, phase: 'Checkpoint', step: 'sync', relayArgs: [`'${nonce}'`], nonce, answerKind: 'checkpoint', agentOptions: COPY, facts: laneFacts, stage, startRef, branch: A.branch, item: A.item, repo: R })
+  const saved = await relay({ label: `checkpoint-${stage}`, phase: 'Checkpoint', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'checkpoint', agentOptions: COPY, facts: laneFacts, stage, startRef, branch: A.branch, item: A.item, repo: R })
   if (!saved || saved.problem || saved.commandFailed || !saved.work) return await failed()
   const checkpointTip = saved.values.head.out
   const checkpointPr = stage === 'build' ? saved.pr : pr
@@ -275,7 +275,7 @@ function checkpointNext(fixer, origin) {
 // A worktree that is missing or holds another branch costs a whole builder run before the scope step notices, so the relay reads it first.
 phase('Worktree')
 // With the operator's word the same printer run reads the item body, so a forgotten or mistyped quote stops the lane before any builder or reviewer starts.
-const wordRelay = OPERATOR_WORD ? { relayArgs: [A.item, `'${A.repo || ''}'`, `'${wordArgument(OPERATOR_WORD)}'`, "'branch'"], sentWord: OPERATOR_WORD } : { relayArgs: ["'branch'"] }
+const wordRelay = OPERATOR_WORD ? { relayArgs: [A.item, A.repo || '', wordArgument(OPERATOR_WORD), 'branch'] } : { relayArgs: ['branch'] }
 const checkedBranch = await relay(commandRequest({ label: 'branch', phase: 'Worktree', step: 'branch', nonce: 'branch', ...wordRelay, facts: laneFacts }))
 const printedRoot = (read) => (read?.code === 0 ? read.out : '')
 checkoutRoots.push(printedRoot(checkedBranch?.values?.top), printedRoot(checkedBranch?.values?.common).replace(/\/\.git$/, ''))
@@ -310,7 +310,7 @@ if (A.build) {
 } else {
   phase('Sync')
   const nonce = `sync-${tip}`
-  const synced = await relay({ label: 'sync', phase: 'Sync', step: 'sync', relayArgs: [`'${nonce}'`], nonce, answerKind: 'sync', facts: laneFacts, branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0 })
+  const synced = await relay({ label: 'sync', phase: 'Sync', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'sync', facts: laneFacts, branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0 })
   if (!synced) return await openResult('failed', 'sync', { reason: 'the sync agent returned no result' })
   const { values, problem } = synced
   if (problem || synced.commandFailed) return await openResult('failed', 'sync', { reason: `the sync's relay line ${problem || 'reports a failed git command'}${printedLine(synced)}` })
@@ -375,7 +375,7 @@ function newRunOf(next) {
 // and every review. Never a force push: a rejected push stops the lane.
 // The scope step pushes the branch and reads what origin and HEAD hold; the claim-scope check and the fixer-push retry differ only in label, phase and the values they read.
 function scopeRelay(label, phaseName, nonce) {
-  return relay(commandRequest({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, `'${A.branch}'`, `'${nonce}'`], nonce, facts: laneFacts }))
+  return relay(commandRequest({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, A.branch, nonce], nonce, facts: laneFacts }))
 }
 
 // unreachableNext is the next run of a stop for an unreachable forge; failureNext is the next run of a stop that failed: only a checkpoint's push names one.
@@ -551,7 +551,7 @@ async function watchCi(n, rerun) {
   if (!watched || watched.problem) return watched
   const nonce = `ci-${n}-${tip}`
   const sentPaths = findingPaths(watched.failing)
-  const read = await relay(commandRequest({ label: `ci-read-${n}`, phase: 'Test and CI', step: 'ci', relayArgs: [pr, `'${A.repo || ''}'`, `'${pathsArgument(sentPaths)}'`, `'${nonce}'`], sentPaths, nonce, facts: laneFacts, watched, rerun: Boolean(rerun) }))
+  const read = await relay(commandRequest({ label: `ci-read-${n}`, phase: 'Test and CI', step: 'ci', relayArgs: [pr, A.repo || '', pathsArgument(sentPaths), nonce], sentPaths, nonce, facts: laneFacts, watched, rerun: Boolean(rerun) }))
   if (!read) return { problem: 'ended without reading the CI values' }
   if (read.problem) return { problem: `read the CI values, but their relay line ${read.problem}${printedLine(read)}` }
   if (read.unreachable) return { unreachable: read.unreachable }
@@ -657,7 +657,7 @@ while (true) {
 
 // A pull request still titled as the unfinished checkpoint gets the item's title and a draft is marked ready, by one relay step; a failed write or an unreadable draft flag is the head's, because aco land refuses a draft.
 async function checkpointRenameActions() {
-  const relayed = await relay(commandRequest({ label: 'retitle', phase: 'Title', step: 'retitle', relayArgs: [pr, A.item, `'${A.repo || ''}'`, "'retitle'"], nonce: 'retitle', facts: laneFacts }))
+  const relayed = await relay(commandRequest({ label: 'retitle', phase: 'Title', step: 'retitle', relayArgs: [pr, A.item, A.repo || '', 'retitle'], nonce: 'retitle', facts: laneFacts }))
   const renameProblem = checkpointRenameProblem(relayed, A.item)
   const readyProblem = draftReadyProblem(relayed)
   return [

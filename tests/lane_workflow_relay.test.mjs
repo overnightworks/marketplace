@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { rereadAgents, runLane, withoutEmpty, withoutEmptyEntries, noWait, partReplaced, runCommandLine, installFake, FAKE_ACO, resumedLane, resumeArgs, resumeTip, resumeFix, defectWithoutDraft, finding, reachesTheEnd, greenCi, APPROVE, PASS, resumeFixedTip, tidy, unchangedFix, satisfied, builtLane } from './lane_workflow_harness.mjs'
+import { resigned, rereadAgents, runLane, withoutEmpty, withoutEmptyEntries, noWait, partReplaced, runCommandLine, installFake, FAKE_ACO, resumedLane, resumeArgs, resumeTip, resumeFix, defectWithoutDraft, finding, reachesTheEnd, greenCi, APPROVE, PASS, resumeFixedTip, tidy, unchangedFix, satisfied, builtLane } from './lane_workflow_harness.mjs'
 
 const BRANCH = 'lane'
 const LONGEST_PATH_COMPONENT = 255
@@ -126,7 +126,7 @@ test('AC-scope-relay: the printer text holds no single quote, so the shell passe
   const lane = laneRepository(t)
   const { agentCalls } = await runLane(laneArgs(lane), { 'scope-resume': agentRunning(lane, []) })
   const commandLine = agentCalls['scope-resume'].prompt.split('\n').at(-1)
-  assert.match(commandLine, new RegExp(`^cd '${lane.worktree}' && python3 -c '[^']+' scope 7 '${BRANCH}' 'scope-resume-${lane.tip}'$`))
+  assert.match(commandLine, new RegExp(`^python3 -c '[^']+' '${lane.worktree}' 'scope' '7' '${BRANCH}' 'scope-resume-${lane.tip}' [0-9a-f]{8}$`))
 })
 
 test('AC-review-schema-quotes: the Codex schema text holds no single quote, so the shell passes it as one argument', async () => {
@@ -201,7 +201,7 @@ test('AC-sync-relay-real-git: incident 3, a lane that already contains origin/ma
   assert.notEqual(head, mergeBase)
   const { agentCalls, launchedAgents } = await runSyncStep(lane)
   assert.ok(launchedAgents.includes('r0-review'), launchedAgents.join())
-  assert.ok(agentCalls['scope-resume'].prompt.endsWith(` 'scope-resume-${head}'`), agentCalls['scope-resume'].prompt)
+  assert.match(agentCalls['scope-resume'].prompt, new RegExp(` 'scope-resume-${head}' [0-9a-f]{8}$`))
   assert.equal(remoteTip(lane), head)
   assert.equal(headOf(lane), head)
 })
@@ -214,7 +214,7 @@ test('AC-sync-relay-real-git: a clean merge of origin/main makes the merge commi
     const head = headOf(lane)
     assert.equal(lane.git(lane.worktree, 'rev-list', '--parents', '-n', '1', 'HEAD').split(' ').length, 3, `${run}: HEAD is a merge commit`)
     assert.ok(launchedAgents.includes('r0-review'), `${run}: ${launchedAgents.join()}`)
-    assert.ok(agentCalls['scope-resume'].prompt.endsWith(` 'scope-resume-${head}'`), run)
+    assert.match(agentCalls['scope-resume'].prompt, new RegExp(` 'scope-resume-${head}' [0-9a-f]{8}$`), run)
     assert.equal(remoteTip(lane), head, run)
   }
 })
@@ -241,7 +241,7 @@ test('AC-sync-relay-real-git: a scope printer line that carries the sync nonce e
   const lane = laneRepository(t, { onMain: true })
   const scopePrinterAnswer = (prompt) => {
     const syncCommandLine = prompt.split('\n').at(-1)
-    const scopeCommandLine = syncCommandLine.replace(/ sync ('sync-[0-9a-f]+')$/, ` scope 7 '${BRANCH}' $1`)
+    const scopeCommandLine = resigned(syncCommandLine.replace(/ 'sync' ('sync-[0-9a-f]+') [0-9a-f]{8}$/, ` 'scope' '7' '${BRANCH}' $1 0`))
     return { printed: runCommandLine(scopeCommandLine, { cwd: os.tmpdir(), env: { ...lane.env, FAKE_BRIEF_OUTPUT: JSON.stringify({ outside_claim: [] }) } }) }
   }
   const { result, launchedAgents } = await runLane(laneArgs(lane), { sync: scopePrinterAnswer })

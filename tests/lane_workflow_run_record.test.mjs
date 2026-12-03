@@ -528,3 +528,25 @@ test('run-record: a final record that aco lane-record check refuses ends the run
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
   assert.match(result.reason, new RegExp(`aco lane-record check exited 2: ${refusal}`))
 })
+
+// A relay agent that retypes one argument of the printer command: the first call carries the mistyped value, the reread the lane's own.
+const withExtraCharacter = (text) => `${text}x`
+const retypedArguments = [
+  ['the run id', 'begin', (line) => line.match(/[0-9a-f]{32}/)[0]],
+  ['the start sha', 'begin', () => resumeTip],
+  ['the worktree', 'begin', () => resumeArgs.worktree],
+  ['the record file path', 'add', () => `${resumeArgs.scratch}/lane-record.json`],
+]
+
+for (const [what, label, argument] of retypedArguments) {
+  test(`run-record: a relay agent that retypes ${what} of the ${label} command ends in the one reread, and no command ran with the mistyped value`, async () => {
+    const typed = []
+    const typedCommand = (line) => { const mistyped = withExtraCharacter(argument(line)); typed.push(mistyped); return line.replace(argument(line), mistyped) }
+    const clean = await runLane(resumeArgs, readyAnswers)
+    const { result, agentCalls, laneRecordCalls } = await runLane(resumeArgs, { ...readyAnswers, [label]: { typedCommand } })
+    assert.equal(result.status, 'ready-to-land', result.reason)
+    assert.ok(`${label}-reread` in agentCalls, `${label} was read again`)
+    assert.deepEqual(laneRecordCalls.map(call => call[1]), clean.laneRecordCalls.map(call => call[1]), 'the mistyped call ran no aco command')
+    assert.ok(laneRecordCalls.every(call => !call.join(' ').includes(typed[0])), `no aco lane-record call carries ${typed[0]}`)
+  })
+}

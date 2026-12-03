@@ -296,7 +296,7 @@ async function fixRound(blocking, source, round, budgetKey, carried, stage = bud
   fixRolesRun.push(role)
   const nonce = `fix-${spent.total}-${tipBeforeFix}`
   const answeredPaths = [...new Set(blocking.map(f => findingPath(f.where)).filter(Boolean))]
-  const answered = await relay({ label: `fix-${spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [`'${tipBeforeFix}'`, `'${pathsArgument(answeredPaths)}'`, `'${A.branch}'`, `'${nonce}'`], sentPaths: answeredPaths, nonce, answerKind: 'fix', agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) },
+  const answered = await relay({ label: `fix-${spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [tipBeforeFix, pathsArgument(answeredPaths), A.branch, nonce], sentPaths: answeredPaths, nonce, answerKind: 'fix', agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) },
     facts: `${laneFacts} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr, tip, source, round, branch: A.branch, blocking: listFindings(blocking), findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldIns: numberFoldIns(foldIn), foldInEntries: foldIn, productionPaths: A.productionPaths, flakeRerunUsed, carried: Boolean(carried), answers: A.answers })
   if (!answered || (claudeLimit && answered.problem)) return { stop: await checkpointOrFail('fix', tipBeforeFix, { reason: `the fixer returned no result; inspect ${A.worktree} for commits past ${tip} and uncommitted work, then start a new run with pr and tip (and fixFirst for what is left)`, lastBlocking: blocking }, { blocking, carried, tipBeforeFix, foldIn }) }
   const early = await fixAnswerStop(answered, batch)
@@ -632,7 +632,7 @@ function recordCourier({ record, file, scratch, label }) {
   const before =
     `mkdir -p ${shellQuoted(scratch)} && python3 -c ${BRIEF_CUTTER_ARGUMENT} ${token} ${shellQuoted(file)}` +
     ` && { [ "$(python3 -c '${BRIEF_CRC_PRINTER}' < ${shellQuoted(file)})" = ${checksum} ] || { echo '${BRIEF_MISMATCH}' >&2; false; }; }`
-  return { brief, before, fileArgument: shellQuoted(file) }
+  return { brief, before }
 }
 
 // A run's first segment has the run's minted id; a later one adds its number, so every id stays within aco's grammar and derives from the minted one.
@@ -642,10 +642,10 @@ const fixRoundsSince = (counts, from) => Object.fromEntries(Object.entries(count
 
 // The relay requests of aco lane-record begin, with the start tip when the run has one, and of aco add, with the stages the run started; both resolve their tip with git rev-parse first.
 // The retry of a begin is a request of its own, which asks for the same run id and start tip.
-const beginRequest = ({ item, runId, startTip, facts }, label = 'begin') => commandRequest({ label, phase: 'Record', step: 'begin', relayArgs: [item, `'${runId}'`, ...(startTip ? [`'${startTip}'`] : []), "'begin'"], nonce: 'begin', facts })
+const beginRequest = ({ item, runId, startTip, facts }, label = 'begin') => commandRequest({ label, phase: 'Record', step: 'begin', relayArgs: [item, runId, ...(startTip ? [startTip] : []), 'begin'], nonce: 'begin', facts })
 // The read-back of the stored runs after a begin whose relay line carried none: the same read the begin step makes, as a step of its own.
-const showRequest = ({ item, runId, facts }) => commandRequest({ label: 'begin-show', phase: 'Record', step: 'show', relayArgs: [item, `'${runId}'`, "'show'"], nonce: 'show', facts })
-const addRequest = ({ item, runId, fileArgument, tip, ran, facts }) => commandRequest({ label: 'add', phase: 'Record', step: 'add', relayArgs: [item, fileArgument, `'${runId}'`, `'${tip ?? 'HEAD'}'`, ...ran.map(stage => `'${stage}'`), "'add'"], nonce: 'add', facts })
+const showRequest = ({ item, runId, facts }) => commandRequest({ label: 'begin-show', phase: 'Record', step: 'show', relayArgs: [item, runId, 'show'], nonce: 'show', facts })
+const addRequest = ({ item, runId, file, tip, ran, facts }) => commandRequest({ label: 'add', phase: 'Record', step: 'add', relayArgs: [item, file, runId, tip ?? 'HEAD', ...ran, 'add'], nonce: 'add', facts })
 // aco's own success answers (its specs/lane-record.spec.md owns them): a relay agent that ran aco itself and printed its answer instead of the relay line still proves the run began or was added.
 // A begin answered ALREADY BEGUN and an add answered ALREADY ADDED are retries that changed nothing.
 const acoSuccessAnswer = (verb, item, runId) => verb === 'begin'
@@ -767,7 +767,7 @@ const RECORDING_RESULT = {
 function recordingPlan(answer, { onSurface, names, tip, facts }) {
   if (!onSurface) return null
   const { recorded = false, note } = answer.recording || {}
-  const request = recorded ? commandRequest({ label: `recording-${names.n}`, phase: 'Test and CI', step: 'recording', relayArgs: [shellQuoted(recordingFile(names)), "'recording'"], nonce: 'recording', facts }) : null
+  const request = recorded ? commandRequest({ label: `recording-${names.n}`, phase: 'Test and CI', step: 'recording', relayArgs: [recordingFile(names), 'recording'], nonce: 'recording', facts }) : null
   return { tip, note, request }
 }
 
@@ -866,7 +866,7 @@ async function waitForRateLimitReset(A, spentBefore, callsBefore) {
   const firstOfRound = callsBefore
   while (waitCalls < MAX_RATE_LIMIT_WAIT_CALLS) {
     const nonce = `${A.nonce}-wait-${waitCalls}`
-    const waited = await relayStep({ delegatedLine: A.delegatedLine, worktree: A.worktree, agentOptions: A.agentOptions, reread: A.reread, ...commandRequest({ label: `${A.label}-wait-${waitCalls}`, phase: A.phase, step: 'wait', relayArgs: [`'${nonce}'`], nonce }) })
+    const waited = await relayStep({ delegatedLine: A.delegatedLine, worktree: A.worktree, agentOptions: A.agentOptions, reread: A.reread, ...commandRequest({ label: `${A.label}-wait-${waitCalls}`, phase: A.phase, step: 'wait', relayArgs: [nonce], nonce }) })
     waitCalls++
     if (!waited || waited.problem || waited.unreachable || waited.values.rate.code !== 0) return { stop: "Its rate limit could not be read with `gh api rate_limit`, so no reset is known." }
     const { exhausted, now, reset, slept } = waited.values
@@ -878,12 +878,6 @@ async function waitForRateLimitReset(A, spentBefore, callsBefore) {
   }
   return { stop: 'The refusal held after the most waits the lane makes for the reset.' }
 }
-
-// The CRC32 of a value as the printer computes it over the value it received (JSON with ASCII escapes), with the count of the finding paths or of the characters of the word.
-const asciiJsonHash = (value) => crc32(JSON.stringify(value).replace(/[^\x20-\x7e]/g, char => String.raw`\u` + char.codePointAt(0).toString(16).padStart(4, '0')))
-const pathsDigest = (paths) => ({ count: paths.length, hash: asciiJsonHash(paths) })
-const wordDigest = (word) => ({ count: [...word].length, hash: asciiJsonHash(word) })
-const sameDigest = (echoed, sent) => echoed?.count === sent.count && echoed?.hash === sent.hash
 
 // What a relay line leaves off: the value a key holds when it reports nothing (exit code 0 with no error text or output, an empty list, no finding paths, a stored-runs view with nothing stored, a pull request that is no draft). Copying agents tidy such values away,
 // so the printer never prints them and the reader puts them back once the CRC passed. A value with no declared default (`lane.follows`, a null `outside_claim`, the fix step's `diff` entries) is always printed.
@@ -904,21 +898,13 @@ function relayDefaults(step) {
     add: { end: exitedWithOutput(), add: exitedWithOutput() },
     recording: { add: exitedWithOutput() },
     sync: { head: exitedWithOutput(), parents: exitedWithOutput(), main: exitedWithOutput(), conflict: exited() },
-    fix: { head: exitedWithOutput(), parents: exitedWithOutput(), main: exitedWithOutput(), remote: exitedWithOutput(), diffall: { ...exited(), size: 0 }, tree: exitedWithOutput(), mergetree: exitedWithOutput(), merged: exited(), paths: pathsDigest([]) },
-    ci: { view: quiet(), runs: quiet(), rules: quiet(), changed: quiet(), headruns: quiet(), checks: listedChecks(), shared: [], changed_index: [], paths: pathsDigest([]) },
+    fix: { head: exitedWithOutput(), parents: exitedWithOutput(), main: exitedWithOutput(), remote: exitedWithOutput(), diffall: { ...exited(), size: 0 }, tree: exitedWithOutput(), mergetree: exitedWithOutput(), merged: exited() },
+    ci: { view: quiet(), runs: quiet(), rules: quiet(), changed: quiet(), headruns: quiet(), checks: listedChecks(), shared: [], changed_index: [] },
   }[step]
 }
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 // The values of a line whose CRC passed with the declared defaults under them; an entry that has defaults of its own is completed key by key.
 const withDefaults = (defaults, printed) => ({ ...defaults, ...Object.fromEntries(Object.entries(printed).map(([key, value]) => [key, isPlainObject(value) && isPlainObject(defaults[key]) ? withDefaults(defaults[key], value) : value])) })
-
-// Why a printed line is not the one this step's printer printed for what the lane sent (the step name, which keeps a restored default from completing another step's line; the finding paths of the ci and fix steps; the operator word of the branch step), or null.
-function echoedInputProblem(step, sent, values) {
-  if (values.step !== step) return `carries the step ${values.step}, not ${step}`
-  if (['ci', 'fix'].includes(step) && sent.paths && !sameDigest(values.paths, pathsDigest(sent.paths))) return 'echoes other finding paths than the lane sent'
-  if (step === 'branch' && sent.word && !sameDigest(values.word, wordDigest(sent.word))) return 'echoes another operator word than the lane sent'
-  return null
-}
 
 // What the fixer reports of a regression test on either side of its fix: it ran and passed, ran and failed, or was not run on this machine.
 const TEST_STATES = { passed: 'passed', failed: 'failed', notRun: 'not run' }
@@ -949,14 +935,15 @@ async function relayStep(A) {
 
   // A value a command prints reaches a decision only through one line the PRINTER wrote: the agent runs it and relays the
   // line unchanged, and a retyped or edited line fails its CRC32. The printer holds no single quote, so the shell passes
-  // it as one argument. Its first argument names the step whose commands it runs; the branch step reports the branch the worktree has checked out, its resolved top directory (`top`) and the git directory it shares with the main checkout (`common`), and, when a word is passed, also reads the item body through api(repo) and relays only whether the body quotes the word, that read's exit code and error output, and the word's count and CRC32, and mints the run id the begin and add steps pass to aco, the recording step runs `aco recording add` on the file it is given and reports its exit code, error output and printed line, the begin step runs `aco lane-record begin` and the add step `aco lane-record add`, each with the tip resolved by `git rev-parse` to 40 digits and each reporting its exit code and error output; after a begin that exited 0, the begin step runs `aco lane-record show --json` and reports only its exit code and error output, this run's own `follows`, the shas of the earlier runs' stored review verdicts `approve` (the stored runs other than this run's id), whether an earlier run ran the gate (`gateRan`), the verdict of the last stored gate verdict (`lastGate`) and whether a stored run is lost (`lost`: an earlier run without a record, or an earlier run that does not follow), the scope step never forces a push,
-  // relays HEAD's parents and whether its second parent is in origin/main, at most PRINTED_PATH_LIMIT paths and no text of aco brief but its exit code and error output, the record step reports the exit code and error output of `aco lane-record check` on the record file, the sync step reports the lane tip, its parents and whether it contains origin/main and, only when git's own merge of the lane tip and origin/main does not come out clean, that merge's exit code, its tree line and its conflicted paths (at most PRINTED_PATH_LIMIT, with their count), the fix step reports those sync values and, per finding path the lane sent, the size in characters of the diff of that path in the first-parent commits between the held tip and HEAD, a merge showing only its conflict resolution, and the same size for the whole range, never the diff text, and the tree of HEAD and the tree git itself produces by merging HEAD's first two parents (the first line of `git merge-tree --write-tree`), and the count and CRC32 of those paths like the ci step, and the paths the first-parent merge commits since the held tip change against their remerge (at most PRINTED_PATH_LIMIT, with their count, left out when none), and the ci step reports the pull request head, the count of listed checks, the checks that are neither pass nor skipping, each required context of the base whose bucket is not pass, with its bucket or missing, the exit code of each gh call, left out when it is 0 and the call has nothing else to carry, and its error output where it is not empty, the positions, among the finding paths the lane sent, of those that the pull request changes (the lane passes the finding paths as the last argument but one, each percent-encoded and joined by commas, so the argument holds no quote or backslash a copier could break; the file listing is paginated and never relayed), the exit code and error output of the head's workflow run listing, and the checks red on head that failed on the base tip too; a failed read of the pull request (gh api pulls/<n>, which spends no GraphQL points) ends its reads. A call that fails with a network marker or with GitHub's rate limit is retried (see NETWORK_WAIT_SECONDS) and, still failing, puts its name into unreachable, and into limited when the rate limit refused it. Only when the verdict check (the check named quality / verdict) is red, the ci step also reads that job log with gh run view and relays two values of it, never its text: whether a line closes the verdict red with `only declared loosenings`, and whether its closing line counts an undeclared loosening or an unmatched declaration (a cause only a pull request has); the lines come in any order and carry a job name, a step and a timestamp before their text. The door's dry run is the one place the printer names the door: when the open checks are the verdict (with that job link) and at most `quality / sonar`, all red, the ci step also runs `quality merge <owner>/<repo>#<pr> --head <head> --dry-run` (the base repository and head of the same pull read), never without --dry-run, and reports as door its exit code and the `error:` line of its error output, nothing of its output; the step stays out of the printed values when it did not run.
+  // it as one argument. Its first argument is the worktree it changes into, its second names the step whose commands it runs, its last is the CRC32 of the arguments before it, which it checks first; the branch step reports the branch the worktree has checked out, its resolved top directory (`top`) and the git directory it shares with the main checkout (`common`), and, when a word is passed, also reads the item body through api(repo) and relays only whether the body quotes the word, that read's exit code and error output, and mints the run id the begin and add steps pass to aco, the recording step runs `aco recording add` on the file it is given and reports its exit code, error output and printed line, the begin step runs `aco lane-record begin` and the add step `aco lane-record add`, each with the tip resolved by `git rev-parse` to 40 digits and each reporting its exit code and error output; after a begin that exited 0, the begin step runs `aco lane-record show --json` and reports only its exit code and error output, this run's own `follows`, the shas of the earlier runs' stored review verdicts `approve` (the stored runs other than this run's id), whether an earlier run ran the gate (`gateRan`), the verdict of the last stored gate verdict (`lastGate`) and whether a stored run is lost (`lost`: an earlier run without a record, or an earlier run that does not follow), the scope step never forces a push,
+  // relays HEAD's parents and whether its second parent is in origin/main, at most PRINTED_PATH_LIMIT paths and no text of aco brief but its exit code and error output, the record step reports the exit code and error output of `aco lane-record check` on the record file, the sync step reports the lane tip, its parents and whether it contains origin/main and, only when git's own merge of the lane tip and origin/main does not come out clean, that merge's exit code, its tree line and its conflicted paths (at most PRINTED_PATH_LIMIT, with their count), the fix step reports those sync values and, per finding path the lane sent, the size in characters of the diff of that path in the first-parent commits between the held tip and HEAD, a merge showing only its conflict resolution, and the same size for the whole range, never the diff text, and the tree of HEAD and the tree git itself produces by merging HEAD's first two parents (the first line of `git merge-tree --write-tree`), and the paths the first-parent merge commits since the held tip change against their remerge (at most PRINTED_PATH_LIMIT, with their count, left out when none), and the ci step reports the pull request head, the count of listed checks, the checks that are neither pass nor skipping, each required context of the base whose bucket is not pass, with its bucket or missing, the exit code of each gh call, left out when it is 0 and the call has nothing else to carry, and its error output where it is not empty, the positions, among the finding paths the lane sent, of those that the pull request changes (the lane passes the finding paths as the last argument but one, each percent-encoded and joined by commas, so the argument holds no quote or backslash a copier could break; the file listing is paginated and never relayed), the exit code and error output of the head's workflow run listing, and the checks red on head that failed on the base tip too; a failed read of the pull request (gh api pulls/<n>, which spends no GraphQL points) ends its reads. A call that fails with a network marker or with GitHub's rate limit is retried (see NETWORK_WAIT_SECONDS) and, still failing, puts its name into unreachable, and into limited when the rate limit refused it. Only when the verdict check (the check named quality / verdict) is red, the ci step also reads that job log with gh run view and relays two values of it, never its text: whether a line closes the verdict red with `only declared loosenings`, and whether its closing line counts an undeclared loosening or an unmatched declaration (a cause only a pull request has); the lines come in any order and carry a job name, a step and a timestamp before their text. The door's dry run is the one place the printer names the door: when the open checks are the verdict (with that job link) and at most `quality / sonar`, all red, the ci step also runs `quality merge <owner>/<repo>#<pr> --head <head> --dry-run` (the base repository and head of the same pull read), never without --dry-run, and reports as door its exit code and the `error:` line of its error output, nothing of its output; the step stays out of the printed values when it did not run.
   // A git or gh call that fails with one of these untranslated network or rate-limit markers, or an aco brief call whose stdout JSON has the reason unreachable, is run again after this many seconds; the tests rewrite the constant to 0.
   const NETWORK_WAIT_SECONDS = 30
   // The printer waits at most twice, gives each call 60 s and stops retrying once its run nears 240 s, inside the 300 s Bash timeout RELAY_ASK asks for.
   const PRINTER = [
-    'import json,re,shutil,subprocess,sys,time,urllib.parse,uuid,zlib',
-    'step,*rest,nonce=sys.argv[1:]',
+    'import json,os,re,shutil,subprocess,sys,time,urllib.parse,uuid,zlib',
+    'worktree,step,*rest,nonce,crc=sys.argv[1:]',
+    'crc=="%08x"%zlib.crc32(chr(0).join(sys.argv[1:-1]).encode()) or sys.exit("the arguments are not those the lane built");os.chdir(worktree)',
     'received=[urllib.parse.unquote(p) for p in rest[2].split(",") if p] if step=="ci" else []',
     'diffed=[urllib.parse.unquote(p) for p in rest[1].split(",") if p] if step=="fix" else []',
     `wait=${NETWORK_WAIT_SECONDS};path_limit=${PRINTED_PATH_LIMIT}`,
@@ -1003,17 +990,17 @@ async function relayStep(A) {
     'values.update(**({"lane":{**values["lane"],**laneview(ran["lane"].stdout,rest[1])}} if "lane" in ran and ran["lane"].returncode==0 else {}))',
     String.raw`stripped=[re.sub(r"^[^\t]*\t[^\t]*\t\S+ ","",plain(l)) for l in ran["log"].stdout.splitlines()] if "log" in ran else [];values.update(**({"log":{**values["log"],"pull_only":any(re.search(r"^! red .*[0-9]+ (undeclared loosenings?|declarations? unmatched)\b",l) for l in stripped),"loosenings":any(re.search(r"^! red\b",l) and "only declared loosenings" in l for l in stripped)}} if "log" in ran else {}))`,
     'values.update(nonce=nonce,step=step,**({"unreachable":sorted(n for n,p in ran.items() if getattr(p,"down",0))} if any(getattr(p,"down",0) for p in ran.values()) else {}),**({"limited":sorted(n for n,p in ran.items() if getattr(p,"down",0) and limit.search(p.stderr))} if any(getattr(p,"down",0) and limit.search(p.stderr) for p in ran.values()) else {}),**(dict(outside_claim=claim[:path_limit] if isinstance(claim,list) else claim,count=len(claim) if isinstance(claim,list) else None,surfaces=len(s) if isinstance(s:=(brief or {}).get("touched_surfaces"),list) else None) if "brief" in ran else {}))',
-    'values.update(**(dict(paths=dict(count=len(received or diffed),hash="%08x"%zlib.crc32(json.dumps(received or diffed,ensure_ascii=True,separators=(",",":")).encode()))) if step in("ci","fix") else {}))',
-    // The item body quotes the word when it stands between quotation marks, whitespace runs folded to one space on both sides; only the outcome and the word's count and CRC32 leave the printer, never the body.
+    // The item body quotes the word when it stands between quotation marks, whitespace runs folded to one space on both sides; only the outcome leaves the printer, never the body.
     String.raw`exec("def folded(s):return \" \".join(s.split())\nquotes=((\"\\\"\",\"\\\"\"),(\"\\u201e\",\"\\u201c\"),(\"\\u201c\",\"\\u201d\"))")`,
     'word=urllib.parse.unquote(rest[2]) if step=="branch" and len(rest)>2 else None',
-    'values.update(**(dict(quoted=ran["item"].returncode==0 and any(o+folded(word)+c in folded(ran["item"].stdout) for o,c in quotes),word=dict(count=len(word),hash="%08x"%zlib.crc32(json.dumps(word,ensure_ascii=True).encode()))) if word is not None and "item" in ran else {}))',
+    'values.update(**(dict(quoted=ran["item"].returncode==0 and any(o+folded(word)+c in folded(ran["item"].stdout) for o,c in quotes)) if word is not None and "item" in ran else {}))',
     `trim=lambda v,d:{k:(trim(w,d[k]) if isinstance(w,dict) and isinstance(d.get(k),dict) else w) for k,w in v.items() if d.get(k,trim)!=w};values=trim(values,json.loads(r"""${JSON.stringify(relayDefaults(step))}"""))`,
     'payload=json.dumps(values,ensure_ascii=True,separators=(",",":"),sort_keys=True)',
     'print("""{"crc":"%08x","v":%s}"""%(zlib.crc32(payload.encode()),payload))',
   ].join(';')
+  // The printer takes the worktree first and the CRC32 of every argument before it last, checks it before its first command and changes into the worktree itself, so a retyped argument ends the command before any of the printer's commands ran.
   // A step may bring a command that must succeed first (the record step cuts its file from the transcript and compares its CRC32).
-  const relayCommand = (...relayArgs) => `${before ? before + ' && ' : ''}cd '${A.worktree}' && python3 -c '${PRINTER}' ${relayArgs.join(' ')}`
+  const relayCommand = (...relayArgs) => { const received = [A.worktree, ...relayArgs.map(String)]; return `${before ? before + ' && ' : ''}python3 -c '${PRINTER}' ${[...received.map(shellQuoted), crc32(received.join('\0'))].join(' ')}` }
   const RELAY_ASK = 'run this one command line exactly as written with a Bash timeout of 300000 ms, without changing it or its directory, and return the line it prints unchanged as printed; when it prints no line, return its error output as printed:'
   const RELAY_LINE = /^\{"crc":"([0-9a-f]{8})","v":(.*)\}$/
   // The printer sorts checks.open by name and bucket, because the order of the listing decides nothing and a model that
@@ -1369,8 +1356,7 @@ async function relayStep(A) {
     if (printedPayload === undefined && crc32(printerText(sortedListing(values))) !== match[1]) return { problem: 'fails its CRC check' }
     if (values?.nonce !== nonce) return { problem: `carries the nonce ${values?.nonce}, not ${nonce}` }
     values = withDefaults(relayDefaults(step), values)
-    const echoed = echoedInputProblem(step, { paths: A.sentPaths, word: A.sentWord }, values)
-    if (echoed) return { problem: echoed }
+    if (values.step !== step) return { problem: `carries the step ${values.step}, not ${step}` }
     const complete = step === 'ci' ? { files: values.changed_index.map(position => A.sentPaths?.[position]).filter(Boolean), ...values } : values
     return { values: complete, commandFailed: gitCommandFailed(complete), unreachable: unreachableReason(complete), ...(step === 'ci' && complete.view.code === 0 && { ci: readCi(complete) }) }
   }
@@ -2066,11 +2052,11 @@ async function writeRecord() {
   const record = laneRecord({ routing: ROUTING, ...segmentSlice(), history, since: segmentFrom.history, fixRounds: fixRoundsSince(fixRoundsByStage, segmentFrom.fixRounds), risk: MATERIAL ? 'material' : 'normal', experiment: A.experiment, sample: recordedSample(), recut: A.recut === true, earlier: firstBegan })
   const label = `record-${++recordsWritten}`
   const nonce = label
-  const { brief, before, fileArgument } = recordCourier({ record, file, scratch: A.scratch, label })
-  const relayed = await relay({ label, phase: 'Record', step: 'record', relayArgs: [fileArgument, `'${nonce}'`], nonce, brief, before })
+  const { brief, before } = recordCourier({ record, file, scratch: A.scratch, label })
+  const relayed = await relay({ label, phase: 'Record', step: 'record', relayArgs: [file, nonce], nonce, brief, before })
   if (!relayed || relayed.problem) return { problem: `the record courier ${relayed?.problem ?? 'ended without a result'}${relayed ? printedLine(relayed) : ''}` }
   const { code, err } = relayed.values.check
-  return code === 0 ? { file, fileArgument } : { problem: `aco lane-record check exited ${code}: ${err}` }
+  return code === 0 ? { file } : { problem: `aco lane-record check exited ${code}: ${err}` }
 }
 // The first segment begins right after the run's input checks (the branch check, or the sync and, unless it starts at a fixer, the scope check), a later one right before its first stage; a refused begin ends the run, since nothing is stored for the segment.
 // The run's first segment did none of its work, so its stop hands the run's own arguments back; a later one hands back pr and tip with the batch it was about to fix, never a delta.
@@ -2092,7 +2078,7 @@ async function addRecord(written) {
   if (!ran.length) return null
   addAttempted = true
   const runId = segmentRunIdNow()
-  return storeProblem('add', await relay(addRequest({ item: A.item, runId, fileArgument: written.fileArgument, tip, ran, facts: laneFacts })), printedLine, { item: A.item, runId })
+  return storeProblem('add', await relay(addRequest({ item: A.item, runId, file: written.file, tip, ran, facts: laneFacts })), printedLine, { item: A.item, runId })
 }
 // A proven point adds the open segment, ending at the tip, and the next segment starts from that tip; a segment that started no stage since the last point stores nothing.
 async function storeProvenPoint() {
@@ -2585,7 +2571,7 @@ async function checkpointOrFail(stage, startRef, failure, fixer) {
   const failed = () => openResult('failed', stage, failure)
   phase('Checkpoint')
   const nonce = `checkpoint-${stage}-${spent.total}`
-  const saved = await relay({ label: `checkpoint-${stage}`, phase: 'Checkpoint', step: 'sync', relayArgs: [`'${nonce}'`], nonce, answerKind: 'checkpoint', agentOptions: COPY, facts: laneFacts, stage, startRef, branch: A.branch, item: A.item, repo: R })
+  const saved = await relay({ label: `checkpoint-${stage}`, phase: 'Checkpoint', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'checkpoint', agentOptions: COPY, facts: laneFacts, stage, startRef, branch: A.branch, item: A.item, repo: R })
   if (!saved || saved.problem || saved.commandFailed || !saved.work) return await failed()
   const checkpointTip = saved.values.head.out
   const checkpointPr = stage === 'build' ? saved.pr : pr
@@ -2614,7 +2600,7 @@ function checkpointNext(fixer, origin) {
 // A worktree that is missing or holds another branch costs a whole builder run before the scope step notices, so the relay reads it first.
 phase('Worktree')
 // With the operator's word the same printer run reads the item body, so a forgotten or mistyped quote stops the lane before any builder or reviewer starts.
-const wordRelay = OPERATOR_WORD ? { relayArgs: [A.item, `'${A.repo || ''}'`, `'${wordArgument(OPERATOR_WORD)}'`, "'branch'"], sentWord: OPERATOR_WORD } : { relayArgs: ["'branch'"] }
+const wordRelay = OPERATOR_WORD ? { relayArgs: [A.item, A.repo || '', wordArgument(OPERATOR_WORD), 'branch'] } : { relayArgs: ['branch'] }
 const checkedBranch = await relay(commandRequest({ label: 'branch', phase: 'Worktree', step: 'branch', nonce: 'branch', ...wordRelay, facts: laneFacts }))
 const printedRoot = (read) => (read?.code === 0 ? read.out : '')
 checkoutRoots.push(printedRoot(checkedBranch?.values?.top), printedRoot(checkedBranch?.values?.common).replace(/\/\.git$/, ''))
@@ -2649,7 +2635,7 @@ if (A.build) {
 } else {
   phase('Sync')
   const nonce = `sync-${tip}`
-  const synced = await relay({ label: 'sync', phase: 'Sync', step: 'sync', relayArgs: [`'${nonce}'`], nonce, answerKind: 'sync', facts: laneFacts, branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0 })
+  const synced = await relay({ label: 'sync', phase: 'Sync', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'sync', facts: laneFacts, branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0 })
   if (!synced) return await openResult('failed', 'sync', { reason: 'the sync agent returned no result' })
   const { values, problem } = synced
   if (problem || synced.commandFailed) return await openResult('failed', 'sync', { reason: `the sync's relay line ${problem || 'reports a failed git command'}${printedLine(synced)}` })
@@ -2714,7 +2700,7 @@ function newRunOf(next) {
 // and every review. Never a force push: a rejected push stops the lane.
 // The scope step pushes the branch and reads what origin and HEAD hold; the claim-scope check and the fixer-push retry differ only in label, phase and the values they read.
 function scopeRelay(label, phaseName, nonce) {
-  return relay(commandRequest({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, `'${A.branch}'`, `'${nonce}'`], nonce, facts: laneFacts }))
+  return relay(commandRequest({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, A.branch, nonce], nonce, facts: laneFacts }))
 }
 
 // unreachableNext is the next run of a stop for an unreachable forge; failureNext is the next run of a stop that failed: only a checkpoint's push names one.
@@ -2890,7 +2876,7 @@ async function watchCi(n, rerun) {
   if (!watched || watched.problem) return watched
   const nonce = `ci-${n}-${tip}`
   const sentPaths = findingPaths(watched.failing)
-  const read = await relay(commandRequest({ label: `ci-read-${n}`, phase: 'Test and CI', step: 'ci', relayArgs: [pr, `'${A.repo || ''}'`, `'${pathsArgument(sentPaths)}'`, `'${nonce}'`], sentPaths, nonce, facts: laneFacts, watched, rerun: Boolean(rerun) }))
+  const read = await relay(commandRequest({ label: `ci-read-${n}`, phase: 'Test and CI', step: 'ci', relayArgs: [pr, A.repo || '', pathsArgument(sentPaths), nonce], sentPaths, nonce, facts: laneFacts, watched, rerun: Boolean(rerun) }))
   if (!read) return { problem: 'ended without reading the CI values' }
   if (read.problem) return { problem: `read the CI values, but their relay line ${read.problem}${printedLine(read)}` }
   if (read.unreachable) return { unreachable: read.unreachable }
@@ -2996,7 +2982,7 @@ while (true) {
 
 // A pull request still titled as the unfinished checkpoint gets the item's title and a draft is marked ready, by one relay step; a failed write or an unreadable draft flag is the head's, because aco land refuses a draft.
 async function checkpointRenameActions() {
-  const relayed = await relay(commandRequest({ label: 'retitle', phase: 'Title', step: 'retitle', relayArgs: [pr, A.item, `'${A.repo || ''}'`, "'retitle'"], nonce: 'retitle', facts: laneFacts }))
+  const relayed = await relay(commandRequest({ label: 'retitle', phase: 'Title', step: 'retitle', relayArgs: [pr, A.item, A.repo || '', 'retitle'], nonce: 'retitle', facts: laneFacts }))
   const renameProblem = checkpointRenameProblem(relayed, A.item)
   const readyProblem = draftReadyProblem(relayed)
   return [

@@ -117,7 +117,7 @@ for (const [what, edit] of [
 test('AC-ci-printer-quotes: the ci printer text holds no single quote, so the shell passes it as one argument', async () => {
   const { agentCalls } = await driveCiRead((line) => line)
   const commandLine = agentCalls['ci-read-0'].prompt.split('\n').at(-1)
-  assert.match(commandLine, /^cd '[^']*' && python3 -c '[^']+' ci 1 '[^']*' '[^']*' 'ci-0-[^']*'$/)
+  assert.match(commandLine, /^python3 -c '[^']+' '[^']*' 'ci' '1' '[^']*' '[^']*' 'ci-0-[^']*' [0-9a-f]{8}$/)
 })
 
 // A fixer line whose git commands failed: the lane stops at fix with the failed command named, before any judgement.
@@ -139,7 +139,7 @@ const realisticRed = (places = findingPlaces) => ({
 })
 const driveRealisticRed = (read, places, reread = {}) => runLane({ ...resumeArgs, foldIn: [tidy] }, { ...reachesTheEnd, 'fix-1': { ...unchangedFix, resolved: [satisfied(tidy)] }, 'ci-0': realisticRed(places), 'ci-read-0': read, ...(read.edit && { 'ci-read-0-reread': reread }) })
 const commandOf = (call) => call.prompt.split('\n').at(-1)
-const pathsArgumentOf = (call) => /^cd '[^']*' && python3 -c '[^']+' ci \S+ '[^']*' '([^']*)' '[^']*'$/.exec(commandOf(call))[1]
+const pathsArgumentOf = (call) => /^python3 -c '[^']+' '[^']*' 'ci' '\S+' '[^']*' '([^']*)' '[^']*' [0-9a-f]{8}$/.exec(commandOf(call))[1]
 
 test('AC-relay-line-length: a red line with twelve passing required contexts and eight findings names no passing context and stays short', async () => {
   let printed

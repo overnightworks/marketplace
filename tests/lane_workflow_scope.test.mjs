@@ -101,14 +101,14 @@ const stepsThatMustPush = [
   ['a fix batch that only merged main', { ...resumeArgs, fixFirst: [conflictsWithMain] }, { 'fix-1': mergeOnlyFix }, 'scope-1', mergedOnlyTip],
 ]
 
-const pushedByName = /^cd '\/w' && python3 -c '[^']*"git","push","origin",branch[^']*' scope 1 'b' '[\w-]+'$/
+const pushedByName = /^python3 -c '[^']*"git","push","origin",branch[^']*' '\/w' 'scope' '1' 'b' '[\w-]+' [0-9a-f]{8}$/
 
 for (const [step, args, answers, scopeLabel, stepTip] of stepsThatMustPush) {
   test(`AC-remote-carries-tip: after ${step} the scope agent is handed one command line whose printer pushes the lane branch by name, never by force`, async () => {
     const { agentCalls } = await runLane(args, answers)
     const prompt = agentCalls[scopeLabel].prompt
     assert.match(prompt.split('\n').at(-1), pushedByName)
-    assert.ok(prompt.endsWith(` '${scopeLabel}-${stepTip}'`), prompt)
+    assert.match(prompt, new RegExp(` '${scopeLabel}-${stepTip}' [0-9a-f]{8}$`))
     assert.doesNotMatch(prompt, /--force| -f\b|\bgit push origin '?\+/)
   })
 
@@ -149,9 +149,9 @@ test('AC-scope-relay: the scope agent returns one printed line and nothing the m
   assert.deepEqual([schema.required, Object.keys(schema.properties), schema.properties.printed.type], [['printed'], ['printed'], 'string'])
 })
 
-test('AC-scope-relay: the scope agent runs the printer from inside the lane worktree', async () => {
+test('AC-scope-relay: the scope agent is handed a printer that takes the lane worktree', async () => {
   const { agentCalls } = await runLane(builtLane, { build: built })
-  assert.match(agentCalls['scope-0'].prompt.split('\n').at(-1), /^cd '\/w' && python3 -c '/)
+  assert.match(agentCalls['scope-0'].prompt.split('\n').at(-1), /^python3 -c '[^']*' '\/w' /)
 })
 
 const outsideClaimWhenEdited = ['board.py', 'docs/a b.md']
@@ -304,7 +304,7 @@ for (const [what, note, reason] of [['with a note', 'conflict in board.py', 'con
 test('AC-sync-tip-relayed: the sync agent is handed one relay command line and answers only the printed line and a note', async () => {
   const { agentCalls } = await runLane(resumeArgs)
   const { prompt, options } = agentCalls.sync
-  assert.match(prompt.split('\n').at(-1), new RegExp(`^cd '/w' && python3 -c '[^']*"merge-base","--is-ancestor"[^']*' sync 'sync-${resumeTip}'$`))
+  assert.match(prompt.split('\n').at(-1), new RegExp(`^python3 -c '[^']*"merge-base","--is-ancestor"[^']*' '/w' 'sync' 'sync-${resumeTip}' [0-9a-f]{8}$`))
   assert.deepEqual(Object.keys(options.schema.properties), ['printed', 'note'])
   assert.deepEqual(options.schema.required, ['printed'])
   assert.doesNotMatch(prompt, /stoppedOnConflict|merged true/)

@@ -85,8 +85,8 @@ for (const [what, mishandling] of [['an edited line', { edit: (line) => line.rep
 test('ci-relay-line: with repo set the printer is told the repository, without it the worktree repository', async () => {
   const withRepo = await driveCi(ciAnswer([check(required, 'pass')]), { ...lane, repo: 'o/n' })
   const without = await driveCi(ciAnswer([check(required, 'pass')]))
-  assert.match(withRepo.agentCalls['ci-read-0'].prompt, / ci 1 'o\/n' '' 'ci-0-/)
-  assert.match(without.agentCalls['ci-read-0'].prompt, / ci 1 '' '' 'ci-0-/)
+  assert.match(withRepo.agentCalls['ci-read-0'].prompt, / 'ci' '1' 'o\/n' '' 'ci-0-/)
+  assert.match(without.agentCalls['ci-read-0'].prompt, / 'ci' '1' '' '' 'ci-0-/)
 })
 
 const proven = [

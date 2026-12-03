@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import vm from 'node:vm'
+import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 
 // The generated bundle is the one script the Workflow runtime evaluates.
@@ -117,6 +118,14 @@ export const withoutEmptyEntries = (values) => Object.fromEntries(Object.entries
   .filter(entry => !isEmptyEntry(entry))
   .map(([key, value]) => [key, value && typeof value === 'object' && !Array.isArray(value) ? withoutEmptyEntries(value) : value]))
 export const withoutEmpty = copiedWith(withoutEmptyEntries)
+// A printer command line whose arguments a harness rewrites on purpose (the scratch directory of the record courier, the nonce a scenario prints), signed again with the CRC32 of the new arguments: only a scenario's typedCommand leaves its line unsigned.
+const SHELL_WORD = /'(?:[^']|'\\'')*'|[^\s']+/g
+export const resigned = (line) => {
+  const [, command, tail] = /^(.*python3 -c '[^']*' )(.*)$/s.exec(line)
+  const words = tail.match(SHELL_WORD)
+  const values = words.slice(0, -1).map(word => word.startsWith("'") ? word.slice(1, -1).replaceAll("'\\''", "'") : word)
+  return `${command}${words.slice(0, -1).join(' ')} ${zlib.crc32(values.join('\0')).toString(16).padStart(8, '0')}`
+}
 const editedBy = (scenario, printed) => scenario.edit ? scenario.edit(printed) : printed
 
 // Runs a command line the way the agent does and returns what it printed (its error output when it printed nothing).
@@ -251,7 +260,7 @@ export async function runLane(args, answers = {}, options = {}) {
     fs.writeFileSync(transcript, `${JSON.stringify({ message: { content: prompt } })}\n`)
     const scratch = path.join(directory, 'scratch')
     // The lane's own working directory is absent here; the word boundary keeps a token ending in "cd" from being read as that command.
-    const command = line.replace(/\bcd '[^']*' && /, '').replaceAll(`'${args.scratch}'`, `'${scratch}'`).replaceAll(`'${args.scratch}/`, `'${scratch}/`)
+    const command = resigned(line.replaceAll(`'${args.scratch}'`, `'${scratch}'`).replaceAll(`'${args.scratch}/`, `'${scratch}/`)).replace('os.chdir(worktree)', '0')
     const printed = runCommandLine(scenario.record_command ? scenario.record_command(command) : command, { cwd: os.tmpdir(), shell: 'bash', env: { ...env, HOME: path.join(directory, 'home') } })
     const file = path.join(scratch, 'lane-record.json')
     if (fs.existsSync(file)) writtenRecords.push(fs.readFileSync(file, 'utf8'))
@@ -273,14 +282,14 @@ export async function runLane(args, answers = {}, options = {}) {
   })
   const printedBy = (prompt, scenario, reread, label) => {
     if ('printed' in scenario) return scenario.printed
-    const line = prompt.split('\n').at(-1).replace(/^cd '[^']*' && /, '')
+    const line = prompt.split('\n').at(-1)
     const env = printerEnvironment(scenario, line)
     if (label.startsWith('record-')) return editedBy(scenario, recordPrinted(prompt, line, env, scenario))
-    const sleepless = line.replace('time.sleep(slept)', '0')
-    if (sleepless === line) throw new Error(`the printer line of ${label} no longer holds time.sleep(slept), so the harness cannot skip its sleep`)
-    const typed = typedLine(scenario, reread, sleepless)
-    const asked = scenario.printerMode ? typed.replace(/' scope .* ('[^']*')$/, `' ${scenario.printerMode} $1`) : typed
-    const printed = runCommandLine(scenario.nonce ? asked.replace(/'[^']*'$/, `'${scenario.nonce}'`) : asked, { cwd: os.tmpdir(), env })
+    const printerOnly = (text, from, to) => { const replaced = text.replace(from, to); if (replaced === text) throw new Error(`the printer line of ${label} no longer holds ${from}, so the harness cannot skip it`); return replaced }
+    // The lane's worktree is absent here, and the printer's sleeps would hold the run.
+    const typed = typedLine(scenario, reread, printerOnly(printerOnly(line, 'time.sleep(slept)', '0'), 'os.chdir(worktree)', '0'))
+    const asked = scenario.printerMode ? resigned(typed.replace(/ 'scope' .* ('[^']*') [0-9a-f]{8}$/, ` '${scenario.printerMode}' $1 0`)) : typed
+    const printed = runCommandLine(scenario.nonce ? resigned(asked.replace(/'[^']*' [0-9a-f]{8}$/, `'${scenario.nonce}' 0`)) : asked, { cwd: os.tmpdir(), env })
     return editedBy(scenario, printed)
   }
   // A -reread agent is the printer-only second read of a relay line: it answers its own label, else repeats its relay agent's scenario, and returns the printed line only.

@@ -87,7 +87,7 @@ test('the fixer is handed the relay line to run last and returns its report with
   const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': resumeFix })
   const { prompt, options } = agentCalls['fix-1']
   assert.match(prompt, /Last, whatever happened, run this one command line exactly as written/)
-  assert.match(prompt, new RegExp(`' fix '${resumeTip}' '[^']*' '[^']+' 'fix-1-${resumeTip}'$`))
+  assert.match(prompt, new RegExp(`' 'fix' '${resumeTip}' '[^']*' '[^']+' 'fix-1-${resumeTip}' [0-9a-f]{8}$`))
   assert.deepEqual(options.schema.required.slice(0, 1), ['printed'])
   assert.equal(options.agentType, 'atelier:code-fixer')
   for (const gone of ['oldTip', 'mergedBase', 'tip']) assert.ok(!(gone in options.schema.properties), gone)

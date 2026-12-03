@@ -107,7 +107,8 @@ The design skill is advice and never blocks a landing:
   checks that the word equals the whole text between one pair of quotation
   marks (`"…"`, `„…“` or `“…”`, whitespace runs folded), so pass the full
   quote, not a run from inside a longer one; a body that does not hold it, or a
-  printer that received another word, ends the lane `failed` at `input`. The
+  printer that refuses the word because its arguments differ from the lane's
+  (see the CRC of the arguments below) twice, ends the lane `failed` at `input`. The
   check proves the item holds the word, not who said it. The result carries
   `operatorWord`, and its `requiredHeadActions` tell the head to quote it with
   its source in the pull request body before landing; the record and the Routing
@@ -293,6 +294,13 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   passed on the tip, `requiredHeadActions` name the head's way without a new run:
   read the tip's check runs over REST and land once every one is green. The printer reads the pull request over REST (`gh api`), which spends no
   GraphQL points; `gh pr checks` stays on GraphQL.
+- Every relay command carries, as its last argument, the CRC32 of the arguments the
+  script built, the worktree (its first argument) and the step's own arguments
+  included. The printer checks it before its first command and changes into the
+  worktree itself, so an agent that retypes a path, a run id, a sha or the
+  worktree gets none of the printer's commands run with the mistyped value (a step's
+  `before` prefix runs ahead of the printer and is not under the CRC): the printer prints no
+  relay line, the reader fails the line, and the one reread follows.
 - A relay line carries no value equal to its default (an exit code 0 with no error text, an empty list, a null that
   reports nothing, a stored-runs view with nothing stored): one declaration per relay step in `lane/relay.js` names the
   defaults, the printer leaves them off, and the script puts them back only after the line's CRC32 passed. A copy that

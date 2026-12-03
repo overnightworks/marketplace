@@ -1,8 +1,0 @@
-claim_id = "f80d57c492b7427eb42b664503f1c29a"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "0b09d1dbff1fa092c230fcdf20eaa779d5639d45"
-branch = "claude/issue-1332-hook-test-arrangement"
-scope = ["quality/baseline.toml", "tests/hook_fixtures.py", "tests/test_contract_change_hook.py", "tests/test_fleet_plans_hook.py", "tests/test_resume_cap_hook.py"]
-opened_commit = "68a39d767618c87e93764a3b3305273a5ced62a0"
-whole_reason = "One test-arrangement merge across three hook test files and their baseline entries."

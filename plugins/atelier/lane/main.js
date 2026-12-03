@@ -221,7 +221,7 @@ const openResult = async (status, stage, extra = {}) => {
   const { unusable, ...tester } = await settleTesterAtStop()
   const line = await routingLine()
   // The head lands an approved awaiting-head pull request as it stands, so it carries the item's title and is no draft.
-  const titleActions = status === 'awaiting-head' && pr && approvedOn(history, tip) ? await checkpointRenameActions() : []
+  const titleActions = status === 'awaiting-head' && !claudeLimit && pr && approvedOn(history, tip) ? await checkpointRenameActions() : []
   const written = claudeLimit || stage === 'input' ? null : await writeRecord()
   const refusedAdd = await addRecord(written)
   const { status: endStatus, stage: endStage, extra: endExtra } = openEnd({ status, stage, extra: withNextRun(status, stage, titleActions.length ? { ...extra, requiredHeadActions: [...titleActions, ...(extra.requiredHeadActions ?? [])] } : extra, refusedAdd), refusedAdd, abandon: abandonActions(A.item, written, began) })

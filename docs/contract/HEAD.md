@@ -86,8 +86,8 @@ An explicit operator request wins. Otherwise:
    the references the decision at hand touches.
    Run `aco next --digest` and inspect the dependencies and the working tree;
    prune stale worktrees, releasing a merged or closed lane's claim before its
-   worktree and branch go. Check the
-   fleet standards covering the repository for a due adoption trigger.
+   worktree and branch go. Check the fleet standards covering the repository
+   for a due adoption trigger.
 2. Resume an unfinished lane you own. Otherwise production, security, data
    loss and red CI come first, then the item `aco next` names; an item it ranks lower
    needs `--out-of-order REASON`. Prefer the smallest coherent item that
@@ -100,9 +100,9 @@ An explicit operator request wins. Otherwise:
 
 A head whose first message names the transcripts of the session it replaces
 continues that session first: it delegates the board check at once, takes its
-claims and their lane state from `aco next --digest`, reads of each transcript only its end and the
-`Workflow` calls of the runs it continues, and continues those runs before it
-runs steps 1 to 3, which come before its first new pull.
+claims and their lane state from `aco next --digest`, reads of each transcript
+only its end and the `Workflow` calls of the runs it continues, and continues
+those runs before it runs steps 1 to 3, which come before its first new pull.
 
 A missing vision or architecture overview is drafted from the README, the code
 and the rulings, in the shape the `write-docs` skill gives, once a product

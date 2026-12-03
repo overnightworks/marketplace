@@ -1,7 +1,0 @@
-claim_id = "289e0d7908c44e35891e77fbe76ff063"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "1957958d691bbec8292f5bef03607f2f273efb13"
-branch = "claude/issue-1318-session-start-digest"
-scope = ["docs/contract/HEAD.md", "plugins/atelier/skills/aco/SKILL.md"]
-opened_commit = "39cd952e5a29bb31b3d15f7c5ee735019e7fb97d"

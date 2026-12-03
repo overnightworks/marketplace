@@ -1,8 +1,0 @@
-claim_id = "d81cf77877964c7782c41fd65c7cdecf"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "c1c0ab42471e0b57d328256927f8c413ed8f09ae"
-branch = "claude/issue-1315-relay-argv-check"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "d96ca9713c51bfe25f7c4a8749143f7595468206"
-whole_reason = "One check across the printer, every relay call site, its bundle and its harness cases."

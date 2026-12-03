@@ -1,0 +1,7 @@
+claim_id = "660c288ba283483795c16630fc44d81d"
+agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
+role = "builder"
+base = "ef39714bb7a05e047dcfc47712d43edd3a1204a3"
+branch = "claude/issue-1301-aco-skill-priority-first"
+scope = ["plugins/atelier/skills/aco/SKILL.md"]
+opened_commit = "6c18c1b57cae828fe3e00652e96bed7022c7bc0b"

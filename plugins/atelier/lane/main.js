@@ -15,7 +15,7 @@ if (A.generated !== undefined && !isCommandMap(A.generated)) return { status: 'f
 // A misspelled choice must never fall back to its default: a misspelled risk would silently drop the material lane's final gate.
 if (A.risk !== undefined && !['normal', 'material'].includes(A.risk)) return { status: 'failed', stage: 'input', reason: 'risk must be "normal" or "material"' }
 if (A.reviewer !== undefined && !['claude', 'codex'].includes(A.reviewer)) return { status: 'failed', stage: 'input', reason: 'reviewer must be "claude" or "codex"' }
-// The tag is a token of the routing line (aco's specs/lane-record.spec.md owns the grammar), so a malformed one fails here.
+// The tag is a token of the routing line (aco's docs/specs/lane-record.spec.md owns the grammar), so a malformed one fails here.
 if (A.experiment !== undefined && !/^[a-z0-9-]{1,40}$/.test(A.experiment)) return { status: 'failed', stage: 'input', reason: 'experiment must be 1 to 40 lowercase letters, digits or hyphens' }
 // The head's word that this run is the first after a re-cut or a redone landing; a stray string must never count as true.
 if (A.recut !== undefined && typeof A.recut !== 'boolean') return { status: 'failed', stage: 'input', reason: 'recut must be true or false' }
@@ -181,7 +181,7 @@ const gateUnseenView = () => gateUnseen ? { gateUnseen: { ...gateUnseen, tip } }
 // The range a material lane's tip holds past the last tip a gate judged, when no stand-in already names it: commits no gate saw, which only a mechanical or test-only delta may be.
 const lastGateTip = () => gateRounds.at(-1)?.tip
 const gateMissedRange = () => MATERIAL && !gateUnseen && lastGateTip() && !sameCommit(lastGateTip(), tip) ? `${lastGateTip()}..${tip}` : null
-// The Routing line comes from laneRouting (aco's specs/lane-record.spec.md owns the grammar); the head pastes it as is.
+// The Routing line comes from laneRouting (aco's docs/specs/lane-record.spec.md owns the grammar); the head pastes it as is.
 const routingLine = () => laneRouting({ routing: ROUTING, history, fixRole: fixRolesRun.at(-1) ?? null, rounds: spent.total, experiment: A.experiment })
 // The one owner of the next run's form: the arguments that replace this run's build, pr, tip, deltaFrom, answers, fixFirst and foldIn as a whole (lane.md, Awaiting-head results).
 // A stop names only what its next review would have been told: its batch as fixFirst or foldIn, its delta as deltaFrom with the answers that go with it; without them the next run reviews the whole lane.

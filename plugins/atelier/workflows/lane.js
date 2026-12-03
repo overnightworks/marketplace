@@ -456,7 +456,7 @@ async function settledAgent(prompt, opts) {
 // The answer of a settled agent call, null when it failed: the caller keeps its own verdict for an end without a result.
 const agentAnswer = async (prompt, opts) => (await settledAgent(prompt, opts)).answer
 
-// Builds the lane record file that `aco lane-record add` stores on the claim (one per segment of the run) and that a never-begun run hands `aco release --abandoned --record` (aco's specs/lane-record.spec.md owns the schema)
+// Builds the lane record file that `aco lane-record add` stores on the claim (one per segment of the run) and that a never-begun run hands `aco release --abandoned --record` (aco's docs/specs/lane-record.spec.md owns the schema)
 // from the lane's own state, and the courier brief and command that bring it to disk. No model retypes the record.
 const RECORD_VERSION = 1
 const RECORD_STAGES = ['build', 'fix', 'review', 'test', 'gate', 'land']
@@ -592,7 +592,7 @@ function findingCounts(history, approvedBefore) {
   return { blocking, misses }
 }
 
-// `sample` is the lane's own sampled look (taken, skipped or none) and `recut` the head's word that this run follows a re-cut or a redone landing (aco's specs/lane-record.spec.md, LANREC-107).
+// `sample` is the lane's own sampled look (taken, skipped or none) and `recut` the head's word that this run follows a re-cut or a redone landing (aco's docs/specs/lane-record.spec.md, LANREC-107).
 // The record leaves misses out when the read of the stored runs failed: aco then shows the lane's misses as unknown instead of a low count.
 // `history` is the run's up to the end of this record and `since` where this record's own slice starts: stages and verdicts come from the slice, the counts are the run's figures minus those up to `since`,
 // so the records of a segmented run sum to the figures of one unsplit run. A miss a later fix proof takes back stays counted in the record it was stored in.
@@ -646,7 +646,7 @@ const beginRequest = ({ item, runId, startTip, facts }, label = 'begin') => comm
 // The read-back of the stored runs after a begin whose relay line carried none: the same read the begin step makes, as a step of its own.
 const showRequest = ({ item, runId, facts }) => commandRequest({ label: 'begin-show', phase: 'Record', step: 'show', relayArgs: [item, runId, 'show'], nonce: 'show', facts })
 const addRequest = ({ item, runId, file, tip, ran, facts }) => commandRequest({ label: 'add', phase: 'Record', step: 'add', relayArgs: [item, file, runId, tip ?? 'HEAD', ...ran, 'add'], nonce: 'add', facts })
-// aco's own success answers (its specs/lane-record.spec.md owns them): a relay agent that ran aco itself and printed its answer instead of the relay line still proves the run began or was added.
+// aco's own success answers (its docs/specs/lane-record.spec.md owns them): a relay agent that ran aco itself and printed its answer instead of the relay line still proves the run began or was added.
 // A begin answered ALREADY BEGUN and an add answered ALREADY ADDED are retries that changed nothing.
 const acoSuccessAnswer = (verb, item, runId) => verb === 'begin'
   ? new RegExp(`^(BEGAN|ALREADY BEGUN) run ${runId} of #${item}$`)
@@ -748,7 +748,7 @@ const badEntry = (name, entries, schema) => {
   return name === 'foldIn' ? unstagedProblem(name, entries) : null
 }
 
-// The recording of a surface lane's drive: the tester writes the file the lane names, the lane's relay step stores it with `aco recording add` (aco's specs/recording.spec.md owns the command and its digest),
+// The recording of a surface lane's drive: the tester writes the file the lane names, the lane's relay step stores it with `aco recording add` (aco's docs/specs/recording.spec.md owns the command and its digest),
 // and the tester's history entry keeps the printed digest or the gap, so no agent retypes a digest.
 const RECORDING_DIGEST = /^sha256:[0-9a-f]{64}$/
 const RECORDING_FILE_TYPE = 'webm'
@@ -1884,7 +1884,7 @@ function firstReviewRange({ deltaFrom, answers, tip, item, pr, repoFlag, fix }) 
 
 // Prints the one Routing line of a lane from its routing table, its history and its fix rounds, and starts no agent.
 async function laneRouting(A) {
-  // The Routing line aco reads (aco's specs/lane-record.spec.md owns the grammar), built from what the lane used; the head pastes it as is.
+  // The Routing line aco reads (aco's docs/specs/lane-record.spec.md owns the grammar), built from what the lane used; the head pastes it as is.
   const ROUTING_LINE_LIMIT = 512  // the length the aco skill's abandon step asks of the line
   const LOCATION_LIMIT = 60
   const PATH_CHARACTERS = /^[\p{L}\p{N}_./@-]+$/u
@@ -2340,7 +2340,7 @@ if (A.generated !== undefined && !isCommandMap(A.generated)) return { status: 'f
 // A misspelled choice must never fall back to its default: a misspelled risk would silently drop the material lane's final gate.
 if (A.risk !== undefined && !['normal', 'material'].includes(A.risk)) return { status: 'failed', stage: 'input', reason: 'risk must be "normal" or "material"' }
 if (A.reviewer !== undefined && !['claude', 'codex'].includes(A.reviewer)) return { status: 'failed', stage: 'input', reason: 'reviewer must be "claude" or "codex"' }
-// The tag is a token of the routing line (aco's specs/lane-record.spec.md owns the grammar), so a malformed one fails here.
+// The tag is a token of the routing line (aco's docs/specs/lane-record.spec.md owns the grammar), so a malformed one fails here.
 if (A.experiment !== undefined && !/^[a-z0-9-]{1,40}$/.test(A.experiment)) return { status: 'failed', stage: 'input', reason: 'experiment must be 1 to 40 lowercase letters, digits or hyphens' }
 // The head's word that this run is the first after a re-cut or a redone landing; a stray string must never count as true.
 if (A.recut !== undefined && typeof A.recut !== 'boolean') return { status: 'failed', stage: 'input', reason: 'recut must be true or false' }
@@ -2506,7 +2506,7 @@ const gateUnseenView = () => gateUnseen ? { gateUnseen: { ...gateUnseen, tip } }
 // The range a material lane's tip holds past the last tip a gate judged, when no stand-in already names it: commits no gate saw, which only a mechanical or test-only delta may be.
 const lastGateTip = () => gateRounds.at(-1)?.tip
 const gateMissedRange = () => MATERIAL && !gateUnseen && lastGateTip() && !sameCommit(lastGateTip(), tip) ? `${lastGateTip()}..${tip}` : null
-// The Routing line comes from laneRouting (aco's specs/lane-record.spec.md owns the grammar); the head pastes it as is.
+// The Routing line comes from laneRouting (aco's docs/specs/lane-record.spec.md owns the grammar); the head pastes it as is.
 const routingLine = () => laneRouting({ routing: ROUTING, history, fixRole: fixRolesRun.at(-1) ?? null, rounds: spent.total, experiment: A.experiment })
 // The one owner of the next run's form: the arguments that replace this run's build, pr, tip, deltaFrom, answers, fixFirst and foldIn as a whole (lane.md, Awaiting-head results).
 // A stop names only what its next review would have been told: its batch as fixFirst or foldIn, its delta as deltaFrom with the answers that go with it; without them the next run reviews the whole lane.

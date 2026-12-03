@@ -1,4 +1,4 @@
-// The recording of a surface lane's drive: the tester writes the file the lane names, the lane's relay step stores it with `aco recording add` (aco's specs/recording.spec.md owns the command and its digest),
+// The recording of a surface lane's drive: the tester writes the file the lane names, the lane's relay step stores it with `aco recording add` (aco's docs/specs/recording.spec.md owns the command and its digest),
 // and the tester's history entry keeps the printed digest or the gap, so no agent retypes a digest.
 const RECORDING_DIGEST = /^sha256:[0-9a-f]{64}$/
 const RECORDING_FILE_TYPE = 'webm'

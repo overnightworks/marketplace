@@ -58,7 +58,7 @@ because each card draws its own case.
 - Columns made of spaces need `white-space:pre` on `text`; on `svg`, Chrome collapses them.
 
 A card may instead present a recording of the real surface. aco's
-`specs/recording.spec.md` owns the command and the store; the rules for the card:
+`docs/specs/recording.spec.md` owns the command and the store; the rules for the card:
 
 - `recording` and `rollback` go together on every option line (BODY-138..BODY-140),
   never one alone.

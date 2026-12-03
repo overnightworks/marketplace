@@ -325,7 +325,7 @@ export async function runLane(args, answers = {}, options = {}) {
   }
 }
 
-// The lane's record as aco computes it from the runs a lane run stored (aco's specs/lane-record.spec.md, LANREC-77 to LANREC-83): the counts summed, the verdicts joined in order, each stage the choice of the last run that ran it, the sample taken if any run took it, else skipped if any skipped it, and a re-cut if any run states one.
+// The lane's record as aco computes it from the runs a lane run stored (aco's docs/specs/lane-record.spec.md, LANREC-77 to LANREC-83): the counts summed, the verdicts joined in order, each stage the choice of the last run that ran it, the sample taken if any run took it, else skipped if any skipped it, and a re-cut if any run states one.
 // The records written after the last add belong to no stored run.
 export const storedLane = (run) => {
   const stored = run.writtenRecords.slice(0, run.laneRecordCalls.filter(call => call[1] === 'add').length).map(text => JSON.parse(text))
@@ -657,7 +657,7 @@ export const reachesToCi = { 'fix-1': { ...unchangedFix, resolved: [satisfied(ti
 export const testerLabels = (launchedAgents) => launchedAgents.filter(label => /^e2e-\d+$/.test(label))
 // The printer-only agents a run launched to read a relay line a second time.
 export const rereadAgents = (result) => result.launchedAgents.filter(label => label.endsWith('-reread'))
-// The grammar of aco's specs/lane-record.spec.md, LANREC-16 to LANREC-20, written out independently of lane.js; the lane's tests run in node without aco installed,
+// The grammar of aco's docs/specs/lane-record.spec.md, LANREC-16 to LANREC-20, written out independently of lane.js; the lane's tests run in node without aco installed,
 // so this regex stands in for aco's parser and the counted form is read the same way (n× text is part of the free text before the arrow).
 const stageText = '[a-z][a-z0-9.-]*/[a-z0-9-]+'
 export const laneRecordLine = new RegExp(

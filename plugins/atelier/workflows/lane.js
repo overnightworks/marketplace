@@ -659,9 +659,9 @@ function storedRunsRead(values) {
   if (typeof follows !== 'boolean' || !Array.isArray(approved) || typeof gateRan !== 'boolean' || typeof lost !== 'boolean' || ![null, 'approve', 'revise'].includes(lastGate)) return { gap: 'aco lane-record show printed stored runs the lane cannot read' }
   return { follows, approved, gateRan, lastGate, lost }
 }
-// A begin is run once more when its relay command timed out (exit 124, which may have begun the run) or aco refused it as a concurrent write (LANREC-59: run the same command again); any other refusal stands.
+// A begin is run once more when its relay command timed out (exit 124, which may have begun the run) or aco refused it as a concurrent write; any other refusal stands.
 const BEGIN_RETRY_CODE = 124
-const BEGIN_RETRY_REFUSAL = 'run the same command again'
+const BEGIN_RETRY_REFUSAL = 'were written since this command read them'
 const retriesBegin = (relayed) => {
   const { code, err } = relayed?.values?.begin ?? {}
   return code === BEGIN_RETRY_CODE || String(err).includes(BEGIN_RETRY_REFUSAL)
@@ -671,11 +671,11 @@ const retriesBegin = (relayed) => {
 // A retried begin that fails again names both attempts.
 async function beganRun(claim, printedLine, relay) {
   const first = await relay(beginRequest(claim))
-  const retried = retriesBegin(first) ? await relay(beginRequest(claim, 'begin-retry')) : null
-  const relayed = retried ?? first
+  const retrying = retriesBegin(first)
+  const retried = retrying ? await relay(beginRequest(claim, 'begin-retry')) : null
+  const relayed = retrying ? retried : first
   const problem = storeProblem('begin', relayed, printedLine, claim)
-  const firstProblem = retried && storeProblem('begin', first, printedLine, claim)
-  if (problem) return { problem: retried ? `both begin attempts failed; first attempt: ${firstProblem}; retry: ${problem}` : problem }
+  if (problem) return { problem: retrying ? `both begin attempts failed; first attempt: ${storeProblem('begin', first, printedLine, claim)}; retry: ${problem}` : problem }
   if (relayed.values) return { read: storedRunsRead(relayed.values) }
   const shown = await relay(showRequest(claim))
   if (!shown) return { problem: 'the read-back of the stored runs ended without a result' }

@@ -153,8 +153,8 @@ for (const [name, args, resume, answers = {}] of [
 }
 
 // aco's answers to a begin that the relay command did not finish (exit 124 after aco began the run) and that a concurrent write refused.
-const timedOut = { begin_error: 'timed out: aco', begin_code: 124 }
-const concurrentWrite = { begin_error: 'the stored runs of #1 were written since this command read them; run the same command again', begin_code: 2 }
+const timedOut = { begin_error: 'timed out: aco', refusal_code: 124 }
+const concurrentWrite = { begin_error: 'the stored runs of #1 were written since this command read them; run the same command again', refusal_code: 2 }
 const alreadyBegun = { begin_answer: 'ALREADY BEGUN run r of #1' }
 
 for (const [name, first, retry] of [
@@ -177,6 +177,12 @@ test('run-record: a begin that timed out twice ends the run awaiting-head at rec
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
   assert.match(result.reason, /first attempt: .*exited 124: timed out: aco.*retry: .*exited 124: timed out: aco/)
   assert.equal(callsOf(laneRecordCalls, 'begin').length, 2)
+})
+
+test('run-record: a begin whose retry ends without a result ends the run awaiting-head at record and names both attempts', async () => {
+  const { result } = await runLane(resumeArgs, { begin: timedOut, 'begin-retry': null })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.match(result.reason, /first attempt: .*exited 124.*retry: the begin step ended without a result/)
 })
 
 test('run-record: a begin refused for a foreign holder is not retried', async () => {

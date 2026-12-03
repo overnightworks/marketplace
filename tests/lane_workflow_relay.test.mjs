@@ -52,6 +52,7 @@ function laneRepository(t, { onMain = false } = {}) {
   }
   return { root, env, git, remote, commitIn, advanceMain, worktree, tip }
 }
+
 const liveClaim = { role: 'builder' }
 
 // The scope step's agent answers by running the command line it was handed, in the lane's real worktree.

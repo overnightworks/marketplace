@@ -116,6 +116,12 @@ test('a blocked fixer that ran out of turns before the relay line stays escalate
   assert.ok(result.reason.startsWith('out of turns'))
 })
 
+test('a blocked fixer that gave no reason stays escalated with the standard reason', async () => {
+  const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': { ...resumeFix, printed: '', blocked: true } })
+  assert.deepEqual([result.status, result.stage], ['escalated', 'fix'])
+  assert.match(result.reason, /the agent reported blocked without a reason/)
+})
+
 test('the builder and the fixer are told to run the targeted tests and fast static checks and to use their turn budget, the reviewer is not', async () => {
   const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': resumeFix })
   const { agentCalls: buildCalls } = await runLane({ item: 358, worktree: '/w', branch: 'b', contract: 'c', e2e: 'e', scratch: '/s', build: 'recorded' }, { build: built })

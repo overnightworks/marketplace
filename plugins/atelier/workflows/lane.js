@@ -340,7 +340,7 @@ const unaccepted = (answered, result) => ({ stop: (answered.resolved || []).leng
 async function fixAnswerStop(answered, batch) {
   const { blocking } = batch
   // A blocked fixer may have run out of turns before the relay line, and the blocked answer reads no tip.
-  if (answered.blocked) return unaccepted(answered, await openResult('escalated', 'fix', { reason: answered.blockedReason ?? NO_BLOCKED_REASON, next: { ...travelsOn(batch), withoutTip: true } }))
+  if (answered.blocked) return unaccepted(answered, await openResult('escalated', 'fix', { reason: blockedReasonOf(answered), next: { ...travelsOn(batch), withoutTip: true } }))
   if (answered.problem || answered.commandFailed) return { stop: await openResult('failed', 'fix', { reason: `the fixer's relay line ${answered.problem || 'reports a failed git command'}${printedLine(answered)}` }) }
   if (answered.unpushed) {
     const pushStop = await retryFixerPush(answered, batch)
@@ -686,6 +686,7 @@ const abandonActions = (item, written, began) => {
 }
 
 const NO_BLOCKED_REASON = 'the agent reported blocked without a reason'
+const blockedReasonOf = (answered) => answered.blockedReason ?? NO_BLOCKED_REASON
 const GO_ON_LINE = 'to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst and foldIn are those in resume and no others, with every other argument as before; first do what the reason and the actions above ask'
 // A resume with a pull request and no tip is a blocked fixer's: its answer reads no tip, so the line asks for the branch's current head.
 const asksForTip = (resume) => resume.pr && !resume.tip
@@ -2549,7 +2550,7 @@ if (A.build) {
   const built = await runPart('lane-build', laneBuild, { delegatedLine: DELEGATED_LINE, laneFacts, driveFacts, rescopeFacts, localCheckFacts: `${localCheckFacts} ${turnFacts('build')}${surfaceFacts()}`, build: A.build, routing: claudeRole('build') })
   if (built?.problem && !claudeLimit) return await openResult('failed', 'build', { reason: `the builder step ${built.problem}` })
   if (!built || built.problem) return await checkpointOrFail('build', 'origin/main', { reason: `the builder returned no result; inspect ${A.worktree} for uncommitted work, checkpoint it, and hand it to a fresh finisher` })
-  if (built.blocked) return await openResult('escalated', 'build', { reason: built.blockedReason ?? NO_BLOCKED_REASON })
+  if (built.blocked) return await openResult('escalated', 'build', { reason: blockedReasonOf(built) })
   if (!SHA.test(built.tip || '')) return await openResult('failed', 'build', { reason: `the builder returned a tip that is not a sha: ${String(built.tip).slice(0, 80)}` })
   pr = built.pr; tip = built.tip; buildReuse = built.reuse
   log(`built PR #${pr} at ${tip}`)

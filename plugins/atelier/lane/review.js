@@ -109,7 +109,7 @@ export async function laneReview(A) {
 
   function reviewerBrief(role, range) {
     return `You are the ${role} for work item #${A.item}: a fresh, independent reviewer who did not write this change. ` +
-      `Contract:\n${A.contract}\n\nReview ${range}.\n\n${reuseParagraph()}${testerParagraph()}${claimParagraph(A)}${A.blockingLine}\n\n${STOPGAP_LINE}\n\n${SPEC_ID_LINE}\n\n${TEST_VOLUME_LINE}\n\n` +
+      `Contract:\n${A.contract}\n\nReview ${range}.\n\n${reuseParagraph()}${testerParagraph()}${claimParagraph()}${A.blockingLine}\n\n${STOPGAP_LINE}\n\n${SPEC_ID_LINE}\n\n${TEST_VOLUME_LINE}\n\n` +
       `verdict is APPROVE with no blocking findings, REVISE with at least one, or architectural when the cut itself is wrong.`
   }
 
@@ -284,12 +284,9 @@ export async function laneReview(A) {
 }
 
 // The brief paragraph on the claim: aco's scope check decides it, and a lane-shared path counts as inside it.
-function claimParagraph(A) {
-  const outsidePaths = [...new Set(A.outsidePaths)]
-  const laneShared = 'A path the lane-shared line of `aco brief` lists counts as inside the claim. '
-  const closing = 'If a finding must name the claim, give it kind **claim**: it is dropped. Whether the change belongs in the lane and every defect, test-gap or docs problem in a path are findings of their own kind.\n\n'
-  if (!outsidePaths.length) return `aco's scope check lists none outside the claim, so the claim is decided and is no blocking finding. ${laneShared}${closing}`
-  return `The scope check recorded these paths as edited outside the claim: ${outsidePaths.join(', ')}. The head adds them with \`aco rescope\` before landing, so the claim is decided and is no blocking finding. ${laneShared}${closing}`
+function claimParagraph() {
+  return "aco's scope check decides the claim, so it is no blocking finding. A path the lane-shared line of `aco brief` lists counts as inside the claim. " +
+    'If a finding must name the claim, give it kind **claim**: it is dropped. Whether the change belongs in the lane and every defect, test-gap or docs problem in a path are findings of their own kind.\n\n'
 }
 
 // aco's scope check decides the claim, so every claim finding leaves the blocking findings; a round it alone made REVISE becomes APPROVE.

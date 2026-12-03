@@ -196,7 +196,9 @@ contract and this skill.
   `specs/rule.spec.md` (RULE-46). `references/decision-cards.md` (section 3) says how
   a head writes the card.
 - Record a chat answer with the `record_answer` tool of `aco mcp`, from `option` or
-  `other` and the `card_hash` that `read_inbox` shows (`specs/mcp.spec.md`). A session
+  `other` and the `card_hash` that `read_inbox` shows. `read_inbox` lists this
+  repository in full and counts the others; its `repository` argument (`owner/repo`)
+  lists one of them in full (`specs/mcp.spec.md`). A session
   without the tool transcribes it with `aco rule <n> --line <k> --option <letter> --via chat
   --card-hash <hash>`, the hash being the line's `card_hash` in `aco rulings <n> --json`;
   an answer that fits no option uses `--other "<the operator's words>"` instead of

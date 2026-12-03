@@ -1,7 +1,0 @@
-claim_id = "7690cbfe543044879b17c127dc25b014"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "1326bda1a904c01b1c08d41e36ad46bf7aa85fa6"
-branch = "claude/issue-1305-out-of-order-ranks-lower"
-scope = ["docs/contract/HEAD.md", "plugins/atelier/skills/aco/SKILL.md"]
-opened_commit = "57071b5d89005bba225484f16bbc85ee30b92ddb"

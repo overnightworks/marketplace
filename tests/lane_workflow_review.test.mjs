@@ -9,6 +9,12 @@ import { runLane, builtLane, followup, built, builtReuse, partReplaced, courierB
 
 const driveGate = (options) => runLane({ ...resumedLane, risk: 'material' }, { 'r0-review': APPROVE }, options)
 
+test('a review part that throws fails the lane at review naming the error', async () => {
+  const { result } = await driveGate({ transform: partReplaced('laneReview', "throw new Error('the child exploded')") })
+  assert.deepEqual([result.status, result.stage], ['failed', 'review'])
+  assert.match(result.reason, /the child exploded/)
+})
+
 const bodyCommands = (repoFlag) => [`gh issue view 7${repoFlag} --json body --jq .body`, `gh pr view 9${repoFlag} --json body --jq .body`]
 
 test('review-reads-body: the Claude reviewer brief names both gh commands with the repo flag', async () => {

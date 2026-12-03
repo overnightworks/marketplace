@@ -84,6 +84,13 @@ test('ci-flake-rerun: a dispute names its finding by number, so a where worded d
   assert.match(agentCalls['ci-1-rerun-1'].prompt, /gh run rerun 11 --job 22/)
 })
 
+test('ci-flake-rerun: a setup failure whose re-run stays red and whose findings the fixer then disputes goes to the head', async () => {
+  const rerunRed = { link: 'https://github.com/o/n/actions/runs/11/job/99', bucket: 'fail', findings: [redOnHead('Node: tests')] }
+  const { result, launchedAgents } = await driveCi(redWatch([setupFailure]), lane, undefined, { 'ci-0-rerun-1': rerunRed, 'fix-2': flakeFix('Node: tests') })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
+  assert.deepEqual(rerunLabels(launchedAgents), ['ci-0-rerun-1'])
+})
+
 test('ci-flake-rerun: a red after the re-run goes to the head', async () => {
   const rerunRed = { link: 'https://github.com/o/n/actions/runs/11/job/99', bucket: 'fail', findings: [redOnHead('Node: tests')] }
   const { result, launchedAgents } = await driveCi(redWatch([redJob('Node: tests', 'Run the node tests')]), lane, undefined, { 'fix-2': flakeFix('Node: tests'), 'ci-1-rerun-1': rerunRed })

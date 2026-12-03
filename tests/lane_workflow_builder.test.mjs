@@ -45,6 +45,12 @@ test('a blocked builder answer without a pull request ends escalated at build wi
   assert.deepEqual([result.status, result.stage, result.reason], ['escalated', 'build', 'the brief is contradictory'])
 })
 
+test('a blocked builder answer without a reason and a refused add names no undefined in the record stage reason', async () => {
+  const { result } = await runLane(builtLane, { build: { blocked: true }, add: { add_error: 'the stored runs were written since this command read them' } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.doesNotMatch(result.reason, /undefined/)
+})
+
 test('a builder without a result and with a clean worktree keeps the failed result', async () => {
   const { result } = await runLane(builtLane, { build: null, 'checkpoint-build': { work: false } })
   assert.deepEqual([result.status, result.stage], ['failed', 'build'])

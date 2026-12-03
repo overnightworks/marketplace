@@ -306,7 +306,7 @@ if (A.build) {
   const built = await runPart('lane-build', laneBuild, { delegatedLine: DELEGATED_LINE, laneFacts, driveFacts, rescopeFacts, localCheckFacts: `${localCheckFacts} ${turnFacts('build')}${surfaceFacts()}`, build: A.build, routing: claudeRole('build') })
   if (built?.problem && !claudeLimit) return await openResult('failed', 'build', { reason: `the builder step ${built.problem}` })
   if (!built || built.problem) return await checkpointOrFail('build', 'origin/main', { reason: `the builder returned no result; inspect ${A.worktree} for uncommitted work, checkpoint it, and hand it to a fresh finisher` })
-  if (built.blocked) return await openResult('escalated', 'build', { reason: built.blockedReason })
+  if (built.blocked) return await openResult('escalated', 'build', { reason: built.blockedReason ?? NO_BLOCKED_REASON })
   if (!SHA.test(built.tip || '')) return await openResult('failed', 'build', { reason: `the builder returned a tip that is not a sha: ${String(built.tip).slice(0, 80)}` })
   pr = built.pr; tip = built.tip; buildReuse = built.reuse
   log(`built PR #${pr} at ${tip}`)
@@ -355,7 +355,7 @@ async function reviewRound(which, range, from, sampledLook) {
   if (!skippedLook && (answer.results ?? answer.finished?.results)?.some(result => result?.gateRefusal)) { gateRefused = true; ROUTING.gate = { ...GATE_STAND_IN } }
   if (answer.problem) {
     // The reviewers that finished before a usage limit keep their records, so the resume carries their findings.
-    const { finished } = answer
+    const finished = answer.finished ?? { history: [], followups: [], gateRounds: [], results: [] }
     history.push(...finished.history); followups.push(...finished.followups); gateRounds.push(...finished.gateRounds)
     return { which, results: finished.results, verdict: { state: 'failed', reason: `the review round ${answer.problem}` }, range, from }
   }

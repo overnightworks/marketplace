@@ -157,7 +157,7 @@ async function laneCi(A) {
   async function rerunAll(red) {
     const reruns = await Promise.all(red.map(rerunJob))
     const failing = red.flatMap((one, index) => afterRerun(one, reruns[index]))
-    return { green: failing.length === 0, failing }
+    return { green: failing.length === 0, failing, red: [] }
   }
 
   async function ciFindings() {
@@ -340,7 +340,7 @@ const unaccepted = (answered, result) => ({ stop: (answered.resolved || []).leng
 async function fixAnswerStop(answered, batch) {
   const { blocking } = batch
   // A blocked fixer may have run out of turns before the relay line, and the blocked answer reads no tip.
-  if (answered.blocked) return unaccepted(answered, await openResult('escalated', 'fix', { reason: answered.blockedReason, next: { ...travelsOn(batch), withoutTip: true } }))
+  if (answered.blocked) return unaccepted(answered, await openResult('escalated', 'fix', { reason: answered.blockedReason ?? NO_BLOCKED_REASON, next: { ...travelsOn(batch), withoutTip: true } }))
   if (answered.problem || answered.commandFailed) return { stop: await openResult('failed', 'fix', { reason: `the fixer's relay line ${answered.problem || 'reports a failed git command'}${printedLine(answered)}` }) }
   if (answered.unpushed) {
     const pushStop = await retryFixerPush(answered, batch)
@@ -685,6 +685,7 @@ const abandonActions = (item, written, began) => {
   return [began ? `to abandon the lane instead, run \`${release}\`` : `to abandon the lane instead, run \`${release} --record ${written.file}\`; drop --record when aco refuses it because the claim holds stored runs`]
 }
 
+const NO_BLOCKED_REASON = 'the agent reported blocked without a reason'
 const GO_ON_LINE = 'to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst and foldIn are those in resume and no others, with every other argument as before; first do what the reason and the actions above ask'
 // A resume with a pull request and no tip is a blocked fixer's: its answer reads no tip, so the line asks for the branch's current head.
 const asksForTip = (resume) => resume.pr && !resume.tip
@@ -2548,7 +2549,7 @@ if (A.build) {
   const built = await runPart('lane-build', laneBuild, { delegatedLine: DELEGATED_LINE, laneFacts, driveFacts, rescopeFacts, localCheckFacts: `${localCheckFacts} ${turnFacts('build')}${surfaceFacts()}`, build: A.build, routing: claudeRole('build') })
   if (built?.problem && !claudeLimit) return await openResult('failed', 'build', { reason: `the builder step ${built.problem}` })
   if (!built || built.problem) return await checkpointOrFail('build', 'origin/main', { reason: `the builder returned no result; inspect ${A.worktree} for uncommitted work, checkpoint it, and hand it to a fresh finisher` })
-  if (built.blocked) return await openResult('escalated', 'build', { reason: built.blockedReason })
+  if (built.blocked) return await openResult('escalated', 'build', { reason: built.blockedReason ?? NO_BLOCKED_REASON })
   if (!SHA.test(built.tip || '')) return await openResult('failed', 'build', { reason: `the builder returned a tip that is not a sha: ${String(built.tip).slice(0, 80)}` })
   pr = built.pr; tip = built.tip; buildReuse = built.reuse
   log(`built PR #${pr} at ${tip}`)
@@ -2597,7 +2598,7 @@ async function reviewRound(which, range, from, sampledLook) {
   if (!skippedLook && (answer.results ?? answer.finished?.results)?.some(result => result?.gateRefusal)) { gateRefused = true; ROUTING.gate = { ...GATE_STAND_IN } }
   if (answer.problem) {
     // The reviewers that finished before a usage limit keep their records, so the resume carries their findings.
-    const { finished } = answer
+    const finished = answer.finished ?? { history: [], followups: [], gateRounds: [], results: [] }
     history.push(...finished.history); followups.push(...finished.followups); gateRounds.push(...finished.gateRounds)
     return { which, results: finished.results, verdict: { state: 'failed', reason: `the review round ${answer.problem}` }, range, from }
   }

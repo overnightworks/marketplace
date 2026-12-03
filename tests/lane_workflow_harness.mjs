@@ -81,13 +81,15 @@ exit "$FAKE_DOOR_CODE"
 `
 // recording add logs its arguments in a file beside the fake, prints FAKE_RECORDING_OUTPUT and exits 0, or prints FAKE_RECORDING_ERROR and exits 2, as aco does.
 // aco lane-record reads no network: check prints the file path on success and FAKE_RECORD_ERROR makes it refuse the file, as aco does; begin and add log their arguments in a file beside the fake and
-// FAKE_BEGIN_ERROR and FAKE_ADD_ERROR make them refuse, as aco does (an add only once FAKE_ADDS_BEFORE_ADD_REFUSAL adds are logged), and FAKE_LATER_BEGIN_ERROR makes a begin refuse once FAKE_ADDS_BEFORE_REFUSAL adds are logged; show prints FAKE_SHOW_OUTPUT with the run id of the logged begin in place of @RUN@, or fails with FAKE_SHOW_CODE and FAKE_SHOW_ERROR.
+// FAKE_BEGIN_ERROR and FAKE_ADD_ERROR make them refuse, as aco does, with the exit code FAKE_REFUSAL_CODE (124 as the relay's timeout does); FAKE_BEGIN_ANSWER is a begin's success line.
+// The begin and its retry are two relay agents, so each takes its own scenario. An add refuses only once FAKE_ADDS_BEFORE_ADD_REFUSAL adds are logged,
+// and FAKE_LATER_BEGIN_ERROR makes a begin refuse once FAKE_ADDS_BEFORE_REFUSAL adds are logged; show prints FAKE_SHOW_OUTPUT with the run id of the logged begin in place of @RUN@, or fails with FAKE_SHOW_CODE and FAKE_SHOW_ERROR.
 export const FAKE_ACO = `#!/bin/sh
 logged() { printf '%s\\n' "$*" >> "$0.lane-record"; }
-refuse() { logged "$@"; [ -z "$FAKE_REFUSAL" ] || { printf '%s\\n' "$FAKE_REFUSAL" >&2; exit 2; }; }
+refuse() { logged "$@"; [ -z "$FAKE_REFUSAL" ] || { printf '%s\\n' "$FAKE_REFUSAL" >&2; exit "$FAKE_REFUSAL_CODE"; }; }
 case "$1 $2" in
   "lane-record check") [ -z "$FAKE_RECORD_ERROR" ] || { printf '%s\\n' "$FAKE_RECORD_ERROR" >&2; exit 2; }; printf 'lane record %s\\n' "$3"; exit 0 ;;
-  "lane-record begin") FAKE_REFUSAL=$FAKE_BEGIN_ERROR; [ -z "$FAKE_LATER_BEGIN_ERROR" ] || [ "$(cat "$0.lane-record" 2>/dev/null | grep -c '^lane-record add ')" -lt "$FAKE_ADDS_BEFORE_REFUSAL" ] || FAKE_REFUSAL=$FAKE_LATER_BEGIN_ERROR; refuse "$@"; printf 'BEGAN run\\n'; exit 0 ;;
+  "lane-record begin") FAKE_REFUSAL=$FAKE_BEGIN_ERROR; [ -z "$FAKE_LATER_BEGIN_ERROR" ] || [ "$(cat "$0.lane-record" 2>/dev/null | grep -c '^lane-record add ')" -lt "$FAKE_ADDS_BEFORE_REFUSAL" ] || FAKE_REFUSAL=$FAKE_LATER_BEGIN_ERROR; refuse "$@"; printf '%s\\n' "$FAKE_BEGIN_ANSWER"; exit 0 ;;
   "lane-record show") [ "$FAKE_SHOW_CODE" = 0 ] || { printf '%s\\n' "$FAKE_SHOW_ERROR" >&2; exit "$FAKE_SHOW_CODE"; }; run=$(sed -n 's/.* --run \\([0-9a-f-]*\\).*/\\1/p' "$0.lane-record" | tail -1); printf '%s' "$FAKE_SHOW_OUTPUT" | sed "s/@RUN@/$run/g"; exit 0 ;;
   "recording add") printf '%s\\n' "$*" >> "$0.recording"; [ -z "$FAKE_RECORDING_ERROR" ] || { printf '%s\\n' "$FAKE_RECORDING_ERROR" >&2; exit 2; }; printf '%s\\n' "$FAKE_RECORDING_OUTPUT"; exit 0 ;;
   "lane-record add") FAKE_REFUSAL=$FAKE_ADD_ERROR; [ "$(cat "$0.lane-record" 2>/dev/null | grep -c '^lane-record add ')" -ge "$FAKE_ADDS_BEFORE_ADD_REFUSAL" ] || FAKE_REFUSAL=; refuse "$@"; printf 'ADDED run\\n'; exit 0 ;;
@@ -128,7 +130,7 @@ const gitEnvironment = (scenario, newestTip, branch) => ({
   FAKE_HEAD_CODE: scenario.head_code ?? 0, FAKE_PARENTS: (scenario.parents ?? []).join('\n'), FAKE_MAIN_CODE: scenario.main_code ?? 0, FAKE_TREE: scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE: scenario.merge_tree ?? scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE_CODE: scenario.merge_tree_code ?? 0, FAKE_TOUCHED: (scenario.touched_paths ?? []).join('\n'), FAKE_MERGE_PATHS: (scenario.merge_paths ?? []).join('\n'),
 })
 const recordEnvironment = (scenario) => ({
-  FAKE_RECORD_ERROR: scenario.record_error ?? '', FAKE_BEGIN_ERROR: scenario.begin_error ?? '', FAKE_ADD_ERROR: scenario.add_error ?? '', FAKE_RECORDING_ERROR: scenario.recording_error ?? '', FAKE_RECORDING_OUTPUT: scenario.recording_output ?? STORED_DIGEST, FAKE_SHOW_CODE: scenario.show_code ?? 0, FAKE_SHOW_ERROR: scenario.show_error ?? '', FAKE_RESOLVE_CODE: scenario.resolve_code ?? 0,
+  FAKE_RECORD_ERROR: scenario.record_error ?? '', FAKE_BEGIN_ERROR: scenario.begin_error ?? '', FAKE_REFUSAL_CODE: scenario.refusal_code ?? 2, FAKE_BEGIN_ANSWER: scenario.begin_answer ?? 'BEGAN run', FAKE_ADD_ERROR: scenario.add_error ?? '', FAKE_RECORDING_ERROR: scenario.recording_error ?? '', FAKE_RECORDING_OUTPUT: scenario.recording_output ?? STORED_DIGEST, FAKE_SHOW_CODE: scenario.show_code ?? 0, FAKE_SHOW_ERROR: scenario.show_error ?? '', FAKE_RESOLVE_CODE: scenario.resolve_code ?? 0,
 })
 // The fake git's answers to the checkout's top-level directory and common git directory.
 const checkoutEnvironment = (scenario) => ({ FAKE_TOPLEVEL: scenario.toplevel ?? '', FAKE_COMMON_DIR: scenario.common_dir ?? '' })
@@ -301,7 +303,7 @@ export async function runLane(args, answers = {}, options = {}) {
   let killed = false
   let endRun
   const runEnded = new Promise(resolve => { endRun = resolve })
-  const agent = async (prompt, agentOptions = {}) => { if (killed || agentOptions.label === options.killAt) { killed = true; endRun(); return new Promise(() => {}) } if (![WORKTREE_CHECK, 'begin', 'begin-show', 'add'].includes(agentOptions.label) && !agentOptions.label.startsWith('record-') && !agentOptions.label.startsWith('recording-') && !agentOptions.label.startsWith(LIMIT_PROBE)) { launchedAgents.push(agentOptions.label); launchedPrompts.push(prompt) } agentCalls[agentOptions.label] = { prompt, options: structuredClone(agentOptions) }; return answerFor(agentOptions.label, prompt) }
+  const agent = async (prompt, agentOptions = {}) => { if (killed || agentOptions.label === options.killAt) { killed = true; endRun(); return new Promise(() => {}) } if (![WORKTREE_CHECK, 'begin', 'begin-retry', 'begin-show', 'add'].includes(agentOptions.label) && !agentOptions.label.startsWith('record-') && !agentOptions.label.startsWith('recording-') && !agentOptions.label.startsWith(LIMIT_PROBE)) { launchedAgents.push(agentOptions.label); launchedPrompts.push(prompt) } agentCalls[agentOptions.label] = { prompt, options: structuredClone(agentOptions) }; return answerFor(agentOptions.label, prompt) }
   // A thunk that throws resolves to null, as in the Workflow runtime.
   const parallel = async thunks => Promise.all(thunks.map(thunk => thunk().catch(() => null)))
   const ignore = () => {}

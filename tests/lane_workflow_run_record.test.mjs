@@ -152,6 +152,44 @@ for (const [name, args, resume, answers = {}] of [
   })
 }
 
+// aco's answers to a begin that the relay command did not finish (exit 124 after aco began the run) and that a concurrent write refused.
+const timedOut = { begin_error: 'timed out: aco', refusal_code: 124 }
+const concurrentWrite = { begin_error: 'the stored runs of #1 were written since this command read them; run the same command again', refusal_code: 2 }
+const alreadyBegun = { begin_answer: 'ALREADY BEGUN run r of #1' }
+
+for (const [name, first, retry] of [
+  ['a timeout whose retry answers ALREADY BEGUN', timedOut, alreadyBegun],
+  ['a concurrent write whose retry begins', concurrentWrite, {}],
+]) {
+  test(`run-record: a begin that met ${name} is retried once in the same run and the run goes on with its stored runs`, async () => {
+    const { result, launchedAgents, laneRecordCalls } = await runLane(resumeArgs, { ...readyAnswers, begin: first, 'begin-retry': retry })
+    assert.equal(result.status, 'ready-to-land')
+    assert.ok(launchedAgents.includes('r0-review'))
+    const begins = callsOf(laneRecordCalls, 'begin')
+    assert.deepEqual(begins[1], begins[0])
+    assert.equal(result.missesGap, undefined)
+    assert.deepEqual(Object.keys(result.storedRuns), ['follows', 'approved'])
+  })
+}
+
+test('run-record: a begin that timed out twice ends the run awaiting-head at record and names both attempts', async () => {
+  const { result, laneRecordCalls } = await runLane(resumeArgs, { begin: timedOut, 'begin-retry': timedOut })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.match(result.reason, /first attempt: .*exited 124: timed out: aco.*retry: .*exited 124: timed out: aco/)
+  assert.equal(callsOf(laneRecordCalls, 'begin').length, 2)
+})
+
+test('run-record: a begin whose retry ends without a result ends the run awaiting-head at record and names both attempts', async () => {
+  const { result } = await runLane(resumeArgs, { begin: timedOut, 'begin-retry': null })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.match(result.reason, /first attempt: .*exited 124.*retry: the begin step ended without a result/)
+})
+
+test('run-record: a begin refused for a foreign holder is not retried', async () => {
+  const { laneRecordCalls } = await runLane(resumeArgs, { begin: { begin_error: holderRefusal('begin a run of') } })
+  assert.equal(callsOf(laneRecordCalls, 'begin').length, 1)
+})
+
 test('run-record: a begin whose relay line fails although aco began resumes with the head\'s own tip, not the tip the sync moved', async () => {
   const syncedTip = 'd0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0'
   const { result } = await runLane(resumeArgs, { sync: { head: syncedTip, parents: [olderTip] }, begin: { printed: 'not a relay line' } })

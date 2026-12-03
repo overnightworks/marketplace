@@ -342,7 +342,7 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   at its stage with `claudeLimit` (`resetsAt` when the error names a reset), the
   `history` so far and the resume arguments of that stage (`pr`, `tip`, and
   `fixFirst` or, on a review round, `deltaFrom` and `answers`; `build` before a
-  pull request exists), never failed. A Claude reviewer is not retried on a
+  pull request exists; at the worktree check, the run's own arguments), never failed. A Claude reviewer is not retried on a
   limit, and no role moves to another model or provider. The same holds for an
   agent the runtime ends with null while a probe agent of the same model ends
   with null too.

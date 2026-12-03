@@ -17,9 +17,12 @@ claimed, reviewed and landed; this says *how*.
 
 ## Session start
 
-1. `aco status` — who holds what; resume a lane you own (its worktree is listed).
-2. `aco next` (`--json`) — the item to pull. An item whose `wait.operator` holds
-   a step and ideas are never named (ideas are listed apart under `ideas:`);
+1. `aco next --digest` (`--json`) — each live claim with its worktree, pull request,
+   stored runs and last verdicts, unclaimed worktrees, a red trunk, then the item
+   to pull (`specs/next.spec.md`); resume a lane you own. `aco status` shows
+   overlaps and who holds a path.
+2. `aco next` never names an item whose `wait.operator` holds a step, nor an idea
+   (listed apart under `ideas:`);
    an item with unruled expectations is refined first, not dispatched
    (`specs/next.spec.md`); start the `atelier:refine` subagent to catalogue the
    expectations the operator may have omitted.

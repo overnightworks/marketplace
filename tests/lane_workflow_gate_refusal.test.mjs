@@ -18,6 +18,7 @@ const ordinaryFailure = failedCourier({ note: 'boom' })
 const refusedGate = { 'r0-review': APPROVE, 'r0-gate': refused(), 'r0-gate-standin': APPROVE, ...reachesTheEnd }
 const isCodexCourier = (call) => call.prompt.includes('codex exec')
 
+const failedStandIn = { verdict: 'failed', blocking: [], followups: [], note: 'ended' }
 test('gate-refusal: a refused gate beside an approving review is replaced in its round by an opus/high gate and the lane reaches ready-to-land', async () => {
   const { result, agentCalls, launchedAgents } = await runLane(materialLane, refusedGate)
   assert.equal(result.status, 'ready-to-land')
@@ -69,7 +70,6 @@ test('gate-refusal: a refused gate whose courier also approves beside its non-ze
 })
 
 test('gate-refusal: a stand-in that ends without a verdict fails the lane at review', async () => {
-  const failedStandIn = { verdict: 'failed', blocking: [], followups: [], note: 'ended' }
   const { result, launchedAgents } = await runLane(materialLane, { 'r0-review': APPROVE, 'r0-gate': refused(), 'r0-gate-standin': failedStandIn, 'r0-gate-standin-retry': failedStandIn })
   assert.deepEqual([result.status, result.stage], ['failed', 'review'])
   assert.ok(launchedAgents.includes('r0-gate-standin') && launchedAgents.includes('r0-gate-standin-retry'))
@@ -115,7 +115,6 @@ for (const [what, answers] of [['the sampled look', {}], ['the owed gate re-chec
   })
 }
 
-const failedStandIn = { verdict: 'failed', blocking: [], followups: [], note: 'ended' }
 test('gate-refusal: an owed re-check whose stand-in ends without a verdict fails the lane at review', async () => {
   const { result } = await runLane(sampledLane, { 'r0-review': APPROVE, 'r0-gate': refused(), 'r0-gate-standin': failedStandIn, 'r0-gate-standin-retry': failedStandIn, begin: ownedGate })
   assert.deepEqual([result.status, result.stage], ['failed', 'review'])

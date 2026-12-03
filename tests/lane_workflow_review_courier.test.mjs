@@ -182,7 +182,6 @@ test('courier-brief-record: a missing brief beside a mismatching brief fails the
   failedAtReview(result)
 })
 
-
 test('courier-hang: an answer reporting a killed silent run is retried once with the same prompt and the round is judged on the retry', async () => {
   const { result, launchedAgents, agentCalls } = await runLane(materialLane, gateAnswers(codexHung, { ...APPROVE, codexExit: 0 }))
   assert.deepEqual(gateRuns(launchedAgents), ['r0-gate', 'r0-gate-retry'])

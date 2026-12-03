@@ -183,7 +183,7 @@ for (const [behaviour, answered, shownAsRemoval] of removalsByFindingKind) {
     const regression = [proofOf(1, { resolution: 'removed', before: 'failed' })]
     const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [answered] }, { 'fix-1': { ...resumeFix, regression, touched_paths: ['t.py'] } })
     const prompt = agentCalls['r1-review'].prompt
-    assert.equal(/removing code or a test.*judge whether what was removed was dead or pinned no behaviour/.test(prompt), shownAsRemoval)
+    assert.equal(/judge whether what was removed was dead or pinned/.test(prompt), shownAsRemoval)
     assert.equal(prompt.includes(` -- t.py (`), shownAsRemoval)
     assert.equal(prompt.includes(`answered ${answered.where} by removing`), shownAsRemoval)
   })

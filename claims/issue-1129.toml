@@ -3,6 +3,6 @@ agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
 role = "builder"
 base = "f83352878f525084e756b9e5e65fb93aa2c2c2d5"
 branch = "claude/issue-1129-surface-lane-recording"
-scope = ["plugins/atelier/lane", "plugins/atelier/skills/aco", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
+scope = ["plugins/atelier/lane", "plugins/atelier/skills/aco", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "quality/baseline.toml", "tests"]
 opened_commit = "2c184e05562aff4a5a6f9b1c8385b5a9abd68a6d"
 whole_reason = "The tester's recording file, the relay step that stores it, the history entry that keeps its digest and the head's card text are one interface to aco's recording store."

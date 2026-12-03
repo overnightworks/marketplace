@@ -2,7 +2,7 @@
 
 Reader: a head writing or revising an operator question as an option line. The
 card's keys, limits and mechanical refusals belong to aco: read the
-[body-block spec "Option lines" (BODY-95..BODY-103)](https://github.com/overnightworks/aco/blob/main/specs/body-block.spec.md)
+[body-block spec "Option lines" (BODY-95..BODY-103)](https://github.com/overnightworks/aco/blob/main/docs/specs/body-block.spec.md)
 in the aco repository, and pipe the body through `aco check -`. This file holds only
 what `aco check` cannot judge. The operator's wish: a card he decides at a glance,
 always in the same structure. Why no judged field carries an identifier:

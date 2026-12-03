@@ -121,15 +121,16 @@ const TEST_STATE = { type: 'string', enum: Object.values(TEST_STATES) }
 // The fixer's entries that name a fold-in by its number (its position in the list, from 1).
 const answerFor = (list, index) => (list || []).filter(a => a.foldIn === index + 1)
 
-// Without the head's productionPaths every path counts as production but the repository's tests and its documentation (a file in a docs/ directory, or named README or CHANGELOG, with a documentation extension: .md, .rst, .txt or none), so a layout without src/ still re-opens the gate and a script under docs/ does too; prompts, skills, specs and contracts in Markdown are production.
+// Without the head's productionPaths every path counts as production but the repository's tests and its documentation (a file in a docs/ directory, or named README or CHANGELOG, with a documentation extension: .md, .rst, .txt or none), so a layout without src/ still re-opens the gate and a script under docs/ does too; prompts and skills in Markdown, spec files (*.spec.md) and the contract files under docs/contract/ are production.
 const TEST_DIRECTORY = /(^|\/)tests?\//
 const DOCUMENTATION_DIRECTORY = /(^|\/)docs\//
 const TEST_NAMES = [/^test_/, /_test\./, /\.test\./]
 const DOCUMENTATION_NAME = /^(README|CHANGELOG)(\.|$)/
+const PRODUCTION_DOCUMENTATION = [/\.spec\.md$/, /(^|\/)docs\/contract\//]
 const DOCUMENTATION_EXTENSION = /^([^.]+|.*\.(md|rst|txt))$/
 const isTestOrDocumentation = (path) => {
   const name = path.split('/').pop()
-  const documentation = (DOCUMENTATION_DIRECTORY.test(path) || DOCUMENTATION_NAME.test(name)) && DOCUMENTATION_EXTENSION.test(name)
+  const documentation = !PRODUCTION_DOCUMENTATION.some(production => production.test(path)) && (DOCUMENTATION_DIRECTORY.test(path) || DOCUMENTATION_NAME.test(name)) && DOCUMENTATION_EXTENSION.test(name)
   return TEST_DIRECTORY.test(path) || TEST_NAMES.some(test => test.test(name)) || documentation
 }
 const isProduction = (path, productionPaths) => productionPaths ? productionPaths.some(prefix => path.startsWith(prefix)) : !isTestOrDocumentation(path)

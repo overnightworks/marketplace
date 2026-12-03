@@ -998,7 +998,7 @@ async function relayStep(A) {
     'payload=json.dumps(values,ensure_ascii=True,separators=(",",":"),sort_keys=True)',
     'print("""{"crc":"%08x","v":%s}"""%(zlib.crc32(payload.encode()),payload))',
   ].join(';')
-  // The printer takes the worktree first and the CRC32 of every argument before it last, checks it before its first command and changes into the worktree itself, so a retyped argument ends the command before any command ran.
+  // The printer takes the worktree first and the CRC32 of every argument before it last, checks it before its first command and changes into the worktree itself, so a retyped argument ends the command before any of the printer's commands ran.
   // A step may bring a command that must succeed first (the record step cuts its file from the transcript and compares its CRC32).
   const relayCommand = (...relayArgs) => { const received = [A.worktree, ...relayArgs.map(String)]; return `${before ? before + ' && ' : ''}python3 -c '${PRINTER}' ${[...received.map(shellQuoted), crc32(received.join('\0'))].join(' ')}` }
   const RELAY_ASK = 'run this one command line exactly as written with a Bash timeout of 300000 ms, without changing it or its directory, and return the line it prints unchanged as printed; when it prints no line, return its error output as printed:'

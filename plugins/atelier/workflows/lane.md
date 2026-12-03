@@ -298,7 +298,8 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   script built, the worktree (its first argument) and the step's own arguments
   included. The printer checks it before its first command and changes into the
   worktree itself, so an agent that retypes a path, a run id, a sha or the
-  worktree gets no command run with the mistyped value: the printer prints no
+  worktree gets none of the printer's commands run with the mistyped value (a step's
+  `before` prefix runs ahead of the printer and is not under the CRC): the printer prints no
   relay line, the reader fails the line, and the one reread follows.
 - A relay line carries no value equal to its default (an exit code 0 with no error text, an empty list, a null that
   reports nothing, a stored-runs view with nothing stored): one declaration per relay step in `lane/relay.js` names the

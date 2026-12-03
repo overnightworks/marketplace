@@ -92,6 +92,12 @@ test('AC-scratch-and-load: the builder and fixer know the scratch path and the t
   const { agentCalls } = await runLane(args, answersWith(replay, { kind: 'test-gap', mutation: true }))
   for (const label of ['build', 'fix-1']) assert.match(agentCalls[label].prompt, /pidfiles and evidence under \/drive-scratch/)
   await briefStates(agentCalls['e2e-0'].prompt, 'TESTER_CI_PROOF_RULE', 'TESTER_PREPARE_RULE', 'TESTER_PROBE_BUSY_RULE')
+})
+
+test('the tester brief reads a CI test only from the check runs of the tested tip', async () => {
+  const replay = webauthReplay
+  const args = { ...replay.args, scratch: '/drive-scratch', repo: 'owner/name' }
+  const { agentCalls } = await runLane(args, answersWith(replay, { kind: 'test-gap', mutation: true }))
   assert.ok(agentCalls['e2e-0'].prompt.includes(`gh api repos/owner/name/commits/${webauthTips.secondFix}/check-runs --paginate`))
 })
 

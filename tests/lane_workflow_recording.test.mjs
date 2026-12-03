@@ -23,20 +23,20 @@ test('a surface PASS stores the recording the tester reported and keeps the prin
   assert.match(recordingCalls[0], new RegExp(`^recording add '?${resumeArgs.scratch}/[^ ]*-e2e-0\\.webm'?$`))
 })
 
-for (const [gap, answers, reason] of [
-  ['the tester reports no recording', driven({ 'e2e-0': PASS }), /the tester reported no recording/],
-  ['the tester reports no capture and says why', driven({ 'e2e-0': { ...PASS, recording: { recorded: false, note: 'no browser here' } } }), /no browser here/],
-  ['aco refuses the file', driven({ 'recording-0': { recording_error: 'ERROR: x.webm is empty' } }), /exited 2: ERROR: x\.webm is empty/],
-  ['the relay step ends without a result', driven({ 'recording-0': null }), /ended without a result/],
-  ['the relay line is unreadable', driven({ 'recording-0': { printed: 'not a relay line' } }), /is not a relay line/],
-  ['aco prints a digest that is not sha256 and 64 hex digits', driven({ 'recording-0': { recording_output: 'sha256:abc' } }), /no sha256 digest/],
+for (const [gap, answers, reason, storeCalls] of [
+  ['the tester reports no recording', driven({ 'e2e-0': PASS }), /the tester reported no recording/, 0],
+  ['the tester reports no capture and says why', driven({ 'e2e-0': { ...PASS, recording: { recorded: false, note: 'no browser here' } } }), /no browser here/, 0],
+  ['aco refuses the file', driven({ 'recording-0': { recording_error: 'ERROR: x.webm is empty' } }), /exited 2: ERROR: x\.webm is empty/, 1],
+  ['the relay step ends without a result', driven({ 'recording-0': null }), /ended without a result/, 0],
+  ['the relay line is unreadable', driven({ 'recording-0': { printed: 'not a relay line' } }), /is not a relay line/, 0],
+  ['aco prints a digest that is not sha256 and 64 hex digits', driven({ 'recording-0': { recording_output: 'sha256:abc' } }), /no sha256 digest/, 1],
 ]) {
   test(`a surface PASS goes on and records the gap when ${gap}`, async () => {
     const { result, recordingCalls } = await runLane(resumeArgs, answers)
     assert.equal(result.status, 'ready-to-land', result.reason)
     assert.match(entryOf(result).recording.gap, reason)
     assert.equal('digest' in entryOf(result).recording, false)
-    assert.equal(recordingCalls.length, gap === 'aco refuses the file' || gap.startsWith('aco prints') ? 1 : 0)
+    assert.equal(recordingCalls.length, storeCalls)
   })
 }
 

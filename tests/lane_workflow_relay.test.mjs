@@ -52,10 +52,11 @@ function laneRepository(t, { onMain = false } = {}) {
   }
   return { root, env, git, remote, commitIn, advanceMain, worktree, tip }
 }
+const liveClaim = { role: 'builder' }
 
 // The scope step's agent answers by running the command line it was handed, in the lane's real worktree.
-const agentRunning = (lane, acoPrints, printedLines = [], briefExtras = {}) => (prompt) => {
-  const env = { ...lane.env, FAKE_BRIEF_OUTPUT: JSON.stringify({ claim: acoPrints, ...briefExtras }) }
+const agentRunning = (lane, claim, printedLines = [], briefExtras = {}) => (prompt) => {
+  const env = { ...lane.env, FAKE_BRIEF_OUTPUT: JSON.stringify({ claim, ...briefExtras }) }
   const printed = runCommandLine(prompt.split('\n').at(-1), { cwd: os.tmpdir(), env })
   printedLines.push(printed)
   return { printed }
@@ -80,13 +81,13 @@ const syncAgentRunning = (lane) => (prompt) => {
 }
 
 const laneArgs = (lane) => ({ ...resumedLane, item: 7, worktree: lane.worktree, branch: BRANCH, scratch: lane.root, pr: 1, tip: lane.tip })
-const runScopeStep = (lane, acoPrints, printedLines, briefExtras) => runLane(laneArgs(lane), { 'scope-resume': agentRunning(lane, acoPrints, printedLines, briefExtras) })
+const runScopeStep = (lane, claim, printedLines, briefExtras) => runLane(laneArgs(lane), { 'scope-resume': agentRunning(lane, claim, printedLines, briefExtras) })
 const remoteTip = (lane) => lane.git(lane.remote, 'rev-parse', `refs/heads/${BRANCH}`)
 
 test('AC-scope-relay: the printer pushes the lane tip to a real remote and the lane goes on to review, fresh and repeated', async (t) => {
   const lane = laneRepository(t)
   for (const run of ['fresh', 'repeated']) {
-    const { result, launchedAgents } = await runScopeStep(lane, [])
+    const { result, launchedAgents } = await runScopeStep(lane, liveClaim)
     assert.equal(remoteTip(lane), lane.tip, run)
     assert.ok(launchedAgents.includes('r0-review'), `${run}: ${launchedAgents.join()} ${result.reason}`)
   }
@@ -95,7 +96,7 @@ test('AC-scope-relay: the printer pushes the lane tip to a real remote and the l
 test('AC-relay-defaults: the scope line leaves off the exit code 0 and the empty list it would print', async (t) => {
   const lane = laneRepository(t)
   const printedLines = []
-  const { result } = await runScopeStep(lane, [], printedLines)
+  const { result } = await runScopeStep(lane, liveClaim, printedLines)
   const { push, brief } = JSON.parse(printedLines[0]).v
   assert.deepEqual([brief, push.code], [undefined, undefined])
   assert.notEqual(result.stage, 'scope', result.reason)
@@ -108,11 +109,17 @@ test('AC-scope-relay: a rejected push stops the lane at push quoting git, and th
   lane.git(other, 'checkout', '-b', BRANCH)
   const foreignTip = lane.commitIn(other, 'foreign-file')
   lane.git(other, 'push', 'origin', BRANCH)
-  const { result, launchedAgents } = await runScopeStep(lane, [])
+  const { result, launchedAgents } = await runScopeStep(lane, liveClaim)
   assert.deepEqual([result.status, result.stage], ['failed', 'push'])
   assert.match(result.reason, /rejected/)
   assert.ok(!launchedAgents.some(label => label.includes('review')))
   assert.equal(remoteTip(lane), foreignTip)
+})
+
+test('AC-outside-claim-ignored: a legacy outside_claim list in the brief does not stop a lane with a live claim', async (t) => {
+  const lane = laneRepository(t)
+  const { result, launchedAgents } = await runScopeStep(lane, liveClaim, [], { outside_claim: ['src/elsewhere.py'] })
+  assert.ok(launchedAgents.includes('r0-review'), result.reason)
 })
 
 test('AC-scope-relay: a null claim stops the lane without a live claim', async (t) => {
@@ -124,7 +131,7 @@ test('AC-scope-relay: a null claim stops the lane without a live claim', async (
 
 test('AC-scope-relay: the printer text holds no single quote, so the shell passes it as one argument', async (t) => {
   const lane = laneRepository(t)
-  const { agentCalls } = await runLane(laneArgs(lane), { 'scope-resume': agentRunning(lane, []) })
+  const { agentCalls } = await runLane(laneArgs(lane), { 'scope-resume': agentRunning(lane, liveClaim) })
   const commandLine = agentCalls['scope-resume'].prompt.split('\n').at(-1)
   assert.match(commandLine, new RegExp(`^python3 -c '[^']+' '${lane.worktree}' 'scope' '7' '${BRANCH}' 'scope-resume-${lane.tip}' [0-9a-f]{8}$`))
 })
@@ -155,7 +162,7 @@ test('AC-scope-adopts-main-merge: a clean merge of origin/main on top of the tip
   mergeIntoWorktree(lane, 'origin/main')
   const head = headOf(lane)
   for (const run of ['fresh', 'repeated']) {
-    const { result, launchedAgents } = await runScopeStep(lane, [])
+    const { result, launchedAgents } = await runScopeStep(lane, liveClaim)
     assert.equal(remoteTip(lane), head, run)
     assert.ok(launchedAgents.includes('r0-review'), `${run}: ${launchedAgents.join()} ${result.reason}`)
   }
@@ -167,7 +174,7 @@ test('AC-scope-adopts-main-merge: a merge of a branch that is not in origin/main
   lane.commitIn(lane.worktree, 'side-file')
   lane.git(lane.worktree, 'checkout', BRANCH)
   mergeIntoWorktree(lane, 'side')
-  const { result, launchedAgents } = await runScopeStep(lane, [])
+  const { result, launchedAgents } = await runScopeStep(lane, liveClaim)
   assert.deepEqual([result.status, result.stage], ['failed', 'push'])
   assert.ok(!launchedAgents.some(label => label.includes('review')))
 })
@@ -175,19 +182,19 @@ test('AC-scope-adopts-main-merge: a merge of a branch that is not in origin/main
 test('AC-scope-adopts-main-merge: a pushed commit that is not a merge on top of the tip still stops the lane at push', async (t) => {
   const lane = laneRepository(t, { onMain: true })
   lane.commitIn(lane.worktree, 'unreported-file')
-  const { result } = await runScopeStep(lane, [])
+  const { result } = await runScopeStep(lane, liveClaim)
   assert.deepEqual([result.status, result.stage], ['failed', 'push'])
 })
 
 test('AC-scope-line-no-brief-text: a brief whose output starts with non-ASCII puts none of its text on the relay line, and the lane goes on', async (t) => {
   const lane = laneRepository(t)
   const printedLines = []
-  const { result, launchedAgents } = await runScopeStep(lane, [], printedLines, { title: '\u201equoted title' })
+  const { result, launchedAgents } = await runScopeStep(lane, liveClaim, printedLines, { title: '\u201equoted title' })
   assert.doesNotMatch(printedLines[0], /quoted|u201e/)
   assert.ok(launchedAgents.includes('r0-review'), `${launchedAgents.join()} ${result.reason}`)
 })
 
-const runSyncStep = (lane) => runLane(laneArgs(lane), { sync: syncAgentRunning(lane), 'scope-resume': agentRunning(lane, []) })
+const runSyncStep = (lane) => runLane(laneArgs(lane), { sync: syncAgentRunning(lane), 'scope-resume': agentRunning(lane, liveClaim) })
 const headOf = (lane) => lane.git(lane.worktree, 'rev-parse', 'HEAD')
 
 test('AC-sync-relay-real-git: incident 3, a lane that already contains origin/main with a commit on top, carries its own head to the push', async (t) => {
@@ -242,7 +249,7 @@ test('AC-sync-relay-real-git: a scope printer line that carries the sync nonce e
   const scopePrinterAnswer = (prompt) => {
     const syncCommandLine = prompt.split('\n').at(-1)
     const scopeCommandLine = resigned(syncCommandLine.replace(/ 'sync' ('sync-[0-9a-f]+') [0-9a-f]{8}$/, ` 'scope' '7' '${BRANCH}' $1 0`))
-    return { printed: runCommandLine(scopeCommandLine, { cwd: os.tmpdir(), env: { ...lane.env, FAKE_BRIEF_OUTPUT: JSON.stringify({ claim: [] }) } }) }
+    return { printed: runCommandLine(scopeCommandLine, { cwd: os.tmpdir(), env: { ...lane.env, FAKE_BRIEF_OUTPUT: JSON.stringify({ claim: liveClaim }) } }) }
   }
   const { result, launchedAgents } = await runLane(laneArgs(lane), { sync: scopePrinterAnswer })
   assert.deepEqual([result.status, result.stage], ['failed', 'sync'])
@@ -260,7 +267,7 @@ const mergeMain = (lane) => {
   lane.git(lane.worktree, 'fetch', 'origin')
   lane.git(lane.worktree, 'merge', 'origin/main', '-m', 'merge main')
 }
-const runFixStep = (lane, work) => runLane({ ...laneArgs(lane), fixFirst: [defectWithoutDraft] }, { sync: syncAgentRunning(lane), 'fix-1': fixerAgentRunning(lane, work), 'scope-1': agentRunning(lane, []) })
+const runFixStep = (lane, work) => runLane({ ...laneArgs(lane), fixFirst: [defectWithoutDraft] }, { sync: syncAgentRunning(lane), 'fix-1': fixerAgentRunning(lane, work), 'scope-1': agentRunning(lane, liveClaim) })
 // What the reviewers run to see the fixer's delta, taken from the prompt they were handed and run in the lane's worktree.
 const reviewedDelta = (lane, prompt) => lane.git(lane.worktree, ...prompt.match(/git (log -p --first-parent --remerge-diff [0-9a-f]+\.\.[0-9a-f]+)/)[1].split(' '))
 
@@ -387,7 +394,7 @@ const removalOfT = { finding: 1, test: 'removed_test.py', before: 'passed', afte
 const runRemovalStep = (lane, work, fixFirst, regression) => runLane({ ...laneArgs(lane), fixFirst }, {
   sync: syncAgentRunning(lane),
   'fix-1': (prompt) => ({ ...fixerAgentRunning(lane, work)(prompt), regression }),
-  'scope-1': agentRunning(lane, []),
+  'scope-1': agentRunning(lane, liveClaim),
 })
 
 test('AC-removal-merge-real-git: a merge of main that changes the finding path is no removal the fixer made', async (t) => {
@@ -477,7 +484,7 @@ const surfaceCases = [
 for (const [name, briefExtras, told] of surfaceCases) {
   test(`AC-surface-relay: the real printer relays the surface count, so ${name}`, async (t) => {
     const lane = laneRepository(t)
-    const { agentCalls, result } = await runLane(laneArgs(lane), { 'scope-resume': agentRunning(lane, [], [], briefExtras), 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(lane.tip) })
+    const { agentCalls, result } = await runLane(laneArgs(lane), { 'scope-resume': agentRunning(lane, liveClaim, [], briefExtras), 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(lane.tip) })
     assert.ok(agentCalls['e2e-0'], result.reason)
     assert.equal(designSkill.test(agentCalls['e2e-0'].prompt), told)
   })

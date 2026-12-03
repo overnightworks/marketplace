@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import subprocess
 from pathlib import Path
 from types import ModuleType
 
@@ -19,6 +21,58 @@ def contract_text(rule: str = "rule one") -> str:
         "> Fixture brief opener:\n> do only this brief.\n\n"
         f"## Rules\n\n{CONTRACT_MARKER} {rule}\n"
     )
+
+
+class HookMachine:
+    """A temporary home whose contract link points into a temporary git checkout, with a plugin data directory beside it."""
+
+    def __init__(self, root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+        self.root = root
+        self.monkeypatch = monkeypatch
+        self.capsys = capsys
+        self.home = root / "home"
+        self.checkout = root / "checkout"
+        self.data = root / "data"
+        (self.home / ".claude").mkdir(parents=True)
+        (self.checkout / "docs" / "contract").mkdir(parents=True)
+        monkeypatch.setenv("HOME", str(self.home))
+        monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(self.data))
+        monkeypatch.setenv("GIT_AUTHOR_NAME", "Fixture")
+        monkeypatch.setenv("GIT_AUTHOR_EMAIL", "fixture@example.invalid")
+        monkeypatch.setenv("GIT_COMMITTER_NAME", "Fixture")
+        monkeypatch.setenv("GIT_COMMITTER_EMAIL", "fixture@example.invalid")
+        monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+        self.git("init", "-q", "-b", "main")
+        self.commit(
+            {"CONTRACT.md": contract_text(), "HEAD.md": "head rule one\n", "OPERATORS.md": "operator bound one\n"},
+            "Start the contract",
+        )
+        self.link_contract()
+
+    @property
+    def contract_directory(self) -> Path:
+        return self.checkout / "docs" / "contract"
+
+    @property
+    def state_files(self) -> list[Path]:
+        return sorted(self.data.rglob("*.json"))
+
+    def git(self, *arguments: str) -> str:
+        return subprocess.run(
+            ["git", "-C", str(self.checkout), *arguments], capture_output=True, text=True, check=True
+        ).stdout.strip()
+
+    def commit(self, files: dict[str, str], subject: str) -> None:
+        for name, text in files.items():
+            (self.contract_directory / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.contract_directory / name).write_text(text)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", subject)
+
+    def link_contract(self, target: Path | None = None) -> None:
+        link = self.home / ".claude" / "CLAUDE.md"
+        link.unlink(missing_ok=True)
+        link.symlink_to(target or self.contract_directory / "CONTRACT.md")
 
 
 def fire_hook(

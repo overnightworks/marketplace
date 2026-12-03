@@ -11,6 +11,10 @@ from script_under_test import HOOKS_DIRECTORY, load_script
 
 resume_cap = load_script("resume_cap", HOOKS_DIRECTORY)
 
+CAP = resume_cap.CONTEXT_LIMIT_TOKENS
+OVER_CAP = CAP + 100_000
+TURN_CAP_MESSAGE = f"{resume_cap.TURN_CAP_PHRASE.capitalize()}."
+
 SESSION = "session-one"
 AGENT = "a0123456789abcdef"
 SMALL_USAGE = {"input_tokens": 10, "cache_read_input_tokens": 20, "cache_creation_input_tokens": 30, "output_tokens": 40}
@@ -65,7 +69,7 @@ def decision(output: dict[str, object]) -> str:
 
 # Each case is (transcript lines, meta file, recipient, message); the recipient defaults to the arranged agent.
 REFUSED = {
-    "context one token over the cap": ([assistant_line(usage_of_total(200_001))], FINISHED, AGENT, "Revise."),
+    "context one token over the cap": ([assistant_line(usage_of_total(CAP + 1))], FINISHED, AGENT, "Revise."),
     "compacted agent that reports a small context": (COMPACTED, FINISHED, AGENT, "Revise."),
     "usage with a missing field": ([assistant_line({"input_tokens": 1})], FINISHED, AGENT, "Revise."),
     "usage that is not numbers": ([assistant_line(dict.fromkeys(SMALL_USAGE, "many"))], FINISHED, AGENT, "Revise."),
@@ -74,25 +78,25 @@ REFUSED = {
     "transcript that is not an object per line": ("[1]", FINISHED, AGENT, "Revise."),
     "finished agent whose transcript is missing": (None, FINISHED, AGENT, "Revise."),
     "message that only mentions the turn-cap phrase": (
-        [assistant_line(usage_of_total(250_000))], FINISHED, AGENT, "Please commit what is green and report."
+        [assistant_line(usage_of_total(OVER_CAP))], FINISHED, AGENT, f"Please {resume_cap.TURN_CAP_PHRASE}."
     ),
 }
 PASSED = {
-    "context exactly at the cap": ([assistant_line(usage_of_total(200_000))], FINISHED, AGENT, "Revise."),
+    "context exactly at the cap": ([assistant_line(usage_of_total(CAP))], FINISHED, AGENT, "Revise."),
     "last assistant line counts, not an earlier larger one": (
-        [assistant_line(usage_of_total(300_000)), assistant_line(SMALL_USAGE)], FINISHED, AGENT, "Revise."
+        [assistant_line(usage_of_total(OVER_CAP)), assistant_line(SMALL_USAGE)], FINISHED, AGENT, "Revise."
     ),
-    "running agent past the cap": ([assistant_line(usage_of_total(250_000))], {"finished": False}, AGENT, "Revise."),
-    "agent whose meta file is missing": ([assistant_line(usage_of_total(250_000))], None, AGENT, "Revise."),
-    "agent whose meta file is broken": ([assistant_line(usage_of_total(250_000))], "{", AGENT, "Revise."),
-    "agent whose meta file is no object": ([assistant_line(usage_of_total(250_000))], "[]", AGENT, "Revise."),
+    "running agent past the cap": ([assistant_line(usage_of_total(OVER_CAP))], {"finished": False}, AGENT, "Revise."),
+    "agent whose meta file is missing": ([assistant_line(usage_of_total(OVER_CAP))], None, AGENT, "Revise."),
+    "agent whose meta file is broken": ([assistant_line(usage_of_total(OVER_CAP))], "{", AGENT, "Revise."),
+    "agent whose meta file is no object": ([assistant_line(usage_of_total(OVER_CAP))], "[]", AGENT, "Revise."),
     "turn-cap message to an agent past the cap": (
-        [assistant_line(usage_of_total(250_000))], FINISHED, AGENT, "Commit what is green and report."
+        [assistant_line(usage_of_total(OVER_CAP))], FINISHED, AGENT, TURN_CAP_MESSAGE
     ),
     "turn-cap message that starts with whitespace": (
-        [assistant_line(usage_of_total(250_000))], FINISHED, AGENT, "  \nCommit what is green and report."
+        [assistant_line(usage_of_total(OVER_CAP))], FINISHED, AGENT, f"  \n{TURN_CAP_MESSAGE}"
     ),
-    "recipient that is no id of this session": ([assistant_line(usage_of_total(250_000))], FINISHED, "bbbbbbbbbbbbbbbbb", "Revise."),
+    "recipient that is no id of this session": ([assistant_line(usage_of_total(OVER_CAP))], FINISHED, "bbbbbbbbbbbbbbbbb", "Revise."),
 }
 
 
@@ -121,7 +125,7 @@ def test_passes_a_message_that_is_no_resume_past_the_cap(subagents: Subagents, c
 def test_passes_a_message_to_a_name_even_when_a_finished_subagent_past_the_cap_bears_it(
     subagents: Subagents, recipient: str
 ) -> None:
-    subagents.arrange([assistant_line(usage_of_total(250_000))], FINISHED, agent=recipient)
+    subagents.arrange([assistant_line(usage_of_total(OVER_CAP))], FINISHED, agent=recipient)
 
     assert subagents.send(recipient) == {}
 
@@ -130,7 +134,7 @@ def test_resumes_nothing_for_an_agent_of_another_session(subagents: Subagents, t
     other = tmp_path / "other-session" / "subagents"
     other.mkdir(parents=True)
     (other / f"agent-{AGENT}.meta.json").write_text(json.dumps(FINISHED))
-    (other / f"agent-{AGENT}.jsonl").write_text(json.dumps(assistant_line(usage_of_total(250_000))))
+    (other / f"agent-{AGENT}.jsonl").write_text(json.dumps(assistant_line(usage_of_total(OVER_CAP))))
 
     assert subagents.send(AGENT) == {}
 

@@ -1,4 +1,4 @@
-// Builds the lane record file that `aco lane-record add` stores on the claim (one per segment of the run) and that a never-begun run hands `aco release --abandoned --record` (aco's specs/lane-record.spec.md owns the schema)
+// Builds the lane record file that `aco lane-record add` stores on the claim (one per segment of the run) and that a never-begun run hands `aco release --abandoned --record` (aco's docs/specs/lane-record.spec.md owns the schema)
 // from the lane's own state, and the courier brief and command that bring it to disk. No model retypes the record.
 const RECORD_VERSION = 1
 const RECORD_STAGES = ['build', 'fix', 'review', 'test', 'gate', 'land']
@@ -134,7 +134,7 @@ function findingCounts(history, approvedBefore) {
   return { blocking, misses }
 }
 
-// `sample` is the lane's own sampled look (taken, skipped or none) and `recut` the head's word that this run follows a re-cut or a redone landing (aco's specs/lane-record.spec.md, LANREC-107).
+// `sample` is the lane's own sampled look (taken, skipped or none) and `recut` the head's word that this run follows a re-cut or a redone landing (aco's docs/specs/lane-record.spec.md, LANREC-107).
 // The record leaves misses out when the read of the stored runs failed: aco then shows the lane's misses as unknown instead of a low count.
 // `history` is the run's up to the end of this record and `since` where this record's own slice starts: stages and verdicts come from the slice, the counts are the run's figures minus those up to `since`,
 // so the records of a segmented run sum to the figures of one unsplit run. A miss a later fix proof takes back stays counted in the record it was stored in.
@@ -188,7 +188,7 @@ const beginRequest = ({ item, runId, startTip, facts }, label = 'begin') => comm
 // The read-back of the stored runs after a begin whose relay line carried none: the same read the begin step makes, as a step of its own.
 const showRequest = ({ item, runId, facts }) => commandRequest({ label: 'begin-show', phase: 'Record', step: 'show', relayArgs: [item, runId, 'show'], nonce: 'show', facts })
 const addRequest = ({ item, runId, file, tip, ran, facts }) => commandRequest({ label: 'add', phase: 'Record', step: 'add', relayArgs: [item, file, runId, tip ?? 'HEAD', ...ran, 'add'], nonce: 'add', facts })
-// aco's own success answers (its specs/lane-record.spec.md owns them): a relay agent that ran aco itself and printed its answer instead of the relay line still proves the run began or was added.
+// aco's own success answers (its docs/specs/lane-record.spec.md owns them): a relay agent that ran aco itself and printed its answer instead of the relay line still proves the run began or was added.
 // A begin answered ALREADY BEGUN and an add answered ALREADY ADDED are retries that changed nothing.
 const acoSuccessAnswer = (verb, item, runId) => verb === 'begin'
   ? new RegExp(`^(BEGAN|ALREADY BEGUN) run ${runId} of #${item}$`)

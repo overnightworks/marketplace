@@ -1,7 +1,0 @@
-claim_id = "1e4f080f7eb741f29dcec60ab7307c52"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "a09ab1e9b330df0c8c22ba488304e7aa53a24a2f"
-branch = "claude/issue-1324-spec-contract-production"
-scope = ["plugins/atelier/lane/relay.js", "plugins/atelier/workflows/lane.js", "tests/lane_workflow_fix_followup_batch.test.mjs"]
-opened_commit = "d228d9b87d9b9e4813aaa46b6d4261b39ce25946"

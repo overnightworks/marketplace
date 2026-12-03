@@ -9,64 +9,14 @@ from pathlib import Path
 
 import pytest
 
-from hook_fixtures import CONTRACT_MARKER, DELEGATED_LINE, contract_text, fire_hook, injected_context
+from hook_fixtures import CONTRACT_MARKER, DELEGATED_LINE, HookMachine, contract_text, fire_hook, injected_context
 from script_under_test import HOOKS_DIRECTORY, load_script
 
 
 contract_change = load_script("contract_change", HOOKS_DIRECTORY)
 
 
-class Machine:
-    """A temporary home whose contract link points into a temporary git checkout."""
-
-    def __init__(self, root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-        self.root = root
-        self.monkeypatch = monkeypatch
-        self.capsys = capsys
-        self.home = root / "home"
-        self.checkout = root / "checkout"
-        self.data = root / "data"
-        (self.home / ".claude").mkdir(parents=True)
-        (self.checkout / "docs" / "contract").mkdir(parents=True)
-        monkeypatch.setenv("HOME", str(self.home))
-        monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(self.data))
-        monkeypatch.setenv("GIT_AUTHOR_NAME", "Fixture")
-        monkeypatch.setenv("GIT_AUTHOR_EMAIL", "fixture@example.invalid")
-        monkeypatch.setenv("GIT_COMMITTER_NAME", "Fixture")
-        monkeypatch.setenv("GIT_COMMITTER_EMAIL", "fixture@example.invalid")
-        monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
-        self.git("init", "-q", "-b", "main")
-        self.commit(
-            {"CONTRACT.md": contract_text(), "HEAD.md": "head rule one\n", "OPERATORS.md": "operator bound one\n"},
-            "Start the contract",
-        )
-        self.link_contract()
-
-    @property
-    def contract_directory(self) -> Path:
-        return self.checkout / "docs" / "contract"
-
-    @property
-    def state_files(self) -> list[Path]:
-        return sorted(self.data.rglob("*.json"))
-
-    def git(self, *arguments: str) -> str:
-        return subprocess.run(
-            ["git", "-C", str(self.checkout), *arguments], capture_output=True, text=True, check=True
-        ).stdout.strip()
-
-    def commit(self, files: dict[str, str], subject: str) -> None:
-        for name, text in files.items():
-            (self.contract_directory / name).parent.mkdir(parents=True, exist_ok=True)
-            (self.contract_directory / name).write_text(text)
-        self.git("add", "-A")
-        self.git("commit", "-q", "-m", subject)
-
-    def link_contract(self, target: Path | None = None) -> None:
-        link = self.home / ".claude" / "CLAUDE.md"
-        link.unlink(missing_ok=True)
-        link.symlink_to(target or self.contract_directory / "CONTRACT.md")
-
+class Machine(HookMachine):
     def fire(self, event: str, session: str = "head-session", **fields: object) -> str:
         """Run the hook once as the host does and return the context it injected, or an empty string."""
         return injected_context(fire_hook(contract_change, self.monkeypatch, self.capsys, event, session, **fields), event)

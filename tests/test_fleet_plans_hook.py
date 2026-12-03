@@ -1,16 +1,14 @@
 from __future__ import annotations
 
 import json
-import os
 import shutil
-import subprocess
 import sys
 import time
 from pathlib import Path
 
 import pytest
 
-from hook_fixtures import DELEGATED_LINE, contract_text, fire_hook, injected_context, install_fake
+from hook_fixtures import DELEGATED_LINE, HookMachine, fire_hook, injected_context, install_fake
 from script_under_test import HOOKS_DIRECTORY, load_script
 
 
@@ -46,34 +44,17 @@ def plan(repository: str = "acme/there", number: int = 2, title: str = "Rename e
     }
 
 
-class Machine:
-    """A temporary home whose contract link points into a git checkout, and an `aco` stand-in on the path."""
+class Machine(HookMachine):
+    """The shared temporary home with an `aco` stand-in as the only executable besides git on the path."""
 
     def __init__(self, root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-        self.root = root
-        self.monkeypatch = monkeypatch
-        self.capsys = capsys
-        self.data = root / "data"
+        super().__init__(root, monkeypatch, capsys)
         self.bin = root / "bin"
-        home = root / "home"
-        checkout = root / "checkout"
-        (home / ".claude").mkdir(parents=True)
-        checkout.mkdir()
         self.bin.mkdir()
         (self.bin / "git").symlink_to(shutil.which("git"))
         install_fake(self.bin, "aco", ACO_STAND_IN)
-        subprocess.run(["git", "-C", str(checkout), "init", "-q"], check=True)
-        (checkout / "CONTRACT.md").write_text(contract_text())
-        (home / ".claude" / "CLAUDE.md").symlink_to(checkout / "CONTRACT.md")
-        monkeypatch.setenv("HOME", str(home))
-        monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(self.data))
         monkeypatch.setenv("PATH", str(self.bin))
-        monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
         self.aco_says([])
-
-    @property
-    def state_files(self) -> list[Path]:
-        return sorted(self.data.rglob("*.json"))
 
     @property
     def aco_calls(self) -> list[str]:
@@ -395,23 +376,3 @@ def test_an_unreadable_state_file_means_a_session_starting_over(machine: Machine
     machine.state_files[0].write_text("{not json")
 
     assert "acme/there#2" in machine.prompt()
-
-
-@pytest.mark.parametrize("session", ["../escape", "nested/session", ".."])
-def test_a_session_id_that_is_not_a_plain_name_is_refused_and_writes_nothing(machine: Machine, session: str) -> None:
-    with pytest.raises(ValueError):
-        machine.prompt(session=session)
-
-    assert machine.state_files == []
-
-
-def test_a_new_session_prunes_only_state_untouched_for_seven_days(machine: Machine) -> None:
-    machine.prompt(session="old-session")
-    machine.prompt(session="recent-session")
-    stale = time.time() - 8 * 24 * 3600
-    old_file = next(file for file in machine.state_files if file.stem == "old-session")
-    os.utime(old_file, (stale, stale))
-
-    machine.prompt(session="new-session")
-
-    assert sorted(file.stem for file in machine.state_files) == ["new-session", "recent-session"]

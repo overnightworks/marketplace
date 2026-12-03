@@ -304,10 +304,10 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
 - A relay line carries no value equal to its default (an exit code 0 with no error text, an empty list, a null that
   reports nothing, a stored-runs view with nothing stored): one declaration per relay step in `lane/relay.js` names the
   defaults, the printer leaves them off, and the script puts them back only after the line's CRC32 passed. The reader
-  leaves the declared defaults off before it compares the CRC32, so a copy that writes a default back still passes. A null that reports a failed read (the claim flag
-  after a failed `aco brief`, a pull request's draft flag after a failed read) is no default: the printer
-  prints it, and a copy that tidies it away stops with the CRC reason and the printed line, which a stop's reason and
-  actions name.
+  leaves the declared defaults off before it compares the CRC32, so a copy that writes a default back still passes. A
+  null that reports a failed read (the claim flag after a failed `aco brief`, a pull request's draft flag after a
+  failed read) is no default: the printer prints it, and a copy that tidies it away stops with the CRC reason and the
+  printed line, which a stop's reason and actions name.
   The error values of a line's failed commands share one per-line budget; a value over its share keeps its front and
   ends with `...`. A line that fails its CRC twice adds the first failed command's exit and the front of its error to
   the stop's reason.

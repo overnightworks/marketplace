@@ -1,8 +1,0 @@
-claim_id = "39c13e5556204e609b72fc5487a51bde"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "3b2c2d25ca4842d24654feedc63826499a9821cf"
-branch = "claude/issue-1270-aco-docs-specs"
-scope = ["plugins/atelier/.codex/agents/refine.toml", "plugins/atelier/agents/refine.md", "plugins/atelier/lane", "plugins/atelier/skills/aco", "plugins/atelier/skills/audit/SKILL.md", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "530300986e8a932485dcceaf32d8a6f5aaea8a94"
-whole_reason = "One mechanical path rename across every file that names aco's specs, with the regenerated agent and lane bundles; splitting it would leave dead links between the parts."

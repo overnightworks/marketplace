@@ -47,3 +47,16 @@ for (const [what, cause, answers] of [
     assert.ok(result.reason.includes(cause), result.reason)
   })
 }
+
+const ESCAPED_ERROR = `said "no" on line one and then ${"x".repeat(250)}`
+const garbled = (line) => spoiled(line).replace('"err":"', '"err":"\\q')
+for (const [what, error, edit, front] of [
+  ['JSON escapes unescaped before the cut', ESCAPED_ERROR, spoiled, 'said "no" on line one and then xxx'],
+  ['an invalid escape kept as the raw text', 'aco: no claim store here', garbled, '\\qaco: no claim store here'],
+]) {
+  test(`relay-error-budget: a twice-failed line whose error holds ${what}`, async () => {
+    const { result } = await runLane(builtLane, { ...throughFix, build: built, 'scope-0': { remote_tip: built.tip, brief_error: error, edit } }, noWait)
+    assert.match(result.reason, /fails its CRC check/)
+    assert.ok(result.reason.includes(`exited 1 with the error ${front}`), result.reason)
+  })
+}

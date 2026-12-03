@@ -414,3 +414,11 @@ def test_a_tab_opens_in_the_directory_with_the_message_quoted(tmp_path, monkeypa
     arguments = recorded(bin_directory, "gnome-terminal")
     assert "--working-directory=/work/alpha" in arguments
     assert arguments[-1] == "claude 'it'\"'\"'s the order'; exec bash"
+
+
+def test_the_first_message_points_at_the_documents_that_own_the_takeover():
+    message = restart.first_message(Path("/work/alpha"), "restart", [Path("/old/alpha-1.jsonl")])
+
+    assert "HEAD.md, Session start" in message
+    assert 'lane.md says under "The same run again"' in message
+    assert "/old/alpha-1.jsonl" in message

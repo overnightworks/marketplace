@@ -222,7 +222,9 @@ new run's arguments, here the stopped run itself continues.
 3. Copy the run's directory, `subagents/workflows/<run id>`, from the old
    session's project directory into the new session's, and recreate the run's
    `scratch` argument path empty.
-4. Run with the script the run started from and its original arguments. A head
+4. Call Workflow with `resumeFromRunId` set to the stopped run's id, `scriptPath`
+   the script the run started from and its original args verbatim (from the old
+   transcript's Workflow call). A head
    copies `lane.js` into its scratchpad as `lane-<sha>.js`, so a lost copy is
    restored with `git show <sha>:plugins/atelier/workflows/lane.js`. A wrong
    script shows as finished steps starting again: stop the run.

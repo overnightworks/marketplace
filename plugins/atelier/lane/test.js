@@ -1,3 +1,7 @@
+const TESTER_CI_PROOF_RULE = `Drive only the cells no named CI test proves; for every cell you skip, name the CI test that proves it, judge that test against the cell and mark the cell held or failed on that reading.`
+const TESTER_PREPARE_RULE = `Prepare and check everything that needs no server or browser first (build the page, install dependencies, start a throwaway database), because a setup that fails inside probe-run spends your turn; wrap only the drive in \`probe-run\`, which waits for the load limit and ends the stack at the cap, both as \`probe-run\` states them.`
+const TESTER_PROBE_BUSY_RULE = `If probe-run exits 75 (it ends without starting the stack because the load stayed above the limit), return verdict failed with lockBusy true instead of guessing.`
+const TESTER_FIX_RECHECK_SCOPE_RULE = `Mark a new finding against the lane's whole diff, \`git diff origin/main...HEAD\`, not the fix range.`
 // Runs the explorative end-to-end tester of one pull request tip, with a fallback agent, and returns its answer with the history entry, the follow-ups at the tested tip and the reason an empty verdict is unusable; the lane judges the rest itself.
 export async function laneTest(A) {
   const { pr, tip } = A
@@ -10,7 +14,7 @@ export async function laneTest(A) {
 
   function explore() {
     const fixRange = A.fixRange && `This is a delta re-check of a fix: the fix is \`git diff ${A.fixRange.from}..HEAD\` and answers these findings of your earlier round:\n${A.fixRange.findings}\n` +
-      `Judge whether the repair holds and opened nothing new, and still drive the real flow in full. Mark a new finding against the lane's whole diff, \`git diff origin/main...HEAD\`, not the fix range.\n\n`
+      `Judge whether the repair holds and opened nothing new, and still drive the real flow in full. ${TESTER_FIX_RECHECK_SCOPE_RULE}\n\n`
     const prompt =
       `${A.laneFacts}\nYou test PR #${pr} at its lane tip ${tip} through the real entry point, like a curious user, before it lands. ` +
       `Run the lane's code, not the installed tool (from ${A.worktree}). What to drive:\n${A.e2e}\n\nContract:\n${A.contract}\n\n${fixRange || ''}${A.blockingLine}${A.surfaceFacts}${A.surfaced ? recordingTesterFacts(names) : ''}\n` +
@@ -18,10 +22,10 @@ export async function laneTest(A) {
       `under your scratch path in testDraft (a live or UI case stays a manual proof; leave testDraft empty then). ` +
       `First create your own directory with \`mktemp -d ${A.scratch}/${A.tag}-e2e-${A.n}-XXXXXX\` and write only there, besides ${A.surfaced ? 'the recording file and ' : ''}the environment the repository's own sync command creates in ${A.worktree}. For any server, browser or E2E run load the atelier:explorative-testing skill and follow its Probe stack section; use a free port above 8790 and keep your pid files in your directory. ` +
       `Never touch another session's server. ` +
-      `Drive only the cells no named CI test proves; for every cell you skip, name the CI test that proves it, judge that test against the cell and mark the cell held or failed on that reading. ` +
+      `${TESTER_CI_PROOF_RULE} ` +
       `The state of a CI check (green, red, pending) is the CI step's to judge and never your finding; a CI test counts only as the proof of one of your cells. ` +
-      `Prepare and check everything that needs no server or browser first (build the page, install dependencies, start a throwaway database), because a setup that fails inside probe-run spends your turn; wrap only the drive in \`probe-run\`, which waits for the load limit and ends the stack at the cap, both as \`probe-run\` states them. ` +
-      `If probe-run exits 75 (it ends without starting the stack because the load stayed above the limit), return verdict failed with lockBusy true instead of guessing. ` +
+      `${TESTER_PREPARE_RULE} ` +
+      `${TESTER_PROBE_BUSY_RULE} ` +
       `verdict is PASS with no blocking findings and FAIL with at least one. A PASS needs at least one held cell. Return every cell in cells, each with its command and exit; return evidencePath too, keep your evidence under evidencePath and remove your playground before you report.`
     return agentOrNull(prompt, { label: `e2e-${A.n}`, phase: 'Test and CI', schema: E2E, agentType: 'atelier:explorative-tester', ...A.routing })
       .then(r => r || agentOrNull(`Load the atelier:explorative-testing skill first.\n${prompt}`,

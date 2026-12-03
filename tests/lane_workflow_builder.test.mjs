@@ -1,7 +1,7 @@
 // The builder runs as laneBuild inside the lane script; a crash fails the lane at build naming it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, copiedWith, resumedLane, built, partReplaced, resumeArgs, resumeFixedTip, resumeTip, olderTip, defectWithoutDraft, unchangedFix, reachesTheEnd, APPROVE, builtLane, unjudgeableOutside } from './lane_workflow_harness.mjs'
+import { runLane, copiedWith, resumedLane, built, partReplaced, resumeArgs, resumeFixedTip, resumeTip, olderTip, defectWithoutDraft, unchangedFix, reachesTheEnd, APPROVE, builtLane, unjudgeableOutside, briefStates } from './lane_workflow_harness.mjs'
 
 test('a builder part that throws fails the lane at build naming the error', async () => {
   const { result } = await runLane(builtLane, { build: built }, { transform: partReplaced('laneBuild', "throw new Error('the builder part exploded')") })
@@ -17,7 +17,7 @@ test('the builder schema requires no check report and its prompt asks for no qua
 
 test('the builder prompt asks for the owner extended or the search that found none', async () => {
   const { agentCalls } = await runLane(builtLane, { build: built })
-  assert.match(agentCalls.build.prompt, /reuse: the owner you extended \(module and function\), or the search you ran and why nothing found fits/)
+  await briefStates(agentCalls.build.prompt, 'BUILD_REUSE_FIELD')
 })
 
 // A builder or fixer without a result: the lane's checkpoint step saves what the worktree holds.

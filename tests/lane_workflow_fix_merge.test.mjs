@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, APPROVE, PASS, greenCi, conflictsWithMain, mergedOnlyTip, resumeArgs, mergeOnlyFix, defectWithoutDraft, resumeTip, reachesTheEnd, bundleConstant, finding, mainMovedTip, resumeFixedTip, resumeFix, built } from './lane_workflow_harness.mjs'
+import { runLane, APPROVE, PASS, greenCi, conflictsWithMain, mergedOnlyTip, resumeArgs, mergeOnlyFix, defectWithoutDraft, resumeTip, reachesTheEnd, bundleConstant, finding, mainMovedTip, resumeFixedTip, resumeFix, built, briefStates } from './lane_workflow_harness.mjs'
 
 // The relay reads the merge commit's tree and the tree git itself produces for its parents; only equal trees are a clean merge.
 const mergeShapes = [
@@ -86,7 +86,8 @@ test('a CI finding that stays red after a fixer commit stops the lane', async ()
 test('the fixer is handed the relay line to run last and returns its report with it', async () => {
   const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': resumeFix })
   const { prompt, options } = agentCalls['fix-1']
-  assert.match(prompt, /Last, whatever happened, run this one command line exactly as written[^]*' fix 'c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0' '[^']*' '[^']+' 'fix-1-c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0'$/)
+  assert.match(prompt, /Last, whatever happened, run this one command line exactly as written/)
+  assert.match(prompt, new RegExp(`' fix '${resumeTip}' '[^']*' '[^']+' 'fix-1-${resumeTip}'$`))
   assert.deepEqual(options.schema.required.slice(0, 1), ['printed'])
   assert.equal(options.agentType, 'atelier:code-fixer')
   for (const gone of ['oldTip', 'mergedBase', 'tip']) assert.ok(!(gone in options.schema.properties), gone)
@@ -131,13 +132,13 @@ test('the builder and the fixer are told to run the targeted tests and fast stat
   assert.match(buildCalls.build.prompt, new RegExp(`You have ${turnsOf('code-worker')} turns`))
   assert.match(agentCalls['fix-1'].prompt, localChecks)
   assert.match(agentCalls['fix-1'].prompt, new RegExp(`You have ${turnsOf('code-fixer')} turns`))
-  assert.match(agentCalls['fix-1'].prompt, /resolve conflicts so both sides' behaviour holds, and set mergeResolvedLaneConflict true/)
+  await briefStates(agentCalls['fix-1'].prompt, 'RESOLVE_CONFLICTS')
   assert.doesNotMatch(agentCalls['r1-review'].prompt, localChecks)
 })
 
 test('the fixer prompt says a finding whose message covers the whole file is fixed at every occurrence in that file', async () => {
   const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': resumeFix })
-  assert.match(agentCalls['fix-1'].prompt, /message covers the whole file[^.]*every occurrence in that file, not only at the reported line/)
+  await briefStates(agentCalls['fix-1'].prompt, 'WHOLE_FILE_FINDING_RULE')
 })
 
 test('a mergeable review finding answered by a clean merge of main fails the lane at review without a delta to re-check', async () => {

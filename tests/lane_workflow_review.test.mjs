@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, builtLane, followup, built, builtReuse, partReplaced, courierBriefOf, resumedLane, APPROVE, PASS, greenCi, finding, resumeArgs, resumeTip, resumeFixedTip, resumeFix, unchangedFix, reachesTheEnd, docsFinding, delegatedLineOfContract, bodyLane, failedAtReview, reviewFinding } from './lane_workflow_harness.mjs'
+import { runLane, builtLane, followup, built, builtReuse, partReplaced, courierBriefOf, resumedLane, APPROVE, PASS, greenCi, finding, resumeArgs, resumeTip, resumeFixedTip, resumeFix, unchangedFix, reachesTheEnd, docsFinding, delegatedLineOfContract, bodyLane, failedAtReview, reviewFinding, briefStates } from './lane_workflow_harness.mjs'
 
 const driveGate = (options) => runLane({ ...resumedLane, risk: 'material' }, { 'r0-review': APPROVE }, options)
 
@@ -26,7 +26,7 @@ test('reuse-judged: the first review of a build carries the builder reuse text a
   const { agentCalls } = await runLane({ ...bodyLane, pr: undefined, tip: undefined, build: 'b' }, { build: built, 'r0-review': APPROVE })
   const prompt = agentCalls['r0-review'].prompt
   assert.ok(prompt.includes(builtReuse))
-  assert.match(prompt, /new code that repeats existing code the search should have found is a blocking finding/)
+  await briefStates(prompt, 'REUSE_JUDGMENT_RULE')
 })
 
 test('reuse-absent: a run started with pr and tip tells the reviewer no build ran in this run', async () => {
@@ -35,8 +35,8 @@ test('reuse-absent: a run started with pr and tip tells the reviewer no build ra
 })
 
 const testerParagraph = [
-  [/a tester drives the change through its real entry point after this review/, 'names the tester stage'],
-  [/a proof only that drive produces[^.]*is not a finding at review[^.]*left to the tester/i, 'leaves a drive-only proof to the tester'],
+  [/a tester drives the change/, 'names the tester stage'],
+  [/is not a finding at review[^.]*left to the tester/i, 'leaves a drive-only proof to the tester'],
   [/a line neither the diff nor that drive proves stays blocking/i, 'keeps an unproven line blocking'],
 ]
 
@@ -64,8 +64,7 @@ test('test-volume: the Claude reviewer brief carries the ratio rule naming D1 an
   const { agentCalls } = await runLane(bodyLane, { 'r0-review': APPROVE })
   const prompt = agentCalls['r0-review'].prompt
   assert.match(prompt, /more than three test lines for each source line/)
-  assert.match(prompt, /D1 \(one behaviour, one test, at the lowest layer that can prove it; a flow test proves a path once, its variants are parametrized unit or integration tests; a branch a flow test reaches gets no mirror unit test\)/)
-  assert.match(prompt, /D3 \(cases that differ only in data are one parametrized test whose case ids state the behaviour; shared arrangement lives in fixtures and builders\)/)
+  await briefStates(prompt, 'TEST_LAYER_RULE_D1', 'TEST_SHAPE_RULE_D3')
 })
 
 test('review-reads-body: the Codex courier appends both gh outputs to the brief file through the shell, right before codex exec', async () => {
@@ -74,7 +73,8 @@ test('review-reads-body: the Codex courier appends both gh outputs to the brief 
   const [issueCommand, prCommand] = bodyCommands(' -R o/r')
   assert.ok(prompt.indexOf(issueCommand) > 0 && prompt.indexOf(prCommand) > prompt.indexOf(issueCommand))
   assert.ok(prompt.indexOf(prCommand) < prompt.indexOf('codex exec'))
-  assert.match(prompt, /\{ cat \/s\/\S*-brief\.md[^\n]*gh issue view[^\n]*gh pr view[^\n]*\} > \S*-brief\.md\.tmp && mv \S*-brief\.md\.tmp \/s\/\S*-brief\.md/)
+  assert.match(prompt, /\{ cat \/s\/\S*-brief\.md[^\n]*gh issue view[^\n]*gh pr view/)
+  assert.match(prompt, /\} > \S*-brief\.md\.tmp && mv \S*-brief\.md\.tmp \/s\/\S*-brief\.md/)
 })
 
 test('review-reads-body: the Codex brief does not ask the networkless sandbox to run gh', async () => {

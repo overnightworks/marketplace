@@ -1,7 +1,7 @@
 // Drives the atelier lane workflow script through the fold-in rules of a fixer: what a fold-in asks, when it counts as satisfied and what the delta re-check reads, with a stub agent runner.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, APPROVE, PASS, greenCi, finding, followup, webauthTips, webauthReplay, agentProvidersReplay, replays, answersWith, outOfRange, mainMovedTip, mergedOnlyTip, resumeTip, olderTip, resumeFixedTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, testGap, built, secondFix, docsFinding, gateRaises } from './lane_workflow_harness.mjs'
+import { runLane, APPROVE, PASS, greenCi, finding, followup, webauthTips, webauthReplay, agentProvidersReplay, replays, answersWith, outOfRange, mainMovedTip, mergedOnlyTip, resumeTip, olderTip, resumeFixedTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, testGap, built, secondFix, docsFinding, gateRaises, briefStates } from './lane_workflow_harness.mjs'
 
 const proofsByKind = [
   ['a resumed run whose findings carry no kind stops at the fix as before', { kind: undefined, testDraft: true, mutation: true }, false],
@@ -122,7 +122,7 @@ test('a resume gives the fixer every foldIn the head names, whatever its owner o
 
 test('a fixer given only fold-ins is told there are no blocking findings', async () => {
   const { agentCalls } = await runLane({ ...resumeArgs, foldIn: [tidy] }, { 'fix-1': resumeFix })
-  assert.match(agentCalls['fix-1'].prompt, /There are no blocking findings; your whole task is the follow-ups below/)
+  await briefStates(agentCalls['fix-1'].prompt, 'FOLLOWUPS_ONLY_TASK')
   assert.doesNotMatch(agentCalls['fix-1'].prompt, /and nothing else/)
 })
 
@@ -265,7 +265,7 @@ for (const [behaviour, followups, namesFoldIn] of deltaRangesByFoldIns) {
   test(`the re-checking reviewer's delta range ${behaviour}`, async () => {
     const { agentCalls } = await runLane(resumeArgs, reviewReviseAnswers(followups))
     const recheckPrompt = agentCalls['r1-review'].prompt
-    assert.match(recheckPrompt, /only this delta, the fixer's own commits: git log -p --first-parent --remerge-diff/)
+    await briefStates(recheckPrompt, 'FIX_DELTA_LEAD')
     assert.equal(/tidy the import order/.test(recheckPrompt), namesFoldIn)
     assert.equal(/these follow-ups to fold in/.test(recheckPrompt), namesFoldIn)
   })

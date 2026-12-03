@@ -421,7 +421,9 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   changes nothing and reports `briefMet`: the checkpoint is complete, and the
   review judges the whole lane as for a first build, even when `deltaFrom` is
   given. Any other finding a fixer leaves without a change still fails the
-  run at `fix`. Before `ready-to-land`, a pull request still titled
+  run at `fix`. Before `ready-to-land`, and before an `awaiting-head` end whose stored runs approve the pull
+  request's head (not one the usage limit caused, which names the resume
+  arguments instead), a pull request still titled
   `Unfinished checkpoint of #<n>` gets the item's title by a relay step over
   REST, and a pull request that is still a draft (read in the same call) is
   marked ready with `gh pr ready <n>`, because `aco land` refuses a draft; a

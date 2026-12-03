@@ -28,8 +28,9 @@ claimed, reviewed and landed; this says *how*.
    expectations the operator may have omitted.
    Code built ahead of its caller is listed in `.aco/ahead-of-caller.toml`
    (`docs/specs/ahead-of-caller.spec.md`). A red line in `aco next` names an entry
-   whose item is no longer open: delete that code, or, where an open item now
-   calls it, point the entry at that item.
+   whose item is no longer open: where a real entry point now reaches the code
+   (for a library, on a host's trunk), delete the entry; where an open item still
+   calls it, point the entry at that item; else delete the code.
    An audit that `aco next` names as due (`audit_due`) is dispatched before the
    item it names and before the head waits, as a delegated run of the `audit`
    skill with the entry's `run` text. A recurring audit is declared as
@@ -46,6 +47,7 @@ claimed, reviewed and landed; this says *how*.
 ## Start a lane
 
 - Before the claim, trace callers and owners into the scope (`HEAD.md`: "Lanes", Trace before the claim). A live claim changes scope only through `aco rescope <n> --add PATH` (or `--drop PATH`), after the body's scope says so, run from the claim's own worktree (it refuses the main checkout, unlike `aco start`); a second `aco claim` refuses.
+- A lane that changes a path listed in `.aco/ahead-of-caller.toml` takes the list into its scope. Listed code changes only as the pull of an open item that names it as caller: a ruled slice of that item, or a fix whose item names that caller and its incident. The change adds an entry against that item where none names it, and deletes each entry whose code a real entry point then reaches; when that entry point lands in another repository, its head tells the list's head, who deletes the entry.
 - Issue item: from the main checkout, run the `aco start <n> ...` line that
   `aco next` prints and fill any `<reason>` placeholder it prints (for example after
   `--whole`); it creates the worktree

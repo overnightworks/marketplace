@@ -134,12 +134,13 @@ function findingCounts(history, approvedBefore) {
   return { blocking, misses }
 }
 
+// `sample` is the lane's own sampled look (taken, skipped or none) and `recut` the head's word that this run follows a re-cut or a redone landing (aco's specs/lane-record.spec.md, LANREC-107).
 // The record leaves misses out when the read of the stored runs failed: aco then shows the lane's misses as unknown instead of a low count.
 // `history` is the run's up to the end of this record and `since` where this record's own slice starts: stages and verdicts come from the slice, the counts are the run's figures minus those up to `since`,
 // so the records of a segmented run sum to the figures of one unsplit run. A miss a later fix proof takes back stays counted in the record it was stored in.
 // A finding that an earlier segment raised with a fix proof and a later one raises again without one leaves its blocking count in the earlier record and its miss in the later: a segment's misses may exceed its blocking.
 // The misses stay at or below the blocking findings over the claim's stored runs where aco knows the counts (it judges each add, not each record, and leaves a lost run's count unjudged); `aco land --record <file>` judges its file alone.
-function laneRecord({ routing, history, since = 0, fixRole, testStarted = false, fixRounds, risk, experiment, earlier }) {
+function laneRecord({ routing, history, since = 0, fixRole, testStarted = false, fixRounds, risk, experiment, sample, recut, earlier }) {
   const slice = history.slice(since)
   const stages = stageChoices({ routing, history: slice, fixRole, testStarted })
   const approvedBefore = approvedBeforeRun(earlier)
@@ -155,6 +156,8 @@ function laneRecord({ routing, history, since = 0, fixRole, testStarted = false,
     verdicts: recordedVerdicts(slice),
     risk,
     ...(experiment && { experiment }),
+    sample,
+    recut,
   }
 }
 

@@ -22,7 +22,7 @@ const stagesStarted = () => stagesRan({ ...segmentSlice(), builderRan: startedSt
 async function writeRecord() {
   const file = `${A.scratch}/lane-record.json`
   // The counts are the run's up to now minus its up to the segment's start, so the segments sum to the unsplit run's figures.
-  const record = laneRecord({ routing: ROUTING, ...segmentSlice(), history, since: segmentFrom.history, fixRounds: fixRoundsSince(fixRoundsByStage, segmentFrom.fixRounds), risk: MATERIAL ? 'material' : 'normal', experiment: A.experiment, earlier: firstBegan })
+  const record = laneRecord({ routing: ROUTING, ...segmentSlice(), history, since: segmentFrom.history, fixRounds: fixRoundsSince(fixRoundsByStage, segmentFrom.fixRounds), risk: MATERIAL ? 'material' : 'normal', experiment: A.experiment, sample: recordedSample(), recut: A.recut === true, earlier: firstBegan })
   const label = `record-${++recordsWritten}`
   const nonce = label
   const { brief, before, fileArgument } = recordCourier({ record, file, scratch: A.scratch, label })

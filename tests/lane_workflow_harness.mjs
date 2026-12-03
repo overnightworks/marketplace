@@ -306,14 +306,16 @@ export async function runLane(args, answers = {}, options = {}) {
   }
 }
 
-// The lane's record as aco computes it from the runs a lane run stored (aco's specs/lane-record.spec.md, LANREC-77 to LANREC-83): the counts summed, the verdicts joined in order, each stage the choice of the last run that ran it.
+// The lane's record as aco computes it from the runs a lane run stored (aco's specs/lane-record.spec.md, LANREC-77 to LANREC-83): the counts summed, the verdicts joined in order, each stage the choice of the last run that ran it, the sample taken if any run took it, else skipped if any skipped it, and a re-cut if any run states one.
 // The records written after the last add belong to no stored run.
 export const storedLane = (run) => {
   const stored = run.writtenRecords.slice(0, run.laneRecordCalls.filter(call => call[1] === 'add').length).map(text => JSON.parse(text))
   const summed = (kind) => Object.fromEntries(['review', 'gate', 'ci', 'test'].map(stage => [stage, stored.reduce((total, record) => total + (record[kind]?.[stage] ?? 0), 0)]))
   const stageChoice = (stage) => stored.map(record => record.stages[stage]).filter(choice => choice !== 'none').at(-1) ?? 'none'
   const { version, risk, experiment } = stored.at(-1)
-  return { version, stages: Object.fromEntries(Object.keys(stored[0].stages).map(stage => [stage, stageChoice(stage)])), fix_rounds: summed('fix_rounds'), blocking: summed('blocking'), misses: summed('misses'), verdicts: stored.flatMap(record => record.verdicts), risk, ...(experiment && { experiment }) }
+  const sampleStates = stored.map(record => record.sample)
+  const sample = sampleStates.includes('taken') ? 'taken' : sampleStates.includes('skipped') ? 'skipped' : 'none'
+  return { version, stages: Object.fromEntries(Object.keys(stored[0].stages).map(stage => [stage, stageChoice(stage)])), fix_rounds: summed('fix_rounds'), blocking: summed('blocking'), misses: summed('misses'), verdicts: stored.flatMap(record => record.verdicts), risk, sample, recut: stored.some(record => record.recut), ...(experiment && { experiment }) }
 }
 
 const transportEnvironment = (scenario) => ({

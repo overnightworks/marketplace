@@ -179,6 +179,9 @@ The design skill is advice and never blocks a landing:
   result or is blocked carries `foldIn` and `deltaFrom` in `resume`.
 - `experiment`: none. A tag of 1 to 40 lowercase letters, digits or hyphens,
   appended to the Routing line as `Experiment: <tag>`.
+- `recut`: false. Pass `true` on the first run after a re-cut or a redone landing
+  (the claim's first run after it, or the first lane of a redone landing); the record
+  states `recut` true there and false otherwise. A value that is not a boolean is refused at input.
 
 ## Routing defaults
 
@@ -448,7 +451,7 @@ The result carries `routingLine`, the one Routing line the head pastes as is,
 `record` is the path of the lane record, `<scratch>/lane-record.json`, which aco reads
 (its `specs/lane-record.spec.md` owns the schema). The script builds the record from its own
 state: per stage the model and effort, the fix rounds and blocking findings by stage
-(`review`, `gate`, `ci`, `test`; a stand-in counts as gate), the risk class (`material` or `normal`; a lane outside the workflow writes its own record as the aco skill says), the experiment tag
+(`review`, `gate`, `ci`, `test`; a stand-in counts as gate), the risk class (`material` or `normal`; a lane outside the workflow writes its own record as the aco skill says), the experiment tag, the sample (`taken` when the final gate ran as the sample or as an owed re-check, `skipped` when the sampled look gave no verdict, `none` when no look was due, as on every material lane) and `recut`,
 the misses by stage (at or below the blocking findings over the claim's stored runs where aco knows the counts: it judges each add under its `specs/lane-record.spec.md`, not one segment's record, leaves a lost run's count and a record that states no misses unjudged, and judges `aco land --record <file>` by its file alone, so a lane with a begun run lands without `--record`, as the sentence on landing below says; a gate, CI or test finding raised after a
 review approved the range counts, except a gate finding of the approving review's own round and a CI finding
 whose check the CI reader marks `deterministic` and whose fix the fixer reports in `noBehaviourChange`; the

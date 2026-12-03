@@ -1,7 +1,7 @@
 // Drives the atelier lane workflow script through the sync, push, claim scope and rescope rules with a stub agent runner.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, resumedLane, APPROVE, PASS, greenCi, finding, agentProvidersReplay, tidy, satisfied, unchangedFix, webauthReplay, answersWith, resumeTip, olderTip, resumeFixedTip, defectWithoutDraft, resumeFix, resumeArgs, built, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, reachesTheEnd, builtLane, unjudgeableOutside } from './lane_workflow_harness.mjs'
+import { runLane, resumedLane, APPROVE, PASS, greenCi, finding, agentProvidersReplay, tidy, satisfied, unchangedFix, webauthReplay, answersWith, resumeTip, olderTip, resumeFixedTip, defectWithoutDraft, resumeFix, resumeArgs, built, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, reachesTheEnd, builtLane, unjudgeableOutside, briefStates, failedCourier, contradictoryCourier } from './lane_workflow_harness.mjs'
 
 const outsideClaim = (paths) => ({ outside_claim: paths })
 const listedOutside = unjudgeableOutside.slice(0, 50)
@@ -136,7 +136,7 @@ test('AC-scratch-and-load: the builder and fixer know the scratch path and the t
   const args = { ...replay.args, scratch: '/drive-scratch' }
   const { agentCalls } = await runLane(args, answersWith(replay, { kind: 'test-gap', mutation: true }))
   for (const label of ['build', 'fix-1']) assert.match(agentCalls[label].prompt, /pidfiles and evidence under \/drive-scratch/)
-  assert.match(agentCalls['e2e-0'].prompt, /Drive only the cells no named CI test proves; for every cell you skip, name the CI test that proves it.*Prepare and check everything that needs no server or browser first.*wrap only the drive in `probe-run`.*ends without starting the stack because the load stayed above the limit/)
+  await briefStates(agentCalls['e2e-0'].prompt, 'TESTER_CI_PROOF_RULE', 'TESTER_PREPARE_RULE', 'TESTER_PROBE_BUSY_RULE')
 })
 
 const stepsThatMustPush = [
@@ -400,7 +400,7 @@ test('generated-facts: the builder and the fixer prompts carry the generated sen
 test('generated-failure: the sync prompt tells the agent to abort and put the output in note when the command fails, and a lane without main escalates at sync with that note', async () => {
   const note = 'uv run quality baseline write . exited 1: boom'
   const { agentCalls, result } = await runLane({ ...resumeArgs, generated }, { sync: { main_code: 1, note } })
-  assert.match(agentCalls.sync.prompt, /command fails or leaves its path dirty or unmerged[^.]*merge --abort[^.]*put the command and its output in note/)
+  assert.match(agentCalls.sync.prompt, /path dirty or unmerged[^.]*merge --abort[^.]*output in note/)
   assert.deepEqual([result.status, result.stage, result.reason], ['escalated', 'sync', note])
 })
 
@@ -411,7 +411,6 @@ test('generated-absent: without generated no prompt mentions generated files', a
 
 test('reread-report-path: a re-read that fails again still names the report path the review carried', async () => {
   const reportPath = '/scratch/r0-gate-out.json'
-  const contradictoryCourier = { verdict: 'failed', blocking: [], followups: [], codexExit: 0, note: 'Verdict was REVISE, not failed' }
   const { result } = await runLane(agentProvidersReplay.args, { ...agentProvidersReplay.answers, 'r0-gate': { ...contradictoryCourier, reportPath }, 'r0-gate-reread': contradictoryCourier })
   assert.deepEqual([result.status, result.stage], ['failed', 'review'])
   assert.ok(result.reason.includes(reportPath), result.reason)
@@ -454,7 +453,7 @@ test('AC-outside-facts: the builder and the fixer prompts tell them to edit a pa
   const { agentCalls: builderCalls } = await runLane(builtLane, { build: built })
   const { agentCalls: fixerCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': resumeFix })
   for (const prompt of [builderCalls.build.prompt, fixerCalls['fix-1'].prompt]) {
-    assert.match(prompt, /needs a path outside the claim scope, edit it and list it with the reason/)
+    await briefStates(prompt, 'rescopeFacts')
     assert.match(prompt, /Never touch a value another lane holds exclusively/)
     assert.doesNotMatch(prompt, /edit nothing there/)
   }

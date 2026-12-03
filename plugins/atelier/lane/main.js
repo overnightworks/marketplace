@@ -116,10 +116,6 @@ const laneFacts =
   `You are one step of a workflow the head session runs: a message from the operator that reaches you and is not about this step is addressed to the head — ` +
   `finish this step, and quote the message in your report so the head sees it.`
 
-// For the agents that may run a drive (the builder and the fixer); the tester already writes under its own scratch directory.
-const rescopeFacts =
-  `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: the head adds it to the claim with aco rescope before landing, and a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
-
 // For the builder and the fixer: the fast static checks run before the push; the quality gate and the end-to-end tests run in CI.
 const localCheckFacts =
   `After your last merge of the default branch, run the targeted tests of your change and the fast static checks the repository names, and fix what they report; the quality gate and the end-to-end tests run in CI.`
@@ -137,7 +133,7 @@ const BLOCKING_LINE =
   `Every blocking finding names its kind: **defect** when the code breaks a rule or ` +
   `does not do what the contract, its docs or its own text promise — a mismatch between promise and code is defect unless the contract says the code is right, ` +
   `and then it is **docs**, as is any finding where only documentation or a comment is wrong; **test-gap** when the code already does what the contract says ` +
-  `and a behaviour has no test that pins it, a test beside its real entry point (a private reader or helper instead of the surface the contract names) included, because that behaviour has no test at its boundary; its proof is a mutation, as for any test-gap. Hygiene in test code (a needless monkeypatch, a new test whose name does not state the behaviour it pins) is a **defect** whose proof is the diff, not a mutation; it carries no test draft. ` +
+  `and a behaviour has no test that pins it, ${TEST_GAP_ENTRY_POINT_RULE} ${TEST_HYGIENE_RULE} ` +
   `Kind **claim** is for any remark about the claim, which aco's scope check decides: a review's or gate's claim finding is dropped, so a real problem in a file is a defect, test-gap or docs finding instead.`
 
 const findingKey = (f) => `${f.where}::${f.text}`

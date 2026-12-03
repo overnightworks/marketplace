@@ -2,6 +2,8 @@
 // A finding carries the rule it breaks and the evidence for it, so a fixer never acts on a bare assertion. Its kind
 // decides what proves the fix: a defect's test fails before it, a test-gap's test fails under a named mutation.
 const FINDING_KINDS = ['defect', 'test-gap', 'docs', 'claim']
+const TEST_GAP_ENTRY_POINT_RULE = `a test beside its real entry point (a private reader or helper instead of the surface the contract names) included, because that behaviour has no test at its boundary; its proof is a mutation, as for any test-gap.`
+const TEST_HYGIENE_RULE = `Hygiene in test code (a needless monkeypatch, a new test whose name does not state the behaviour it pins) is a **defect** whose proof is the diff, not a mutation; it carries no test draft.`
 const FINDING = {
   type: 'object',
   required: ['where', 'kind', 'text', 'rule', 'evidence'],

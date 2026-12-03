@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, resumeArgs, resumeTip, olderTip, defectWithoutDraft, roundTip, roundRed, reviewedRoundFix, roundReviews, APPROVE, PASS, greenCi, tolerates, gateRaises } from './lane_workflow_harness.mjs'
+import { runLane, resumeArgs, resumeTip, olderTip, defectWithoutDraft, roundTip, roundRed, reviewedRoundFix, roundReviews, APPROVE, PASS, greenCi, tolerates, gateRaises, briefStates } from './lane_workflow_harness.mjs'
 
 // A lane that ends on a spent budget names the arguments of the run that continues it.
 const spentRun = {
@@ -14,7 +14,7 @@ for (const [status, [budgets, answers]] of Object.entries(spentRun)) {
     const { resume } = result
     assert.deepEqual(resume, { pr: result.pr, tip: result.tip, deltaFrom: result.tip, fixFirst: result.lastBlocking })
     assert.ok(resume.fixFirst.length > 0)
-    assert.match(result.reason, /new run with the arguments in resume starts at the fixer and reviews only its commits/)
+    await briefStates(result.reason, 'RESUME_AT_FIXER_RULE')
     const again = await runLane({ ...resumeArgs, ...resume, budgets: { ci: 5 } }, { ...roundReviews, 'fix-1': { ...reviewedRoundFix(1), head: roundTip(5), parents: [resume.tip] }, 'ci-0': greenCi(roundTip(5)), 'e2e-0': PASS })
     assert.notEqual(again.result.stage, 'input', again.result.reason)
     assert.ok(again.launchedAgents.indexOf('fix-1') >= 0 && !again.launchedAgents.includes('r0-review'))

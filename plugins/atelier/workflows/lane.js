@@ -23,7 +23,7 @@ async function laneBuild(A) {
 
   // An end without a result is a null the lane reports; so is an unblocked answer without an open pull request, which the schema's minimum names but a runtime need not enforce.
   const { answer } = await settledAgent(
-    `${A.delegatedLine}\n${A.laneFacts} ${A.driveFacts} ${A.rescopeFacts} ${A.localCheckFacts}\nYou are the builder. ${A.build}\n${stoppedStepFacts('origin/main')}\nCommit each goal as soon as its targeted tests pass — never hold more than one goal uncommitted. Merge origin/main into the lane before pushing (a merge commit). ` +
+    `${A.delegatedLine}\n${A.laneFacts} ${A.driveFacts} ${A.scopeFacts} ${A.localCheckFacts}\nYou are the builder. ${A.build}\n${stoppedStepFacts('origin/main')}\nCommit each goal as soon as its targeted tests pass — never hold more than one goal uncommitted. Merge origin/main into the lane before pushing (a merge commit). ` +
     `Open the pull request as the build RULES say, run \`aco check <pr>\`, and return pr, tip, summary and reuse: the owner you extended (module and function), or the search you ran and why nothing found fits.`,
     { label: 'build', phase: 'Build', schema: BUILD, agentType: 'atelier:code-worker', ...A.routing })
   return answer?.blocked || (Number.isInteger(answer?.pr) && answer.pr >= 1) ? answer : null
@@ -259,8 +259,8 @@ function fixerRole(blocking, foldIn) {
 
 // A carried batch starts from the head's deltaFrom, with the head's answers; any other batch from the tip before its fixer ran.
 function scopeOrigin(carried, tipBeforeFix) {
-  if (carried) return { deltaFrom: A.deltaFrom, answers: A.answers, note: 'The batch was carried over from an earlier run, so the paths may come from earlier commits rather than its fixer; the git log shows which.' }
-  return { deltaFrom: tipBeforeFix, note: 'The tip carries fix commits no reviewer has seen.' }
+  if (carried) return { deltaFrom: A.deltaFrom, answers: A.answers }
+  return { deltaFrom: tipBeforeFix }
 }
 
 // What a resume tells the next review of a round whose batch it does not hand on: the origin's answers, then the findings, the fixer's proof notes and the fold-ins the commits answer.
@@ -287,18 +287,18 @@ async function fixRound(blocking, source, round, budgetKey, carried, stage = bud
   const nonce = `fix-${spent.total}-${tipBeforeFix}`
   const answeredPaths = [...new Set(blocking.map(f => findingPath(f.where)).filter(Boolean))]
   const answered = await relay({ label: `fix-${spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [`'${tipBeforeFix}'`, `'${pathsArgument(answeredPaths)}'`, `'${A.branch}'`, `'${nonce}'`], sentPaths: answeredPaths, nonce, answerKind: 'fix', agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) },
-    facts: `${laneFacts} ${driveFacts} ${rescopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr, tip, source, round, branch: A.branch, blocking: listFindings(blocking), findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldIns: numberFoldIns(foldIn), foldInEntries: foldIn, productionPaths: A.productionPaths, flakeRerunUsed, carried: Boolean(carried), answers: A.answers })
+    facts: `${laneFacts} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr, tip, source, round, branch: A.branch, blocking: listFindings(blocking), findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldIns: numberFoldIns(foldIn), foldInEntries: foldIn, productionPaths: A.productionPaths, flakeRerunUsed, carried: Boolean(carried), answers: A.answers })
   if (!answered || (claudeLimit && answered.problem)) return { stop: await checkpointOrFail('fix', tipBeforeFix, { reason: `the fixer returned no result; inspect ${A.worktree} for commits past ${tip} and uncommitted work, then start a new run with pr and tip (and fixFirst for what is left)`, lastBlocking: blocking }, { blocking, carried, tipBeforeFix, foldIn }) }
   const early = await fixAnswerStop(answered, batch)
   if (early) return early
   const accepted = await acceptFix(answered, blocking, foldIn)
   if (accepted.stop) return unaccepted(answered, accepted.stop)
   history.push(...fixProofEntries(answered, blocking, spent.total))
-  const { deltaFrom, note } = batch.origin
-  const scopeStop = await pushAndCheckScope(`scope-${spent.total}`, { note, deltaFrom, next: fixRoundNext(batch, answered) })
+  const { deltaFrom } = batch.origin
+  const scopeStop = await pushAndCheckScope(`scope-${spent.total}`, { deltaFrom, next: fixRoundNext(batch, answered) })
   if (scopeStop) return unaccepted(answered, scopeStop.stop)
   // A clean merge of main alone carries no lane change, so it cannot carry a fold-in either; an unchanged tip carries
-  // them only when the fixer proved each already satisfied. A scope stop folds nothing in.
+  // them only when the fixer proved each already satisfied. A stop of the scope step folds nothing in.
   if (accepted.range || answered.settled) recordFoldIns(foldIn, answered)
   return { ...accepted, foldIn, deltaFrom, checkpointMet: answered.checkpointMet, declinedBy: answered.foldInDeclined }
 }
@@ -1585,7 +1585,7 @@ async function laneReview(A) {
 
   function reviewerBrief(role, range) {
     return `You are the ${role} for work item #${A.item}: a fresh, independent reviewer who did not write this change. ` +
-      `Contract:\n${A.contract}\n\nReview ${range}.\n\n${reuseParagraph()}${testerParagraph()}${claimParagraph(A)}${A.blockingLine}\n\n${STOPGAP_LINE}\n\n${SPEC_ID_LINE}\n\n${TEST_VOLUME_LINE}\n\n` +
+      `Contract:\n${A.contract}\n\nReview ${range}.\n\n${reuseParagraph()}${testerParagraph()}${claimParagraph()}${A.blockingLine}\n\n${STOPGAP_LINE}\n\n${SPEC_ID_LINE}\n\n${TEST_VOLUME_LINE}\n\n` +
       `verdict is APPROVE with no blocking findings, REVISE with at least one, or architectural when the cut itself is wrong.`
   }
 
@@ -1761,12 +1761,9 @@ async function laneReview(A) {
 }
 
 // The brief paragraph on the claim: aco's scope check decides it, and a lane-shared path counts as inside it.
-function claimParagraph(A) {
-  const outsidePaths = [...new Set(A.outsidePaths)]
-  const laneShared = 'A path the lane-shared line of `aco brief` lists counts as inside the claim. '
-  const closing = 'If a finding must name the claim, give it kind **claim**: it is dropped. Whether the change belongs in the lane and every defect, test-gap or docs problem in a path are findings of their own kind.\n\n'
-  if (!outsidePaths.length) return `aco's scope check lists none outside the claim, so the claim is decided and is no blocking finding. ${laneShared}${closing}`
-  return `The scope check recorded these paths as edited outside the claim: ${outsidePaths.join(', ')}. The head adds them with \`aco rescope\` before landing, so the claim is decided and is no blocking finding. ${laneShared}${closing}`
+function claimParagraph() {
+  return "aco's scope check decides the claim, so it is no blocking finding. A path the lane-shared line of `aco brief` lists counts as inside the claim. " +
+    'If a finding must name the claim, give it kind **claim**: it is dropped. Whether the change belongs in the lane and every defect, test-gap or docs problem in a path are findings of their own kind.\n\n'
 }
 
 // aco's scope check decides the claim, so every claim finding leaves the blocking findings; a round it alone made REVISE becomes APPROVE.
@@ -2337,9 +2334,6 @@ const TAG = `wf-${A.item}`
 // Separate budgets per phase plus one total: review usually needs 2-4 rounds, a tester or CI rarely more than 2.
 const B = { review: 5, test: 2, ci: 3, total: 8, ...A.budgets }
 const LEDGERS = A.ledgers || []
-// Paths outside the claim do not stop the lane; the head adds them to the claim before landing.
-// Only the newest scope check counts: a path a later fixer reverted is no longer outside.
-let passedOutsidePaths = []
 const GENERATED = Object.entries(A.generated || {})
 // The one table of every role's model and effort (docs/contract/HEAD.md, "Model routing"), by the lane's risk: the models and the efforts each provider accepts,
 // with what the operator's word adds, and the effort cap per model that the word lifts (opus medium, others high).
@@ -2422,8 +2416,8 @@ const laneFacts =
   `finish this step, and quote the message in your report so the head sees it.`
 
 // For the agents that may run a drive (the builder and the fixer); the tester already writes under its own scratch directory.
-const rescopeFacts =
-  `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: the head adds it to the claim with aco rescope before landing, and a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
+const scopeFacts =
+  `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
 
 // For the builder and the fixer: the fast static checks run before the push; the quality gate and the end-to-end tests run in CI.
 const localCheckFacts =
@@ -2519,7 +2513,7 @@ const withNextRun = (status, stage, { next, ...extra }, refusedAdd) => {
   return refusedAdd ? { ...extra, noResume: `the lane ended ${status} at stage ${stage}, which no single run continues; the head reads the reason and decides first` } : extra
 }
 // The host cuts a long result and keeps the rest in a file, so the fields the head acts on come first and the echoed routing and the long history last.
-const RESULT_KEYS_FIRST = new Set(['status', 'stage', 'reason', 'requiredHeadActions', 'resume', 'noResume', 'pr', 'tip', 'pathsOutsideClaim', 'followups', 'raisedBeforeTip', 'folded', 'disputed', 'record', 'recordProblem', 'missesGap', 'storedRuns', 'routingLine'])
+const RESULT_KEYS_FIRST = new Set(['status', 'stage', 'reason', 'requiredHeadActions', 'resume', 'noResume', 'pr', 'tip', 'followups', 'raisedBeforeTip', 'folded', 'disputed', 'record', 'recordProblem', 'missesGap', 'storedRuns', 'routingLine'])
 const RESULT_KEYS_LAST = new Set(['routing', 'history'])
 const resultInOrder = (result) => {
   const middle = Object.keys(result).filter(key => !RESULT_KEYS_FIRST.has(key) && !RESULT_KEYS_LAST.has(key))
@@ -2564,9 +2558,9 @@ async function checkpointOrFail(stage, startRef, failure, fixer) {
   tip = checkpointTip
   pr = checkpointPr
   history.push({ after: spent.total, by: 'checkpoint', stage, tip })
-  const origin = fixer ? scopeOrigin(fixer.carried, fixer.tipBeforeFix) : { note: '' }
+  const origin = fixer ? scopeOrigin(fixer.carried, fixer.tipBeforeFix) : {}
   const next = checkpointNext(fixer, origin)
-  const pushStop = await pushAndCheckScope(`scope-checkpoint-${stage}-${spent.total}`, { ...origin, note: `The tip is an unfinished checkpoint no reviewer has seen. ${origin.note}`.trim(), next }, next)
+  const pushStop = await pushAndCheckScope(`scope-checkpoint-${stage}-${spent.total}`, origin, next)
   if (pushStop) return pushStop.stop
   const openedDraft = fixer ? '' : ' and opened draft pull request #' + pr
   return await openResult('awaiting-head', stage, {
@@ -2610,7 +2604,7 @@ if (A.build) {
   if (beginStop) return beginStop
   phase('Build')
   startedStages.build = true
-  const built = await runPart('lane-build', laneBuild, { delegatedLine: DELEGATED_LINE, laneFacts, driveFacts, rescopeFacts, localCheckFacts: `${localCheckFacts} ${turnFacts('build')}${surfaceFacts()}`, build: A.build, routing: claudeRole('build') })
+  const built = await runPart('lane-build', laneBuild, { delegatedLine: DELEGATED_LINE, laneFacts, driveFacts, scopeFacts, localCheckFacts: `${localCheckFacts} ${turnFacts('build')}${surfaceFacts()}`, build: A.build, routing: claudeRole('build') })
   if (built?.problem && !claudeLimit) return await openResult('failed', 'build', { reason: `the builder step ${built.problem}` })
   if (!built || built.problem) return await checkpointOrFail('build', 'origin/main', { reason: `the builder returned no result; inspect ${A.worktree} for uncommitted work, checkpoint it, and hand it to a fresh finisher` })
   if (built.blocked) return await openResult('escalated', 'build', { reason: blockedReasonOf(built) })
@@ -2655,7 +2649,7 @@ async function reviewRound(which, range, from, sampledLook) {
   const after = sampledLook?.after ?? spent.total
   const owedRange = takeOwedGateRange()
   const reviewers = which.map(r => reviewerRow(r, owedRange))
-  const answer = await runPart('lane-review', laneReview, { item: A.item, pr, repo: A.repo, repoFlag: R, after, tip, delegatedLine: DELEGATED_LINE, worktree: A.worktree, roots: checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, reuse: buildReuse, e2e: A.e2e, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, outsidePaths: passedOutsidePaths, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
+  const answer = await runPart('lane-review', laneReview, { item: A.item, pr, repo: A.repo, repoFlag: R, after, tip, delegatedLine: DELEGATED_LINE, worktree: A.worktree, roots: checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, reuse: buildReuse, e2e: A.e2e, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
   // A Codex gate that refused its model was replaced in its round by the stand-in; the run keeps it, so a re-check has the gate's row and the record names the one gate that ran.
   // A skipped sampled look gave no verdict, so no gate ran and the stand-in is neither held nor named.
   const skippedLook = sampledLook && LOOK_WITHOUT_VERDICT.has(answer.verdict?.state)
@@ -2685,18 +2679,6 @@ function newRunOf(origin) {
 }
 // The script, not the builder or fixer, makes sure the remote branch carries the lane tip, before the claim-scope check
 // and every review. Never a force push: a rejected push stops the lane.
-// aco decides what the claim covers; the lane only asks.
-// Reached only when aco's outside list is truncated, so the lane cannot judge the unlisted paths: the head chooses between a rescope and a revert.
-// origin says where the hit came from: a note, the tip the new run reviews from and the answers that go with it, when the lane knows them, or the next run's own form.
-async function scopeStop(paths, origin, total) {
-  const listed = paths.join(', ')
-  const omitted = ` and ${total - paths.length} more`
-  history.push({ by: 'scope', outside: paths, tip })
-  return { stop: await openResult('awaiting-head', 'scope', { outside: paths, next: scopeNext(origin), reason:
-    `Outside the claim scope: ${listed}${omitted}. No fixer was launched. ${origin.note} Either run aco rescope for them and start ${newRunOf(origin)}, ` +
-    `or start ${newRunOf(origin)} and fixFirst asking a fixer to revert them. Find the commits with git log origin/main..${tip} -- ${listed}.` }) }
-}
-
 // The scope step pushes the branch and reads what origin and HEAD hold; the claim-scope check and the fixer-push retry differ only in label, phase and the values they read.
 function scopeRelay(label, phaseName, nonce) {
   return relay(commandRequest({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, `'${A.branch}'`, `'${nonce}'`], nonce, facts: laneFacts }))
@@ -2723,18 +2705,8 @@ async function pushAndCheckScope(label, origin, failureNext) {
   tip = adoptedMerge ? head.out : remote.out
   if (brief.code !== 0) return fail('scope', `aco brief ${A.item} --json exited ${brief.code}: ${brief.err}`)
   noteSurfaces(values.surfaces)
-  const paths = values.outside_claim
-  if (paths === null) return fail('scope', 'the lane holds no live claim (outside_claim is null); a lane without a claim does not reach review')
-  if (!Array.isArray(paths) || !paths.every(path => typeof path === 'string')) return fail('scope', `aco's outside_claim is neither null nor a list of paths: ${JSON.stringify(paths)}`)
-  passedOutsidePaths = []
-  if (!paths.length) return null
-  // The relay lists at most PRINTED_PATH_LIMIT paths; the unlisted ones cannot be judged.
-  if (values.count === paths.length) {
-    history.push({ by: 'scope', outside: paths, tip, passedOutside: true })
-    passedOutsidePaths = [...new Set(paths)]
-    return null
-  }
-  return scopeStop(paths, origin, values.count)
+  if (values.outside_claim === null) return fail('scope', 'the lane holds no live claim (outside_claim is null); a lane without a claim does not reach review')
+  return null
 }
 
 // Review until clean. After every fix the delta goes back to whoever raised a finding, and the gate returns on a
@@ -2830,9 +2802,9 @@ async function settleReview(rr) {
 // A carried batch is checked after it instead: that check is branch-wide, and a fixer must be able to revert what the head names.
 let firstScopeCheck = null
 if (!carriesBatch && A.build) {
-  firstScopeCheck = await pushAndCheckScope(`scope-${spent.total}`, { note: 'No reviewer has seen the build, so the new run reviews the whole lane.' })
+  firstScopeCheck = await pushAndCheckScope(`scope-${spent.total}`, {})
 } else if (!carriesBatch) {
-  firstScopeCheck = await pushAndCheckScope('scope-resume', { note: 'The commits came from an earlier run.', next: headsRunForm() })
+  firstScopeCheck = await pushAndCheckScope('scope-resume', { next: headsRunForm() })
 }
 if (firstScopeCheck?.stop) return firstScopeCheck.stop
 const synchronizedBeginStop = syncedTip && !carriesBatch ? await beginRun(syncedTip) : null
@@ -3000,7 +2972,6 @@ async function checkpointRenameActions() {
   ]
 }
 
-const rescopeCommand = 'aco rescope ' + A.item + ' ' + passedOutsidePaths.map(path => '--add ' + shellQuoted(path)).join(' ')
 const stillOpen = openFollowups()
 // A clean merge of main moves the tip without a verdict, and aco refuses a landing whose head the record's last verdict did not judge.
 const lastJudged = lastVerdictSha(history)
@@ -3013,9 +2984,8 @@ const refusedAdd = await addRecord(finalRecord)
 if (refusedAdd) return await openResult('awaiting-head', 'record', { reason: refusedAddReason(refusedAdd, 'ready-to-land') })
 return resultInOrder({
   status: 'ready-to-land', pr, tip, spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), routingLine: finalRoutingLine, ...recordView(finalRecord, began), history, followups: stillOpen, raisedBeforeTip: raisedBeforeTip(stillOpen), folded: foldedFollowups(), disputed,
-  ...gateUnseenView(), ...sampledView(), pathsOutsideClaim: passedOutsidePaths,
+  ...gateUnseenView(), ...sampledView(),
   requiredHeadActions: [
-    ...(passedOutsidePaths.length ? [`write these paths into the scope of item #${A.item}'s body (and a one-sentence whole there when the combined scope is wide), then run \`${rescopeCommand}\` from ${A.worktree} before landing: these paths are outside the claim and passed the scope check`] : []),
     ...await checkpointRenameActions(),
     `land with \`aco land ${pr} --head ${tip}\` only while the pull request head is still ${tip}${doorOpened ? '; the pull request is red only where quality\'s merge door accepts it, so aco land merges it through that door, which it runs itself and which needs the head to hold the base\'s tip' : ''}`,
     ...(OPERATOR_WORD ? [`quote the operatorWord with its source in the body of pull request #${pr}: the lane may have run above the effort cap or on fable on the operator's word`] : []),

@@ -431,9 +431,8 @@ Every follow-up a reviewer, the gate or the tester reports carries a required
 boolean `inPlace`: true when it meets `IN_PLACE_RULE`.
 `followups` holds each follow-up the lane left open, one the fixer declined with
 its `declined` reason; `folded` holds those a fixer resolved.
-A path the newest scope check recorded outside the claim does not stop the lane: it comes back in
-`pathsOutsideClaim` with one `aco rescope` line in `requiredHeadActions`. aco's scope check alone decides the claim, and a lane-shared path counts as inside it:
-the review brief always says so, and names the recorded paths when there are some. A blocking finding of kind `claim` is dropped from the round, whatever its `where`,
+A path outside the claim does not stop the lane and asks no action of the head. aco's scope check alone decides the claim, and a lane-shared path counts as inside it:
+the review brief says so. A blocking finding of kind `claim` is dropped from the round, whatever its `where`,
 and listed in the review's or the gate's history entry under `claimDecided`; a round it alone made REVISE becomes APPROVE and counts no REVISE toward the gate stop.
 Every finding of another kind stays blocking, on any path.
 The tester's history entry of a surface lane carries `design: { capture, note? }`, `capture` being `not reported` when the tester gave none.

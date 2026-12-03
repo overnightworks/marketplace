@@ -1,50 +1,12 @@
-// Drives the atelier lane workflow script through the sync, push, claim scope and rescope rules with a stub agent runner.
+// Drives the atelier lane workflow script through the sync, push and claim scope rules with a stub agent runner.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, resumedLane, APPROVE, PASS, greenCi, finding, agentProvidersReplay, tidy, satisfied, unchangedFix, webauthReplay, answersWith, resumeTip, olderTip, resumeFixedTip, defectWithoutDraft, resumeFix, resumeArgs, built, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, reachesTheEnd, builtLane, unjudgeableOutside } from './lane_workflow_harness.mjs'
+import { runLane, APPROVE, PASS, greenCi, finding, agentProvidersReplay, tidy, satisfied, unchangedFix, webauthReplay, answersWith, resumeTip, resumeFixedTip, defectWithoutDraft, resumeFix, resumeArgs, built, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, reachesTheEnd, builtLane } from './lane_workflow_harness.mjs'
 
 const outsideClaim = (paths) => ({ outside_claim: paths })
-const listedOutside = unjudgeableOutside.slice(0, 50)
-const newRunWithBothChoices = /aco rescope[\s\S]*new run with pr and tip[\s\S]*fixFirst[\s\S]*revert[\s\S]*git log origin\/main\.\.\w+ -- board\.py/
 const reviseOnce = { verdict: 'REVISE', blocking: [{ ...defectWithoutDraft, kind: 'docs' }], followups: [] }
 const redCi = { head: resumeFixedTip, green: false, failing: [{ ...finding('ci', 'quality / verdict is red'), kind: 'defect' }], checks: [{ name: 'quality / verdict', bucket: 'fail' }], requiredChecks: ['quality / verdict'] }
 const aFixFor = { ...resumeFix, regression: [] }
-
-const scopeStops = [
-  ['AC-scope-stop-not-bounce: a review fixer that changed board.py ends awaiting-head at scope and names the tip before its fix as deltaFrom',
-    resumeArgs, { 'r0-review': reviseOnce, 'fix-1': aFixFor, 'scope-1': outsideClaim(unjudgeableOutside) }, ['r0-review', 'fix-1', 'scope-1'], resumeFixedTip, [`deltaFrom ${resumeTip}`, /no reviewer has seen/], { pr: 1, tip: resumeFixedTip, deltaFrom: resumeTip }, 'the code breaks the rule'],
-  ['AC-scope-stop-not-bounce: a review fixer that commits nothing and answers outside the tree, then leaves the claim scope, resumes at the same tip with no deltaFrom equal to it',
-    resumeArgs, { 'r0-review': reviseOnce, 'fix-1': { ...unchangedFix, outside: [{ finding: 1, where: 'PR body' }] }, 'scope-1': outsideClaim(unjudgeableOutside) }, ['r0-review', 'fix-1', 'scope-1'], resumeTip, [/no reviewer has seen/], { pr: 1, tip: resumeTip }, 'the code breaks the rule'],
-  ['AC-scope-stop-not-bounce: a CI fix outside the claim ends at scope with no fixer after it and names the unreviewed fix commits and the tip before the fix',
-    resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': { ...redCi, head: resumeTip }, 'fix-1': aFixFor, 'scope-1': outsideClaim(unjudgeableOutside) }, ['ci-0', 'ci-read-0', 'fix-1', 'scope-1'], resumeFixedTip, [`deltaFrom ${resumeTip}`, /fix commits no reviewer has seen/], { pr: 1, tip: resumeFixedTip, deltaFrom: resumeTip }, 'quality / verdict is red'],
-  ['AC-scope-stop-not-bounce: a resume whose inherited commits are outside the claim ends at scope and names no deltaFrom',
-    resumeArgs, { 'scope-resume': outsideClaim(unjudgeableOutside) }, ['sync', 'scope-resume'], resumeTip, [/earlier run/], { pr: 1, tip: resumeTip }],
-  ['AC-scope-stop-not-bounce: a resume with deltaFrom alone whose inherited commits are outside the claim names the deltaFrom it holds',
-    { ...resumeArgs, deltaFrom: olderTip }, { 'scope-resume': outsideClaim(unjudgeableOutside) }, ['sync', 'scope-resume'], resumeTip, [`deltaFrom ${olderTip}`, /earlier run/], { pr: 1, tip: resumeTip, deltaFrom: olderTip }],
-  ['AC-scope-stop-not-bounce: a builder that left the claim scope ends at scope and names no deltaFrom, so the new run reviews the whole lane',
-    builtLane, { build: built, 'scope-0': outsideClaim(unjudgeableOutside) }, ['build', 'scope-0'], resumeTip, [/No reviewer has seen the build/, /whole lane/], { pr: built.pr, tip: resumeTip }],
-  ['AC-scope-stop-not-bounce: a carried batch that ends outside the claim says the paths may come from earlier commits and names no deltaFrom',
-    { ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': aFixFor, 'scope-1': outsideClaim(unjudgeableOutside) }, ['sync', 'fix-1', 'scope-1'], resumeFixedTip, [/earlier commits/], { pr: 1, tip: resumeFixedTip }, 'the code breaks the rule'],
-  ['AC-scope-stop-not-bounce: a carried batch with deltaFrom that ends outside the claim names the deltaFrom the run was given',
-    { ...resumeArgs, fixFirst: [defectWithoutDraft], deltaFrom: olderTip }, { 'fix-1': aFixFor, 'scope-1': outsideClaim(unjudgeableOutside) }, ['sync', 'fix-1', 'scope-1'], resumeFixedTip, [`deltaFrom ${olderTip}`, /earlier commits/], { pr: 1, tip: resumeFixedTip, deltaFrom: olderTip }, 'the code breaks the rule'],
-]
-
-for (const [behaviour, args, answers, expectedAgents, expectedTip, reasonParts, expectedResume, answered] of scopeStops) {
-  test(behaviour, async () => {
-    const { result, launchedAgents } = await runLane(args, answers)
-    assert.deepEqual(launchedAgents.slice(-expectedAgents.length), expectedAgents)
-    assert.ok(!launchedAgents.some(label => /^(fix-[2-9])$/.test(label)), 'no fixer follows the scope check')
-    assert.deepEqual([result.status, result.stage, result.outside, result.tip], ['awaiting-head', 'scope', listedOutside, expectedTip])
-    assert.match(result.reason, newRunWithBothChoices)
-    assert.doesNotMatch(result.reason, /resume/i)
-    for (const part of reasonParts) assert.ok(typeof part === 'string' ? result.reason.includes(part) : part.test(result.reason), `${part}: ${result.reason}`)
-    if (!reasonParts.some(part => typeof part === 'string')) assert.doesNotMatch(result.reason, /deltaFrom/)
-    assert.deepEqual(result.history.at(-1), { by: 'scope', outside: listedOutside, tip: expectedTip })
-    const { answers: resumeAnswers, ...resume } = result.resume
-    assert.deepEqual(resume, expectedResume)
-    assert.ok(answered === undefined ? resumeAnswers === undefined : resumeAnswers.includes(answered), `${answered}: ${resumeAnswers}`)
-  })
-}
 
 test('AC-scope-stop-not-bounce: an empty outside_claim after a fixer goes to review unchanged', async () => {
   const { launchedAgents } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': aFixFor })
@@ -56,12 +18,6 @@ test('AC-carried-batch-checked-after: a resume carrying fixFirst over inherited 
   assert.ok(!launchedAgents.includes('scope-resume'))
   assert.deepEqual(launchedAgents.slice(0, 4), ['sync', 'fix-1', 'scope-1', 'r1-review'])
   assert.equal(result.status, 'ready-to-land', result.reason)
-})
-
-test('AC-scope-stop-folds-nothing: a scope stop after a batch with fold-ins reports none of them as folded', async () => {
-  const { result } = await runLane({ ...resumeArgs, foldIn: [tidy] }, { 'fix-1': aFixFor, 'scope-1': outsideClaim(unjudgeableOutside) })
-  assert.equal(result.stage, 'scope')
-  assert.deepEqual(result.folded, [])
 })
 
 const stopsWithoutClaim = [
@@ -263,14 +219,6 @@ test('AC-scope-relay: a scope step that returns no result stops the lane at scop
   assert.match(result.reason, /returned no result/)
 })
 
-for (const text of ['claimed', { a: 1 }, [1], true]) {
-  test(`AC-answer-not-aco: the value ${JSON.stringify(text)} is not aco's outside_claim and stops the lane at scope naming it`, async () => {
-    const { result, launchedAgents } = await aBuiltLaneWith({ outside_claim: text })
-    stopsBeforeAnyReview(result, launchedAgents, 'scope', [])
-    assert.ok(result.reason.includes(JSON.stringify(text)), result.reason)
-  })
-}
-
 const failedBriefs = [
   ['aco brief that printed no answer', { brief_error: 'aco: no claim store here' }],
   ['aco brief that also printed a valid answer', { brief_error: 'aco: warning, store locked', outside_claim: [] }],
@@ -283,13 +231,6 @@ for (const [command, answer] of failedBriefs) {
     assert.ok(result.reason.includes(answer.brief_error), result.reason)
   })
 }
-
-test('AC-scope-relay: a list longer than the printer cap names the paths it carries and how many more there are', async () => {
-  const paths = Array.from({ length: 53 }, (_, index) => `src/module-${String(index).padStart(2, '0')}.py`)
-  const { result } = await aBuiltLaneWith({ outside_claim: paths })
-  assert.deepEqual([result.status, result.stage, result.outside], ['awaiting-head', 'scope', paths.slice(0, 50)])
-  assert.match(result.reason, /and 3 more/)
-})
 
 test('AC-scratch-and-load: the sync prompt does not carry the drive facts', async () => {
   const { agentCalls } = await runLane({ ...resumeArgs, scratch: '/drive-scratch' })
@@ -468,59 +409,10 @@ const outsidePathsPass = [
 ]
 
 for (const [when, args, answers, expectedAgents] of outsidePathsPass) {
-  test(`AC-outside-paths-pass: outside paths ${when} do not stop the lane and come back with the rescope action`, async () => {
+  test(`AC-outside-paths-pass: outside paths ${when} do not stop the lane and ask the head for no rescope`, async () => {
     const { result, launchedAgents } = await runLane(args, answers)
     assert.ok(launchedAgents.join(' ').includes(expectedAgents.join(' ')), launchedAgents.join(' '))
     assert.equal(result.status, 'ready-to-land', result.reason)
-    assert.deepEqual(result.pathsOutsideClaim, outsideFiles)
-    assert.ok(result.history.some(entry => entry.by === 'scope' && entry.passedOutside && outsideFiles.every(path => entry.outside.includes(path))), 'history records the paths')
-    const rescopeActions = result.requiredHeadActions.filter(action => action.includes('aco rescope'))
-    assert.equal(rescopeActions.length, 1)
-    assert.ok(rescopeActions[0].includes(`aco rescope ${args.item} ${outsideFiles.map(path => `--add '${path}'`).join(' ')}\``), rescopeActions[0])
-    assert.ok(!rescopeActions[0].includes('--whole'), rescopeActions[0])
+    assert.ok(!result.requiredHeadActions.some(action => action.includes('aco rescope')), result.requiredHeadActions.join('\n'))
   })
 }
-
-test('AC-outside-paths-pass: a lane whose outside list is empty returns no outside paths and no rescope action', async () => {
-  const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, ...endsGreenAt(resumeTip) })
-  assert.equal(result.status, 'ready-to-land', result.reason)
-  assert.deepEqual(result.pathsOutsideClaim, [])
-  assert.ok(!result.requiredHeadActions.some(action => action.includes('aco rescope')))
-})
-
-test('AC-outside-paths-pass: a path the newest scope check no longer lists is dropped from the paths and the rescope action', async () => {
-  const answers = { build: built, 'scope-0': outsideClaim(outsideFiles), 'r0-review': reviseOnce, 'fix-1': aFixFor, 'scope-1': outsideClaim([outsideFiles[0]]), 'r1-review': APPROVE, ...endsGreenAt(resumeFixedTip) }
-  const { result } = await runLane(builtLane, answers)
-  assert.equal(result.status, 'ready-to-land', result.reason)
-  assert.deepEqual(result.pathsOutsideClaim, [outsideFiles[0]])
-  const [action] = result.requiredHeadActions.filter(entry => entry.includes('aco rescope'))
-  assert.ok(action.includes(`--add '${outsideFiles[0]}'`) && !action.includes(outsideFiles[1]), action)
-})
-
-test('AC-outside-paths-pass: a fixer that reverts every outside path leaves no rescope action', async () => {
-  const answers = { build: built, 'scope-0': outsideClaim(outsideFiles), 'r0-review': reviseOnce, 'fix-1': aFixFor, 'scope-1': outsideClaim([]), 'r1-review': APPROVE, ...endsGreenAt(resumeFixedTip) }
-  const { result } = await runLane(builtLane, answers)
-  assert.deepEqual(result.pathsOutsideClaim, [])
-  assert.ok(!result.requiredHeadActions.some(action => action.includes('aco rescope')))
-})
-
-test('AC-outside-paths-pass: a directory among the outside paths adds no --whole to the rescope action', async () => {
-  const { result } = await runLane(resumeArgs, { 'scope-resume': outsideClaim(['docs/']), 'r0-review': APPROVE, ...endsGreenAt(resumeTip) })
-  const [action] = result.requiredHeadActions.filter(entry => entry.includes('aco rescope'))
-  assert.ok(action.includes("--add 'docs/'") && !action.includes('--whole'), action)
-})
-
-test('AC-outside-paths-pass: a single quote in an outside path is escaped in the rescope action', async () => {
-  const { result } = await runLane(resumeArgs, { 'scope-resume': outsideClaim(["docs/it's.md"]), 'r0-review': APPROVE, ...endsGreenAt(resumeTip) })
-  const [action] = result.requiredHeadActions.filter(entry => entry.includes('aco rescope'))
-  assert.ok(action.includes(`--add 'docs/it'\\''s.md'`), action)
-})
-
-test('AC-outside-paths-pass: several outside paths add no --whole and the action names the body\'s scope and whole', async () => {
-  const fourFiles = [...outsideFiles, 'tests/test_a.py', 'tests/test_b.py']
-  const { result } = await runLane(resumeArgs, { 'scope-resume': outsideClaim(fourFiles), 'r0-review': APPROVE, ...endsGreenAt(resumeTip) })
-  assert.equal(result.status, 'ready-to-land', result.reason)
-  const [action] = result.requiredHeadActions.filter(entry => entry.includes('aco rescope'))
-  assert.ok(action.includes(`${fourFiles.map(path => `--add '${path}'`).join(' ')}\``) && !action.includes('--whole "'), action)
-  assert.ok(action.includes("scope of item #") && action.includes('one-sentence whole'), action)
-})

@@ -2,7 +2,7 @@
 
 [ccn."plugins/atelier/lane/main.js"]
 "checkpointOrFail" = 16
-"pushAndCheckScope" = 20
+"pushAndCheckScope" = 16
 
 [ccn."plugins/atelier/lane/relay.js"]
 "judgeFix" = 15

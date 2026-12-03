@@ -1,8 +1,0 @@
-claim_id = "aecb64b32cd747f284d2deb0d5cf6873"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "c8eedd9227630d7beea4798353083df6e31e0b40"
-branch = "claude/issue-1286-lane-review-test-coverage"
-scope = [".github/workflows/ci.yml", "plugins/atelier/lane/review.js", "plugins/atelier/lane/test.js", "plugins/atelier/workflows/lane.js", "quality/baseline.toml", "tests"]
-opened_commit = "8c60fba3dd2889a8a73b30190954666711040166"
-whole_reason = "The covered or deleted branches, the regenerated bundle, the harness cases and the raised floor are one measurement change."

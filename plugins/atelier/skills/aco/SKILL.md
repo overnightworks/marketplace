@@ -7,7 +7,7 @@ description: Operate aco (agent claims, the work board, landing) in any reposito
 
 This skill says the order and the traps of one lane. aco owns the facts: flags,
 outputs, and refusal sentences are in the installed `aco <command> --help` (the
-local owner) and in `README.md` and `specs/<command>.spec.md` of the aco
+local owner) and in `README.md` and `docs/specs/<command>.spec.md` of the aco
 repository (github.com/overnightworks/aco; a local checkout may carry another
 directory name, so find it with `git -C <candidate> remote get-url origin`, and
 read the spec on the forge when none exists). Read the spec of a command before
@@ -19,15 +19,15 @@ claimed, reviewed and landed; this says *how*.
 
 1. `aco next --digest` (`--json`) — each live claim with its worktree, pull request,
    stored runs and last verdicts, unclaimed worktrees, a red trunk, then the item
-   to pull (`specs/next.spec.md`); resume a lane you own. `aco status` shows
+   to pull (`docs/specs/next.spec.md`); resume a lane you own. `aco status` shows
    overlaps and who holds a path.
 2. `aco next` never names an item whose `wait.operator` holds a step, nor an idea
    (listed apart under `ideas:`);
    an item with unruled expectations is refined first, not dispatched
-   (`specs/next.spec.md`); start the `atelier:refine` subagent to catalogue the
+   (`docs/specs/next.spec.md`); start the `atelier:refine` subagent to catalogue the
    expectations the operator may have omitted.
    Code built ahead of its caller is listed in `.aco/ahead-of-caller.toml`
-   (`specs/ahead-of-caller.spec.md`). A red line in `aco next` names an entry
+   (`docs/specs/ahead-of-caller.spec.md`). A red line in `aco next` names an entry
    whose item is no longer open: delete that code, or, where an open item now
    calls it, point the entry at that item.
    An audit that `aco next` names as due (`audit_due`) is dispatched before the
@@ -35,13 +35,13 @@ claimed, reviewed and landed; this says *how*.
    skill with the entry's `run` text. A recurring audit is declared as
    `[[audit]]` in `.aco/board.toml`; `aco next --json` lists the due ones under
    `audits`, and the audit is dispatched even when `aco next` exits 3 with no
-   actionable item (`specs/next.spec.md`, NEXT-62..68).
+   actionable item (`docs/specs/next.spec.md`, NEXT-62..68).
 3. `aco board --json` reads the whole board, read-only (bare `aco board` refuses);
-   the browser view for deciding expectation lines is `aco serve` (`specs/serve.spec.md`).
+   the browser view for deciding expectation lines is `aco serve` (`docs/specs/serve.spec.md`).
 - To pull an item first, label it (or its nearest open container) `priority:first`
   and name the in-force source in a comment (a ruling line, for example `#915 line 2 A`, or the operator's chat order quoted with its date).
   An item whose caller is `operator` is already first (NEXT-80) and needs no label.
-  The levels and their order are aco's `specs/next.spec.md` (NEXT-78..83).
+  The levels and their order are aco's `docs/specs/next.spec.md` (NEXT-78..83).
 
 ## Start a lane
 
@@ -56,7 +56,7 @@ claimed, reviewed and landed; this says *how*.
   the trace-before-claim step named); when it lacks `whole` and the scope names a
   directory or more than three paths, write a one-sentence `whole = "..."` too,
   because aco refuses the claim without it.
-  `start` has no `--json`. `specs/start.spec.md`.
+  `start` has no `--json`. `docs/specs/start.spec.md`.
 - A `malformed ... blocked-by list` refusal has so far been GitHub's issue listing
   still showing the blocker count from before a dependency was added or removed; it
   clears on a retry a minute later. Never answer it with `--out-of-order`. One that
@@ -67,12 +67,12 @@ claimed, reviewed and landed; this says *how*.
 - `--out-of-order REASON` is required when an item aco ranks higher is free or a
   blocker is open; aco refuses the start without it (`HEAD.md`: "Session
   start"). Never pass it for an item ahead only by its container or lower issue
-  number; the rank's parts are in aco's `specs/next.spec.md` (NEXT-85 to
-  NEXT-87) and `specs/claim.spec.md` (CLM-08).
+  number; the rank's parts are in aco's `docs/specs/next.spec.md` (NEXT-85 to
+  NEXT-87) and `docs/specs/claim.spec.md` (CLM-08).
 - Issue-less work: create the `fix/<slug>` or `docs/<slug>` worktree yourself, then
-  `aco claim --scope PATH` in lane mode from inside it (`specs/claim.spec.md`).
+  `aco claim --scope PATH` in lane mode from inside it (`docs/specs/claim.spec.md`).
   Release with `aco release --merged <pr>` or `--abandoned REASON`
-  (`specs/release.spec.md`).
+  (`docs/specs/release.spec.md`).
 - Identity (every lane): a Claude or Grok head leaves `ACO_AGENT` unset; aco takes its
   `CLAUDE_CODE_SESSION_ID` or `GROK_SESSION_ID`, which the head's own subagents inherit,
   and that identity ends with the session. A Codex head, whose session variable aco does
@@ -85,10 +85,10 @@ claimed, reviewed and landed; this says *how*.
   otherwise one new name, and each old claim is landed or released under its own holder.
   Every brief names the same prefix for every aco command the agent runs, because native
   Codex subagents do not inherit it. A missing identity refuses before the named command
-  starts (`specs/output.spec.md`, OUT-05).
+  starts (`docs/specs/output.spec.md`, OUT-05).
 - An open pull request without a claim (a dependency bot's, a fixer's): `aco adopt <pr>
   --no-item deps|fix|docs` makes it a claimed lane on its own branch; `deps` needs
-  `dependency_paths` in `.aco/board.toml`. Then land as usual (`specs/adopt.spec.md`).
+  `dependency_paths` in `.aco/board.toml`. Then land as usual (`docs/specs/adopt.spec.md`).
 - Bundled cards (`HEAD.md`: "Lanes", Bundles): before the claim, append each
   card's sentences, its `[[expectation]]` entries byte for byte (their
   `card_hash` holds) and its `Done when` to the lead body, and pipe it through
@@ -110,7 +110,7 @@ run hangs. Stop the run, correct the body and start a new one.
 
 `aco brief <n> --step build|review|fix|land [--json]` prints the body, live claim,
 lane tip and touched files plus that step's own rules. Dispatch briefs point at the
-body, so build them from this output rather than from memory (`specs/brief.spec.md`).
+body, so build them from this output rather than from memory (`docs/specs/brief.spec.md`).
 `--step` refuses (`no .aco/brief.toml in the repository`, exit 2) unless the
 repository tracks `.aco/brief.toml`. Where it refuses, run `aco brief <n>` without
 `--step`: the four sections are the brief, and the step's rules come from the
@@ -122,15 +122,15 @@ contract and this skill.
   [--parent N]`, with the body on stdin. Under `storage = "github"` it opens the
   GitHub issue, sets its issue type and parent, and refuses a possible twin (a
   similar open or recently closed title) unless `--not-a-twin` is given
-  (`specs/item.spec.md`). A bare `gh issue create` leaves type and parent unset.
+  (`docs/specs/item.spec.md`). A bare `gh issue create` leaves type and parent unset.
   `--parent N` retypes an open Task parent to Container and refuses any other
   non-container (ITEM-29, ITEM-45). A sub-issue linked by hand under a parent
   that has no type makes `aco check` refuse `has parent <ref> of kind <kind>,
   which is not a container; only a container holds children` (LAND-27,
-  `specs/landing-grammar.spec.md`); set the parent's type with
+  `docs/specs/landing-grammar.spec.md`); set the parent's type with
   `gh issue edit <parent> --type Container` (gh 2.103 or later).
 - Name who asked for an item with `aco item new|edit --caller <kind>`; the kinds
-  and what each means are in `specs/body-block.spec.md`, `[caller]`.
+  and what each means are in `docs/specs/body-block.spec.md`, `[caller]`.
 - `aco --repo OWNER/NAME item new ...` opens the item in another repository
   whose checkout sits directly under aco's configured root, under that repository's storage and rules; one
   it cannot find is refused by name and nothing is written. It prints only the
@@ -145,25 +145,25 @@ contract and this skill.
   storages. A stale-base refusal means read again and apply your change to the new
   body. A PR body uses `gh pr view` and `gh pr edit`.
 - Record each blocker as a GitHub issue dependency, never as a body line: `aco next`
-  and `aco board` read only those (`specs/body-block.spec.md`). `gh issue edit <n>
+  and `aco board` read only those (`docs/specs/body-block.spec.md`). `gh issue edit <n>
   --add-blocked-by <m|URL>` (`--remove-blocked-by` removes it; gh 2.103 or later); a
   URL names a blocker in another repository. For a brief, read an item's
-  open blockers with `aco check <n>` (`specs/check.spec.md`, CHECK-08).
+  open blockers with `aco check <n>` (`docs/specs/check.spec.md`, CHECK-08).
 - Pipe the new body through `aco check -` before writing it; it reports defects
-  in the fenced `aco` block (`specs/check.spec.md`, `specs/body-block.spec.md`).
+  in the fenced `aco` block (`docs/specs/check.spec.md`, `docs/specs/body-block.spec.md`).
 - `aco check <issue>` judges a written issue body's contract.
-- A slice becomes an item with `aco cut` (`specs/cut.spec.md`).
+- A slice becomes an item with `aco cut` (`docs/specs/cut.spec.md`).
 - Before writing a card, and before deciding a line the operator may have ruled
   on another board, call the `read_rulings` tool of `aco mcp`
-  (`specs/mcp.spec.md`): it quotes his nearest ruled lines across the boards,
+  (`docs/specs/mcp.spec.md`): it quotes his nearest ruled lines across the boards,
   closed items included. Pass the question with the area and topic words its card
   would carry; the tool searches with the question's longest words. Its list
   comes from the forge's search index and is no proof that no ruling exists, and
   a quote from a private repository enters a public item only as its source. A
   session without the tool reads one item it already knows with `aco rulings <n>`.
 - An operator question is written only as an option line in the item body (shape:
-  `specs/body-block.spec.md`, "Option lines"), never as a yes/no line. Put it on an
-  existing open item with the `ask` tool of `aco mcp` (`specs/mcp.spec.md`). A
+  `docs/specs/body-block.spec.md`, "Option lines"), never as a yes/no line. Put it on an
+  existing open item with the `ask` tool of `aco mcp` (`docs/specs/mcp.spec.md`). A
   session without the tool, or a revision of a returned line, writes it by hand:
   pipe the new body through `aco check -` first, then write it with
   `aco item edit <n> --base <hash>`.
@@ -173,19 +173,19 @@ contract and this skill.
   the judgement `aco check` cannot make.
 - After `ask`, start `aco wait <n> --line <k>` as a background command (the flag
   repeats for several lines); it ends, waking the session, when a named line is
-  no longer open (`specs/wait.spec.md`). Start it again after a restart or a
+  no longer open (`docs/specs/wait.spec.md`). Start it again after a restart or a
   compaction and when it ends with exit 2; stop it when the card is settled
   another way.
 - When `aco next` names nothing actionable, run `aco wait` without an item as a
   background command, and `aco next` once it ends: it ends when `aco next` would
   name an action, such as a closed blocker or a ruled card, or when a recurring
   audit is due (`AUDIT <name>`, WAIT-23, WAIT-25): `aco next` may still exit 3,
-  and the audit runs first (`specs/wait.spec.md`).
+  and the audit runs first (`docs/specs/wait.spec.md`).
   Start it again after a restart or a compaction.
 - Outside an option's `contract`, a card carries no issue numbers, paths, file names,
   backticks, code names or flags; the problem is at most 20 words and an option name
   2 to 5 words. `aco check -` refuses an open or
-  returned option line that breaks this (BODY-96..BODY-98 in `specs/body-block.spec.md`),
+  returned option line that breaks this (BODY-96..BODY-98 in `docs/specs/body-block.spec.md`),
   and the item is malformed until the body is fixed: `aco next` lists it under SKIPPED
   (NEXT-36), `aco board` names it with its defect (BODY-50), and `aco claim` refuses it
   (BODY-52).
@@ -195,28 +195,28 @@ contract and this skill.
   and keeps the digest in the tester's history entry, so copy it from there and never
   type it. `rollback` says in the person's words what is undone if he rejects the
   recording, and a line that presents a recording takes no default answer. These are
-  aco's: `specs/recording.spec.md`, `specs/body-block.spec.md` (BODY-138..BODY-140) and
-  `specs/rule.spec.md` (RULE-46). `references/decision-cards.md` (section 3) says how
+  aco's: `docs/specs/recording.spec.md`, `docs/specs/body-block.spec.md` (BODY-138..BODY-140) and
+  `docs/specs/rule.spec.md` (RULE-46). `references/decision-cards.md` (section 3) says how
   a head writes the card.
 - Record a chat answer with the `record_answer` tool of `aco mcp`, from `option` or
   `other` and the `card_hash` that `read_inbox` shows. `read_inbox` lists this
   repository in full and counts the others; its `repository` argument (`owner/repo`)
-  lists one of them in full (`specs/mcp.spec.md`). A session
+  lists one of them in full (`docs/specs/mcp.spec.md`). A session
   without the tool transcribes it with `aco rule <n> --line <k> --option <letter> --via chat
   --card-hash <hash>`, the hash being the line's `card_hash` in `aco rulings <n> --json`;
   an answer that fits no option uses `--other "<the operator's words>"` instead of
   `--option`. "Unclear" has no `record_answer` form: it uses
   `aco rule <n> --line <k> --unclear --card-hash <hash>
   [--note "<the operator's words>"]` without `--via`: the line stays open and returns
-  to its head (`specs/rule.spec.md`). `aco rule` only transcribes the operator's word;
+  to its head (`docs/specs/rule.spec.md`). `aco rule` only transcribes the operator's word;
   `aco rulings` prints the line index `--line` takes. `aco rulings <n>` (also `--json`)
   shows that one item, open or closed, and refuses a pull request number
-  (`specs/rulings.spec.md`).
+  (`docs/specs/rulings.spec.md`).
 - Mark a step only the operator can take with the `step` tool of `aco mcp`, on the item
   it belongs to, or with a `title` when no open item holds it. A step is one paste and
   at most one short action: the tool takes `purpose`, `paste` and `expected`, and the
   `step` line is the one action. The paste is one command line, with an optional leading
-  `cd`, or one link. The tool refuses what `specs/mcp.spec.md` lists, so a refusal names
+  `cd`, or one link. The tool refuses what `docs/specs/mcp.spec.md` lists, so a refusal names
   the field to fix. It does not refuse a placeholder such as `scp <file> host:/x`, so the
   head keeps the rest: nothing to fill in, no secret, an irreversible paste says so in
   its step line, and anything longer is a script an agent writes first and the paste
@@ -226,24 +226,24 @@ contract and this skill.
   tool writes the block's `wait.operator`, which alone makes the item wait on him,
   and the label `needs-operator` as its view; it removes neither. An answer he gives
   on the board (`aco serve`) removes the `wait` and the label and writes `now` itself
-  (`specs/serve.spec.md`). An answer he gives in chat is recorded with `answer_step` of
-  `aco mcp`, which works like a board answer (`specs/mcp.spec.md`). Either answer
+  (`docs/specs/serve.spec.md`). An answer he gives in chat is recorded with `answer_step` of
+  `aco mcp`, which works like a board answer (`docs/specs/mcp.spec.md`). Either answer
   leaves `next` as it is: the head rewrites it only when his answer changes the work
   that follows, or when it still names his finished step.
   The message to the operator carries the `link` `step` returned, or, when it returns none,
   the link `aco board --url <n>` prints.
 - An item that waits carries one `wait` in its block: his step, a date or a trigger
-  fact, with `since` (`specs/body-block.spec.md`). `frozen_until` is a body defect.
+  fact, with `since` (`docs/specs/body-block.spec.md`). `frozen_until` is a body defect.
 - Take back your own open or returned line only with `aco withdraw <n> --line <k>`, never
-  by editing the body (`specs/withdraw.spec.md`); it refuses a ruled line. Withdrawing a
+  by editing the body (`docs/specs/withdraw.spec.md`); it refuses a ruled line. Withdrawing a
   returned line drops the operator's note, so carry that note into the line that replaces
   it first.
 - Close a step you took yourself, or found stale, with
   `aco withdraw <n> --step --reason '<what you ran, or why it is stale>'`, never by
   editing the body; his own answer stays `answer_step` or the board's
-  (`specs/withdraw.spec.md`).
+  (`docs/specs/withdraw.spec.md`).
 - Write an attempt's end (an item whose block holds an `[attempt]` table) with
-  `aco outcome` (`specs/outcome.spec.md`), never by editing the body; repair a
+  `aco outcome` (`docs/specs/outcome.spec.md`), never by editing the body; repair a
   `partial_write` result with the command it names.
 
 ## Pull request body
@@ -251,19 +251,19 @@ contract and this skill.
 The body carries exactly one classification line outside any code fence:
 `Work-Item: #<n>` plus a closing reference (`Closes #<n>`), or `No-Item: fix|docs` for
 a lane claim. Run `aco check <pr>` before landing; it refuses a
-missing, doubled or fenced line (`specs/landing-grammar.spec.md`); a pass proves the
+missing, doubled or fenced line (`docs/specs/landing-grammar.spec.md`); a pass proves the
 classification, the closing reference, a claim on the head branch and the default-branch
 target, not that the work is reviewed or the checks are green.
 
-The lane writes its record file (`record` in the result, `<scratch>/lane-record.json`) itself and checks it with `aco lane-record check`; a lane whose record fails the check ends `awaiting-head` at `record`. Each run also stores its record on the claim (`aco lane-record begin` and `add`, which aco's `specs/lane-record.spec.md` owns); a refused begin or add ends the run `awaiting-head` at `record`. A lane outside the workflow (run by hand, issue-less, or an adopted `--no-item` lane) can store its runs with `aco lane-record begin` and `add` given `--branch <branch>` in place of the item, and land without `--record`; or it writes `lane-record.json` itself, with its independent review's verdict on the landed head and `risk` `material` or `normal` and its `sample` and `recut` (LANREC-107 to LANREC-111), runs `aco lane-record check` on it and lands with `--record` (Land; `specs/lane-record.spec.md`, LANREC-102). An adopted lane a dependency bot built writes `"build": "none"` (aco's `specs/lane-record.spec.md` owns the grammar). One more line records the routing, beside the file until the paste is dropped: the head pastes the lane result's `routingLine` as is. Its
-grammar belongs to aco's `specs/lane-record.spec.md` (LANREC-*), which is not copied here.
+The lane writes its record file (`record` in the result, `<scratch>/lane-record.json`) itself and checks it with `aco lane-record check`; a lane whose record fails the check ends `awaiting-head` at `record`. Each run also stores its record on the claim (`aco lane-record begin` and `add`, which aco's `docs/specs/lane-record.spec.md` owns); a refused begin or add ends the run `awaiting-head` at `record`. A lane outside the workflow (run by hand, issue-less, or an adopted `--no-item` lane) can store its runs with `aco lane-record begin` and `add` given `--branch <branch>` in place of the item, and land without `--record`; or it writes `lane-record.json` itself, with its independent review's verdict on the landed head and `risk` `material` or `normal` and its `sample` and `recut` (LANREC-107 to LANREC-111), runs `aco lane-record check` on it and lands with `--record` (Land; `docs/specs/lane-record.spec.md`, LANREC-102). An adopted lane a dependency bot built writes `"build": "none"` (aco's `docs/specs/lane-record.spec.md` owns the grammar). One more line records the routing, beside the file until the paste is dropped: the head pastes the lane result's `routingLine` as is. Its
+grammar belongs to aco's `docs/specs/lane-record.spec.md` (LANREC-*), which is not copied here.
 The head writes it before the landing, because a landing agent does not know the routing.
 The fix and gate slots each hold one value, the last model that ran; an earlier fixer or gate stays out.
 Identical blocking entries print in the counted form the grammar names. On a line too long to hold every entry,
 the lane keeps every count and drops the locations, and the full list stays in the lane result.
 
 A head that changes how lanes run (routing, budgets, a brief) tags those lanes with the lane's `experiment`
-arg and judges the change with `aco stats tag:<tag> <FROM..TO before>` (`specs/stats.spec.md`), where
+arg and judges the change with `aco stats tag:<tag> <FROM..TO before>` (`docs/specs/stats.spec.md`), where
 `FROM..TO before` is the date range of the lanes that ran before the change, so the tagged lanes are compared
 against them.
 
@@ -275,7 +275,7 @@ becomes its own item first (`aco cut`).
 
 ## Land
 
-Gates are green, or red only as step 2 allows, and you hold the tip the reviewers saw. After a merge of the default branch into a ready-to-land lane the tip changed, so the head re-runs the lane with `pr`, the new `tip` and `deltaFrom` the judged tip, which yields a fresh stored record; a lane that stored its record lands without `--record`, which aco refuses on a claim with stored runs; a lane without stored runs lands with `--record <file>`, since aco refuses a landing on a claim with neither (`specs/lane-record.spec.md`, LANREC-100). A run that stopped awaiting-head or was lost may already be approved at the head: the landing path is in `workflows/lane.md`, Awaiting-head results. Landing is delegated as a
+Gates are green, or red only as step 2 allows, and you hold the tip the reviewers saw. After a merge of the default branch into a ready-to-land lane the tip changed, so the head re-runs the lane with `pr`, the new `tip` and `deltaFrom` the judged tip, which yields a fresh stored record; a lane that stored its record lands without `--record`, which aco refuses on a claim with stored runs; a lane without stored runs lands with `--record <file>`, since aco refuses a landing on a claim with neither (`docs/specs/lane-record.spec.md`, LANREC-100). A run that stopped awaiting-head or was lost may already be approved at the head: the landing path is in `workflows/lane.md`, Awaiting-head results. Landing is delegated as a
 named task, but the precondition is aco's. The landing task runs under the claim's
 identity. A subagent of the claiming head's own provider inherits it and passes neither
 `ACO_AGENT` nor `--agent`; an agent started through another provider's CLI (`grok`,
@@ -283,20 +283,20 @@ identity. A subagent of the claiming head's own provider inherits it and passes 
 one. Any other identity is refused. A later session resuming an issue lane whose claim
 an earlier session holds (`aco status` prints the holder before its `(role)`) first runs
 `aco handover <n> --from '<holder>' --reason '<why, e.g. the operator restarted the head>'`
-once, then lands, releases and rescopes as the holder (`specs/handover.spec.md`); never
+once, then lands, releases and rescopes as the holder (`docs/specs/handover.spec.md`); never
 `--agent` or `ACO_AGENT='<holder>'`. A successor head takes an issue-less lane claim the same way with
 `aco handover --branch <branch> --from '<holder>' --reason '<why>'`, then lands,
-releases and rescopes it as the holder with no override (specs/handover.spec.md HANDOVER-16..HANDOVER-22).
+releases and rescopes it as the holder with no override (docs/specs/handover.spec.md HANDOVER-16..HANDOVER-22).
 
 1. Stand in a clean checkout of the default branch — the primary checkout, never the
    lane worktree.
 2. `aco land <pr> --head <sha>` (the lane's `requiredHeadActions` spell the command, without `--record` once the lane stored its record; a lane without stored runs adds `--record <file>`) merges only if the PR head is that sha, then runs
    the release for you: claim released, clean merged worktree and branch removed
-   (`--keep-worktree` keeps them). `specs/land.spec.md`. `aco land` has already
+   (`--keep-worktree` keeps them). `docs/specs/land.spec.md`. `aco land` has already
    released the claim; after a land, the head's release step is verifying that
    with `aco status`. A merge made outside `aco land` is released with
    `aco release <n> --merged <pr>` for an issue lane; without `<n>` aco
-   takes it for an issue-less lane and refuses. Make that merge so the squash commit ends with the pull request's classification line as its trailer (`specs/landing-grammar.spec.md`): `gh pr merge <pr> --squash --match-head-commit <sha> --body '<classification line>'`. `aco land` also fast-forwards this checkout to the landed main
+   takes it for an issue-less lane and refuses. Make that merge so the squash commit ends with the pull request's classification line as its trailer (`docs/specs/landing-grammar.spec.md`): `gh pr merge <pr> --squash --match-head-commit <sha> --body '<classification line>'`. `aco land` also fast-forwards this checkout to the landed main
    (in marketplace that checkout is the installed contract for every agent);
    the landing runs no git command beside or after it.
    Where the target branch has a merge queue, `aco land` writes the body, enqueues
@@ -305,7 +305,7 @@ releases and rescopes it as the holder with no override (specs/handover.spec.md 
    from the queue, it starts at the preflight. A red queue run drops the entry,
    a drop without one is a re-run, and a third red goes to the repository's
    head. The refusal sentences are in
-   `specs/land.spec.md` (LANDCMD-59 to LANDCMD-70).
+   `docs/specs/land.spec.md` (LANDCMD-59 to LANDCMD-70).
    A pull request red only in `quality / verdict`, alone or with `quality / sonar`,
    lands with this same `aco land <pr> --head <sha>`, which runs quality's merge
    door itself after every other preflight check. The head and the landing agent
@@ -316,7 +316,7 @@ releases and rescopes it as the holder with no override (specs/handover.spec.md 
    repository prints the pinned version, and the pin stands in its CI workflow.
    aco's door path (LANDCMD-79) does not check the pin, so the agent checks it
    before `aco land`; below v0.29.0 the pull request waits for the pin bump,
-   reported to the head. aco's `specs/land.spec.md`, "Merge, through the quality
+   reported to the head. aco's `docs/specs/land.spec.md`, "Merge, through the quality
    door", owns the details; the dry run in step 1 of the Fix
    section of quality's `docs/runbooks/merge.md` is the only part of that runbook
    an agent runs.
@@ -342,7 +342,7 @@ Sonar keys (`KEY_OLD`, `KEY_NEW`) and the file name of the workflow that runs th
 gate (`WORKFLOW`, from `gh workflow list`) in the first line of each block and in each link
 before handing it over; the blocks use them as shell variables. The Sonar key and binding follow quality's
 `docs/naming.md`, P2. aco's trap is
-PIN-52 and E-PIN-42 in `specs/storage-pin.spec.md` of aco: every clone whose `origin`
+PIN-52 and E-PIN-42 in `docs/specs/storage-pin.spec.md` of aco: every clone whose `origin`
 still names the old repository refuses a cross-repository read until step 5 re-points it.
 
 1. Drain (agent): `aco status` shows no claim and no live lane but the rename's own, and

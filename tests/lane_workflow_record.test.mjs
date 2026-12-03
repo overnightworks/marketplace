@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process'
 import { BRIEF_CRC_PRINTER } from '../plugins/atelier/lane/review.js'
 import { reachesToCi, runLane, storedLane, APPROVE, PASS, resumeFixedTip, greenCi, finding, webauthReplay, answersWith, resumeTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, reachesTheEnd, secondFix, noWait, gateRaises } from './lane_workflow_harness.mjs'
 
-// The lane record is the file aco reads at the landing and at an abandoned release; aco's specs/lane-record.spec.md owns its schema.
+// The lane record is the file aco reads at the landing and at an abandoned release; aco's docs/specs/lane-record.spec.md owns its schema.
 const recordFile = `${resumeArgs.scratch}/lane-record.json`
 const writtenRecord = storedLane
 const modelAndEffort = (routing, role) => `${routing[role].model}/${routing[role].effort}`

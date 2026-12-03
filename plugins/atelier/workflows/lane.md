@@ -463,10 +463,10 @@ The result carries `routingLine`, the one Routing line the head pastes as is,
 `record` and `requiredHeadActions`.
 
 `record` is the path of the lane record, `<scratch>/lane-record.json`, which aco reads
-(its `specs/lane-record.spec.md` owns the schema). The script builds the record from its own
+(its `docs/specs/lane-record.spec.md` owns the schema). The script builds the record from its own
 state: per stage the model and effort, the fix rounds and blocking findings by stage
 (`review`, `gate`, `ci`, `test`; a stand-in counts as gate), the risk class (`material` or `normal`; a lane outside the workflow writes its own record as the aco skill says), the experiment tag, the sample (`taken` when the final gate ran as the sample or as an owed re-check, `skipped` when the sampled look gave no verdict, `none` when no look was due, as on every material lane) and `recut`,
-the misses by stage (at or below the blocking findings over the claim's stored runs where aco knows the counts: it judges each add under its `specs/lane-record.spec.md`, not one segment's record, leaves a lost run's count and a record that states no misses unjudged, and judges `aco land --record <file>` by its file alone, so a lane with a begun run lands without `--record`, as the sentence on landing below says; a gate, CI or test finding raised after a
+the misses by stage (at or below the blocking findings over the claim's stored runs where aco knows the counts: it judges each add under its `docs/specs/lane-record.spec.md`, not one segment's record, leaves a lost run's count and a record that states no misses unjudged, and judges `aco land --record <file>` by its file alone, so a lane with a begun run lands without `--record`, as the sentence on landing below says; a gate, CI or test finding raised after a
 review approved the range counts, except a gate finding of the approving review's own round and a CI finding
 whose check the CI reader marks `deterministic` and whose fix the fixer reports in `noBehaviourChange`; the
 review stage counts none). The misses also see the earlier runs' approvals: right after its begin a run reads

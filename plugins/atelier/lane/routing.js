@@ -1,6 +1,6 @@
 // Prints the one Routing line of a lane from its routing table, its history and its fix rounds, and starts no agent.
 export async function laneRouting(A) {
-  // The Routing line aco reads (aco's specs/lane-record.spec.md owns the grammar), built from what the lane used; the head pastes it as is.
+  // The Routing line aco reads (aco's docs/specs/lane-record.spec.md owns the grammar), built from what the lane used; the head pastes it as is.
   const ROUTING_LINE_LIMIT = 512  // the length the aco skill's abandon step asks of the line
   const LOCATION_LIMIT = 60
   const PATH_CHARACTERS = /^[\p{L}\p{N}_./@-]+$/u

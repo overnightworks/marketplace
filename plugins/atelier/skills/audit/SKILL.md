@@ -152,12 +152,12 @@ names the call and its reason.
   and each dispatchable finding or planned cut stands in its `aco` block as an
   uncut `[[slice]]` row: the head's `aco cut` turns a row into its child, and
   a landing passes while rows remain. A run that finds nothing closes its issue
-  at once and needs no rows. Grammar: aco's `specs/body-block.spec.md`
-  (`[[slice]]`), `specs/cut.spec.md`, `specs/landing-grammar.spec.md` (LAND-21,
+  at once and needs no rows. Grammar: aco's `docs/specs/body-block.spec.md`
+  (`[[slice]]`), `docs/specs/cut.spec.md`, `docs/specs/landing-grammar.spec.md` (LAND-21,
   LAND-22).
 - **Standing audit.** A recurring audit is declared as an `[[audit]]` entry in
   the repository's `.aco/board.toml`, and `aco next` names it when due (grammar
-  and due rule: aco's `specs/storage-pin.spec.md` and `specs/next.spec.md`). The
+  and due rule: aco's `docs/specs/storage-pin.spec.md` and `docs/specs/next.spec.md`). The
   run opens its distributor issue at its start, with the entry's label and a
   line of its own `audited through <full sha of the trunk tip it reads>`; a run
   that finds nothing closes that issue at once, so the anchor stays. Its

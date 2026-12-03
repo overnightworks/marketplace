@@ -1,8 +1,0 @@
-claim_id = "fabc0d78763d4a4a9ea8c088dd5f2317"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "e73fe1cf0fad3ce184c7b170c0fff08060c99fdc"
-branch = "claude/issue-1329-relay-non-ascii"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "tests"]
-opened_commit = "71b036c5634ef61e3186c02556767a4854ced760"
-whole_reason = "One encoding fix across the printer, the reader, the bundle and the harness."

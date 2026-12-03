@@ -1,8 +1,0 @@
-claim_id = "6f37d719322d4e068876a2f4b863cf41"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "a09ab1e9b330df0c8c22ba488304e7aa53a24a2f"
-branch = "claude/issue-1325-relay-error-budget"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "ded41e2b3ef4ef7cb95a7436dbc8d545039814a2"
-whole_reason = "One budget across the printer's error tail, the reader and their harness cases."

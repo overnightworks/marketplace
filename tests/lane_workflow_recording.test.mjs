@@ -11,8 +11,10 @@ const entryOf = (result) => result.history.find(entry => entry.by === 'e2e-0')
 test('a surface lane tester is told to record its drive into the lane scratch, and a lane without a surface is not', async () => {
   const surface = await runLane(resumeArgs, driven())
   assert.match(surface.agentCalls['e2e-0'].prompt, new RegExp(`${resumeArgs.scratch}/[^ ]*-e2e-0\\.webm`))
+  assert.match(surface.agentCalls['e2e-0'].prompt, /besides the recording file and the environment/)
   const plain = await runLane(resumeArgs, driven({}, { touched_surfaces: [] }))
   assert.doesNotMatch(plain.agentCalls['e2e-0'].prompt, /\.webm/)
+  assert.doesNotMatch(plain.agentCalls['e2e-0'].prompt, /the recording file/)
 })
 
 test('a surface PASS stores the recording the tester reported and keeps the printed digest and the tested tip in its history entry', async () => {

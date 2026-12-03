@@ -1,8 +1,0 @@
-claim_id = "b380d9e303244e0b9210b979e0bb493b"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "a9a4d751242652c6df809663ff9db118c313374b"
-branch = "claude/issue-1260-resume-keeps-delta"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "0a790d155a2388a36d739e26824ebbb17db863bf"
-whole_reason = "One resume rule across the lane source, its bundle, lane.md and the harness."

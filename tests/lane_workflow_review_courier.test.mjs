@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, courierBriefOf, installFake, APPROVE, resumeArgs, olderTip, bodyLane, materialLane, failedAtReview, reviewFinding } from './lane_workflow_harness.mjs'
+import { runLane, courierBriefOf, installFake, APPROVE, resumeArgs, olderTip, bodyLane, materialLane, failedAtReview, reviewFinding, failedCourier, codexHung, waitFor } from './lane_workflow_harness.mjs'
 
 // Runs the courier's start command as written in a scratch directory with stub gh and codex; the stub codex copies its stdin aside.
 async function runStartCommand({ failingProgram, contract = 'c', fileFromBrief = brief => brief }) {
@@ -33,9 +33,8 @@ async function runStartCommand({ failingProgram, contract = 'c', fileFromBrief =
 
 // The detached Codex stub leaves an exit marker in the scratch directory when it ends; the start command does not wait for it.
 async function codexLeftItsExitMarker(scratch) {
-  const exitMarker = () => fs.readdirSync(scratch).find(name => name.endsWith('.exit'))
-  for (let waited = 0; !exitMarker() && waited < 100; waited++) await new Promise(resolve => setTimeout(resolve, 50))
-  assert.ok(exitMarker(), 'codex ran and left its exit marker')
+  const codexExitMarker = () => fs.readdirSync(scratch).find(name => name.endsWith('.exit'))
+  await waitFor(codexExitMarker, 5)
 }
 
 test('courier-start-command: the start command gives Codex a brief holding both bodies', async () => {
@@ -92,7 +91,7 @@ for (const [name, options] of [
 }
 
 // ---- a courier whose Codex run could not read its output schema is retried once
-const schemaMissing = { verdict: 'failed', blocking: [], followups: [], codexExit: 1, note: 'Failed to read output schema file /x/lane-1/gate-schema.json: No such file or directory (os error 2)' }
+const schemaMissing = failedCourier({ note: 'Failed to read output schema file /x/lane-1/gate-schema.json: No such file or directory (os error 2)' })
 const gateAnswers = (...answers) => {
   const queue = [...answers]
   return { 'r0-review': APPROVE, 'r0-gate': () => queue.shift(), 'r0-gate-retry': () => queue.shift() }
@@ -112,7 +111,7 @@ test('courier-schema-retry: a second answer that failed reading the output schem
   failedAtReview(result)
 })
 
-const briefMismatch = { verdict: 'failed', blocking: [], followups: [], codexExit: -1, note: 'brief file differs from the brief the script wrote' }
+const briefMismatch = failedCourier({ codexExit: -1, note: 'brief file differs from the brief the script wrote' })
 
 test('courier-brief-retry: an answer that started no Codex for a mismatching brief is retried once and the round is judged on the retry', async () => {
   const { result, launchedAgents } = await runLane(materialLane, gateAnswers(briefMismatch, { ...APPROVE, codexExit: 0 }))
@@ -153,11 +152,11 @@ test('courier-brief-retry: a second mismatching brief beside a REVISE of the rev
 })
 
 test('courier-brief-retry: a mismatch beside another failure of the round fails the round', async () => {
-  const { result } = await runLane({ ...resumedWith, reviewer: 'codex' }, { 'r0-review': () => briefMismatch, 'r0-review-retry': () => briefMismatch, 'r0-gate': { verdict: 'failed', blocking: [], followups: [], codexExit: 2, note: 'boom' } })
+  const { result } = await runLane({ ...resumedWith, reviewer: 'codex' }, { 'r0-review': () => briefMismatch, 'r0-review-retry': () => briefMismatch, 'r0-gate': failedCourier({ codexExit: 2, note: 'boom' }) })
   failedAtReview(result)
 })
 
-const noBriefRecord = { verdict: 'failed', blocking: [], followups: [], codexExit: -1, note: 'no transcript record of this courier holds the brief between its two marker lines' }
+const noBriefRecord = failedCourier({ codexExit: -1, note: 'no transcript record of this courier holds the brief between its two marker lines' })
 
 test('courier-brief-record: an answer that found no brief in its transcript is retried once and the round is judged on the retry', async () => {
   const { result, launchedAgents, agentCalls } = await runLane(materialLane, gateAnswers(noBriefRecord, { ...APPROVE, codexExit: 0 }))
@@ -183,7 +182,6 @@ test('courier-brief-record: a missing brief beside a mismatching brief fails the
   failedAtReview(result)
 })
 
-const codexHung = { verdict: 'failed', blocking: [], followups: [], codexExit: -1, note: 'Codex run silent past the threshold and killed' }
 
 test('courier-hang: an answer reporting a killed silent run is retried once with the same prompt and the round is judged on the retry', async () => {
   const { result, launchedAgents, agentCalls } = await runLane(materialLane, gateAnswers(codexHung, { ...APPROVE, codexExit: 0 }))
@@ -215,7 +213,7 @@ for (const [name, lane] of [
 }
 
 test('courier-hang: a hang beside another failure of the round fails the round', async () => {
-  const { result } = await runLane({ ...resumedWith, reviewer: 'codex' }, { 'r0-review': () => codexHung, 'r0-review-retry': () => codexHung, 'r0-gate': { verdict: 'failed', blocking: [], followups: [], codexExit: 2, note: 'boom' } })
+  const { result } = await runLane({ ...resumedWith, reviewer: 'codex' }, { 'r0-review': () => codexHung, 'r0-review-retry': () => codexHung, 'r0-gate': failedCourier({ codexExit: 2, note: 'boom' }) })
   failedAtReview(result)
 })
 
@@ -235,7 +233,7 @@ test('courier-hang: the wait command reports SILENT once the run log is older th
   try {
     // A stand-in for Codex: a detached session whose child outlives its leader's shell and never writes the marker.
     spawnSync('sh', ['-c', `setsid nohup bash -c '${local(startInner)}; sleep 300 & sleep 300' > ${root}/gate-run.log 2>&1 &`])
-    for (let i = 0; i < 50 && !fs.existsSync(path.join(root, 'gate-run.pid')); i++) spawnSync('sleep', ['0.1'])
+    await waitFor(function gateRunPidfile() { return fs.existsSync(path.join(root, 'gate-run.pid')) }, 5)
     const pgid = fs.readFileSync(path.join(root, 'gate-run.pid'), 'utf8').trim()
     const alive = () => spawnSync('sh', ['-c', `ps -eo pgid= | awk '$1==${pgid}' | grep -q .`]).status === 0
     assert.ok(alive())

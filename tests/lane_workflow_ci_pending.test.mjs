@@ -1,7 +1,7 @@
 // A CI answer that is not green while checks are still pending ends the lane awaiting-head; a failed check with a pending one goes to a fixer.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { tip, lane, required, check, ciAnswer, driveCi } from './lane_workflow_harness.mjs'
+import { tip, lane, required, check, ciAnswer, driveCi, briefStates } from './lane_workflow_harness.mjs'
 
 const stillQueued = [
   ['only pending checks in the listing', [check(required, 'pending'), check('Python: tests', 'pending'), check('lint', 'pass')], undefined, /"Python: tests", "quality \/ verdict"/],
@@ -82,7 +82,7 @@ test('ci-pending: a watcher green answer with two required contexts, one passed 
 test('ci-pending: the watcher is told to keep watching while a required context is missing, after every run of head completed too', async () => {
   const { agentCalls } = await driveCi(ciAnswer([check(required, 'pass')]))
   const brief = agentCalls['ci-0'].prompt
-  assert.match(brief, /While one is missing, or a check is still pending after the watch, watch again/)
+  await briefStates(brief, 'PENDING_REWATCH_RULE')
   assert.match(brief, /also when every run of head has completed/)
   assert.match(brief, /reports it as not driven and names the context/)
 })

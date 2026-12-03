@@ -13,18 +13,22 @@ export const meta = {
   ],
 }
 
+// For the agents that may run a drive (the builder and the fixer); the tester already writes under its own scratch directory.
+const rescopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: the head adds it to the claim with aco rescope before landing, and a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
+
+const BUILD_REUSE_FIELD = 'the owner you extended (module and function), or the search you ran and why nothing found fits'
 // Runs the builder of one lane and returns its answer, or null when the builder ended without a result; the lane judges the answer itself.
 async function laneBuild(A) {
   const BUILD = {
     type: 'object',
     required: ['pr', 'tip', 'reuse', 'blocked'],
-    properties: { pr: { type: 'number', minimum: 1, description: 'the number of the open pull request you opened for this lane' }, tip: { type: 'string', pattern: SHA.source, description: 'a commit sha from git rev-parse, nothing else' }, summary: { type: 'string' }, reuse: { type: 'string', description: 'the owner you extended (module and function), or the search you ran and why nothing found fits' }, blocked: { type: 'boolean' }, blockedReason: { type: 'string' } },
+    properties: { pr: { type: 'number', minimum: 1, description: 'the number of the open pull request you opened for this lane' }, tip: { type: 'string', pattern: SHA.source, description: 'a commit sha from git rev-parse, nothing else' }, summary: { type: 'string' }, reuse: { type: 'string', description: BUILD_REUSE_FIELD }, blocked: { type: 'boolean' }, blockedReason: { type: 'string' } },
   }
 
   // An end without a result is a null the lane reports; so is an unblocked answer without an open pull request, which the schema's minimum names but a runtime need not enforce.
   const { answer } = await settledAgent(
     `${A.delegatedLine}\n${A.laneFacts} ${A.driveFacts} ${A.rescopeFacts} ${A.localCheckFacts}\nYou are the builder. ${A.build}\n${stoppedStepFacts('origin/main')}\nCommit each goal as soon as its targeted tests pass — never hold more than one goal uncommitted. Merge origin/main into the lane before pushing (a merge commit). ` +
-    `Open the pull request as the build RULES say, run \`aco check <pr>\`, and return pr, tip, summary and reuse: the owner you extended (module and function), or the search you ran and why nothing found fits.`,
+    `Open the pull request as the build RULES say, run \`aco check <pr>\`, and return pr, tip, summary and reuse: ${BUILD_REUSE_FIELD}.`,
     { label: 'build', phase: 'Build', schema: BUILD, agentType: 'atelier:code-worker', ...A.routing })
   return answer?.blocked || (Number.isInteger(answer?.pr) && answer.pr >= 1) ? answer : null
 }
@@ -69,6 +73,10 @@ function routingRefusal(overrides) {
   return Object.entries(overrides).map(([role, choice]) => roleChoiceRefusal(role, choice)).find(Boolean) ?? null
 }
 
+const QUALITY_LOG_AREA_RULE = `A quality check's log marks each area with a summary line and its entries below it: take its blocking findings only from lines marked \`!\` or \`✗\` under an area its summary does not call clean, never from a \`·\`, \`open\` or \`allowed\` entry or from any line under an area marked \`✓ ... clean\`; those entries are informational and unchanged by this pull request (a log with \`! debt 1 finding\` beside \`✓ code clean\` listing \`· src/y.py:122 ... open\` entries yields exactly one finding, the debt line).`
+const STALE_BASELINE_ENTRY_RULE = `A finding that reports an orphaned or stale entry of a baseline or allowlist file (a ratchet entry whose code no longer needs it) has where = that file and names the code path the entry points at in text.`
+const PENDING_REWATCH_RULE = `While one is missing, or a check is still pending after the watch, watch again; re-watching shares the cap of 7 watches and the 540 s timeout per watch.`
+const RATE_LIMIT_RETRY_RULE = `When a gh command is refused with "API rate limit" (primary or secondary), wait a few minutes and repeat that command inside the same cap, instead of reporting a red or missing check.`
 // Watches the CI of one pull request and returns whether it went green with the failing checks quoted; the lane reads the listing itself.
 // The rules the CI watcher writes into its findings; the lane reads a carried batch by them.
 const CI_CHECK_RULE_PREFIX = 'CI check '
@@ -114,8 +122,8 @@ async function laneCi(A) {
       `It reads that job's own log up to its first ##[error] line, because for a job of a called workflow \`--log-failed\` prints the whole log with every line unlabelled, so its tail is only cleanup. ` +
       `When those lines list findings as path:line plus a rule id (such as \`sonar tests/x.py:498 - python:S5778: text\`), return one failing entry per listed finding instead: where = path:line, kind = "defect", ` +
       `text = the finding's text, rule = its rule id, evidence = that line; a \`Fix:\` line belongs to the finding above it, and the list's header count (\`N open finding(s)\`) must equal your entries. A red check without such a list stays one entry under its check name with the quoted lines as evidence. ` +
-      `A quality check's log marks each area with a summary line and its entries below it: take its blocking findings only from lines marked \`!\` or \`✗\` under an area its summary does not call clean, never from a \`·\`, \`open\` or \`allowed\` entry or from any line under an area marked \`✓ ... clean\`; those entries are informational and unchanged by this pull request (a log with \`! debt 1 finding\` beside \`✓ code clean\` listing \`· src/y.py:122 ... open\` entries yields exactly one finding, the debt line). ` +
-      `A finding that reports an orphaned or stale entry of a baseline or allowlist file (a ratchet entry whose code no longer needs it) has where = that file and names the code path the entry points at in text. ` +
+      `${QUALITY_LOG_AREA_RULE} ` +
+      `${STALE_BASELINE_ENTRY_RULE} ` +
       `If the last printed line is not an ##[error] line, the job did not fail in its own steps: make one entry under its check name with the check's state and link as evidence and say the log held no error line. ` +
       `A check whose log only reports that a job it needs failed (such as \`gate job "sonar" result failure\`) is derived: leave it out when another failing entry already covers that job. Never guess a cause such as flakiness; quote what the log shows. Set deterministic true on a finding only when its check is a size or baseline ratchet, a clone pair, lint, format, a coverage floor, a Sonar code-smell rule or a missing ID marker; leave it false for a failing test, a secret or advisory scan, a scanner bug or vulnerability finding, and whatever you cannot place. Set advisory true only on a dependency or advisory scan finding that names a package and its manifest or lockfile path, with where = that path; an advisory finding naming no path stays false. `
     )
@@ -134,8 +142,8 @@ async function laneCi(A) {
       evidenceRules(inWorktree) +
       `Read the required contexts of the base branch only to pace the wait: \`${inWorktree}gh api ${REPO_API}/rules/branches/<base> --jq '[.[]|select(.type=="required_status_checks")|.parameters.required_status_checks[].context]'\`, ` +
       `the base is \`${inWorktree}gh pr view ${pr}${R} --json baseRefName --jq .baseRefName\`. The lane reads them again itself, so neither what you read nor its error is returned or judged; when the read fails, wait as if no required context were missing. ` +
-      `A required context that is missing from \`${inWorktree}gh pr checks ${pr}${R} --json name,bucket\` is pending, never failed: a check such as a verdict that waits on others appears only after they finish, also when every run of head has completed. While one is missing, or a check is still pending after the watch, watch again; re-watching shares the cap of 7 watches and the 540 s timeout per watch. A watch that exits at once because nothing is pending does not wait: sleep 60 seconds before listing again (Bash timeout 600000 ms, at most 9 rounds per command, at most 3 commands). When that bound ends with a required context still missing or a check still pending, answer green false with an empty failing and judge nothing further; the lane reports it as not driven and names the context. ` +
-      `When a gh command is refused with "API rate limit" (primary or secondary), wait a few minutes and repeat that command inside the same cap, instead of reporting a red or missing check.`,
+      `A required context that is missing from \`${inWorktree}gh pr checks ${pr}${R} --json name,bucket\` is pending, never failed: a check such as a verdict that waits on others appears only after they finish, also when every run of head has completed. ${PENDING_REWATCH_RULE} A watch that exits at once because nothing is pending does not wait: sleep 60 seconds before listing again (Bash timeout 600000 ms, at most 9 rounds per command, at most 3 commands). When that bound ends with a required context still missing or a check still pending, answer green false with an empty failing and judge nothing further; the lane reports it as not driven and names the context. ` +
+      `${RATE_LIMIT_RETRY_RULE}`,
       { label: `ci-${A.n}`, phase: 'Test and CI', schema: CI, ...A.mechanical })
   }
 
@@ -179,6 +187,8 @@ function afterRerun(red, rerun) {
   return rerun.findings.length ? rerun.findings : red.findings
 }
 
+const FIX_DELTA_LEAD = `only this delta, the fixer's own commits: git log -p --first-parent --remerge-diff`
+const RESUME_AT_FIXER_RULE = `a new run with the arguments in resume starts at the fixer and reviews only its commits`
 // One fix round: the budget and no-progress stops, the fixer's relay, the acceptance of its tip and the scope check that follows.
 
 // A finding that comes back unchanged after a fix meant for it is no progress; the second return stops the lane.
@@ -208,7 +218,7 @@ async function fixRoundStop(batch, budgetKey) {
   const { blocking } = batch
   if (spent[budgetKey] >= B[budgetKey] || spent.total >= B.total) {
     const which = spent.total >= B.total ? 'total' : budgetKey
-    return openResult(budgetKey === 'ci' ? 'ci-red' : 'unresolved', budgetKey, { reason: `${which} budget spent; a new run with the arguments in resume starts at the fixer and reviews only its commits`, lastBlocking: blocking, next: travelsOn(batch) })
+    return openResult(budgetKey === 'ci' ? 'ci-red' : 'unresolved', budgetKey, { reason: `${which} budget spent; ${RESUME_AT_FIXER_RULE}`, lastBlocking: blocking, next: travelsOn(batch) })
   }
   const repeated = noProgress(blocking)
   return repeated.length ? openResult('unresolved', budgetKey, { reason: 'a finding came back unchanged after its fix', lastBlocking: repeated }) : null
@@ -242,7 +252,7 @@ async function acceptFix(fixed, blocking, foldIn) {
   const edited = fixed.answeredOutside ? fixed.outside.map(o => (o.foldIn ? 'fold-in ' + (foldIn[o.foldIn - 1]?.where ?? o.foldIn) : 'finding ' + o.finding) + ': ' + o.where).join('; ') : ''
   const conflicted = conflictedPathsOf(blocking)
   const mergeLines = mergeReading({ conflicted, merged: fixed.mergedPaths, mergedCut: fixed.mergedCut, generatedPaths: GENERATED.map(([path]) => path) })
-  let delta = `only this delta, the fixer's own commits: git log -p --first-parent --remerge-diff ${fixed.heldTip}..${fixed.tip} (main's clean changes are not shown; a lane edit inside a merge of main is)`
+  let delta = `${FIX_DELTA_LEAD} ${fixed.heldTip}..${fixed.tip} (main's clean changes are not shown; a lane edit inside a merge of main is)`
   if (fixed.answeredOutside) delta = `no commit changed: read live what the fixer edited outside the tree (${edited}), the item body with gh issue view ${A.item}${R} --json body --jq .body, the pull request body with gh pr view ${pr}${R} --json body and an item comment with gh issue view ${A.item}${R} --comments`
   else if (fixed.mergeResolvedLaneConflict && !conflicted.length) delta = `only this delta: git diff ${fixed.heldTip}..${fixed.tip} (it includes a merge of main whose conflicts in this lane's files were resolved by hand)`
   const range = blocking.length ? `${delta}.${mergeLines} It answers these findings:\n${answeredText(blocking, foldIn, fixed)}`
@@ -1085,7 +1095,7 @@ async function relayStep(A) {
   function fixerBrief({ facts, branch, pr, tip, source, round, blocking, foldIns }) {
     const task = blocking
       ? `Then answer exactly these blocking findings from ${source}, and nothing else:\n${blocking}`
-      : 'There are no blocking findings; your whole task is the follow-ups below:'
+      : FOLLOWUPS_ONLY_TASK
     const foldInBrief = foldIns
       ? `\n\nAlso fold in these follow-ups, only because each sits in a file this lane already changed and cannot change behaviour; one commit for all of them. ` +
       `One that is already done — left in the worktree by an earlier fixer, or already satisfied by the lane tip — you do not redo; list it in resolved with its evidence (the test, probe cell or line that satisfies it), under its fold-in's number in foldIn. ` +
@@ -1095,8 +1105,8 @@ async function relayStep(A) {
     const answersBrief = A.answers ? `The head's answers on findings it settled, to read before you answer one of them:\n${A.answers}\n` : ''
     return (
       `${facts}\nYou are a fresh fixer for PR #${pr} (lane tip ${tip}). ${mergeBrief} ${stoppedStepFacts(tip)} Commit each finding as soon as it is green. A blocking finding the lane tip already meets (for example by an earlier fixer's commit) is not redone: list it in resolved with its evidence, under its finding's number. List in noBehaviourChange the number of each blocking finding whose fix changes no behaviour of the code, and only those. Then commit what is green and return what is left in blockedReason with blocked true. ${task}${foldInBrief}\n\n` +
-      `Each finding names the rule it breaks and its evidence. A scanner finding whose message covers the whole file (for example "in this file") is fixed at every occurrence in that file, not only at the reported line. Check the evidence yourself first. If it does not hold — the rule is not broken, or the evidence is wrong — ` +
-      `do not change code for it: list it in disputed with your counter-evidence, under its finding's number. Report every test you add, strengthen or keep for a blocking finding, and every probe cell you run for it, in regression under that finding's number in the list above; the number counts only for the blocking list, a probe you saw fail and then acted on is reported before the entry that passes, and the last entry per finding is its proof; a follow-up needs no regression entry. Run the mutation you name, do not reason about it. ` +
+      `Each finding names the rule it breaks and its evidence. ${WHOLE_FILE_FINDING_RULE} Check the evidence yourself first. If it does not hold — the rule is not broken, or the evidence is wrong — ` +
+      `do not change code for it: list it in disputed with your counter-evidence, under its finding's number. Report every test you add, strengthen or keep for a blocking finding, and every probe cell you run for it, in regression under that finding's number in the list above; the number counts only for the blocking list, ${PROBE_REPORT_RULE}; a follow-up needs no regression entry. Run the mutation you name, do not reason about it. ` +
       `A defect's test fails before your fix and passes after it; a defect with a test draft needs one. A defect in test code (hygiene) needs no regression test: the diff is its proof. before and after each say whether the test passed, failed or was not run on this machine; a test not run carries its reason in notRun, and the delta re-check judges it from its text while CI on the pushed tip runs it. A test-gap finding means a behaviour has no test, the code is already right, and it always needs a test: it passes before and after, ` +
       `so name in the mutation field (not inside test) the production change, made and reverted, under which the test fails; a test that fails on the pre-fix code counts as such a mutation (before failed). When a finding is answered by deleting dead code or a test that pins no behaviour (a test-gap's vacuous cell, an unreachable guard), no test is needed: report resolution removed and commit the removal: the lane reads its diff from your commits, so do not copy it. No failing-first or passing-after bar applies. A fix that changes behaviour is no removal and keeps its test. A docs finding needs no test. When the only finding is that the pull request conflicts with main, the merge is the whole fix. ` +
       `Otherwise one commit per finding. Push with \`${git} push origin '${branch}'\`, patch the PR body where it became false or where a finding is about it (REST PATCH with --input, never gh pr edit --body-file); a finding the item body, the pull request body or an item comment answers goes in outside under its number in finding, and commit nothing for it. A finding answered by editing the item body or the pull request body is reported in outside, never as removed; removed is only for code or a test deleted in your commits. Run \`aco check ${pr}\` from the worktree. ` +
@@ -1412,6 +1422,9 @@ const isCiRound = (round) => round === ROUND.ci || round === ROUND.mixed
 // The rules the CI reader writes itself and the watcher's "CI check <name>"; a carried batch holding one is a CI round.
 const isCiFinding = (f) => isCiCheckFinding(f) || [CI_MISSING_RULE, CI_CONFLICT_RULE].includes(f.rule)
 
+const WHOLE_FILE_FINDING_RULE = `A scanner finding whose message covers the whole file (for example "in this file") is fixed at every occurrence in that file, not only at the reported line.`
+const PROBE_REPORT_RULE = `a probe you saw fail and then acted on is reported before the entry that passes, and the last entry per finding is its proof`
+const FOLLOWUPS_ONLY_TASK = 'There are no blocking findings; your whole task is the follow-ups below:'
 const RESOLVE_CONFLICTS = `resolve conflicts so both sides' behaviour holds, and set mergeResolvedLaneConflict true when files this lane changed needed resolution`
 // How a fixer resolves the merge, for every branch that merges main: a merge commit stays a pure merge, and sides that cannot both hold go back to the head.
 const MERGE_RULES = `Keep both sides' intent in every hunk. The merge commit holds only conflict resolutions and regenerated generated files; adaptations to main's change and fixes the static checks ask for go in commits after the merge, and the static checks run after the last merge. ` +
@@ -1497,8 +1510,13 @@ function guardCourierStop(answer, reviewer, gateStandIn) {
   return refused ? { ...rest, refusal: { model: reviewer.routing.model, line: refusal.line } } : rest
 }
 
-const SPEC_ID_LINE =
-  `For each spec ID whose rule sentence or citing test the range adds, changes or deletes (\`git grep -w <ID>\` finds both): ` +
+const TEST_LAYER_RULE_D1 = `D1 (one behaviour, one test, at the lowest layer that can prove it; a flow test proves a path once, its variants are parametrized unit or integration tests; a branch a flow test reaches gets no mirror unit test)`
+const TEST_SHAPE_RULE_D3 = `D3 (cases that differ only in data are one parametrized test whose case ids state the behaviour; shared arrangement lives in fixtures and builders)`
+const REUSE_JUDGMENT_RULE = `Judge it: new code that repeats existing code the search should have found is a blocking finding.`
+const COURIER_REVISE_IS_VALID_RULE = `APPROVE, REVISE and architectural are all valid review results, and a REVISE with blocking findings is never failed — the lane sends those findings to a fixer. Copy them verbatim from the out.json into the StructuredOutput call.`
+const READ_BODIES_LIVE_RULE = `Read the item body and the pull request body live`
+const STRUCTURED_OUTPUT_ONLY_LINE = `Your only final action is the StructuredOutput call; never write a text answer first.`
+const SPEC_ID_LINE = `For each spec ID whose rule sentence or citing test the range adds, changes or deletes (\`git grep -w <ID>\` finds both): ` +
   `a change to the sentence that no line of the Contract states is a blocking finding; ` +
   `so is a citing test that does not prove its sentence, reported only with one behaviour change that breaks the sentence while its citing tests pass.`
 
@@ -1559,8 +1577,8 @@ async function laneReview(A) {
 
   const TEST_VOLUME_LINE =
     `If the range adds more than three test lines for each source line, or test lines and no source line (git diff --numstat over the range; test files are those under a tests directory or named as tests), ` +
-    `name your verdict on D1 (one behaviour, one test, at the lowest layer that can prove it; a flow test proves a path once, its variants are parametrized unit or integration tests; a branch a flow test reaches gets no mirror unit test) ` +
-    `and on D3 (cases that differ only in data are one parametrized test whose case ids state the behaviour; shared arrangement lives in fixtures and builders); under that ratio name D1 and D3 only for a finding, with no verdict line otherwise.`
+    `name your verdict on ${TEST_LAYER_RULE_D1} ` +
+    `and on ${TEST_SHAPE_RULE_D3}; under that ratio name D1 and D3 only for a finding, with no verdict line otherwise.`
 
   // ------------------------------------------------------------ reviewers
   // The ordinary review may come from the builder's own provider (the contract asks only for a fresh, independent
@@ -1571,7 +1589,7 @@ async function laneReview(A) {
   function reuseParagraph() {
     if (A.after !== 0) return ''
     if (!A.reuse) return 'No build ran in this run, so no builder reuse text exists.\n\n'
-    return `The builder reports its reuse search:\n${A.reuse}\nJudge it: new code that repeats existing code the search should have found is a blocking finding.\n\n`
+    return `The builder reports its reuse search:\n${A.reuse}\n${REUSE_JUDGMENT_RULE}\n\n`
   }
 
   // Only the first round names the tester: later rounds judge a delta the first review already framed.
@@ -1614,7 +1632,6 @@ async function laneReview(A) {
     },
   })
 
-  const STRUCTURED_OUTPUT_ONLY_LINE = `Your only final action is the StructuredOutput call; never write a text answer first.`
 
   // A courier that reports failed, or a REVISE without a finding, beside a clean Codex exit contradicts itself; one read-only courier reads the same files again.
   function rereadContradictoryCourier(answer, label, base) {
@@ -1671,7 +1688,7 @@ async function laneReview(A) {
       `   If it prints "run gone", return verdict failed with codexExit -1 and a note that starts with "${CODEX_HUNG}"; the script restarts the review once. If it prints "run still alive", return verdict failed with codexExit -1 and a note saying the hung run could not be killed (without the sentence above). Never start Codex again yourself after a hang.\n` +
       `5. If ${base}-run.log says the model is at capacity, wait 5 minutes and start again from step 1, once, with the same model. Never switch models: a gate stays on its model. Never retry a usage limit (step 6).\n` +
       `6. Decide by the exit status first. If ${base}-out.json.exit holds 0 and ${base}-out.json is valid JSON, return its verdict, blocking and followups UNCHANGED, ` +
-      `reportPath ${base}-out.json and codexExit 0: APPROVE, REVISE and architectural are all valid review results, and a REVISE with blocking findings is never failed — the lane sends those findings to a fixer. Copy them verbatim from the out.json into the StructuredOutput call.\n` +
+      `reportPath ${base}-out.json and codexExit 0: ${COURIER_REVISE_IS_VALID_RULE}\n` +
       `   Return verdict failed only when the 7 waits are spent without a marker (codexExit -1), the exit status is not 0 (codexExit = that number), or the file is missing or not valid JSON. ` +
       `Then give the last 20 lines of ${base}-run.log in note.\n` +
       `   When the exit status is above 0, also run: grep -v '^[[:space:]]*$' ${base}-run.log | tail -n 1\n` +
@@ -1865,7 +1882,7 @@ function firstReviewRange({ deltaFrom, answers, tip, item, pr, repoFlag, fix }) 
   const unchanged = sameCommit(deltaFrom, tip)
   const what = unchanged ? 'the unchanged tip' : 'the tip'
   const scope = unchanged ? 'no commit is new, so judge the whole tip: git diff origin/main...HEAD' : 'only this delta: git diff ' + deltaFrom + '..HEAD'
-  return { from: fix.deltaFrom, range: `${scope}. The head's answers:\n${answers || '(none)'}\n${fix.range}\nRead the item body and the pull request body live (gh issue view ${item}${repoFlag} --json body --jq .body; gh pr view ${pr}${repoFlag} --json body --jq .body); for each finding say whether it still holds, and whether ${what} does more or less than the changed body asks.` }
+  return { from: fix.deltaFrom, range: `${scope}. The head's answers:\n${answers || '(none)'}\n${fix.range}\n${READ_BODIES_LIVE_RULE} (gh issue view ${item}${repoFlag} --json body --jq .body; gh pr view ${pr}${repoFlag} --json body --jq .body); for each finding say whether it still holds, and whether ${what} does more or less than the changed body asks.` }
 }
 
 // Prints the one Routing line of a lane from its routing table, its history and its fix rounds, and starts no agent.
@@ -1984,6 +2001,8 @@ function skipSampledLook(round) {
 // A finding carries the rule it breaks and the evidence for it, so a fixer never acts on a bare assertion. Its kind
 // decides what proves the fix: a defect's test fails before it, a test-gap's test fails under a named mutation.
 const FINDING_KINDS = ['defect', 'test-gap', 'docs', 'claim']
+const TEST_GAP_ENTRY_POINT_RULE = `a test beside its real entry point (a private reader or helper instead of the surface the contract names) included, because that behaviour has no test at its boundary; its proof is a mutation, as for any test-gap.`
+const TEST_HYGIENE_RULE = `Hygiene in test code (a needless monkeypatch, a new test whose name does not state the behaviour it pins) is a **defect** whose proof is the diff, not a mutation; it carries no test draft.`
 const FINDING = {
   type: 'object',
   required: ['where', 'kind', 'text', 'rule', 'evidence'],
@@ -2145,6 +2164,10 @@ function mergeReading({ conflicted, merged, mergedCut, generatedPaths }) {
     (mergedCut ? ` The list of paths the merge commits change is cut at ${PRINTED_PATH_LIMIT}: read the rest with git log --first-parent --merges --remerge-diff --name-only --format=.` : '')
 }
 
+const TESTER_CI_PROOF_RULE = `Drive only the cells no named CI test proves; for every cell you skip, name the CI test that proves it, judge that test against the cell and mark the cell held or failed on that reading.`
+const TESTER_PREPARE_RULE = `Prepare and check everything that needs no server or browser first (build the page, install dependencies, start a throwaway database), because a setup that fails inside probe-run spends your turn; wrap only the drive in \`probe-run\`, which waits for the load limit and ends the stack at the cap, both as \`probe-run\` states them.`
+const TESTER_PROBE_BUSY_RULE = `If probe-run exits 75 (it ends without starting the stack because the load stayed above the limit), return verdict failed with lockBusy true instead of guessing.`
+const TESTER_FIX_RECHECK_SCOPE_RULE = `Mark a new finding against the lane's whole diff, \`git diff origin/main...HEAD\`, not the fix range.`
 // Runs the explorative end-to-end tester of one pull request tip, with a fallback agent, and returns its answer with the history entry, the follow-ups at the tested tip and the reason an empty verdict is unusable; the lane judges the rest itself.
 async function laneTest(A) {
   const { pr, tip } = A
@@ -2157,7 +2180,7 @@ async function laneTest(A) {
 
   function explore() {
     const fixRange = A.fixRange && `This is a delta re-check of a fix: the fix is \`git diff ${A.fixRange.from}..HEAD\` and answers these findings of your earlier round:\n${A.fixRange.findings}\n` +
-      `Judge whether the repair holds and opened nothing new, and still drive the real flow in full. Mark a new finding against the lane's whole diff, \`git diff origin/main...HEAD\`, not the fix range.\n\n`
+      `Judge whether the repair holds and opened nothing new, and still drive the real flow in full. ${TESTER_FIX_RECHECK_SCOPE_RULE}\n\n`
     const prompt =
       `${A.laneFacts}\nYou test PR #${pr} at its lane tip ${tip} through the real entry point, like a curious user, before it lands. ` +
       `Run the lane's code, not the installed tool (from ${A.worktree}). What to drive:\n${A.e2e}\n\nContract:\n${A.contract}\n\n${fixRange || ''}${A.blockingLine}${A.surfaceFacts}${A.surfaced ? recordingTesterFacts(names) : ''}\n` +
@@ -2165,10 +2188,10 @@ async function laneTest(A) {
       `under your scratch path in testDraft (a live or UI case stays a manual proof; leave testDraft empty then). ` +
       `First create your own directory with \`mktemp -d ${A.scratch}/${A.tag}-e2e-${A.n}-XXXXXX\` and write only there, besides ${A.surfaced ? 'the recording file and ' : ''}the environment the repository's own sync command creates in ${A.worktree}. For any server, browser or E2E run load the atelier:explorative-testing skill and follow its Probe stack section; use a free port above 8790 and keep your pid files in your directory. ` +
       `Never touch another session's server. ` +
-      `Drive only the cells no named CI test proves; for every cell you skip, name the CI test that proves it, judge that test against the cell and mark the cell held or failed on that reading. ` +
+      `${TESTER_CI_PROOF_RULE} ` +
       `The state of a CI check (green, red, pending) is the CI step's to judge and never your finding; a CI test counts only as the proof of one of your cells. ` +
-      `Prepare and check everything that needs no server or browser first (build the page, install dependencies, start a throwaway database), because a setup that fails inside probe-run spends your turn; wrap only the drive in \`probe-run\`, which waits for the load limit and ends the stack at the cap, both as \`probe-run\` states them. ` +
-      `If probe-run exits 75 (it ends without starting the stack because the load stayed above the limit), return verdict failed with lockBusy true instead of guessing. ` +
+      `${TESTER_PREPARE_RULE} ` +
+      `${TESTER_PROBE_BUSY_RULE} ` +
       `verdict is PASS with no blocking findings and FAIL with at least one. A PASS needs at least one held cell. Return every cell in cells, each with its command and exit; return evidencePath too, keep your evidence under evidencePath and remove your playground before you report.`
     return agentOrNull(prompt, { label: `e2e-${A.n}`, phase: 'Test and CI', schema: E2E, agentType: 'atelier:explorative-tester', ...A.routing })
       .then(r => r || agentOrNull(`Load the atelier:explorative-testing skill first.\n${prompt}`,
@@ -2421,10 +2444,6 @@ const laneFacts =
   `You are one step of a workflow the head session runs: a message from the operator that reaches you and is not about this step is addressed to the head — ` +
   `finish this step, and quote the message in your report so the head sees it.`
 
-// For the agents that may run a drive (the builder and the fixer); the tester already writes under its own scratch directory.
-const rescopeFacts =
-  `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: the head adds it to the claim with aco rescope before landing, and a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
-
 // For the builder and the fixer: the fast static checks run before the push; the quality gate and the end-to-end tests run in CI.
 const localCheckFacts =
   `After your last merge of the default branch, run the targeted tests of your change and the fast static checks the repository names, and fix what they report; the quality gate and the end-to-end tests run in CI.`
@@ -2442,7 +2461,7 @@ const BLOCKING_LINE =
   `Every blocking finding names its kind: **defect** when the code breaks a rule or ` +
   `does not do what the contract, its docs or its own text promise — a mismatch between promise and code is defect unless the contract says the code is right, ` +
   `and then it is **docs**, as is any finding where only documentation or a comment is wrong; **test-gap** when the code already does what the contract says ` +
-  `and a behaviour has no test that pins it, a test beside its real entry point (a private reader or helper instead of the surface the contract names) included, because that behaviour has no test at its boundary; its proof is a mutation, as for any test-gap. Hygiene in test code (a needless monkeypatch, a new test whose name does not state the behaviour it pins) is a **defect** whose proof is the diff, not a mutation; it carries no test draft. ` +
+  `and a behaviour has no test that pins it, ${TEST_GAP_ENTRY_POINT_RULE} ${TEST_HYGIENE_RULE} ` +
   `Kind **claim** is for any remark about the claim, which aco's scope check decides: a review's or gate's claim finding is dropped, so a real problem in a file is a defect, test-gap or docs finding instead.`
 
 const findingKey = (f) => `${f.where}::${f.text}`

@@ -526,6 +526,20 @@ export const bundleConstant = async (name) => {
   return context.__constant
 }
 
+// Returns once the condition holds and fails naming the condition when it does not within the seconds; the condition is a named function, so its name says what the test waited for.
+export const waitFor = async (condition, seconds) => {
+  const POLL_MILLISECONDS = 50
+  for (let waitedMilliseconds = 0; !condition(); waitedMilliseconds += POLL_MILLISECONDS) {
+    assert.ok(waitedMilliseconds < seconds * 1000, `no ${condition.name} within ${seconds} seconds`)
+    await new Promise(resolve => setTimeout(resolve, POLL_MILLISECONDS))
+  }
+}
+
+// Asserts that a prompt holds, whole, each sentence the named top-level constants of the bundle write.
+export const briefStates = async (prompt, ...names) => {
+  for (const name of names) assert.ok(prompt.includes(await bundleConstant(name)), `the brief states ${name}`)
+}
+
 export const resumeTip = 'c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0'
 
 export const olderTip = 'b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2'
@@ -615,9 +629,28 @@ export const bodyLane = { ...resumedLane, item: 7, pr: 9, repo: 'o/r' }
 
 // What a Codex run that hit its usage limit answers.
 export const limitLine = 'You’ve hit your usage limit. Upgrade to Pro or try again at Nov 4th, 2026 7:57 AM.'
-export const limited = (line = limitLine, resetsAt = 'Nov 4th, 2026 7:57 AM', codexExit = 1) => ({ verdict: 'failed', blocking: [], followups: [], codexExit, note: 'tail', limit: { line, resetsAt } })
+// What a Codex courier answers when its run failed: the verdict failed, with the exit status of Codex (-1 when the courier ended it) and the note it gives.
+export const failedCourier = ({ codexExit = 1, note } = {}) => ({ verdict: 'failed', blocking: [], followups: [], codexExit, ...(note !== undefined && { note }) })
+// What a Codex courier answers when it was silent past its threshold and the courier killed it.
+export const codexHung = failedCourier({ codexExit: -1, note: 'Codex run silent past the threshold and killed' })
+// What a Codex courier answers when it exited cleanly with a verdict other than the one it printed.
+export const contradictoryCourier = failedCourier({ codexExit: 0, note: 'Verdict was REVISE, not failed' })
+export const limited = (line = limitLine, resetsAt = 'Nov 4th, 2026 7:57 AM', codexExit = 1) => ({ ...failedCourier({ codexExit, note: 'tail' }), limit: { line, resetsAt } })
 
-export const materialLane = { ...resumedLane, risk: 'material', productionPaths: ['src/'] }
+export const materialLane = { ...resumeArgs, risk: 'material', productionPaths: ['src/'] }
+// A lane whose item number is a multiple of the sample interval, so its final gate is sampled.
+export const sampledLane = { ...resumeArgs, item: 10 }
 export const failedAtReview = (result) => assert.deepEqual([result.status, result.stage], ['failed', 'review'])
 export const reviewFinding = finding('a.py:1', 'review finding')
 export const gateFinding = finding('b.py:2', 'gate finding')
+export const reachesToCi = { 'fix-1': { ...unchangedFix, resolved: [satisfied(tidy)] }, ...reachesTheEnd }
+// The e2e tester agents a run launched.
+export const testerLabels = (launchedAgents) => launchedAgents.filter(label => /^e2e-\d+$/.test(label))
+// The printer-only agents a run launched to read a relay line a second time.
+export const rereadAgents = (result) => result.launchedAgents.filter(label => label.endsWith('-reread'))
+// The grammar of aco's specs/lane-record.spec.md, LANREC-16 to LANREC-20, written out independently of lane.js; the lane's tests run in node without aco installed,
+// so this regex stands in for aco's parser and the counted form is read the same way (n× text is part of the free text before the arrow).
+const stageText = '[a-z][a-z0-9.-]*/[a-z0-9-]+'
+export const laneRecordLine = new RegExp(
+  `^Routing: build ${stageText}; fix (?:${stageText}|none); review ${stageText}; test (?:${stageText}|none); gate (?:${stageText}|none); land ${stageText}\\. ` +
+  `Fix rounds: \\d{1,3}\\.(?: Experiment: [a-z0-9-]{1,40}\\.)? Blocking: (?:none|(?:[^;]+ )?→ \\w+(?:; (?:[^;]+ )?→ \\w+)*)$`)

@@ -1,10 +1,8 @@
 // A material lane whose Codex gate is refused for its routed model runs the opus/high stand-in in the same round and keeps it for the run; nothing else that fails a gate counts as a refusal.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, storedLane, storedGateRun, storedOwnRun, olderTip, resumeArgs, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, finding } from './lane_workflow_harness.mjs'
+import { runLane, storedLane, storedGateRun, storedOwnRun, olderTip, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, finding, materialLane, sampledLane, failedCourier } from './lane_workflow_harness.mjs'
 
-const materialLane = { ...resumeArgs, risk: 'material', productionPaths: ['src/'] }
-const sampledLane = { ...resumeArgs, item: 10 }
 const gateFinding = finding('src/gate.py:3', 'the stand-in finding')
 const REVISE = { verdict: 'REVISE', blocking: [gateFinding], followups: [] }
 const productionFix = { 'fix-1': { ...resumeFix, files: ['src/x.py'] } }
@@ -14,9 +12,9 @@ const reachesTheEnd = { 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
 const modelOf = (prompt) => /codex exec .* -m (\S+) /.exec(prompt)[1]
 const refusalLine = (model) => `ERROR: The '${model}' model is not supported when using Codex with a ChatGPT account.`
 const refused = ({ codexExit = 1, line = refusalLine } = {}) => (prompt) => ({
-  verdict: 'failed', blocking: [], followups: [], codexExit, note: 'tail', refusal: { line: line(modelOf(prompt)) },
+  ...failedCourier({ codexExit, note: 'tail' }), refusal: { line: line(modelOf(prompt)) },
 })
-const ordinaryFailure = { verdict: 'failed', blocking: [], followups: [], codexExit: 1, note: 'boom' }
+const ordinaryFailure = failedCourier({ note: 'boom' })
 const refusedGate = { 'r0-review': APPROVE, 'r0-gate': refused(), 'r0-gate-standin': APPROVE, ...reachesTheEnd }
 const isCodexCourier = (call) => call.prompt.includes('codex exec')
 
@@ -79,7 +77,7 @@ test('gate-refusal: a stand-in that ends without a verdict fails the lane at rev
 
 // The courier's re-read prompt holds no codex command, so the exit-0 refusal is a fixed answer the re-read repeats.
 const routedGateModel = (await runLane(materialLane, {})).result.routing.gate.model
-const exitZeroRefusal = { verdict: 'failed', blocking: [], followups: [], codexExit: 0, note: 'tail', refusal: { line: refusalLine(routedGateModel) } }
+const exitZeroRefusal = { ...failedCourier({ codexExit: 0, note: 'tail' }), refusal: { line: refusalLine(routedGateModel) } }
 const notRefusals = [
   ['a clean Codex exit', { 'r0-gate': exitZeroRefusal, 'r0-gate-reread': exitZeroRefusal }],
   ['another model', { 'r0-gate': refused({ line: () => refusalLine('another-model') }) }],

@@ -1,7 +1,0 @@
-claim_id = "a2d6a8ff5fad40ccbff6f3e259493604"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "6f6b2b2c8126be44fa65ede1b481d32e599c18c4"
-branch = "claude/issue-1291-aco-skill-native-gh"
-scope = ["plugins/atelier/skills/aco/SKILL.md"]
-opened_commit = "d2a86f74b60c7ebef7089bd47a248b18058e6e0c"

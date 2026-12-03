@@ -1,7 +1,0 @@
-claim_id = "d385bf73fd5a4b708b309f3ecfde9328"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "e10c86c7152c797fd84676c92b20c973e9be583c"
-branch = "claude/issue-1312-read-inbox-counts"
-scope = ["plugins/atelier/skills/aco/SKILL.md"]
-opened_commit = "e0c73d8e678ad3473b4de1d912bf2286577204d7"

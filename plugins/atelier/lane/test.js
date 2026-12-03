@@ -1,6 +1,7 @@
 // Runs the explorative end-to-end tester of one pull request tip, with a fallback agent, and returns its answer with the history entry, the follow-ups at the tested tip and the reason an empty verdict is unusable; the lane judges the rest itself.
 export async function laneTest(A) {
   const { pr, tip } = A
+  const names = { scratch: A.scratch, tag: A.tag, n: A.n }
 
   // An end without a result is a null the lane reports.
   const agentOrNull = (prompt, opts) => agentAnswer(`${A.delegatedLine}\n${prompt}`, opts)
@@ -18,6 +19,7 @@ export async function laneTest(A) {
       },
       evidencePath: { type: 'string' },
       design: DESIGN_RESULT,
+      recording: RECORDING_RESULT,
       lockBusy: { type: 'boolean', description: 'true when probe-run exited 75 without starting the stack because the load stayed above the limit, and the live part could not run' },
     },
   }
@@ -27,7 +29,7 @@ export async function laneTest(A) {
       `Judge whether the repair holds and opened nothing new, and still drive the real flow in full. Mark a new finding against the lane's whole diff, \`git diff origin/main...HEAD\`, not the fix range.\n\n`
     const prompt =
       `${A.laneFacts}\nYou test PR #${pr} at its lane tip ${tip} through the real entry point, like a curious user, before it lands. ` +
-      `Run the lane's code, not the installed tool (from ${A.worktree}). What to drive:\n${A.e2e}\n\nContract:\n${A.contract}\n\n${fixRange || ''}${A.blockingLine}${A.surfaceFacts}\n` +
+      `Run the lane's code, not the installed tool (from ${A.worktree}). What to drive:\n${A.e2e}\n\nContract:\n${A.contract}\n\n${fixRange || ''}${A.blockingLine}${A.surfaceFacts}${A.surfaced ? recordingTesterFacts(names) : ''}\n` +
       `For every blocking finding give a scenario name in where, unique within your report, the command that shows it in repro, and — when it can be automated stably — a failing test draft ` +
       `under your scratch path in testDraft (a live or UI case stays a manual proof; leave testDraft empty then). ` +
       `First create your own directory with \`mktemp -d ${A.scratch}/${A.tag}-e2e-${A.n}-XXXXXX\` and write only there, besides the environment the repository's own sync command creates in ${A.worktree}. For any server, browser or E2E run load the atelier:explorative-testing skill and follow its Probe stack section; use a free port above 8790 and keep your pid files in your directory. ` +
@@ -50,6 +52,7 @@ export async function laneTest(A) {
     const design = designRecord(answer, A.surfaced, tip)
     return {
       ...answer,
+      recordingPlan: recordingPlan(answer, { onSurface: A.surfaced, names, tip, facts: A.laneFacts }),
       emptyVerdictReason: emptyVerdictReason(answer),
       historyEntry: { by: `e2e-${A.n}`, verdict: blocking.length ? 'FAIL' : 'PASS', blocking: blocking.map(f => f.where), cells: answer.cells, reportPath: answer.evidencePath || '', ...design.entry },
       followups: [...answer.followups.map(f => ({ ...f, stage: 'test', tip })), ...design.followups],
@@ -93,9 +96,9 @@ function unusableTesterReason(e2e) {
   return e2e.emptyVerdictReason || ''
 }
 // A usable verdict joins the round state, the history and the follow-ups.
-function recordUsableTest(e2e) {
+function recordUsableTest(e2e, recording = null) {
   recordTestRound(e2e.blocking)
-  history.push({ after: spent.total, ...e2e.historyEntry })
+  history.push({ after: spent.total, ...e2e.historyEntry, ...(recording && { recording }) })
   followups.push(...e2e.followups)
 }
 // A run that ends early waits for a tester still running: a usable verdict is recorded and its findings go to the result; any other answer comes back as `unusable` for the run's reason. Returns nothing when no tester runs.

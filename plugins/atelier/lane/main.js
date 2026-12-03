@@ -17,6 +17,8 @@ if (A.risk !== undefined && !['normal', 'material'].includes(A.risk)) return { s
 if (A.reviewer !== undefined && !['claude', 'codex'].includes(A.reviewer)) return { status: 'failed', stage: 'input', reason: 'reviewer must be "claude" or "codex"' }
 // The tag is a token of the routing line (aco's specs/lane-record.spec.md owns the grammar), so a malformed one fails here.
 if (A.experiment !== undefined && !/^[a-z0-9-]{1,40}$/.test(A.experiment)) return { status: 'failed', stage: 'input', reason: 'experiment must be 1 to 40 lowercase letters, digits or hyphens' }
+// The head's word that this run is the first after a re-cut or a redone landing; a stray string must never count as true.
+if (A.recut !== undefined && typeof A.recut !== 'boolean') return { status: 'failed', stage: 'input', reason: 'recut must be true or false' }
 // The operator's words, as the item quotes them; the lane's one entry to routing above the effort cap and to models the table lacks.
 if (A.operatorWord !== undefined && !(typeof A.operatorWord === 'string' && /\S/.test(A.operatorWord))) return { status: 'failed', stage: 'input', reason: 'operatorWord must be a non-empty string: the operator\'s words as the item quotes them' }
 const OPERATOR_WORD = A.operatorWord

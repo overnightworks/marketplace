@@ -582,12 +582,13 @@ function findingCounts(history, approvedBefore) {
   return { blocking, misses }
 }
 
+// `sample` is the lane's own sampled look (taken, skipped or none) and `recut` the head's word that this run follows a re-cut or a redone landing (aco's specs/lane-record.spec.md, LANREC-107).
 // The record leaves misses out when the read of the stored runs failed: aco then shows the lane's misses as unknown instead of a low count.
 // `history` is the run's up to the end of this record and `since` where this record's own slice starts: stages and verdicts come from the slice, the counts are the run's figures minus those up to `since`,
 // so the records of a segmented run sum to the figures of one unsplit run. A miss a later fix proof takes back stays counted in the record it was stored in.
 // A finding that an earlier segment raised with a fix proof and a later one raises again without one leaves its blocking count in the earlier record and its miss in the later: a segment's misses may exceed its blocking.
 // The misses stay at or below the blocking findings over the claim's stored runs where aco knows the counts (it judges each add, not each record, and leaves a lost run's count unjudged); `aco land --record <file>` judges its file alone.
-function laneRecord({ routing, history, since = 0, fixRole, testStarted = false, fixRounds, risk, experiment, earlier }) {
+function laneRecord({ routing, history, since = 0, fixRole, testStarted = false, fixRounds, risk, experiment, sample, recut, earlier }) {
   const slice = history.slice(since)
   const stages = stageChoices({ routing, history: slice, fixRole, testStarted })
   const approvedBefore = approvedBeforeRun(earlier)
@@ -603,6 +604,8 @@ function laneRecord({ routing, history, since = 0, fixRole, testStarted = false,
     verdicts: recordedVerdicts(slice),
     risk,
     ...(experiment && { experiment }),
+    sample,
+    recut,
   }
 }
 
@@ -1889,6 +1892,8 @@ let sampled = false  // the lane's gate ran as the sample or as the re-check an 
 let sampledSkip = null  // why the sampled look was skipped
 let gateOwesWholeLane = false  // a lost run owes the gate on the whole lane in the first review round, whatever range the review reads
 const sampledView = () => ({ sampled: sampledSkip ? 'skipped' : sampled, ...(sampledSkip && { sampledReason: sampledSkip }) })
+// The look as the record states it: the sample taken or the owed re-check run, the look skipped, or no look due.
+const recordedSample = () => sampledSkip ? 'skipped' : sampled ? 'taken' : 'none'
 
 // What the first begin's read of the stored runs leaves the lane to do: a stop when the read failed, or whether to take the sample or to re-check the gate: owed after a stored REVISE or a lost run.
 async function sampledDuty(read) {
@@ -1980,7 +1985,7 @@ const stagesStarted = () => stagesRan({ ...segmentSlice(), builderRan: startedSt
 async function writeRecord() {
   const file = `${A.scratch}/lane-record.json`
   // The counts are the run's up to now minus its up to the segment's start, so the segments sum to the unsplit run's figures.
-  const record = laneRecord({ routing: ROUTING, ...segmentSlice(), history, since: segmentFrom.history, fixRounds: fixRoundsSince(fixRoundsByStage, segmentFrom.fixRounds), risk: MATERIAL ? 'material' : 'normal', experiment: A.experiment, earlier: firstBegan })
+  const record = laneRecord({ routing: ROUTING, ...segmentSlice(), history, since: segmentFrom.history, fixRounds: fixRoundsSince(fixRoundsByStage, segmentFrom.fixRounds), risk: MATERIAL ? 'material' : 'normal', experiment: A.experiment, sample: recordedSample(), recut: A.recut === true, earlier: firstBegan })
   const label = `record-${++recordsWritten}`
   const nonce = label
   const { brief, before, fileArgument } = recordCourier({ record, file, scratch: A.scratch, label })
@@ -2261,6 +2266,8 @@ if (A.risk !== undefined && !['normal', 'material'].includes(A.risk)) return { s
 if (A.reviewer !== undefined && !['claude', 'codex'].includes(A.reviewer)) return { status: 'failed', stage: 'input', reason: 'reviewer must be "claude" or "codex"' }
 // The tag is a token of the routing line (aco's specs/lane-record.spec.md owns the grammar), so a malformed one fails here.
 if (A.experiment !== undefined && !/^[a-z0-9-]{1,40}$/.test(A.experiment)) return { status: 'failed', stage: 'input', reason: 'experiment must be 1 to 40 lowercase letters, digits or hyphens' }
+// The head's word that this run is the first after a re-cut or a redone landing; a stray string must never count as true.
+if (A.recut !== undefined && typeof A.recut !== 'boolean') return { status: 'failed', stage: 'input', reason: 'recut must be true or false' }
 // The operator's words, as the item quotes them; the lane's one entry to routing above the effort cap and to models the table lacks.
 if (A.operatorWord !== undefined && !(typeof A.operatorWord === 'string' && /\S/.test(A.operatorWord))) return { status: 'failed', stage: 'input', reason: 'operatorWord must be a non-empty string: the operator\'s words as the item quotes them' }
 const OPERATOR_WORD = A.operatorWord

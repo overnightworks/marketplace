@@ -575,6 +575,8 @@ test('lane-record: a lane that is ready to land writes the stages it ran, no fin
     misses: { review: 0, gate: 0, ci: 0, test: 0 },
     verdicts: [{ stage: 'review', verdict: 'approve', sha: resumeTip }],
     risk: 'normal',
+    sample: 'none',
+    recut: false,
   })
   assert.ok(result.requiredHeadActions.some(action => action.includes(`aco land 1 --head ${resumeTip}`) && !action.includes('--record')))
   assert.match(result.routingLine, /^Routing: /)
@@ -582,9 +584,9 @@ test('lane-record: a lane that is ready to land writes the stages it ran, no fin
 
 // The tag makes the record's CRC32 end in "cd", which the harness once cut out of the courier command together with the file argument after it.
 test('lane-record: a record whose CRC32 ends in cd still reaches the file through the courier command', async () => {
-  const run = await runLane({ ...resumeArgs, experiment: 'trial-216' }, { ...reachesTheEnd, 'r0-review': APPROVE })
+  const run = await runLane({ ...resumeArgs, experiment: 'trial-302' }, { ...reachesTheEnd, 'r0-review': APPROVE })
   assert.equal(run.result.status, 'ready-to-land', run.result.reason)
-  assert.equal(writtenRecord(run).experiment, 'trial-216')
+  assert.equal(writtenRecord(run).experiment, 'trial-302')
   const checksums = run.writtenRecords.map(text => spawnSync('python3', ['-c', BRIEF_CRC_PRINTER], { input: text, encoding: 'utf8' }).stdout.trim())
   assert.ok(checksums.some(checksum => checksum.endsWith('cd')), `no written record has a checksum ending in cd: ${checksums}`)
 })
@@ -592,6 +594,27 @@ test('lane-record: a record whose CRC32 ends in cd still reaches the file throug
 test('lane-record: the experiment tag of the run is written to the record', async () => {
   const run = await runLane({ ...resumeArgs, experiment: 'trial-1' }, { ...reachesTheEnd, 'r0-review': APPROVE })
   assert.equal(writtenRecord(run).experiment, 'trial-1')
+})
+
+for (const recut of [true, false]) {
+  test(`lane-record: a run passed recut ${recut} writes recut ${recut} to its record`, async () => {
+    const run = await runLane({ ...resumeArgs, recut }, { ...reachesTheEnd, 'r0-review': APPROVE })
+    assert.equal(run.result.status, 'ready-to-land', run.result.reason)
+    assert.equal(writtenRecord(run).recut, recut)
+  })
+}
+
+for (const recut of ['yes', 1, null]) {
+  test(`lane-record: refuses the recut ${JSON.stringify(recut)} at input before any agent starts`, async () => {
+    const { result, launchedAgents } = await runLane({ ...resumeArgs, recut })
+    assert.deepEqual([result.status, result.stage, launchedAgents], ['failed', 'input', []])
+    assert.match(result.reason, /recut must be true or false/)
+  })
+}
+
+test('lane-record: a material lane states sample none', async () => {
+  const run = await runLane({ ...resumeArgs, risk: 'material', item: 10 }, { ...reachesTheEnd, 'r0-review': APPROVE })
+  assert.equal(writtenRecord(run).sample, 'none')
 })
 
 test('lane-record: a material lane with fix rounds counts them and the findings by the stage that raised them, ends on an approving verdict and holds no whitespace', async () => {

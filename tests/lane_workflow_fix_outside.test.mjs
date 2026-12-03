@@ -1,7 +1,7 @@
 // Drives the atelier lane workflow script through a fixer's answers given outside the tree, its unchanged tips and its unanswered batches with a stub agent runner.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, APPROVE, finding, resumeTip, olderTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, greenCi, resumeFixedTip, docsFinding, proofOf } from './lane_workflow_harness.mjs'
+import { runLane, APPROVE, finding, resumeTip, olderTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, greenCi, resumeFixedTip, docsFinding, proofOf, briefStates } from './lane_workflow_harness.mjs'
 
 const answeredOutsideTheTree = [
   ['a pull request body edit', 'PR body, section Verification'],
@@ -57,7 +57,7 @@ test('a body-settled finding at an unchanged tip is re-checked with the answers 
   const prompt = agentCalls['r1-review'].prompt
   assert.ok(prompt.includes(settledByTheHead))
   assert.ok(prompt.includes(docsFinding.text) && prompt.includes(docsFinding.evidence))
-  assert.match(prompt, /item body[^.]*pull request body[^.]*live|live[^.]*item body[^.]*pull request body/)
+  await briefStates(prompt, 'READ_BODIES_LIVE_RULE')
   assert.match(prompt, /the unchanged tip does more or less than the changed body asks/)
   assert.doesNotMatch(prompt, new RegExp(`git (diff|log -p --first-parent --remerge-diff) ${resumeTip}\\.\\.HEAD`))
 })

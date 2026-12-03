@@ -16,8 +16,13 @@ function guardCourierStop(answer, reviewer, gateStandIn) {
   return refused ? { ...rest, refusal: { model: reviewer.routing.model, line: refusal.line } } : rest
 }
 
-const SPEC_ID_LINE =
-  `For each spec ID whose rule sentence or citing test the range adds, changes or deletes (\`git grep -w <ID>\` finds both): ` +
+const TEST_LAYER_RULE_D1 = `D1 (one behaviour, one test, at the lowest layer that can prove it; a flow test proves a path once, its variants are parametrized unit or integration tests; a branch a flow test reaches gets no mirror unit test)`
+const TEST_SHAPE_RULE_D3 = `D3 (cases that differ only in data are one parametrized test whose case ids state the behaviour; shared arrangement lives in fixtures and builders)`
+const REUSE_JUDGMENT_RULE = `Judge it: new code that repeats existing code the search should have found is a blocking finding.`
+const COURIER_REVISE_IS_VALID_RULE = `APPROVE, REVISE and architectural are all valid review results, and a REVISE with blocking findings is never failed — the lane sends those findings to a fixer. Copy them verbatim from the out.json into the StructuredOutput call.`
+const READ_BODIES_LIVE_RULE = `Read the item body and the pull request body live`
+const STRUCTURED_OUTPUT_ONLY_LINE = `Your only final action is the StructuredOutput call; never write a text answer first.`
+const SPEC_ID_LINE = `For each spec ID whose rule sentence or citing test the range adds, changes or deletes (\`git grep -w <ID>\` finds both): ` +
   `a change to the sentence that no line of the Contract states is a blocking finding; ` +
   `so is a citing test that does not prove its sentence, reported only with one behaviour change that breaks the sentence while its citing tests pass.`
 
@@ -78,8 +83,8 @@ export async function laneReview(A) {
 
   const TEST_VOLUME_LINE =
     `If the range adds more than three test lines for each source line, or test lines and no source line (git diff --numstat over the range; test files are those under a tests directory or named as tests), ` +
-    `name your verdict on D1 (one behaviour, one test, at the lowest layer that can prove it; a flow test proves a path once, its variants are parametrized unit or integration tests; a branch a flow test reaches gets no mirror unit test) ` +
-    `and on D3 (cases that differ only in data are one parametrized test whose case ids state the behaviour; shared arrangement lives in fixtures and builders); under that ratio name D1 and D3 only for a finding, with no verdict line otherwise.`
+    `name your verdict on ${TEST_LAYER_RULE_D1} ` +
+    `and on ${TEST_SHAPE_RULE_D3}; under that ratio name D1 and D3 only for a finding, with no verdict line otherwise.`
 
   // ------------------------------------------------------------ reviewers
   // The ordinary review may come from the builder's own provider (the contract asks only for a fresh, independent
@@ -90,7 +95,7 @@ export async function laneReview(A) {
   function reuseParagraph() {
     if (A.after !== 0) return ''
     if (!A.reuse) return 'No build ran in this run, so no builder reuse text exists.\n\n'
-    return `The builder reports its reuse search:\n${A.reuse}\nJudge it: new code that repeats existing code the search should have found is a blocking finding.\n\n`
+    return `The builder reports its reuse search:\n${A.reuse}\n${REUSE_JUDGMENT_RULE}\n\n`
   }
 
   // Only the first round names the tester: later rounds judge a delta the first review already framed.
@@ -133,7 +138,6 @@ export async function laneReview(A) {
     },
   })
 
-  const STRUCTURED_OUTPUT_ONLY_LINE = `Your only final action is the StructuredOutput call; never write a text answer first.`
 
   // A courier that reports failed, or a REVISE without a finding, beside a clean Codex exit contradicts itself; one read-only courier reads the same files again.
   function rereadContradictoryCourier(answer, label, base) {
@@ -190,7 +194,7 @@ export async function laneReview(A) {
       `   If it prints "run gone", return verdict failed with codexExit -1 and a note that starts with "${CODEX_HUNG}"; the script restarts the review once. If it prints "run still alive", return verdict failed with codexExit -1 and a note saying the hung run could not be killed (without the sentence above). Never start Codex again yourself after a hang.\n` +
       `5. If ${base}-run.log says the model is at capacity, wait 5 minutes and start again from step 1, once, with the same model. Never switch models: a gate stays on its model. Never retry a usage limit (step 6).\n` +
       `6. Decide by the exit status first. If ${base}-out.json.exit holds 0 and ${base}-out.json is valid JSON, return its verdict, blocking and followups UNCHANGED, ` +
-      `reportPath ${base}-out.json and codexExit 0: APPROVE, REVISE and architectural are all valid review results, and a REVISE with blocking findings is never failed — the lane sends those findings to a fixer. Copy them verbatim from the out.json into the StructuredOutput call.\n` +
+      `reportPath ${base}-out.json and codexExit 0: ${COURIER_REVISE_IS_VALID_RULE}\n` +
       `   Return verdict failed only when the 7 waits are spent without a marker (codexExit -1), the exit status is not 0 (codexExit = that number), or the file is missing or not valid JSON. ` +
       `Then give the last 20 lines of ${base}-run.log in note.\n` +
       `   When the exit status is above 0, also run: grep -v '^[[:space:]]*$' ${base}-run.log | tail -n 1\n` +
@@ -381,5 +385,5 @@ function firstReviewRange({ deltaFrom, answers, tip, item, pr, repoFlag, fix }) 
   const unchanged = sameCommit(deltaFrom, tip)
   const what = unchanged ? 'the unchanged tip' : 'the tip'
   const scope = unchanged ? 'no commit is new, so judge the whole tip: git diff origin/main...HEAD' : 'only this delta: git diff ' + deltaFrom + '..HEAD'
-  return { from: fix.deltaFrom, range: `${scope}. The head's answers:\n${answers || '(none)'}\n${fix.range}\nRead the item body and the pull request body live (gh issue view ${item}${repoFlag} --json body --jq .body; gh pr view ${pr}${repoFlag} --json body --jq .body); for each finding say whether it still holds, and whether ${what} does more or less than the changed body asks.` }
+  return { from: fix.deltaFrom, range: `${scope}. The head's answers:\n${answers || '(none)'}\n${fix.range}\n${READ_BODIES_LIVE_RULE} (gh issue view ${item}${repoFlag} --json body --jq .body; gh pr view ${pr}${repoFlag} --json body --jq .body); for each finding say whether it still holds, and whether ${what} does more or less than the changed body asks.` }
 }

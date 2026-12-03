@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, resumedLane, APPROVE, finding, resumeArgs, resumeTip, olderTip, resumeFix, limitLine, limited, materialLane, failedAtReview, reviewFinding, gateFinding } from './lane_workflow_harness.mjs'
+import { runLane, resumedLane, APPROVE, finding, resumeArgs, resumeTip, olderTip, resumeFix, limitLine, limited, materialLane, failedAtReview, reviewFinding, gateFinding, failedCourier } from './lane_workflow_harness.mjs'
 
 // ---- a Codex reviewer or gate that hits its usage limit makes the lane wait
 const limitedGate = { 'r0-review': APPROVE, 'r0-gate': limited() }
@@ -51,7 +51,7 @@ test('usage-limit: a failed Claude review carrying a limit fails the lane at rev
 })
 
 test('usage-limit: a real failure beside a limit fails the lane at review', async () => {
-  const { result } = await runLane({ ...resumedLane, risk: 'material', reviewer: 'codex' }, { 'r0-review': limited(), 'r0-gate': { verdict: 'failed', blocking: [], followups: [], codexExit: 2, note: 'boom' } })
+  const { result } = await runLane({ ...resumedLane, risk: 'material', reviewer: 'codex' }, { 'r0-review': limited(), 'r0-gate': failedCourier({ codexExit: 2, note: 'boom' }) })
   failedAtReview(result)
 })
 

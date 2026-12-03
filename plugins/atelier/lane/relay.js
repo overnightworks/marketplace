@@ -38,8 +38,8 @@ function draftReadyProblem(relayed) {
   if (pull.code !== 0 || typeof draft !== 'boolean') return `the draft flag could not be read (${pullReadProblem(pull)})`
   return !draft || ready.code === 0 ? null : `gh pr ready exited ${ready.code}: ${ready.err}`
 }
-// The relay request of a step that only runs commands: the facts of the lane, then the sentence that keeps the relaying agent from editing files.
-const commandRequest = ({ facts, ...request }) => ({ ...request, brief: `${facts}\nChange nothing in the files;` })
+// The relay request of a step that only runs commands: the facts of the lane when it has any, then the sentence that keeps the relaying agent from editing files.
+const commandRequest = ({ facts, ...request }) => ({ ...request, brief: `${facts ? `${facts}\n` : ''}Change nothing in the files;` })
 // Runs one relay step and, when GitHub's rate limit refused a call of a step that changes nothing the lane could not repeat, waits for the reset GitHub names and runs the step again, repeating until the RATE_LIMIT_WAIT_BOUND_SECONDS total wait or the 16 wait calls end it; the callers see only the final read.
 export async function laneRelay(A) {
   const relayed = await relayStep(A)
@@ -69,7 +69,7 @@ async function waitForRateLimitReset(A, spentBefore, callsBefore) {
   const firstOfRound = callsBefore
   while (waitCalls < MAX_RATE_LIMIT_WAIT_CALLS) {
     const nonce = `${A.nonce}-wait-${waitCalls}`
-    const waited = await relayStep({ delegatedLine: A.delegatedLine, worktree: A.worktree, agentOptions: A.agentOptions, reread: A.reread, label: `${A.label}-wait-${waitCalls}`, phase: A.phase, step: 'wait', relayArgs: [`'${nonce}'`], nonce, brief: 'Change nothing in the files;' })
+    const waited = await relayStep({ delegatedLine: A.delegatedLine, worktree: A.worktree, agentOptions: A.agentOptions, reread: A.reread, ...commandRequest({ label: `${A.label}-wait-${waitCalls}`, phase: A.phase, step: 'wait', relayArgs: [`'${nonce}'`], nonce }) })
     waitCalls++
     if (!waited || waited.problem || waited.unreachable || waited.values.rate.code !== 0) return { stop: "Its rate limit could not be read with `gh api rate_limit`, so no reset is known." }
     const { exhausted, now, reset, slept } = waited.values

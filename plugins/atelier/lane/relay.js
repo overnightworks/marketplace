@@ -72,6 +72,8 @@ const GITHUB_ERROR_LONGEST = 533
 const ACO_REFUSAL_LONGEST = 212
 const ERROR_LINE_BUDGET = GITHUB_ERROR_LONGEST + ACO_REFUSAL_LONGEST
 const ERROR_CUT_MARKER = '...'
+// The printer's statements that cut each failed command's error to its share of the budget.
+const ERROR_CUT_PYTHON = `errored=[n for n,v in values.items() if isinstance(v,dict) and v.get("err")];room=${ERROR_LINE_BUDGET}//max(1,len(errored));marker=${JSON.stringify(ERROR_CUT_MARKER)};values.update({n:{**values[n],"err":values[n]["err"][:room-len(marker)]+marker} for n in errored if len(values[n]["err"])>room})`
 // The error front the head is told of a line that failed its CRC twice: aco's own cap on a refusal line.
 const HEAD_ERROR_FRONT = 200
 
@@ -218,9 +220,7 @@ async function relayStep(A) {
     String.raw`exec("def folded(s):return \" \".join(s.split())\nquotes=((\"\\\"\",\"\\\"\"),(\"\\u201e\",\"\\u201c\"),(\"\\u201c\",\"\\u201d\"))")`,
     'word=urllib.parse.unquote(rest[2]) if step=="branch" and len(rest)>2 else None',
     'values.update(**(dict(quoted=ran["item"].returncode==0 and any(o+folded(word)+c in folded(ran["item"].stdout) for o,c in quotes)) if word is not None and "item" in ran else {}))',
-    `errored=[n for n,v in values.items() if isinstance(v,dict) and v.get("err")];room=${ERROR_LINE_BUDGET}//max(1,len(errored));marker=${JSON.stringify(ERROR_CUT_MARKER)}`,
-    'values.update({n:{**values[n],"err":values[n]["err"][:room-len(marker)]+marker} for n in errored if len(values[n]["err"])>room})',
-    `trim=lambda v,d:{k:(trim(w,d[k]) if isinstance(w,dict) and isinstance(d.get(k),dict) else w) for k,w in v.items() if d.get(k,trim)!=w};values=trim(values,json.loads(r"""${JSON.stringify(relayDefaults(step))}"""))`,
+    `${ERROR_CUT_PYTHON};trim=lambda v,d:{k:(trim(w,d[k]) if isinstance(w,dict) and isinstance(d.get(k),dict) else w) for k,w in v.items() if d.get(k,trim)!=w};values=trim(values,json.loads(r"""${JSON.stringify(relayDefaults(step))}"""))`,
     'payload=json.dumps(values,ensure_ascii=True,separators=(",",":"),sort_keys=True)',
     'print("""{"crc":"%08x","v":%s}"""%(zlib.crc32(payload.encode()),payload))',
   ].join(';')

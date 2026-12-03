@@ -212,11 +212,10 @@ function storedRunsRead(values) {
   return { follows, approved, gateRan, lastGate, lost }
 }
 // A begin is run once more when its relay command timed out (exit 124, which may have begun the run) or aco refused it as a concurrent write; any other refusal stands.
-const BEGIN_RETRY_CODE = 124
 const BEGIN_RETRY_REFUSAL = 'were written since this command read them'
 const retriesBegin = (relayed) => {
   const { code, err } = relayed?.values?.begin ?? {}
-  return code === BEGIN_RETRY_CODE || String(err).includes(BEGIN_RETRY_REFUSAL)
+  return code === RELAY_TIMEOUT_EXIT_CODE || String(err).includes(BEGIN_RETRY_REFUSAL)
 }
 // The outcome of a begin: the problem that ends the run, or what the run read of the stored runs. A begin answered bare (aco's own line, no relay line) carries no stored runs, so a read-back through the relay supplies them,
 // and a read-back that fails or cannot be read ends the run like a refused begin.

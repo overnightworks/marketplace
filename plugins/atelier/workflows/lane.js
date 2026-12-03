@@ -660,11 +660,10 @@ function storedRunsRead(values) {
   return { follows, approved, gateRan, lastGate, lost }
 }
 // A begin is run once more when its relay command timed out (exit 124, which may have begun the run) or aco refused it as a concurrent write; any other refusal stands.
-const BEGIN_RETRY_CODE = 124
 const BEGIN_RETRY_REFUSAL = 'were written since this command read them'
 const retriesBegin = (relayed) => {
   const { code, err } = relayed?.values?.begin ?? {}
-  return code === BEGIN_RETRY_CODE || String(err).includes(BEGIN_RETRY_REFUSAL)
+  return code === RELAY_TIMEOUT_EXIT_CODE || String(err).includes(BEGIN_RETRY_REFUSAL)
 }
 // The outcome of a begin: the problem that ends the run, or what the run read of the stored runs. A begin answered bare (aco's own line, no relay line) carries no stored runs, so a read-back through the relay supplies them,
 // and a read-back that fails or cannot be read ends the run like a refused begin.
@@ -826,6 +825,8 @@ const commandRequest = ({ facts, ...request }) => {
   const factsLine = facts ? `${facts}\n` : ''
   return { ...request, brief: `${factsLine}Change nothing in the files;` }
 }
+// The exit code the printer reports for a call it cut off at its time limit.
+const RELAY_TIMEOUT_EXIT_CODE = 124
 // Runs one relay step and, when GitHub's rate limit refused a call of a step that changes nothing the lane could not repeat, waits for the reset GitHub names and runs the step again, repeating until the RATE_LIMIT_WAIT_BOUND_SECONDS total wait or the 16 wait calls end it; the callers see only the final read.
 async function laneRelay(A) {
   const relayed = await relayStep(A)
@@ -954,7 +955,7 @@ async function relayStep(A) {
     'start=time.monotonic();waits=[];unreachable=set()',
     'network=re.compile("Could not resolve host|Failed to connect to|check your internet connection or https://githubstatus.com")',
     'limit=re.compile("API rate limit already exceeded|API rate limit exceeded|secondary rate limit|rate limit is reached")',
-    'timed_out=lambda c:subprocess.CompletedProcess(c,124,"","timed out: "+c[0])',
+    `timed_out=lambda c:subprocess.CompletedProcess(c,${RELAY_TIMEOUT_EXIT_CODE},"","timed out: "+c[0])`,
     String.raw`exec("def typed(s):\n try:return json.loads(s).get(\"reason\")==\"unreachable\"\n except Exception:return False\ndef down(c,p):return bool(limit.search(p.stderr)) or (typed(p.stdout) if c[:2]==(\"aco\",\"brief\") else bool(network.search(p.stderr)))\ndef call(c):\n while 1:\n  try:p=subprocess.run(c,capture_output=True,text=True,timeout=max(5,min(60,240-time.monotonic()+start)))\n  except subprocess.TimeoutExpired:p=timed_out(c);p.down=1;return p\n  if p.returncode==0 or not down(c,p):return p\n  if len(waits)>1 or time.monotonic()-start+wait>=240:p.down=1;return p\n  waits.append(1);time.sleep(wait)")`,
     String.raw`exec("def laneview(s,run):\n try:\n  runs=json.loads(s)[\"runs\"];own=[r for r in runs if r[\"run\"]==run][0];others=[r for r in runs if r[\"run\"]!=run];verdicts=[v for r in others for v in((r[\"record\"] or {}).get(\"verdicts\") or[])];gates=[v for v in verdicts if v[\"stage\"]==\"gate\"]\n  return dict(follows=own[\"follows\"],approved=list(dict.fromkeys(v[\"sha\"] for v in verdicts if v[\"stage\"]==\"review\" and v[\"verdict\"]==\"approve\")),gateRan=any(\"gate\" in(r[\"ran\"] or[]) for r in others),lastGate=gates[-1][\"verdict\"] if gates else None,lost=any(r[\"record\"] is None for r in others) or not all(r[\"follows\"] for r in others))\n except Exception:return {}")`,
     String.raw`run=lambda*c:call(c) if shutil.which(c[0]) else subprocess.CompletedProcess(c,127,"","not found: "+c[0]);plain=lambda l:re.sub(r"\x1b\[[0-9;]*m","",l)`,

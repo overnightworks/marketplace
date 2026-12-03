@@ -8,7 +8,7 @@ const reviseOnce = { verdict: 'REVISE', blocking: [{ ...defectWithoutDraft, kind
 const redCi = { head: resumeFixedTip, green: false, failing: [{ ...finding('ci', 'quality / verdict is red'), kind: 'defect' }], checks: [{ name: 'quality / verdict', bucket: 'fail' }], requiredChecks: ['quality / verdict'] }
 const aFixFor = { ...resumeFix, regression: [] }
 
-test('AC-scope-stop-not-bounce: an empty outside_claim after a fixer goes to review unchanged', async () => {
+test('an empty outside_claim after a fixer goes to review unchanged', async () => {
   const { launchedAgents } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': aFixFor })
   assert.deepEqual(launchedAgents.slice(1, 4), ['fix-1', 'scope-1', 'r1-review'])
 })

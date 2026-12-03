@@ -1,7 +1,7 @@
 // The builder runs as laneBuild inside the lane script; a crash fails the lane at build naming it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, copiedWith, resumedLane, built, partReplaced, resumeArgs, resumeFixedTip, resumeTip, olderTip, defectWithoutDraft, unchangedFix, reachesTheEnd, APPROVE, builtLane, briefStates } from './lane_workflow_harness.mjs'
+import { runLane, copiedWith, resumedLane, built, partReplaced, resumeArgs, resumeFixedTip, resumeTip, olderTip, defectWithoutDraft, unchangedFix, reachesTheEnd, APPROVE, builtLane, briefStates, driveCi, ciAnswer, check, required } from './lane_workflow_harness.mjs'
 
 test('a builder part that throws fails the lane at build naming the error', async () => {
   const { result } = await runLane(builtLane, { build: built }, { transform: partReplaced('laneBuild', "throw new Error('the builder part exploded')") })
@@ -196,4 +196,23 @@ test('a build reported with a short tip whose review approves ends ready-to-land
   const { result } = await runLane(builtLane, { build: { ...built, tip: resumeTip.slice(0, 7) }, ...reachesTheEnd, 'scope-0': { remote_tip: resumeTip, head: resumeTip }, 'r0-review': APPROVE })
   assert.equal(result.status, 'ready-to-land', result.reason)
   assert.equal(result.tip, resumeTip)
+})
+
+// A lane that ends awaiting-head while its stored runs approve the pull request's head leaves the head a landable pull request.
+const checkpointPull = { pr_title: `Unfinished checkpoint of #${resumedLane.item}`, draft: true, item_title: 'The item title' }
+for (const [what, scenario, titles, readied] of [
+  ['a checkpoint title and a draft is renamed and marked ready', checkpointPull, ['title=The item title'], ['1']],
+  ['a title of its own that is no draft gets no write', { ...checkpointPull, pr_title: 'Add the feature', draft: false }, [], []],
+]) {
+  test(`an awaiting-head end at ci with every verdict approving: a pull request with ${what}`, async () => {
+    const { result, patchedTitles, readiedPulls } = await driveCi(ciAnswer([check(required, 'pending')], { green: false }), resumeArgs, undefined, { retitle: scenario })
+    assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
+    assert.deepEqual([patchedTitles, readiedPulls], [titles, readied])
+  })
+}
+
+test('an awaiting-head end whose retitle write failed names the rename among the head actions', async () => {
+  const { result } = await driveCi(ciAnswer([check(required, 'pending')], { green: false }), resumeArgs, undefined, { retitle: { ...checkpointPull, patch_code: 1 } })
+  assert.equal(result.status, 'awaiting-head')
+  assert.ok(result.requiredHeadActions.some(action => /rename pull request #1 to the title of item #1/.test(action)))
 })

@@ -95,6 +95,12 @@ test('a limit in one reviewer keeps the other reviewer\'s verdict and finding in
   assert.ok(!launchedAgents.includes('r0-review'))
 })
 
+test('an approved lane stopped by the usage limit starts no retitle agent', async () => {
+  const { result, agentCalls } = await runLane(resumedLane, { 'r0-review': APPROVE, 'e2e-0': failing(weeklyLimit), 'ci-0': greenCi(resumedLane.tip) })
+  assert.equal(result.status, 'awaiting-head')
+  assert.deepEqual(Object.keys(agentCalls).filter(label => label.startsWith('retitle')), [])
+})
+
 test('a lane stopped by the usage limit writes no record', async () => {
   const { result, agentCalls } = await runLane(resumedLane, { 'r0-review': failing(weeklyLimit) })
   assert.equal(result.status, 'awaiting-head')

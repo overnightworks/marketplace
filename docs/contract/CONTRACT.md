@@ -149,8 +149,7 @@ questions, doubts and friction go to its parent.
 
 - A writing step edits only inside a lane whose exact-scope claim exists, in
   that lane's isolated worktree, and never uses a value another lane holds
-  exclusively. A path outside the claim that the work needs is added to the
-  claim before landing. Refactoring existing code so the new caller shares it is
+  exclusively. Refactoring existing code so the new caller shares it is
   inside the lane's scope.
 - An open lane merges trunk into its worktree and runs the checks; a lane that
   must land on its own never merges an unlanded sibling lane.

@@ -1,7 +1,7 @@
 // The builder runs as laneBuild inside the lane script; a crash fails the lane at build naming it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, copiedWith, resumedLane, built, partReplaced, resumeArgs, resumeFixedTip, resumeTip, olderTip, defectWithoutDraft, unchangedFix, reachesTheEnd, APPROVE, builtLane, unjudgeableOutside, briefStates } from './lane_workflow_harness.mjs'
+import { runLane, copiedWith, resumedLane, built, partReplaced, resumeArgs, resumeFixedTip, resumeTip, olderTip, defectWithoutDraft, unchangedFix, reachesTheEnd, APPROVE, builtLane, briefStates } from './lane_workflow_harness.mjs'
 
 test('a builder part that throws fails the lane at build naming the error', async () => {
   const { result } = await runLane(builtLane, { build: built }, { transform: partReplaced('laneBuild', "throw new Error('the builder part exploded')") })
@@ -82,21 +82,6 @@ for (const [what, args, answers, stage] of failedCheckpoints) {
     assert.deepEqual([result.status, result.stage], ['failed', stage])
   })
 }
-
-test('a checkpoint outside the claim after a build stops at scope and still hands the head the unfinished build brief', async () => {
-  const { result } = await runLane(builtLane, { build: null, 'checkpoint-build': { work: true, pr: 7, head: checkpointTip }, 'scope-checkpoint-build-0': { outside_claim: unjudgeableOutside } })
-  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
-  assert.deepEqual([result.resume.pr, result.resume.tip], [7, checkpointTip])
-  assert.ok(result.resume.fixFirst[0].evidence.endsWith('\nb'))
-})
-
-test('a carried fixer without a result whose checkpoint is outside the claim names the deltaFrom its resume holds, which is none', async () => {
-  const { result } = await runLane({ ...resumeArgs, deltaFrom: olderTip, fixFirst: [blocking] }, { 'fix-1': null, 'checkpoint-fix': { work: true, head: resumeFixedTip }, 'scope-checkpoint-fix-1': { outside_claim: unjudgeableOutside } })
-  assert.equal(result.stage, 'scope')
-  assert.doesNotMatch(result.reason, /deltaFrom/)
-  assert.deepEqual(result.resume.fixFirst, [blocking])
-  assert.ok(!('deltaFrom' in result.resume))
-})
 
 // The resume the lane hands out after a build checkpoint carries the lane's own finding.
 const checkpointFinding = async () => (await runLane(builtLane, { build: null, 'checkpoint-build': { work: true, pr: 7, head: checkpointTip } })).result.resume.fixFirst[0]

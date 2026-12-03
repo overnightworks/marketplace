@@ -12,6 +12,7 @@ const settledByTheHead = 'the head settled this in the item body and the pull re
 const outsideEntries = [
   ['without deltaFrom', {}],
   ['with deltaFrom equal to the tip', { deltaFrom: resumeTip, answers: settledByTheHead }],
+  ['with deltaFrom equal to the tip and no answers of the head', { deltaFrom: resumeTip }],
 ]
 
 const settledRun = (extraArgs, outsideAnswers = [{ finding: 1, where: 'PR body' }]) => runLane({ ...resumeArgs, ...extraArgs, fixFirst: [docsFinding] }, { 'fix-1': { ...unchangedFix, outside: outsideAnswers }, ...reachesTheEnd })

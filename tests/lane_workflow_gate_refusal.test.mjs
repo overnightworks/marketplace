@@ -61,6 +61,15 @@ test('gate-refusal: a re-check after the stand-in\'s REVISE runs on the stand-in
   assert.ok(!Object.values(agentCalls).filter(isCodexCourier).some(call => call !== agentCalls['r0-gate']))
 })
 
+test('gate-refusal: a refused gate whose courier also approves beside its non-zero exit runs the stand-in and no approval by the gate reaches the history', async () => {
+  const approvingRefused = (prompt) => ({ ...APPROVE, codexExit: 1, note: 'tail', refusal: { line: refusalLine(modelOf(prompt)) } })
+  const { result, launchedAgents } = await runLane(materialLane, { ...refusedGate, 'r0-gate': approvingRefused, 'r0-gate-standin': REVISE, ...productionFix, 'r1-review': APPROVE, 'r1-gate': APPROVE, 'ci-0': greenCi(resumeFixedTip) })
+  assert.equal(result.status, 'ready-to-land')
+  assert.ok(launchedAgents.includes('r0-gate-standin'))
+  const firstRoundGate = result.history.filter(entry => entry.by === 'gate' && entry.after === 0)
+  assert.deepEqual(firstRoundGate.map(entry => entry.verdict), ['REVISE'])
+})
+
 test('gate-refusal: a stand-in that ends without a verdict fails the lane at review', async () => {
   const failedStandIn = { verdict: 'failed', blocking: [], followups: [], note: 'ended' }
   const { result, launchedAgents } = await runLane(materialLane, { 'r0-review': APPROVE, 'r0-gate': refused(), 'r0-gate-standin': failedStandIn, 'r0-gate-standin-retry': failedStandIn })

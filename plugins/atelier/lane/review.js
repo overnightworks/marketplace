@@ -32,7 +32,7 @@ export async function laneReview(A) {
   async function safeAgent(prompt, opts) {
     const { answer, error } = await settledAgent(prompt, opts)
     if (answer) return answer
-    const label = opts?.label || 'agent'
+    const { label } = opts
     return failedVerdict(error ? `${label} threw: ${String(error).slice(0, 300)}` : `${label} ended without a usable answer`)
   }
 
@@ -133,14 +133,11 @@ export async function laneReview(A) {
     },
   })
 
-  // The courier's one command line writes the schema inside single quotes.
-  if (CODEX_SCHEMA.includes("'")) throw new Error('CODEX_SCHEMA holds a single quote')
-
   const STRUCTURED_OUTPUT_ONLY_LINE = `Your only final action is the StructuredOutput call; never write a text answer first.`
 
   // A courier that reports failed, or a REVISE without a finding, beside a clean Codex exit contradicts itself; one read-only courier reads the same files again.
   function rereadContradictoryCourier(answer, label, base) {
-    const emptyRevise = answer?.verdict === 'REVISE' && (answer.blocking || []).length === 0
+    const emptyRevise = answer?.verdict === 'REVISE' && answer.blocking.length === 0
     if (!((answer?.verdict === 'failed' || emptyRevise) && answer.codexExit === 0)) return answer
     const rereading = safeAgent(
       `${A.delegatedLine}\nYou are a courier re-reading a finished Codex review. Do not start Codex, do not review anything yourself and do not edit anything.\n` +
@@ -242,25 +239,25 @@ export async function laneReview(A) {
     }
     if (got.some(v => v.verdict === 'architectural')) return { state: 'architectural' }
     // An evidenced blocking finding outranks its label (APPROVE with a finding counts as REVISE); a REVISE with nothing to fix stays broken, which catches a courier's placeholder.
-    const emptyRevise = got.find(v => v.verdict === 'REVISE' && (v.blocking || []).length === 0)
+    const emptyRevise = got.find(v => v.verdict === 'REVISE' && v.blocking.length === 0)
     if (emptyRevise) {
       const readHint = emptyRevise.reportPath ? '; read the report ' + emptyRevise.reportPath : ''
       return { state: 'failed', reason: 'a REVISE verdict came without any blocking finding' + readHint }
     }
     if (got.some(v => v.limit)) return { state: 'limited' }
-    return { state: got.some(v => (v.blocking || []).length > 0) ? 'revise' : 'approve' }
+    return { state: got.some(v => v.blocking.length > 0) ? 'revise' : 'approve' }
   }
 
   // What the lane records of one result that came back: its history entry, the final gate's round when the gate ran to the end, and the follow-ups it raised at the reviewed tip.
   function recordOf(reviewer, result) {
-    const blocking = result.blocking || []
+    const blocking = result.blocking
     const reportPath = result.reportPath || ''
     // An evidenced blocking finding outranks the label, as classify counts it: the record never states an approval of a tip with an open finding.
     const verdict = result.verdict === 'APPROVE' && blocking.length > 0 ? 'REVISE' : result.verdict
     return {
       history: { after: A.after, by: reviewer.key, tip: A.tip, verdict, blocking: blocking.map(f => f.where), reportPath, ...(result.claimDecided && { claimDecided: result.claimDecided }) },
       gateRounds: reviewer.isGate && !result.limit ? [{ after: A.after, verdict, blocking, reportPath, tip: A.tip }] : [],
-      followups: (result.followups || []).map(f => ({ ...f, stage: VERDICT_STAGES[reviewer.key], tip: A.tip })),
+      followups: result.followups.map(f => ({ ...f, stage: VERDICT_STAGES[reviewer.key], tip: A.tip })),
     }
   }
 
@@ -294,9 +291,9 @@ function claimParagraph(A) {
 // aco's scope check decides the claim, so every claim finding leaves the blocking findings; a round it alone made REVISE becomes APPROVE.
 function withoutDecidedClaim(answer) {
   const isDecided = f => f.kind === 'claim'
-  const decided = (answer.blocking || []).filter(isDecided)
+  const decided = answer.blocking.filter(isDecided)
   if (!decided.length) return answer
-  const blocking = (answer.blocking || []).filter(f => !isDecided(f))
+  const blocking = answer.blocking.filter(f => !isDecided(f))
   const verdict = answer.verdict === 'REVISE' && !blocking.length ? 'APPROVE' : answer.verdict
   return { ...answer, verdict, blocking, claimDecided: decided.map(f => f.where) }
 }

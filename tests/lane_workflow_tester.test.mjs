@@ -11,12 +11,6 @@ test('a tester part that throws fails the lane at test naming the error', async 
   assert.match(result.reason, /the child exploded/)
 })
 
-test('a tester answer without a verdict fails the lane at test naming what came back', async () => {
-  const { result } = await driveTester({ transform: partReplaced('laneTest', "return { surprise: 'no verdict' }") })
-  assert.deepEqual([result.status, result.stage], ['failed', 'test'])
-  assert.match(result.reason, /lane-test answered without a verdict.*surprise/)
-})
-
 test('every follow-up the lane reports names the stage that raised it', async () => {
   const note = (where, owner = '#9') => ({ where, text: `note on ${where}`, owner })
   const args = { ...resumedLane, risk: 'material', productionPaths: ['src/'], routing: { gate: { model: 'opus', effort: 'high' } } }

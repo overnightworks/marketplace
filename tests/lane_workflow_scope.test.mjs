@@ -1,7 +1,7 @@
 // Drives the atelier lane workflow script through the sync, push and claim scope rules with a stub agent runner.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, resumedLane, APPROVE, PASS, greenCi, finding, agentProvidersReplay, tidy, satisfied, unchangedFix, webauthReplay, answersWith, resumeTip, olderTip, resumeFixedTip, defectWithoutDraft, resumeFix, resumeArgs, built, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, reachesTheEnd, builtLane, briefStates, failedCourier, contradictoryCourier } from './lane_workflow_harness.mjs'
+import { runLane, resumedLane, APPROVE, PASS, greenCi, finding, agentProvidersReplay, tidy, satisfied, unchangedFix, webauthReplay, answersWith, resumeTip, olderTip, resumeFixedTip, defectWithoutDraft, resumeFix, resumeArgs, built, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, reachesTheEnd, builtLane, briefStates, webauthTips, failedCourier, contradictoryCourier } from './lane_workflow_harness.mjs'
 
 const reviseOnce = { verdict: 'REVISE', blocking: [{ ...defectWithoutDraft, kind: 'docs' }], followups: [] }
 const redCi = { head: resumeFixedTip, green: false, failing: [{ ...finding('ci', 'quality / verdict is red'), kind: 'defect' }], checks: [{ name: 'quality / verdict', bucket: 'fail' }], requiredChecks: ['quality / verdict'] }
@@ -88,10 +88,11 @@ test('AC-sync-in-worktree: the sync prompt separates the no-op sentence from the
 
 test('AC-scratch-and-load: the builder and fixer know the scratch path and the tester prepares first, wraps only the drive in probe-run and drives only what CI does not prove', async () => {
   const replay = webauthReplay
-  const args = { ...replay.args, scratch: '/drive-scratch' }
+  const args = { ...replay.args, scratch: '/drive-scratch', repo: 'owner/name' }
   const { agentCalls } = await runLane(args, answersWith(replay, { kind: 'test-gap', mutation: true }))
   for (const label of ['build', 'fix-1']) assert.match(agentCalls[label].prompt, /pidfiles and evidence under \/drive-scratch/)
   await briefStates(agentCalls['e2e-0'].prompt, 'TESTER_CI_PROOF_RULE', 'TESTER_PREPARE_RULE', 'TESTER_PROBE_BUSY_RULE')
+  assert.ok(agentCalls['e2e-0'].prompt.includes(`gh api repos/owner/name/commits/${webauthTips.secondFix}/check-runs --paginate`))
 })
 
 const stepsThatMustPush = [

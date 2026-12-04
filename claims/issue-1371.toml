@@ -1,0 +1,7 @@
+claim_id = "f46c5f662a5e4511982892141f2bb4e0"
+agent = "Claude edf7b0d9-c694-42e7-9573-64aa901ba69a"
+role = "builder"
+base = "3aabc80442cfb7d90d477fed3d50499dd34a53eb"
+branch = "claude/issue-1371-release-item-once-before-deadline"
+scope = ["docs/contract/HEAD.md"]
+opened_commit = "bd1d9b40ad72d9d330ab890aaf7c576faefbdfad"

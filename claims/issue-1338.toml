@@ -1,0 +1,7 @@
+claim_id = "bf257bbc444348bb8bfccf4a4945f4cb"
+agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
+role = "builder"
+base = "095a1d50454bf01df89a9b68c14ea3f9ed8d6f28"
+branch = "claude/issue-1338-name-aco-start-instead-of-aco-claim-and"
+scope = ["plugins/atelier/skills/aco/SKILL.md"]
+opened_commit = "cd70133db8b8706d4b0c989b894c1802262d3fbe"

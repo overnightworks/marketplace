@@ -1,8 +1,0 @@
-claim_id = "d69728037a034c499e2828728686be33"
-agent = "Claude edf7b0d9-c694-42e7-9573-64aa901ba69a"
-role = "builder"
-base = "1e8970139b3b963614cd297e40e9d7b5d6510cef"
-branch = "claude/issue-1375-lane-stages-generated-file"
-scope = ["plugins/atelier/lane/relay.js", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "502f2e968cc15f494088ac080bfcc1f315d881e0"
-whole_reason = "The sync brief, lane.md's generated entry and their harness test change together."

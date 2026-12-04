@@ -259,23 +259,40 @@ for (const [what, args] of [['without repo', lane], ['with repo', { ...lane, rep
   })
 }
 
-const runRegistrationLoop = (neverRegisters, scratch) => {
+const runRegistrationLoop = (neverRegisters, scratch, mergeable = 'MERGEABLE') => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'registration-loop-'))
   const counter = path.join(dir, 'calls')
-  fs.writeFileSync(path.join(dir, 'gh'), `#!/bin/sh\necho x >> '${counter}'\n${neverRegisters ? 'echo 0' : `[ "$(wc -l < '${counter}')" -ge 3 ] && echo 2 || exit 1`}\n`, { mode: 0o755 })
+  const checksCount = neverRegisters ? 'echo 0' : `[ "$(wc -l < '${counter}')" -ge 3 ] && echo 2 || exit 1`
+  fs.writeFileSync(path.join(dir, 'gh'), `#!/bin/sh\n[ "$2" = view ] && { echo ${mergeable}; exit 0; }\necho x >> '${counter}'\n${checksCount}\n`, { mode: 0o755 })
   fs.writeFileSync(path.join(dir, 'sleep'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
   const result = spawnSync('bash', ['-c', scratch], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}` }, encoding: 'utf8' })
-  return { status: result.status, tries: fs.readFileSync(counter, 'utf8').split('\n').filter(Boolean).length }
+  const tries = fs.existsSync(counter) ? fs.readFileSync(counter, 'utf8').split('\n').filter(Boolean).length : 0
+  return { status: result.status, tries, printed: result.stdout.trim() }
 }
 
 test('ci-registration-wait: the loop ends at the first positive check count', async () => {
   const { agentCalls } = await driveCi(ciAnswer([check(required, 'pass')]))
-  assert.deepEqual(runRegistrationLoop(false, registrationLoopOf(agentCalls['ci-0'].prompt)), { status: 0, tries: 3 })
+  assert.deepEqual(runRegistrationLoop(false, registrationLoopOf(agentCalls['ci-0'].prompt)), { status: 0, tries: 3, printed: '' })
 })
 
 test('ci-registration-wait: the loop stops after 5 tries with status 0 when no check ever registers', async () => {
   const { agentCalls } = await driveCi(ciAnswer([check(required, 'pass')]))
-  assert.deepEqual(runRegistrationLoop(true, registrationLoopOf(agentCalls['ci-0'].prompt)), { status: 0, tries: 5 })
+  assert.deepEqual(runRegistrationLoop(true, registrationLoopOf(agentCalls['ci-0'].prompt)), { status: 0, tries: 5, printed: '' })
+})
+
+for (const [mergeable, expected] of [
+  ['CONFLICTING', { status: 0, tries: 0, printed: 'CONFLICTING' }],
+  ['UNKNOWN', { status: 0, tries: 5, printed: '' }],
+]) {
+  test(`ci-registration-wait: a ${mergeable} pull request ${mergeable === 'CONFLICTING' ? 'ends the wait at the first poll with CONFLICTING printed' : 'keeps the wait going for all 5 tries'}`, async () => {
+    const { agentCalls } = await driveCi(ciAnswer([check(required, 'pass')]))
+    assert.deepEqual(runRegistrationLoop(true, registrationLoopOf(agentCalls['ci-0'].prompt), mergeable), expected)
+  })
+}
+
+test('ci-registration-wait: the watcher is told to return the mergeable entry when the wait prints CONFLICTING', async () => {
+  const { agentCalls } = await driveCi(ciAnswer([check(required, 'pass')]))
+  assert.match(agentCalls['ci-0'].prompt, /When it prints CONFLICTING[^.]*[\s\S]*return the conflict entry above/)
 })
 
 const lockBusy = { verdict: 'failed', lockBusy: true, blocking: [], followups: [] }

@@ -334,8 +334,9 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   appears only after the others finish. The watcher sleeps 60 seconds between
   listings, in at most 3 commands, and a bound that ends with a context missing
   or a check pending is reported as not driven, never as red. A head with no check
-  after 4 registration waits of 5 minutes (a push GitHub delivers late) is the same stop (a registration wait that finds the pull request `CONFLICTING` ends at once with the `mergeable` entry), `PENDING`,
-  and its reason says no check registered within the delivery bound. Resume with `pr`
+  after 4 registration waits of 5 minutes (a push GitHub delivers late) is the same stop, `PENDING`,
+  and its reason says no check registered within the delivery bound. A registration
+  wait that finds the pull request `CONFLICTING` ends at once with the `mergeable` entry. Resume with `pr`
   and `tip` once CI has finished.
 - When the open checks of a CI read are `quality / verdict` (with a job link) and at most
   `quality / sonar`, all red, the ci step runs quality's merge door as

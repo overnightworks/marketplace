@@ -280,11 +280,11 @@ test('ci-registration-wait: the loop stops after 5 tries with status 0 when no c
   assert.deepEqual(runRegistrationLoop(true, registrationLoopOf(agentCalls['ci-0'].prompt)), { status: 0, tries: 5, printed: '' })
 })
 
-for (const [mergeable, expected] of [
-  ['CONFLICTING', { status: 0, tries: 0, printed: 'CONFLICTING' }],
-  ['UNKNOWN', { status: 0, tries: 5, printed: '' }],
+for (const [mergeable, behaviour, expected] of [
+  ['CONFLICTING', 'ends the wait at the first poll with CONFLICTING printed', { status: 0, tries: 0, printed: 'CONFLICTING' }],
+  ['UNKNOWN', 'keeps the wait going for all 5 tries', { status: 0, tries: 5, printed: '' }],
 ]) {
-  test(`ci-registration-wait: a ${mergeable} pull request ${mergeable === 'CONFLICTING' ? 'ends the wait at the first poll with CONFLICTING printed' : 'keeps the wait going for all 5 tries'}`, async () => {
+  test(`ci-registration-wait: a ${mergeable} pull request ${behaviour}`, async () => {
     const { agentCalls } = await driveCi(ciAnswer([check(required, 'pass')]))
     assert.deepEqual(runRegistrationLoop(true, registrationLoopOf(agentCalls['ci-0'].prompt), mergeable), expected)
   })
@@ -292,7 +292,7 @@ for (const [mergeable, expected] of [
 
 test('ci-registration-wait: the watcher is told to return the mergeable entry when the wait prints CONFLICTING', async () => {
   const { agentCalls } = await driveCi(ciAnswer([check(required, 'pass')]))
-  assert.match(agentCalls['ci-0'].prompt, /When it prints CONFLICTING[^.]*[\s\S]*return the conflict entry above/)
+  assert.match(agentCalls['ci-0'].prompt, /When it prints CONFLICTING.*return the conflict entry above/)
 })
 
 const lockBusy = { verdict: 'failed', lockBusy: true, blocking: [], followups: [] }

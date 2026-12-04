@@ -93,7 +93,7 @@ function fixRoundNext({ blocking, foldIn, origin }, answered) {
 
 // While no pull request exists, a fixer's amended proof text replaces the one the lane will open it with.
 function adoptAmendedBody(answered) {
-  if (!pr && answered.body?.trim()) proofBody = answered.body.trim()
+  if (!pr && answered.body?.trim()) setProofBody(answered.body.trim())
 }
 
 async function fixRound(blocking, source, round, budgetKey, carried, stage = budgetKey) {

@@ -161,8 +161,12 @@ let tip = A.tip || null
 const moveTip = (next) => { tip = next }
 let buildReuse = null
 // The body the lane opens the pull request with: its own classification lines, then the builder's proof text (amended by a fixer), or the pointer to the lane record when the run did not build.
-const pullRequestBody = () => `Work-Item: #${A.item}\nCloses #${A.item}\n\n${proofBody ?? `The proof of this change lives in the lane record of item #${A.item} (aco lane-record show ${A.item}).`}`
+const pullRequestBody = () => {
+  const proof = proofBody ?? `The proof of this change lives in the lane record of item #${A.item} (aco lane-record show ${A.item}).`
+  return `Work-Item: #${A.item}\nCloses #${A.item}\n\n${proof}`
+}
 let proofBody = null  // the builder's proof text for the pull request body, or a fixer's amendment of it; a run that did not build has none
+const setProofBody = (next) => { proofBody = next }
 const spent = { review: 0, test: 0, ci: 0, total: 0 }
 const fixRolesRun = []  // the role of each fixer that ran, in order
 let syncedTip = null  // the head the sync read: the start tip of a pr/tip run's begin

@@ -280,7 +280,7 @@ function fixRoundNext({ blocking, foldIn, origin }, answered) {
 
 // While no pull request exists, a fixer's amended proof text replaces the one the lane will open it with.
 function adoptAmendedBody(answered) {
-  if (!pr && answered.body?.trim()) proofBody = answered.body.trim()
+  if (!pr && answered.body?.trim()) setProofBody(answered.body.trim())
 }
 
 async function fixRound(blocking, source, round, budgetKey, carried, stage = budgetKey) {
@@ -965,6 +965,9 @@ function syncBrief({ facts, branch, hasLedgers, hasGenerated, git }) {
 }
 
 // Builds the briefs of the sync and fix steps and owns the schemas of their reports, runs one printer command through an agent and returns the answer of the agent together with the CRC-checked values of the line it relays; for the fix step it judges the fixer's answer against the findings and fold-ins it answered, and for the ci step it reads those values and splits the failing checks into own and shared.
+const fixerSubject = (pr, branch) => (pr ? `PR #${pr}` : `branch ${branch}`)
+const acoCheckDuty = (pr) => (pr ? ` Run \`aco check ${pr}\` from the worktree.` : '')
+
 async function relayStep(A) {
   const { label, phase: phaseName, step, relayArgs, nonce, agentOptions, reread, before } = A
 
@@ -995,7 +998,7 @@ async function relayStep(A) {
     'api=lambda repo:"repos/"+(repo or "{owner}/{repo}")',
     'viewed=lambda r,key:json.loads(r["view"].stdout)[key]',
     'opened=lambda r:json.loads(r["list"].stdout) if r["list"].returncode==0 and r["list"].stdout.strip() else []',
-    'number=lambda r:next(iter([p["number"] for p in opened(r)]+[int(n) for n in re.findall(r"/pull/([0-9]+)\\s*$",r["create"].stdout)]),None) if "create" in r else None',
+    String.raw`number=lambda r:next(iter([p["number"] for p in opened(r)]+[int(n) for n in re.findall(r"/pull/([0-9]+)\s*$",r["create"].stdout)]),None) if "create" in r else None`,
     'titled=lambda r:r["item"].returncode==0 and r["item"].stdout.strip()',
     'opening=lambda item,branch,repo,file:(("list",("gh","pr","list","--head",branch,"--state","open","--json","number",*target(repo))),("item",("gh","api",api(repo)+"/issues/"+item,"--jq",".title")),("create",lambda r:("gh","pr","create","--head",branch,"--title",r["item"].stdout.strip(),"--body-file",file,*target(repo)) if not opened(r) and titled(r) else ("true",)),("check",lambda r:("aco","check",str(number(r))) if number(r) else ("true",)))',
     'steps=dict(wait=lambda:(("rate",("gh","api","rate_limit")),),open=opening,branch=lambda*word:(("branch",("git","branch","--show-current")),("top",("git","rev-parse","--show-toplevel")),("common",("git","rev-parse","--path-format=absolute","--git-common-dir")))+((("item",("gh","api",api(word[1])+"/issues/"+word[0],"--jq",".body")),) if word else ()),scope=lambda item,branch:(("push",("git","push","origin",branch)),("remote",("git","rev-parse","origin/"+branch)),("head",("git","rev-parse","HEAD")),("parents",("git","rev-parse","HEAD^@")),("second_parent_in_main",("git","merge-base","--is-ancestor","HEAD^2","origin/main")),("brief",("aco","brief",item,"--json"))),record=lambda file:(("check",("aco","lane-record","check",file)),),begin=lambda item,run,*ref:((("start",("git","rev-parse","--verify",ref[0]+"^{commit}")),) if ref else ())+(("begin",lambda r:("aco","lane-record","begin",item,"--run",run,*(("--start-tip",r["start"].stdout.strip()) if ref else ()))),*steps["show"](item,run)),show=lambda item,run:(("lane",("aco","lane-record","show",item,"--json")),),recording=lambda file:(("add",("aco","recording","add",file)),),add=lambda item,file,run,ref,*stages:(("end",("git","rev-parse","--verify",ref+"^{commit}")),("add",lambda r:("aco","lane-record","add",item,file,"--run",run,"--end-tip",r["end"].stdout.strip(),"--ran",*stages))),sync=lambda:(("head",("git","rev-parse","HEAD")),("parents",("git","rev-parse","HEAD^@")),("main",("git","merge-base","--is-ancestor","origin/main","HEAD")),("conflict",("git","-c","core.quotePath=false","merge-tree","--write-tree","--name-only","--no-messages","HEAD","origin/main"))),fix=lambda start,paths,branch:(*steps["sync"]()[:3],("remote",("git","rev-parse","origin/"+branch)),*((f"diff{i}",("git","log","-p","--first-parent","--remerge-diff","--format=","%s..HEAD"%start,"--",p)) for i,p in enumerate(diffed)),("diffall",("git","log","-p","--first-parent","--remerge-diff","--format=","%s..HEAD"%start)),("tree",("git","rev-parse","HEAD^{tree}")),("mergetree",("git","merge-tree","--write-tree","HEAD^1","HEAD^2")),("merged",("git","-c","core.quotePath=false","log","--first-parent","--merges","--remerge-diff","--name-only","--format=","%s..HEAD"%start))),ci=lambda pr,repo,paths:(("view",("gh","api",api(repo)+"/pulls/"+pr,"--jq","{headRefOid:.head.sha,baseRefName:.base.ref,baseRepo:.base.repo.full_name}")),("changed",("gh","api",api(repo)+"/pulls/"+pr+"/files","--paginate","--slurp")),("headruns",lambda r:("gh","run","list","--commit",json.loads(r["view"].stdout)["headRefOid"],"--json","status,name","--limit","100",*target(repo))),("checks",("gh","pr","checks",pr,"--json","name,bucket,link",*target(repo))),("rules",lambda r:("gh","api",api(repo)+"/rules/branches/"+viewed(r,"baseRefName"))),("runs",lambda r:("gh","api",api(repo)+"/commits/"+viewed(r,"baseRefName")+"/check-runs","--paginate","--slurp"))))',
@@ -1126,12 +1129,12 @@ async function relayStep(A) {
       : `the pull request does not exist yet and you never create it: where your fix makes its proof false or a finding is about it, return the whole amended text in body, without Work-Item or Closes lines; a finding the item body or an item comment answers goes in outside under its number in finding, and commit nothing for it. The text now:\n${pullBody}\n`
     const answersBrief = A.answers ? `The head's answers on findings it settled, to read before you answer one of them:\n${A.answers}\n` : ''
     return (
-      `${facts}\nYou are a fresh fixer for ${pr ? `PR #${pr}` : `branch ${branch}`} (lane tip ${tip}). ${mergeBrief} ${stoppedStepFacts(tip)} Commit each finding as soon as it is green. A blocking finding the lane tip already meets (for example by an earlier fixer's commit) is not redone: list it in resolved with its evidence, under its finding's number. List in noBehaviourChange the number of each blocking finding whose fix changes no behaviour of the code, and only those. Then commit what is green and return what is left in blockedReason with blocked true. ${task}${foldInBrief}\n\n` +
+      `${facts}\nYou are a fresh fixer for ${fixerSubject(pr, branch)} (lane tip ${tip}). ${mergeBrief} ${stoppedStepFacts(tip)} Commit each finding as soon as it is green. A blocking finding the lane tip already meets (for example by an earlier fixer's commit) is not redone: list it in resolved with its evidence, under its finding's number. List in noBehaviourChange the number of each blocking finding whose fix changes no behaviour of the code, and only those. Then commit what is green and return what is left in blockedReason with blocked true. ${task}${foldInBrief}\n\n` +
       `Each finding names the rule it breaks and its evidence. ${WHOLE_FILE_FINDING_RULE} Check the evidence yourself first. If it does not hold — the rule is not broken, or the evidence is wrong — ` +
       `do not change code for it: list it in disputed with your counter-evidence, under its finding's number. Report every test you add, strengthen or keep for a blocking finding, and every probe cell you run for it, in regression under that finding's number in the list above; the number counts only for the blocking list, ${PROBE_REPORT_RULE}; a follow-up needs no regression entry. Run the mutation you name, do not reason about it. ` +
       `A defect's test fails before your fix and passes after it; a defect with a test draft needs one. A defect in test code (hygiene) needs no regression test: the diff is its proof. before and after each say whether the test passed, failed or was not run on this machine; a test not run carries its reason in notRun, and the delta re-check judges it from its text while CI on the pushed tip runs it. A test-gap finding means a behaviour has no test, the code is already right, and it always needs a test: it passes before and after, ` +
       `so name in the mutation field (not inside test) the production change, made and reverted, under which the test fails; a test that fails on the pre-fix code counts as such a mutation (before failed). When a finding is answered by deleting dead code or a test that pins no behaviour (a test-gap's vacuous cell, an unreachable guard), no test is needed: report resolution removed and commit the removal: the lane reads its diff from your commits, so do not copy it. No failing-first or passing-after bar applies. A fix that changes behaviour is no removal and keeps its test. A docs finding needs no test. When the only finding is that the pull request conflicts with main, the merge is the whole fix. ` +
-      `Otherwise one commit per finding. Push with \`${git} push origin '${branch}'\`, ${bodyDuty} A finding answered by editing the item body${pr ? ' or the pull request body' : ''} is reported in outside, never as removed; removed is only for code or a test deleted in your commits.${pr ? ` Run \`aco check ${pr}\` from the worktree.` : ''} ` +
+      `Otherwise one commit per finding. Push with \`${git} push origin '${branch}'\`, ${bodyDuty} A finding answered by editing the item body${pr ? ' or the pull request body' : ''} is reported in outside, never as removed; removed is only for code or a test deleted in your commits.${acoCheckDuty(pr)} ` +
       answersBrief +
       `Return files: the output of \`${git} log --name-only --format= --first-parent --remerge-diff ${tip}..HEAD\` (of \`${git} diff --name-only ${tip}..HEAD\` when mergeResolvedLaneConflict is true). Last, whatever happened,`
     )
@@ -1551,6 +1554,8 @@ const SPEC_ID_LINE = `For each spec ID whose rule sentence or citing test the ra
   `a change to the sentence that no line of the Contract states is a blocking finding; ` +
   `so is a citing test that does not prove its sentence, reported only with one behaviour change that breaks the sentence while its citing tests pass.`
 
+const appendedPullBody = (pr, repoFlag) => (pr ? String.raw` && printf '\n\n-----\nThe current pull request body (gh pr view):\n' && gh pr view ${pr}${repoFlag} --json body --jq .body` : '')
+
 // Runs every reviewer of one review round (a fresh Claude reviewer, a Codex courier) in parallel and returns their results with the round verdict.
 async function laneReview(A) {
   const MECHANICAL = A.mechanical
@@ -1685,7 +1690,7 @@ async function laneReview(A) {
 
   function codexReview(label, routing, role, range) {
     const base = `${A.scratch}/${A.tag}-${label}`
-    const appendBodies = String.raw`{ cat ${base}-brief.md && printf '\n\n-----\nThe current item body (gh issue view):\n' && gh issue view ${A.item}${R} --json body --jq .body${A.pr ? String.raw` && printf '\n\n-----\nThe current pull request body (gh pr view):\n' && gh pr view ${A.pr}${R} --json body --jq .body` : ''}; } > ${base}-brief.md.tmp && mv ${base}-brief.md.tmp ${base}-brief.md`
+    const appendBodies = String.raw`{ cat ${base}-brief.md && printf '\n\n-----\nThe current item body (gh issue view):\n' && gh issue view ${A.item}${R} --json body --jq .body${appendedPullBody(A.pr, R)}; } > ${base}-brief.md.tmp && mv ${base}-brief.md.tmp ${base}-brief.md`
     const killRun = `pgid=$(cat ${base}-run.pid) && kill -TERM -- -$pgid; sleep 5; kill -KILL -- -$pgid 2>/dev/null; sleep 1; if ps -eo pgid= | awk -v g=$pgid '$1==g' | grep -q .; then echo 'run still alive'; else echo 'run gone'; fi`
     const brief = `${A.delegatedLine}\nRead-only sandbox: read files and run read-only commands freely; do not run tests. ${A.pr ? 'The item body and the pull request body follow this brief' : 'The item body follows this brief and the pull request body stands inside it'}: they are the contract core and the verification evidence. The sandbox has no network and cannot write, /tmp included; report a command you cannot run as not verified, never as a blocking finding.\n` + reviewerBrief(role, range) + (A.pr ? '' : `\n\n${pullBodyReading({ pr: A.pr, repoFlag: R, pullBody: A.pullBody })}`) +
       `\nGive every finding its file:line in "where".`
@@ -2529,8 +2534,12 @@ let tip = A.tip || null
 const moveTip = (next) => { tip = next }
 let buildReuse = null
 // The body the lane opens the pull request with: its own classification lines, then the builder's proof text (amended by a fixer), or the pointer to the lane record when the run did not build.
-const pullRequestBody = () => `Work-Item: #${A.item}\nCloses #${A.item}\n\n${proofBody ?? `The proof of this change lives in the lane record of item #${A.item} (aco lane-record show ${A.item}).`}`
+const pullRequestBody = () => {
+  const proof = proofBody ?? `The proof of this change lives in the lane record of item #${A.item} (aco lane-record show ${A.item}).`
+  return `Work-Item: #${A.item}\nCloses #${A.item}\n\n${proof}`
+}
 let proofBody = null  // the builder's proof text for the pull request body, or a fixer's amendment of it; a run that did not build has none
+const setProofBody = (next) => { proofBody = next }
 const spent = { review: 0, test: 0, ci: 0, total: 0 }
 const fixRolesRun = []  // the role of each fixer that ran, in order
 let syncedTip = null  // the head the sync read: the start tip of a pr/tip run's begin

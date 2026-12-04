@@ -964,10 +964,10 @@ function syncBrief({ facts, branch, hasLedgers, hasGenerated, git }) {
   )
 }
 
-// Builds the briefs of the sync and fix steps and owns the schemas of their reports, runs one printer command through an agent and returns the answer of the agent together with the CRC-checked values of the line it relays; for the fix step it judges the fixer's answer against the findings and fold-ins it answered, and for the ci step it reads those values and splits the failing checks into own and shared.
 const fixerSubject = (pr, branch) => (pr ? `PR #${pr}` : `branch ${branch}`)
 const acoCheckDuty = (pr) => (pr ? ` Run \`aco check ${pr}\` from the worktree.` : '')
 
+// Builds the briefs of the sync and fix steps and owns the schemas of their reports, runs one printer command through an agent and returns the answer of the agent together with the CRC-checked values of the line it relays; for the fix step it judges the fixer's answer against the findings and fold-ins it answered, and for the ci step it reads those values and splits the failing checks into own and shared.
 async function relayStep(A) {
   const { label, phase: phaseName, step, relayArgs, nonce, agentOptions, reread, before } = A
 

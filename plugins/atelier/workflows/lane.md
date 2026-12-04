@@ -130,7 +130,9 @@ The design skill is advice and never blocks a landing:
 - `ledgers`: none by default. Files whose merge conflicts keep both sides, main's lines first.
 - `generated`: `{}`. A map from a generated file's path to the command that
   regenerates it; a merge conflict confined to such files and ledgers is resolved
-  by running the command on the merged tree, not escalated. A conflict that
+  by running the command on the merged tree and staging the path (the command need
+  not stage it), not escalated; the sync aborts only when the command fails or the
+  path stays unmerged after `git add`. A conflict that
   reaches any other file goes to a fixer (see the sync conflict below).
 - `budgets`: `B` in `lane/main.js` holds the defaults, the fix rounds per phase and
   in total; a partial object overrides single keys.

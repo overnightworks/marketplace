@@ -1112,7 +1112,7 @@ async function relayStep(A) {
       `${facts}\nBring the lane up to date with main and change nothing else. Run each command exactly as written, with its -C option. Run \`${git} fetch origin && ${git} merge-base --is-ancestor origin/main HEAD\`; when it exits 0, the lane already contains main: change nothing. ` +
       `Otherwise run \`${git} merge origin/main\`; when it merges cleanly, run \`${git} push origin '${branch}'\`. ` +
       (either ? `Conflicts only in the append-only ledgers${andGeneratedFiles}: resolve them as the lane facts say, commit the merge, run \`${git} push origin '${branch}'\`. ` : '') +
-      (hasGenerated ? `When a generated file's command fails or leaves its path dirty or unmerged, run \`${git} merge --abort\` and put the command and its output in note. ` : '') +
+      (hasGenerated ? `Run each generated file's command, then \`${git} add\` its path yourself: the command need not stage it. Only when the command fails, or the path is still unmerged after \`${git} add\`, run \`${git} merge --abort\` and put the command and its output in note. ` : '') +
       (either ? `Any other conflict: ` : `Any conflict: `) +
       `run \`${git} merge --abort\`, confirm \`${git} status --porcelain\` is empty, push nothing, and put the conflicting paths in note. Last, whatever happened,`
     )

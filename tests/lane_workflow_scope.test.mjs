@@ -345,8 +345,15 @@ test('generated-facts: the builder and the fixer prompts carry the generated sen
 test('generated-failure: the sync prompt tells the agent to abort and put the output in note when the command fails, and a lane without main escalates at sync with that note', async () => {
   const note = 'uv run quality baseline write . exited 1: boom'
   const { agentCalls, result } = await runLane({ ...resumeArgs, generated }, { sync: { main_code: 1, note } })
-  assert.match(agentCalls.sync.prompt, /path dirty or unmerged[^.]*merge --abort[^.]*output in note/)
+  assert.match(agentCalls.sync.prompt, /command fails, or the path is still unmerged after `git -C '\/w' add`[^.]*merge --abort[^.]*output in note/)
   assert.deepEqual([result.status, result.stage, result.reason], ['escalated', 'sync', note])
+})
+
+test('generated-stages: the sync prompt tells the agent to git add the generated path itself and aborts only when the command fails or the path stays unmerged', async () => {
+  const { agentCalls } = await runLane({ ...resumeArgs, generated })
+  const prompt = agentCalls.sync.prompt
+  assert.match(prompt, /command need not stage it/)
+  assert.doesNotMatch(prompt, /leaves its path dirty/)
 })
 
 test('generated-absent: without generated no prompt mentions generated files', async () => {

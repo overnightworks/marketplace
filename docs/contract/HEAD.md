@@ -244,8 +244,9 @@ it from its branch and claims after adoption.
   change, as its release page lists it; any other dependent gets none, and its
   pin moves with the next release that reaches it. The dependent's head takes
   it ahead of new feature work (`--out-of-order` when `aco next` ranks another
-  item above it) and builds the version in unless an open item blocks it, which it then
-  records as a dependency.
+  item above it), or, where it names a deadline, once in time for that deadline,
+  and builds the version in unless an open item blocks it, which it then records
+  as a dependency.
 - **Fleet standards.** A due adoption trigger makes the covered head open or
   sharpen the conformance item, with the standard as caller, and take it ahead
   of new feature work like a release. A head that owns or proposes a standard,

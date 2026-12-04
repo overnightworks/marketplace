@@ -75,15 +75,18 @@ for (const [name, scenario, reason] of [
   ['a refused gh pr create', { create_code: 1, create_error: 'HTTP 502' }, /gh pr create exited 1: HTTP 502/],
   ['an unreadable item title', { item_code: 1, item_error: 'HTTP 404: Not Found' }, /reading the item title exited 1/],
   ['an unreachable forge', { network_error: 'Could not resolve host: api.github.com', network_fails: 'always' }, /unreachable/],
+  ['an unreadable pull request list', { list_code: 1, list_error: 'HTTP 500' }, /listing the pull requests of the branch exited 1: HTTP 500/],
+  ['an open agent that returned no result', null, /the open step returned no result/],
+  ['an open agent that printed no relay line', { printed: 'fatal: not a git repository' }, /the open step .*not a relay line/],
   ['an aco check refusal', { check_error: refusal }, new RegExp(`aco check ${OPENED_PULL} refused.*${refusal}`)],
 ]) {
   test(`${name} stops awaiting-head at open with the command to run and a resume of the tip alone`, async () => {
     const { result, launchedAgents } = await runLane(builtLane, { ...builtApproved, open: scenario }, noWait)
     assert.deepEqual([result.status, result.stage, result.pr], ['awaiting-head', 'open', null])
     assert.match(result.reason, reason)
-    const repair = scenario.check_error ? new RegExp(`Pull request #${OPENED_PULL} exists: edit its body`) : /gh pr create --head b --title "\$\(gh issue view 1 --json title --jq \.title\)" --body-file \S+pr-body\.md/
+    const repair = scenario?.check_error ? new RegExp(`Pull request #${OPENED_PULL} exists: edit its body`) : /gh pr create --head b --title "\$\(gh issue view 1 --json title --jq \.title\)" --body-file \S+pr-body\.md/
     assert.match(result.reason, repair)
-    if (scenario.check_error) assert.doesNotMatch(result.reason, /gh pr create/)
+    if (scenario?.check_error) assert.doesNotMatch(result.reason, /gh pr create/)
     assert.deepEqual(result.resume, { tip: resumeTip })
     assert.ok(!launchedAgents.includes('ci-0'))
   })

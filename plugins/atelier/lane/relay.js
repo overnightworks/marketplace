@@ -144,6 +144,24 @@ const isProduction = (path, productionPaths) => productionPaths ? productionPath
 // A test-gap's proof is its mutation and a passing test after the fix, so an unrun before beside a named mutation proves nothing less.
 const provenByMutation = (proof, finding) => finding.kind === 'test-gap' && proof.after === TEST_STATES.passed && Boolean((proof.mutation || '').trim())
 
+// The sync step's brief: merge main into the lane and hand every conflict that is no ledger or generated file back.
+function syncBrief({ facts, branch, hasLedgers, hasGenerated, git }) {
+  const either = hasLedgers || hasGenerated
+  const andGeneratedFiles = hasGenerated ? ' and the generated files' : ''
+  const runGenerators = hasGenerated ? `run each generated file's command, then \`${git} add\` its path yourself (the command need not stage it), ` : ''
+  const resolveConflicts = either
+    ? `Conflicts only in the append-only ledgers${andGeneratedFiles}: resolve them as the lane facts say, ${runGenerators}commit the merge, run \`${git} push origin '${branch}'\`. `
+    : ''
+  return (
+    `${facts}\nBring the lane up to date with main and change nothing else. Run each command exactly as written, with its -C option. Run \`${git} fetch origin && ${git} merge-base --is-ancestor origin/main HEAD\`; when it exits 0, the lane already contains main: change nothing. ` +
+    `Otherwise run \`${git} merge origin/main\`; when it merges cleanly, run \`${git} push origin '${branch}'\`. ` +
+    resolveConflicts +
+    (hasGenerated ? `Only when a command fails, or its path is still unmerged after \`${git} add\`, run \`${git} merge --abort\` and put the command and its output in note. ` : '') +
+    (either ? `Any other conflict: ` : `Any conflict: `) +
+    `run \`${git} merge --abort\`, confirm \`${git} status --porcelain\` is empty, push nothing, and put the conflicting paths in note. Last, whatever happened,`
+  )
+}
+
 // Builds the briefs of the sync and fix steps and owns the schemas of their reports, runs one printer command through an agent and returns the answer of the agent together with the CRC-checked values of the line it relays; for the fix step it judges the fixer's answer against the findings and fold-ins it answered, and for the ci step it reads those values and splits the failing checks into own and shared.
 async function relayStep(A) {
   const { label, phase: phaseName, step, relayArgs, nonce, agentOptions, reread, before } = A
@@ -289,19 +307,6 @@ async function relayStep(A) {
       `Otherwise set work to true, run \`${git} add -A\` (never a path outside the worktree, never \`-f\`), and when \`${git} diff --cached --quiet\` exits 1 run ` +
       `\`${git} commit -m 'Unfinished checkpoint of the ${who} of #${item}'\`. Run \`${git} push origin '${branch}'\`. Open no pull request. ` +
       `A command that fails: stop, and put the command and its output in note. Last, whatever happened,`
-  }
-
-  function syncBrief({ facts, branch, hasLedgers, hasGenerated }) {
-    const either = hasLedgers || hasGenerated
-    const andGeneratedFiles = hasGenerated ? ' and the generated files' : ''
-    return (
-      `${facts}\nBring the lane up to date with main and change nothing else. Run each command exactly as written, with its -C option. Run \`${git} fetch origin && ${git} merge-base --is-ancestor origin/main HEAD\`; when it exits 0, the lane already contains main: change nothing. ` +
-      `Otherwise run \`${git} merge origin/main\`; when it merges cleanly, run \`${git} push origin '${branch}'\`. ` +
-      (either ? `Conflicts only in the append-only ledgers${andGeneratedFiles}: resolve them as the lane facts say, commit the merge, run \`${git} push origin '${branch}'\`. ` : '') +
-      (hasGenerated ? `When a generated file's command fails or leaves its path dirty or unmerged, run \`${git} merge --abort\` and put the command and its output in note. ` : '') +
-      (either ? `Any other conflict: ` : `Any conflict: `) +
-      `run \`${git} merge --abort\`, confirm \`${git} status --porcelain\` is empty, push nothing, and put the conflicting paths in note. Last, whatever happened,`
-    )
   }
 
   function fixerBrief({ facts, branch, pr, pullBody, tip, source, round, blocking, foldIns }) {
@@ -486,7 +491,7 @@ async function relayStep(A) {
 
   // The sync step and the fix step have an agent that works before the printer runs: each brings its own brief and the schema of the report that brief asks for.
   const ANSWER_KINDS = {
-    sync: { schema: SYNC_ANSWER, brief: syncBrief },
+    sync: { schema: SYNC_ANSWER, brief: (input) => syncBrief({ ...input, git }) },
     checkpoint: { schema: CHECKPOINT_ANSWER, brief: checkpointBrief },
     fix: { schema: FIX, brief: fixerBrief },
   }

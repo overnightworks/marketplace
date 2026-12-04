@@ -157,3 +157,16 @@ test('ci-flake-rerun: an add of the final record that aco refuses after a re-run
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
   assert.match(result.reason, new RegExp(`${refusal}[\\s\\S]*would have ended ready-to-land`))
 })
+
+test('ci-flake-rerun: a CI-only dispute with nothing committed names the REST landing action when review approved and the tester passed on the tip', async () => {
+  const unlisted = ciAnswer([check(required, 'pass'), check('Node: tests', 'fail')], { green: false, failing: [redOnHead('Node: tests')] })
+  const { result } = await driveCi(unlisted, lane, undefined, { 'fix-2': flakeFix('Node: tests') })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
+  assert.ok(result.requiredHeadActions.some(action => /check-runs/.test(action) && /aco land/.test(action)), JSON.stringify(result.requiredHeadActions))
+  assert.doesNotMatch(result.noResume, /no run form/)
+})
+
+test('ci-flake-rerun: a dispute of a non-CI finding names no REST landing action', async () => {
+  const { result } = await runLane({ ...lane, fixFirst: [{ ...defectWithoutDraft, where: 'x.py:1' }] }, { 'fix-1': flakeFix('x.py:1') })
+  assert.ok(!(result.requiredHeadActions ?? []).some(action => /check-runs/.test(action)))
+})

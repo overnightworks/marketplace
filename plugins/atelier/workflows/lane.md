@@ -292,7 +292,9 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   review again) with "GitHub is unreachable" instead of failed; a refusal by the
   rate limit says so in the reason. At `ci`, when review approved and the tester
   passed on the tip, `requiredHeadActions` name the head's way without a new run:
-  read the tip's check runs over REST and land once every one is green. The printer reads the pull request over REST (`gh api`), which spends no
+  read the tip's check runs over REST and land once every one is green. The pending
+  `ci` stop below and the `fix` stop of a CI-only batch the fixer disputed with no commit
+  name it under the same condition. The printer reads the pull request over REST (`gh api`), which spends no
   GraphQL points; `gh pr checks` stays on GraphQL.
 - Every relay command carries, as its last argument, the CRC32 of the arguments the
   script built, the worktree (its first argument) and the step's own arguments
@@ -320,7 +322,9 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   lacks every required context is `PENDING` too: a check such as the verdict
   appears only after the others finish. The watcher sleeps 60 seconds between
   listings, in at most 3 commands, and a bound that ends with a context missing
-  or a check pending is reported as not driven, never as red. Resume with `pr`
+  or a check pending is reported as not driven, never as red. A head with no check
+  after 4 registration waits of 5 minutes (a push GitHub delivers late) is the same stop, `PENDING`,
+  and its reason says no check registered within the delivery bound. Resume with `pr`
   and `tip` once CI has finished.
 - When the open checks of a CI read are `quality / verdict` (with a job link) and at most
   `quality / sonar`, all red, the ci step runs quality's merge door as

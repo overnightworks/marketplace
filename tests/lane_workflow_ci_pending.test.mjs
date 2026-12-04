@@ -1,7 +1,7 @@
 // A CI answer that is not green while checks are still pending ends the lane awaiting-head; a failed check with a pending one goes to a fixer.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { tip, lane, required, check, ciAnswer, driveCi, briefStates } from './lane_workflow_harness.mjs'
+import { tip, lane, required, check, ciAnswer, driveCi, briefStates, runLane, resumeArgs, resumeTip, APPROVE, PASS, greenCi } from './lane_workflow_harness.mjs'
 
 const stillQueued = [
   ['only pending checks in the listing', [check(required, 'pending'), check('Python: tests', 'pending'), check('lint', 'pass')], undefined, /"Python: tests", "quality \/ verdict"/],
@@ -85,4 +85,29 @@ test('ci-pending: the watcher is told to keep watching while a required context 
   await briefStates(brief, 'PENDING_REWATCH_RULE')
   assert.match(brief, /also when every run of head has completed/)
   assert.match(brief, /reports it as not driven and names the context/)
+})
+
+test('ci-pending: a head with no check and no open run after the delivery bound ends awaiting-head at ci with the bound\'s reason and no fixer', async () => {
+  const { result, launchedAgents } = await driveCi(ciAnswer([], { green: false }))
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
+  assert.match(result.reason, /No CI check registered[\s\S]*delivery bound/)
+  assert.ok(!launchedAgents.includes('fix-2'))
+  assert.equal(result.history.find(entry => entry.by === 'ci-0').verdict, 'PENDING')
+})
+
+const restLanding = (result) => (result.requiredHeadActions ?? []).some(action => /check-runs/.test(action) && /aco land/.test(action))
+const noCheckAnswer = ciAnswer([], { green: false, head: resumeTip })
+const approvedAndTested = { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': noCheckAnswer }
+const testerFailed = { ...approvedAndTested, 'e2e-0': { verdict: 'FAIL', blocking: [{ where: 'x', kind: 'defect', text: 't', rule: 'r', evidence: 'e' }], followups: [] } }
+
+test('ci-pending: the pending stop names the REST landing action when review approved and the tester passed on the tip', async () => {
+  const { result } = await runLane(resumeArgs, approvedAndTested)
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
+  assert.ok(restLanding(result), JSON.stringify(result.requiredHeadActions))
+})
+
+test('ci-pending: the pending stop names no REST landing action when the tester has not passed', async () => {
+  const { result } = await runLane(resumeArgs, testerFailed)
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
+  assert.ok(!restLanding(result))
 })

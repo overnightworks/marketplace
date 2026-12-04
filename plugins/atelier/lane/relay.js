@@ -563,7 +563,8 @@ async function relayStep(A) {
     const names = failing.map(f => `"${f.where}"`).join(', ')
     const state = ciState(proven, names)
     const settled = green || failing.length || open.some(c => c.bucket === 'fail')
-    const pending = settled ? null : pendingReason([...open.filter(c => c.bucket === 'pending').map(c => c.name), ...(headruns.open || []), ...missingRequired])
+    const undelivered = checks.code === 0 && !checks.count && !(headruns.open || []).length
+    const pending = settled ? null : pendingReason([...open.filter(c => c.bucket === 'pending').map(c => c.name), ...(headruns.open || []), ...missingRequired], undelivered)
     const readError = ciReadError({ runsError, changedError, rulesError, verdictLogError: sharedGate ? verdictLogError(jobLog, door) : null })
     return withDoor({
       head, shared, withheld, failing, ownRed, green, unproven, readError, pending, proven,
@@ -641,8 +642,9 @@ const watcherDecides = ({ watched, sharedRerun, open, stillRunning }) => {
 const missingRequiredChecks = (checks, rules) => !checks.count ? [] : Object.entries(rules.required || {}).filter(([, bucket]) => bucket === 'missing').map(([name]) => name)
 const onlyLateChecks = ({ watched, sharedRerun, open, rules, missingRequired }) => watched.green && !sharedRerun && open.length === 0 && missingRequired.length > 0 && missingRequired.length === Object.keys(rules.required).length
 
-// Why the CI read is pending: the names still waiting, or null when none waits.
-function pendingReason(waiting) {
+// Why the CI read is pending: the names still waiting, or that no check registered within the delivery bound, or null when none waits.
+function pendingReason(waiting, undelivered) {
+  if (undelivered && !waiting.length) return 'No CI check registered on the head within the delivery bound of about 20 minutes after the push; GitHub delivered no run.'
   const names = [...new Set(waiting)].map(name => `"${name}"`)
   return names.length ? `CI has not finished and the watcher's budget ended: ${names.join(', ')} still pending.` : null
 }
@@ -652,7 +654,7 @@ function pendingReason(waiting) {
 const ROUND = { review: 'review', head: 'head', ci: 'ci', mixed: 'mixed' }
 const isCiRound = (round) => round === ROUND.ci || round === ROUND.mixed
 // The rules the CI reader writes itself and the watcher's "CI check <name>"; a carried batch holding one is a CI round.
-const isCiFinding = (f) => isCiCheckFinding(f) || [CI_MISSING_RULE, CI_CONFLICT_RULE].includes(f.rule)
+const isCiFinding = (f) => isCiCheckFinding(f) || f.rule === CI_CONFLICT_RULE
 
 const WHOLE_FILE_FINDING_RULE = `A scanner finding whose message covers the whole file (for example "in this file") is fixed at every occurrence in that file, not only at the reported line.`
 const PROBE_REPORT_RULE = `a probe you saw fail and then acted on is reported before the entry that passes, and the last entry per finding is its proof`

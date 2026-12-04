@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import runpy
 import shutil
@@ -32,18 +33,25 @@ def matching_path(path: Path, wanted_id: str) -> Path | None:
     return path if blob_id(content) == wanted_id else None
 
 
-def read_from_git(root: Path, wanted_id: str) -> bytes | None:
+class GitLookupFailed(Exception):
+    """Git held no printer with the wanted id; the message says where git looked and why it found nothing."""
+
+
+def read_from_git(root: Path, wanted_id: str) -> bytes:
     git = shutil.which("git")
     if git is None:
-        return None
+        raise GitLookupFailed("no git objects: git is not on the PATH")
     completed = subprocess.run(  # noqa: S603 - git with a fixed command and a validated hexadecimal id
         [git, "-C", str(root), "cat-file", "blob", wanted_id],
         capture_output=True,
         check=False,
+        env={**os.environ, "LC_ALL": "C"},  # the stderr wording tells a missing repository from a missing blob
     )
-    if completed.returncode != 0 or blob_id(completed.stdout) != wanted_id:
-        return None
-    return completed.stdout
+    if completed.returncode == 0 and blob_id(completed.stdout) == wanted_id:
+        return completed.stdout
+    if b"not a git repository" in completed.stderr:
+        raise GitLookupFailed(f"no git objects: {root} is not in a git repository")
+    raise GitLookupFailed(f"git objects of the repository containing {root}: no blob with that id")
 
 
 def sibling_candidates(root: Path) -> list[Path]:
@@ -51,22 +59,13 @@ def sibling_candidates(root: Path) -> list[Path]:
     return [path for path in sorted(root.parent.glob(f"*/{PRINTER_RELATIVE_PATH.as_posix()}")) if path != own]
 
 
-def git_place(root: Path) -> str:
-    if shutil.which("git") is None:
-        return "no git objects: git is not on the PATH"
-    return f"git objects of the repository containing {root} (none there, or {root} is not in a repository)"
-
-
-def find_printer(wanted_id: str, root: Path, scratch: Path) -> Path | None:
+def find_printer(wanted_id: str, root: Path, scratch: Path) -> Path:
     for path in (root / PRINTER_RELATIVE_PATH, *sibling_candidates(root)):
         found = matching_path(path, wanted_id)
         if found is not None:
             return found
-    content = read_from_git(root, wanted_id)
-    if content is None:
-        return None
     extracted = scratch / PRINTER_RELATIVE_PATH.name
-    extracted.write_bytes(content)
+    extracted.write_bytes(read_from_git(root, wanted_id))
     return extracted
 
 
@@ -75,10 +74,11 @@ def main(arguments: list[str], root: Path) -> None:
     if not BLOB_ID_PATTERN.fullmatch(wanted_id):
         raise SystemExit(f"atelier_relay: the first argument must be a 40-digit git blob id, got {wanted_id!r}")
     with tempfile.TemporaryDirectory() as scratch:
-        printer = find_printer(wanted_id, root, Path(scratch))
-        if printer is None:
-            places = (root / PRINTER_RELATIVE_PATH, root.parent / "*" / PRINTER_RELATIVE_PATH, git_place(root))
-            raise SystemExit(f"atelier_relay: no lane printer with blob id {wanted_id}; looked in {', '.join(map(str, places))}")
+        try:
+            printer = find_printer(wanted_id, root, Path(scratch))
+        except GitLookupFailed as missing:
+            places = (root / PRINTER_RELATIVE_PATH, root.parent / "*" / PRINTER_RELATIVE_PATH, missing)
+            raise SystemExit(f"atelier_relay: no lane printer with blob id {wanted_id}; looked in {', '.join(map(str, places))}") from None
         saved_arguments = sys.argv
         sys.argv = [str(printer), *arguments[1:]]
         try:

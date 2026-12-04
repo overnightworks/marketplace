@@ -103,11 +103,28 @@ def test_refuses_naming_the_id_and_the_places_when_nothing_matches(versions: Pat
     assert not output.exists()
 
 
-def test_refuses_when_git_is_not_on_the_path(versions: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PATH", "")
+REFUSAL_REASONS = {
+    "no-git": "git is not on the PATH",
+    "no-repository": "is not in a git repository",
+    "unknown-blob": "no blob with that id",
+}
 
-    with pytest.raises(SystemExit, match=UNKNOWN_ID):
-        atelier_relay.main([UNKNOWN_ID], versions / "2.0")
+
+@pytest.mark.parametrize("setup", REFUSAL_REASONS)
+def test_refuses_telling_why_git_found_nothing(setup: str, versions: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = versions / "2.0"
+    install_printer(root, OTHER_SOURCE)
+    if setup == "no-git":
+        monkeypatch.setenv("PATH", "")
+    if setup == "unknown-blob":
+        subprocess.run(["git", "init", "--quiet", str(root)], check=True)
+
+    with pytest.raises(SystemExit) as refusal:
+        atelier_relay.main([UNKNOWN_ID], root)
+
+    message = str(refusal.value)
+    assert UNKNOWN_ID in message
+    assert [key for key, reason in REFUSAL_REASONS.items() if reason in message] == [setup]
 
 
 @pytest.mark.parametrize("arguments", [[], ["--upload-pack=x"], ["ABC"]], ids=["no-argument", "option-shaped", "short-id"])

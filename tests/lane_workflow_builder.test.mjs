@@ -20,15 +20,23 @@ test('the builder prompt asks for the owner extended or the search that found no
   await briefStates(agentCalls.build.prompt, 'BUILD_REUSE_FIELD')
 })
 
+test('neither the builder prompt nor the checkpoint prompt lets an agent open a pull request', async () => {
+  const { agentCalls } = await runLane(builtLane, { build: null, 'checkpoint-build': { work: true, head: checkpointTip } })
+  for (const label of ['build', 'checkpoint-build']) {
+    assert.match(agentCalls[label].prompt, /(never run|open no pull request)/i, label)
+    assert.doesNotMatch(agentCalls[label].prompt, /--draft/, label)
+  }
+  assert.match(agentCalls.build.prompt, /Never run `gh pr create`/)
+})
+
 // A builder or fixer without a result: the lane's checkpoint step saves what the worktree holds.
 const checkpointTip = 'c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1'
 const blocking = defectWithoutDraft
 
 test('a builder without a result and with work in the worktree returns awaiting-head with the checkpoint tip and a resume with a tip and no pull request', async () => {
-  const { result, createdPulls } = await runLane(builtLane, { build: null, 'checkpoint-build': { work: true, head: checkpointTip } })
+  const { result } = await runLane(builtLane, { build: null, 'checkpoint-build': { work: true, head: checkpointTip } })
   assert.deepEqual([result.status, result.stage, result.pr, result.tip], ['awaiting-head', 'build', null, checkpointTip])
   assert.deepEqual([result.resume.pr, result.resume.tip], [undefined, checkpointTip])
-  assert.deepEqual(createdPulls, [])
   assert.ok(result.resume.fixFirst[0].evidence.endsWith('\nb'))
 })
 

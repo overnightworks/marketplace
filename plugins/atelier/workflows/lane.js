@@ -2091,7 +2091,7 @@ async function writeRecord() {
   return code === 0 ? { file } : { problem: `aco lane-record check exited ${code}: ${err}` }
 }
 // The first segment begins right after the run's input checks (the branch check, or the sync and, unless it starts at a fixer, the scope check), a later one right before its first stage; a refused begin ends the run, since nothing is stored for the segment.
-// The run's first segment did none of its work, so its stop hands the run's own arguments back; a later one hands back pr and tip with the batch it was about to fix, never a delta.
+// The run's first segment did none of its work, so its stop hands the run's own arguments back; a later one hands back its resume form (tip, and pr once open) with the batch it was about to fix, never a delta.
 async function beginRun(startTip = segmentStartTip, batch = {}) {
   if (segmentBegun) return null
   const runId = segmentRunIdNow()
@@ -2565,7 +2565,7 @@ function resumeOf(next) {
   const deltaFrom = hasBatch || !sameCommit(next.deltaFrom, resumeTip) ? next.deltaFrom : undefined
   return Object.fromEntries(Object.entries({ pr, tip: next.withoutTip ? undefined : resumeTip, fixFirst: next.fixFirst, foldIn: next.foldIn, deltaFrom, answers: next.answers }).filter(([, value]) => value && value.length !== 0))
 }
-// What a stop before any work hands back: the run's own arguments again. A build run has run its builder by every stop that calls it with a pull request, so it resumes at pr and tip.
+// What a stop before any work hands back: the run's own arguments again. A build run has run its builder by every stop that calls it, so it resumes at tip, and at pr and tip once the pull request is open.
 const headsRunForm = () => A.build ? {} : { tip: A.tip, deltaFrom: A.deltaFrom, answers: A.answers, fixFirst: A.fixFirst, foldIn: A.foldIn }
 const claudeLimitResetText = () => claudeLimit.resetsAt ? 'The account resets ' + claudeLimit.resetsAt + '.' : 'The error names no reset time.'
 const claudeLimitReason = (stage) =>
@@ -2772,7 +2772,7 @@ async function pushAndCheckScope(label, unreachableNext, failureNext) {
   if (brief.code !== 0) return fail('scope', `aco brief ${A.item} --json exited ${brief.code}: ${brief.err}`)
   noteSurfaces(values.surfaces)
   // A lane declared as driving nothing that now touches a surface needs a tester: the head restarts it with an e2e text.
-  if (E2E_NONE && surfaced()) return { stop: await openResult('awaiting-head', 'scope', { reason: `the lane declared e2eNone (${E2E_NONE}), but aco brief lists a touched surface, which a tester drives like a user. Start a new run with ${pr ? `pr ${pr}, ` : ''}tip ${tip} and e2e.` }) }
+  if (E2E_NONE && surfaced()) return { stop: await openResult('awaiting-head', 'scope', { reason: `the lane declared e2eNone (${E2E_NONE}), but aco brief lists a touched surface, which a tester drives like a user. Start a new run with ${runForm()} and e2e.` }) }
   if (!values.claimed) return fail('scope', 'the lane holds no live claim (aco brief reports claim null); a lane without a claim does not reach review')
   return null
 }
@@ -2910,7 +2910,13 @@ async function openPullRequest() {
   const { brief, before } = textCourier({ text: pullRequestBody(), subject: 'the pull request body of one lane', file, scratch: A.scratch, label: 'pr-body' })
   const relayed = await relay({ label: 'open', phase: 'Open', step: 'open', relayArgs: [A.item, A.branch, A.repo || '', file, 'open'], nonce: 'open', brief, before })
   const problem = openProblem(relayed)
-  if (problem) return await openResult('awaiting-head', 'open', { reason: `the pull request did not open: ${problem}${printedLine(relayed)}. Run \`gh pr create --head ${A.branch} --title "$(gh issue view ${A.item}${R} --json title --jq .title)" --body-file ${file}${R}\` and \`aco check <pr>\`, or start a new run with ${runForm()}, which adopts a pull request that exists.` })
+  if (problem) {
+    const exists = Number.isInteger(relayed?.values?.number)
+    const repair = exists
+      ? `Pull request #${relayed.values.number} exists: edit its body at ${file} until \`aco check ${relayed.values.number}\` accepts it`
+      : `Run \`gh pr create --head ${A.branch} --title "$(gh issue view ${A.item}${R} --json title --jq .title)" --body-file ${file}${R}\` and \`aco check <pr>\``
+    return await openResult('awaiting-head', 'open', { reason: `the pull request did not open: ${problem}${printedLine(relayed)}. ${repair}, or start a new run with ${runForm()}, which adopts a pull request that exists.` })
+  }
   pr = relayed.values.number
   log(`opened PR #${pr} at ${tip}`)
   return null

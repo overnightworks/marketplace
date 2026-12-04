@@ -81,7 +81,9 @@ for (const [name, scenario, reason] of [
     const { result, launchedAgents } = await runLane(builtLane, { ...builtApproved, open: scenario }, noWait)
     assert.deepEqual([result.status, result.stage, result.pr], ['awaiting-head', 'open', null])
     assert.match(result.reason, reason)
-    assert.match(result.reason, /gh pr create --head b --title "\$\(gh issue view 1 --json title --jq \.title\)" --body-file \S+pr-body\.md/)
+    const repair = scenario.check_error ? new RegExp(`Pull request #${OPENED_PULL} exists: edit its body`) : /gh pr create --head b --title "\$\(gh issue view 1 --json title --jq \.title\)" --body-file \S+pr-body\.md/
+    assert.match(result.reason, repair)
+    if (scenario.check_error) assert.doesNotMatch(result.reason, /gh pr create/)
     assert.deepEqual(result.resume, { tip: resumeTip })
     assert.ok(!launchedAgents.includes('ci-0'))
   })

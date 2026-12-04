@@ -161,7 +161,7 @@ The design skill is advice and never blocks a landing:
   `fixFirst` holding the finding and `answers` holding its sentence: the fixer
   names the body in `outside` and commits nothing, and every reviewer of the round
   re-checks the whole unchanged tip against both bodies, read live. A run
-  `escalated` at `fix` from a blocked fixer carries this as `resume` (`pr`,
+  `escalated` at `fix` from a blocked fixer carries this as `resume` (`pr` once open,
   `fixFirst`, and the head's own `deltaFrom` and `answers` where he gave them) and asks for the branch's current head as `tip`. Drop
   `deltaFrom` for a full review when the first review stopped early (limit,
   failure, architectural) or the body change adds requirements.
@@ -293,13 +293,13 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   lane (`failed` at `review`).
 - A Codex courier that wrote a different brief than the script composed is
   started once more. A second mismatch returns awaiting-head at stage `review`
-  with a `resume` of the usage limit's form (`pr`, `tip`, and on a delta round
+  with a `resume` of the usage limit's form (`pr` once open, `tip`, and on a delta round
   `deltaFrom` with the round's range as `answers`, otherwise the head's answers where he gave them) instead of failed.
 - A Codex courier kills the detached run when its run log stays unchanged for
   `SILENCE_LIMIT_SECONDS`, and the review
   starts the courier once more with the same model. A second silent run returns
   awaiting-head at stage `review` with a `resume` of the usage limit's form
-  (`pr`, `tip`, and on a delta round `deltaFrom` with the round's range as `answers`,
+  (`pr` once open, `tip`, and on a delta round `deltaFrom` with the round's range as `answers`,
   otherwise the head's answers where he gave them); the gate never falls back to another model.
 - A courier that cuts its brief out of its own workflow transcript and finds
   none, twice, returns awaiting-head at stage `review` with `requiredHeadActions`
@@ -407,7 +407,7 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   counts as shared, and so does a finding the CI reader marks `advisory` (a dependency
   or advisory scan finding naming a package and its manifest or lockfile path) whose path the
   pull request does not change. The reason names the shared checks and the withheld advisory
-  findings. The head fixes it on main, then resumes with `pr` and `tip`; add `fixFirst` when
+  findings. The head fixes it on main, then resumes with `pr` (once open) and `tip`; add `fixFirst` when
   the lane's item is that repair. A finding that names a changed path, or no path, still
   goes to the fixer, and a run with own findings sends it only those.
 - In a CI round the fixer merges main only for a `mergeable` finding; any other

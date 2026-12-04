@@ -2,10 +2,11 @@
 
 The host runs this once per PreToolUse event of `Bash` and passes the event as JSON on stdin. The
 command is tokenised with `shlex`; a word in command position that kills by pattern (the `KILL_FORMS`
-table; a `kill -0` probe is no kill) is turned into the `pgrep` call that selects the same processes. A selected process of the
-calling user is the session's own when its environment holds the `CLAUDE_PID` of the hook; one with
-another or no `CLAUDE_PID` makes the hook print a deny naming it. A command the hook cannot parse,
-a nested `bash -c` and a process whose environment cannot be read pass.
+table; a `kill -0` probe and a `kill %n` are no pattern kill) is turned into the `pgrep` call that
+selects the same processes. A selected process of the calling user is the session's own when its
+environment holds the `CLAUDE_PID` of the hook; one with another or no `CLAUDE_PID` makes the hook
+print a deny naming it. A command the hook cannot parse, a nested `bash -c` and a process whose
+environment cannot be read pass.
 """
 
 from __future__ import annotations
@@ -19,11 +20,14 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from oom_first import session_pid
+from oom_first import PROC_ROOT, session_pid
 
-PROC_ROOT = Path("/proc")
 SIGNAL_OPTION = re.compile(r"-(\d+|(SIG)?[A-Z][A-Z0-9]+)")
-SIGNAL_OPTIONS_WITH_VALUE = frozenset({"-s", "--signal"})
+KILLALL_SIGNAL_OPTIONS = frozenset({"-s", "--signal"})
+PKILL_SIGNAL_OPTIONS = frozenset({"--signal"})
+PGREP_VALUE_OPTIONS = frozenset({"-d", "--delimiter"})
+PGREP_OUTPUT_OPTION = re.compile(r"-e|--echo|-c|--count")
+HEREDOC = re.compile(r"(?<!<)(<<-?\s*(['\"]?)(\w+)\2[^\n]*)\n.*?^[ \t]*\3$", re.DOTALL | re.MULTILINE)
 WRAPPER_WORDS = frozenset({"sudo", "env", "nohup", "setsid", "timeout", "xargs", "exec", "command", "time"})
 WRAPPER_ARGUMENT = re.compile(r"-.*|\d+[smhd]?|\w+=.*")
 KILL_WORD = "kill"
@@ -34,27 +38,31 @@ REFUSAL = (
 )
 
 
-def without_signal(arguments: list[str]) -> list[str]:
-    """Return the arguments of a kill command without its signal option."""
+def without_options(arguments: list[str], with_value: frozenset[str], bare: re.Pattern[str]) -> list[str]:
+    """Return the arguments without the options that take a value and the bare options that match `bare`."""
     kept: list[str] = []
     skip_value = False
     for argument in arguments:
         if skip_value:
             skip_value = False
-        elif argument in SIGNAL_OPTIONS_WITH_VALUE:
+        elif argument in with_value:
             skip_value = True
-        elif not SIGNAL_OPTION.fullmatch(argument):
+        elif not bare.fullmatch(argument):
             kept.append(argument)
     return kept
 
 
 def names_only(arguments: list[str]) -> list[list[str]]:
     """Return one exact-name `pgrep` call for each process name among the arguments."""
-    return [["-x", name] for name in without_signal(arguments) if not name.startswith("-")]
+    names = without_options(arguments, KILLALL_SIGNAL_OPTIONS, SIGNAL_OPTION)
+    return [["-x", name] for name in names if not name.startswith("-")]
 
 
 def pattern_of_grep(arguments: list[str]) -> list[list[str]]:
-    """Return the full-command-line `pgrep` call for a `grep` that filters `ps` output; a `grep -v` selects nothing."""
+    """Return the full-command-line `pgrep` call for a `grep` that filters `ps` output.
+
+    A `grep -v` selects nothing.
+    """
     if "-v" in arguments:
         return []
     return [["-f", argument] for argument in arguments if not argument.startswith("-")][:1]
@@ -63,16 +71,17 @@ def pattern_of_grep(arguments: list[str]) -> list[list[str]]:
 # The command word of a segment -> the `pgrep` argument lists that select what it would kill.
 # `selects_alone` forms kill themselves; the others select pids a `kill` word of the same command consumes.
 KILL_FORMS: dict[str, tuple[bool, Callable[[list[str]], list[list[str]]]]] = {
-    "pkill": (True, lambda arguments: [without_signal(arguments)]),
+    "pkill": (True, lambda arguments: [without_options(arguments, PKILL_SIGNAL_OPTIONS, SIGNAL_OPTION)]),
     "killall": (True, names_only),
-    "pgrep": (False, lambda arguments: [arguments]),
+    "pgrep": (False, lambda arguments: [without_options(arguments, PGREP_VALUE_OPTIONS, PGREP_OUTPUT_OPTION)]),
     "pidof": (False, lambda arguments: [["-x", name] for name in arguments if not name.startswith("-")]),
 }
 
 
 def segments_of(command: str) -> list[list[str]] | None:
     """Split a command into the word lists of its simple commands, or None when `shlex` cannot parse it."""
-    lexer = shlex.shlex(command.replace("`", ";").replace("\n", ";"), posix=True, punctuation_chars=True)
+    unquoted = HEREDOC.sub(r"\1", command).replace("`", ";").replace("\n", ";")
+    lexer = shlex.shlex(unquoted, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     try:
         tokens = list(lexer)
@@ -97,9 +106,16 @@ def segments_of(command: str) -> list[list[str]] | None:
 def command_of(segment: list[str]) -> tuple[str, list[str]]:
     """Return the command word of a segment, after wrappers like `sudo` and `xargs`, and its arguments."""
     position = 0
-    while position < len(segment) - 1 and (segment[position] in WRAPPER_WORDS or position and WRAPPER_ARGUMENT.fullmatch(segment[position])):
+    while position < len(segment) - 1 and (
+        segment[position] in WRAPPER_WORDS or position and WRAPPER_ARGUMENT.fullmatch(segment[position])
+    ):
         position += 1
     return Path(segment[position]).name, segment[position + 1 :]
+
+
+def is_no_pattern_kill(arguments: list[str]) -> bool:
+    """Return whether a `kill` is a `-0` probe or stops a job (`%n`), which consume no pid list."""
+    return "-0" in arguments or any(argument.startswith("%") for argument in arguments)
 
 
 def selections_of(command: str) -> list[list[str]]:
@@ -108,7 +124,7 @@ def selections_of(command: str) -> list[list[str]]:
     if segments is None:
         return []
     commands = [command_of(segment) for segment in segments]
-    kills = any(word == KILL_WORD and "-0" not in arguments for word, arguments in commands)
+    kills = any(word == KILL_WORD and not is_no_pattern_kill(arguments) for word, arguments in commands)
     selections: list[list[str]] = []
     for index, (word, arguments) in enumerate(commands):
         if word in KILL_FORMS and (KILL_FORMS[word][0] or kills):

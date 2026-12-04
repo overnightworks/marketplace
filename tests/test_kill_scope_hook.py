@@ -33,6 +33,7 @@ REFUSED_FORMS = {
     "kill fed by pgrep substitution": "kill $(pgrep -f {marker})",
     "kill with a signal fed by pgrep in backticks": "kill -9 `pgrep -f {marker}`",
     "kill fed by pgrep through xargs": "pgrep -f {marker} | xargs kill",
+    "kill fed by pgrep with a delimiter": "kill $(pgrep -d , -f {marker})",
     "kill fed by pidof": "kill $(pidof {marker})",
     "kill fed by ps and grep": "ps aux | grep {marker} | grep -v grep | awk '{{print $2}}' | xargs kill -9",
 }
@@ -41,6 +42,10 @@ PASSED_FORMS = {
     "kill with a signal by pid": "kill -9 {pid}",
     "kill by job number": "kill %1",
     "kill probe fed by pgrep": "kill -0 $(pgrep -f {marker})",
+    "kill by job number after a pgrep": "pgrep -f {marker}; kill %1",
+    "pkill restricted to a session that holds no match": "pkill -s 1 -f {marker}",
+    "ps and grep -v alone before kill": "ps aux | grep -v grep | xargs kill",
+    "pkill inside a heredoc": "cat > /dev/null <<'EOF'\npkill -f {marker}\nEOF",
     "pgrep alone": "pgrep -f {marker}",
     "ps and grep alone": "ps aux | grep {marker}",
     "the word pkill only searched for": "grep pkill {marker}",
@@ -131,3 +136,27 @@ def test_a_pattern_kill_passes_when_the_hook_itself_has_no_session(bash, marker,
     monkeypatch.delenv("CLAUDE_PID")
 
     assert bash(f"pkill -f {marker.name}") == {}
+
+
+@pytest.fixture
+def exited_pid(marker) -> int:
+    pid = marker.start(OTHER_SESSION)
+    marker.children[0].kill()
+    marker.children[0].wait()
+    return pid
+
+
+def test_a_pattern_kill_passes_for_a_process_of_another_user(bash):
+    init_name = (Path("/proc/1/comm")).read_text().strip()
+    if Path("/proc/1").stat().st_uid == os.getuid():
+        pytest.skip("process 1 belongs to the calling user")
+
+    assert bash(f"pkill -x {init_name}") == {}
+
+
+def test_the_environment_of_an_exited_process_is_unreadable(exited_pid):
+    assert kill_scope.environment_of(exited_pid) is None
+
+
+def test_the_working_directory_of_an_exited_process_is_unknown(exited_pid):
+    assert kill_scope.working_directory_of(exited_pid) == "?"

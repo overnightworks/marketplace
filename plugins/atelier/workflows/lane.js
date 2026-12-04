@@ -2068,6 +2068,7 @@ let segmentStartTip = null  // the tip the open segment begins at: the previous 
 let segmentFrom = { history: 0, fixRoles: 0, fixRounds: zeroCounts() }  // what the run held when the open segment started
 let addAttempted = false  // aco lane-record add runs once per segment
 let recordsWritten = 0
+let lastWritten = null  // the last record file that passed aco lane-record check, which the result names
 
 const segmentRunIdNow = () => segmentRunId(runId, segmentNumber)
 // A tester that has not answered belongs to the segment its answer lands in, so it counts as started only once it is judged.
@@ -2087,6 +2088,7 @@ async function writeRecord() {
   const relayed = await relay({ label, phase: 'Record', step: 'record', relayArgs: [file, nonce], nonce, brief, before })
   if (!relayed || relayed.problem) return { problem: `the record courier ${relayed?.problem ?? 'ended without a result'}${relayed ? printedLine(relayed) : ''}` }
   const { code, err } = relayed.values.check
+  if (code === 0) lastWritten = { file }
   return code === 0 ? { file } : { problem: `aco lane-record check exited ${code}: ${err}` }
 }
 // The first segment begins right after the run's input checks (the branch check, or the sync and, unless it starts at a fixer, the scope check), a later one right before its first stage; a refused begin ends the run, since nothing is stored for the segment.
@@ -3029,11 +3031,15 @@ const stillOpen = openFollowups()
 const lastJudged = lastVerdictSha(history)
 if (lastJudged !== tip) return await openResult('awaiting-head', 'record', { reason: `the tip ${tip} carries commits no review or gate verdict judged (the last verdict judged ${lastJudged ?? 'nothing'}), so aco would refuse to land it. Start a new run with pr ${pr} and tip ${tip} for a review of the whole lane.` })
 const finalRoutingLine = await routingLine()
-const finalRecord = await writeRecord()
-// The landing needs the file aco accepts, so a record that fails its check leaves the lane for the head.
-if (finalRecord.problem) return await openResult('awaiting-head', 'record', { reason: `${finalRecord.problem}. Start a new run with pr ${pr} and tip ${tip}.` })
-const refusedAdd = await addRecord(finalRecord)
-if (refusedAdd) return await openResult('awaiting-head', 'record', { reason: refusedAddReason(refusedAdd, 'ready-to-land') })
+// A run that reaches ready-to-land stored its last proven point, so only a segment begun since then still needs a record; the landing takes none.
+let finalRecord = lastWritten
+if (segmentBegun) {
+  finalRecord = await writeRecord()
+  // The landing needs the file aco accepts, so a record that fails its check leaves the lane for the head.
+  if (finalRecord.problem) return await openResult('awaiting-head', 'record', { reason: `${finalRecord.problem}. Start a new run with pr ${pr} and tip ${tip}.` })
+  const refusedAdd = await addRecord(finalRecord)
+  if (refusedAdd) return await openResult('awaiting-head', 'record', { reason: refusedAddReason(refusedAdd, 'ready-to-land') })
+}
 return resultInOrder({
   status: 'ready-to-land', pr, tip, spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), routingLine: finalRoutingLine, ...recordView(finalRecord, began), history, followups: stillOpen, raisedBeforeTip: raisedBeforeTip(stillOpen), folded: foldedFollowups(), disputed,
   ...gateUnseenView(), ...sampledView(),

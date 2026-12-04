@@ -36,9 +36,9 @@ test('lane-record: a lane that is ready to land writes the stages it ran, no fin
 
 // The tag makes the record's CRC32 end in "cd", which the harness once cut out of the courier command together with the file argument after it.
 test('lane-record: a record whose CRC32 ends in cd still reaches the file through the courier command', async () => {
-  const run = await runLane({ ...resumeArgs, experiment: 'trial-302' }, { ...reachesTheEnd, 'r0-review': APPROVE })
+  const run = await runLane({ ...resumeArgs, experiment: 'trial-454' }, { ...reachesTheEnd, 'r0-review': APPROVE })
   assert.equal(run.result.status, 'ready-to-land', run.result.reason)
-  assert.equal(writtenRecord(run).experiment, 'trial-302')
+  assert.equal(writtenRecord(run).experiment, 'trial-454')
   const checksums = run.writtenRecords.map(text => spawnSync('python3', ['-c', BRIEF_CRC_PRINTER], { input: text, encoding: 'utf8' }).stdout.trim())
   assert.ok(checksums.some(checksum => checksum.endsWith('cd')), `no written record has a checksum ending in cd: ${checksums}`)
 })
@@ -202,9 +202,4 @@ test('lane-record: the relayed line of the record step carries no stdout and no 
   assert.equal(result.record, recordFile)
   const relayed = JSON.parse(fs.readFileSync(printedLine, 'utf8')).v
   assert.equal(relayed.check, undefined)
-})
-
-test('lane-record: a lane that ends once writes one record per proven point and one for its end', async () => {
-  const { agentCalls } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE })
-  assert.deepEqual(Object.keys(agentCalls).filter(label => label.startsWith('record-')), ['record-1', 'record-2', 'record-3'])
 })

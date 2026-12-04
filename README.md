@@ -13,6 +13,8 @@ Licensed under the [MIT License](LICENSE).
 - `plugins/atelier/` is the plugin: `skills/` is shared by both hosts,
   `agents/` holds the Markdown source of every agent (loaded directly by Claude
   Code), and `workflows/` holds the Claude Code workflows.
+- `plugins/atelier/bin/` holds the commands the plugin puts on the Bash `PATH` of a Claude Code session
+  (after a reload): `atelier_relay.py` runs the lane printer whose git blob id it is given.
 - `plugins/atelier/hooks/` holds the Claude Code hooks, registered by
   `claude-hooks.json`: `contract_change.py` tells a running head the changed
   lines of the Markdown files of `docs/contract/` at its next prompt or tool batch, and

@@ -385,6 +385,13 @@ function scopeRelay(label, phaseName, nonce) {
   return relay(commandRequest({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, A.branch, nonce], nonce, facts: laneFacts }))
 }
 
+// A fix batch may leave a clean merge of origin/main on top of the tip; the lane goes on from that merge, never from any other difference.
+function isAdoptedMerge(values) {
+  const { push, remote, head, parents, second_parent_in_main: secondParent } = values
+  return push.code === 0 && !sameCommit(remote.out, tip) && sameCommit(remote.out, head.out) && mergedOnto(values, tip) &&
+    parents.out.split('\n').length === 2 && secondParent.code === 0
+}
+
 // unreachableNext is the next run of a stop for an unreachable forge; failureNext is the next run of a stop that failed: only a checkpoint's push names one.
 async function pushAndCheckScope(label, unreachableNext, failureNext) {
   phase('Scope')
@@ -395,9 +402,7 @@ async function pushAndCheckScope(label, unreachableNext, failureNext) {
   if (problem) return fail('scope', `the push and claim-scope check ${problem}`)
   if (checked.unreachable) return { stop: await openResult('awaiting-head', 'scope', { next: unreachableNext, reason: `${checked.unreachable} Start ${newRunOf(unreachableNext)} once it answers.` }) }
   const { push, remote, head, brief } = values
-  // A fix batch may leave a clean merge of origin/main on top of the tip; the lane goes on from that merge, never from any other difference.
-  const adoptedMerge = push.code === 0 && !sameCommit(remote.out, tip) && sameCommit(remote.out, head.out) && mergedOnto(values, tip) &&
-    values.parents.out.split('\n').length === 2 && values.second_parent_in_main.code === 0
+  const adoptedMerge = isAdoptedMerge(values)
   if (push.code !== 0 || !(adoptedMerge || sameCommit(remote.out, tip))) {
     return fail('push', `the remote branch ${A.branch} does not carry the lane tip ${tip}: git push exited ${push.code} (${push.err}), origin/${A.branch} is ${remote.out}, HEAD is ${head.out}`)
   }

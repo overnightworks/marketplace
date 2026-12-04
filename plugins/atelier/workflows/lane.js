@@ -1623,22 +1623,9 @@ async function laneReview(A) {
     return `The builder reports its reuse search:\n${A.reuse}\n${REUSE_JUDGMENT_RULE}\n\n`
   }
 
-  // Only the first round names the tester: later rounds judge a delta the first review already framed.
-  function testerParagraph() {
-    if (A.after !== 0) return ''
-    if (A.e2eNone) {
-      return `No tester drives this lane: the head declared that it changes nothing a person or agent drives, because: ${A.e2eNone}\n` +
-        `CI and this review are the proof. A changed command or entry point (a script, a CLI, a route, a workflow) is blocking: name it, since only a tester run could prove it.\n\n`
-    }
-    const drive = A.e2e.length > TESTER_DRIVE_LIMIT ? `${A.e2e.slice(0, TESTER_DRIVE_LIMIT)}\n[cut here: the lane's e2e argument is longer]` : A.e2e
-    return `This is the first review: a tester drives the change through its real entry point after this review; the lane asks it to drive:\n${drive}\n` +
-      `A proof only that drive produces (a browser proof, a live run, a screenshot) is not a finding at review: name that line as "left to the tester" in your report. ` +
-      `A line neither the diff nor that drive proves stays blocking.\n\n`
-  }
-
   function reviewerBrief(role, range) {
     return `You are the ${role} for work item #${A.item}: a fresh, independent reviewer who did not write this change. ` +
-      `Contract:\n${A.contract}\n\nReview ${range}.\n\n${reuseParagraph()}${testerParagraph()}${claimParagraph()}${A.blockingLine}\n\n${STOPGAP_LINE}\n\n${SPEC_ID_LINE}\n\n${TEST_VOLUME_LINE}\n\n` +
+      `Contract:\n${A.contract}\n\nReview ${range}.\n\n${reuseParagraph()}${testerParagraph(A)}${claimParagraph()}${A.blockingLine}\n\n${STOPGAP_LINE}\n\n${SPEC_ID_LINE}\n\n${TEST_VOLUME_LINE}\n\n` +
       `verdict is APPROVE with no blocking findings, REVISE with at least one, or architectural when the cut itself is wrong.`
   }
 
@@ -1830,6 +1817,19 @@ function withoutDecidedClaim(answer) {
 
 // The most characters of the lane's e2e argument the first review's brief quotes.
 const TESTER_DRIVE_LIMIT = 1500
+
+// Only the first round names the tester: later rounds judge a delta the first review already framed.
+function testerParagraph(A) {
+  if (A.after !== 0) return ''
+  if (A.e2eNone) {
+    return `No tester drives this lane: the head declared that it changes nothing a person or agent drives, because: ${A.e2eNone}\n` +
+      `CI and this review are the proof. A changed command or entry point (a script, a CLI, a route, a workflow) is blocking: name it, since only a tester run could prove it.\n\n`
+  }
+  const drive = A.e2e.length > TESTER_DRIVE_LIMIT ? `${A.e2e.slice(0, TESTER_DRIVE_LIMIT)}\n[cut here: the lane's e2e argument is longer]` : A.e2e
+  return `This is the first review: a tester drives the change through its real entry point after this review; the lane asks it to drive:\n${drive}\n` +
+    `A proof only that drive produces (a browser proof, a live run, a screenshot) is not a finding at review: name that line as "left to the tester" in your report. ` +
+    `A line neither the diff nor that drive proves stays blocking.\n\n`
+}
 
 // What the courier's start command prints when the brief file is not the brief the script wrote.
 const BRIEF_MISMATCH = 'brief file differs from the brief the script wrote'
@@ -2752,6 +2752,13 @@ function scopeRelay(label, phaseName, nonce) {
   return relay(commandRequest({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, A.branch, nonce], nonce, facts: laneFacts }))
 }
 
+// A fix batch may leave a clean merge of origin/main on top of the tip; the lane goes on from that merge, never from any other difference.
+function isAdoptedMerge(values) {
+  const { push, remote, head, parents, second_parent_in_main: secondParent } = values
+  return push.code === 0 && !sameCommit(remote.out, tip) && sameCommit(remote.out, head.out) && mergedOnto(values, tip) &&
+    parents.out.split('\n').length === 2 && secondParent.code === 0
+}
+
 // unreachableNext is the next run of a stop for an unreachable forge; failureNext is the next run of a stop that failed: only a checkpoint's push names one.
 async function pushAndCheckScope(label, unreachableNext, failureNext) {
   phase('Scope')
@@ -2762,9 +2769,7 @@ async function pushAndCheckScope(label, unreachableNext, failureNext) {
   if (problem) return fail('scope', `the push and claim-scope check ${problem}`)
   if (checked.unreachable) return { stop: await openResult('awaiting-head', 'scope', { next: unreachableNext, reason: `${checked.unreachable} Start ${newRunOf(unreachableNext)} once it answers.` }) }
   const { push, remote, head, brief } = values
-  // A fix batch may leave a clean merge of origin/main on top of the tip; the lane goes on from that merge, never from any other difference.
-  const adoptedMerge = push.code === 0 && !sameCommit(remote.out, tip) && sameCommit(remote.out, head.out) && mergedOnto(values, tip) &&
-    values.parents.out.split('\n').length === 2 && values.second_parent_in_main.code === 0
+  const adoptedMerge = isAdoptedMerge(values)
   if (push.code !== 0 || !(adoptedMerge || sameCommit(remote.out, tip))) {
     return fail('push', `the remote branch ${A.branch} does not carry the lane tip ${tip}: git push exited ${push.code} (${push.err}), origin/${A.branch} is ${remote.out}, HEAD is ${head.out}`)
   }

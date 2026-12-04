@@ -1,6 +1,6 @@
 ---
 name: aco
-description: Operate aco (agent claims, the work board, landing) in any repository that coordinates with it. Use before `aco start`, `aco claim`, `aco land`, writing a pull request body, or editing an item body; when briefing agents or releasing a claim; and whenever aco refuses something.
+description: Operate aco (agent claims, the work board, landing) in any repository that coordinates with it. Use before `aco start`, `aco land`, writing a pull request body, or editing an item body; when briefing agents or releasing a claim; and whenever aco refuses something.
 ---
 
 # Operating aco as a head
@@ -46,7 +46,7 @@ claimed, reviewed and landed; this says *how*.
 
 ## Start a lane
 
-- Before the claim, trace callers and owners into the scope (`HEAD.md`: "Lanes", Trace before the claim). A live claim changes scope only through `aco rescope <n> --add PATH` (or `--drop PATH`), after the body's scope says so, run from the claim's own worktree (it refuses the main checkout, unlike `aco start`); a second `aco claim` refuses.
+- Before the claim, trace callers and owners into the scope (`HEAD.md`: "Lanes", Trace before the claim). A live claim changes scope only through `aco rescope <n> --add PATH` (or `--drop PATH`), after the body's scope says so, run from the claim's own worktree (it refuses the main checkout, unlike `aco start`); a second `aco start` on the same worktree only claims or reports the live claim and never changes its scope.
 - A lane that changes a path listed in `.aco/ahead-of-caller.toml` takes the list into its scope. Listed code changes only as the pull of an open item that names it as caller: a ruled slice of that item, or a fix whose item names that caller and its incident. The change adds an entry against that item where none names it, and deletes each entry whose code a real entry point then reaches; when that entry point lands in another repository, its head tells the list's head, who deletes the entry.
 - Issue item: from the main checkout, run the `aco start <n> ...` line that
   `aco next` prints and fill any `<reason>` placeholder it prints (for example after
@@ -71,10 +71,11 @@ claimed, reviewed and landed; this says *how*.
   start"). Never pass it for an item ahead only by its container or lower issue
   number; the rank's parts are in aco's `docs/specs/next.spec.md` (NEXT-85 to
   NEXT-87) and `docs/specs/claim.spec.md` (CLM-08).
-- Issue-less work: create the `fix/<slug>` or `docs/<slug>` worktree yourself, then
-  `aco claim --scope PATH` in lane mode from inside it (`docs/specs/claim.spec.md`).
-  Release with `aco release --merged <pr>` or `--abandoned REASON`
-  (`docs/specs/release.spec.md`).
+- Issue-less work: `aco start --branch fix/<slug>|docs/<slug> --scope PATH... [--whole REASON]`,
+  run from any checkout, builds the worktree `../<repo>-worktrees/<kind>-<slug>` on that
+  branch and claims it; only `fix/` and `docs/` branches, and `--scope` is required
+  (`docs/specs/start.spec.md`). Release with `aco release --branch <branch> --merged <pr>`
+  or `--abandoned REASON` (`docs/specs/release.spec.md`).
 - Identity (every lane): a Claude or Grok head leaves `ACO_AGENT` unset; aco takes its
   `CLAUDE_CODE_SESSION_ID` or `GROK_SESSION_ID`, which the head's own subagents inherit,
   and that identity ends with the session. A Codex head, whose session variable aco does
@@ -88,9 +89,9 @@ claimed, reviewed and landed; this says *how*.
   Every brief names the same prefix for every aco command the agent runs, because native
   Codex subagents do not inherit it. A missing identity refuses before the named command
   starts (`docs/specs/output.spec.md`, OUT-05).
-- An open pull request without a claim (a dependency bot's, a fixer's): `aco adopt <pr>
-  --no-item deps|fix|docs` makes it a claimed lane on its own branch; `deps` needs
-  `dependency_paths` in `.aco/board.toml`. Then land as usual (`docs/specs/adopt.spec.md`).
+- An open pull request without a claim (a dependency bot's, a fixer's): `aco start --pr <n>
+  --no-item deps|fix|docs [--whole REASON]` makes it a claimed lane on its own branch; `deps`
+  needs `dependency_paths` in `.aco/board.toml`. Then land as usual (`docs/specs/adopt.spec.md`).
 - Bundled cards (`HEAD.md`: "Lanes", Bundles): before the claim, append each
   card's sentences, its `[[expectation]]` entries byte for byte (their
   `card_hash` holds) and its `Done when` to the lead body, and pipe it through
@@ -140,7 +141,7 @@ contract and this skill.
   a foreign `--repo` this way; every other command acts on the checkout it runs in.
 - Pulling an idea is a decision, not an idle step: remove the board's
   idea label and replace the body with a work-item body (the fenced `aco`
-  block); `aco claim` refuses an idea whose body still lacks the
+  block); `aco start` refuses an idea whose body still lacks the
   work-item block (`body incomplete`).
 - Read an item body with `aco item show <n> --json` (its `body` and `body_hash`) and
   write the whole body with `aco item edit <n> --base <hash> < file`, under both
@@ -189,7 +190,7 @@ contract and this skill.
   2 to 5 words. `aco check -` refuses an open or
   returned option line that breaks this (BODY-96..BODY-98 in `docs/specs/body-block.spec.md`),
   and the item is malformed until the body is fixed: `aco next` lists it under SKIPPED
-  (NEXT-36), `aco board` names it with its defect (BODY-50), and `aco claim` refuses it
+  (NEXT-36), `aco board` names it with its defect (BODY-50), and `aco start` refuses it
   (BODY-52).
 - A card that presents a recording of a real surface carries the keys `recording` and
   `rollback` together on every option line. `aco recording add FILE` stores the WebM or

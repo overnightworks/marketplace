@@ -1,0 +1,8 @@
+claim_id = "9891b73cfb734f809c99a3570cd3ae40"
+agent = "Claude edf7b0d9-c694-42e7-9573-64aa901ba69a"
+role = "builder"
+base = "abfb4e6adabfd610728e79133c0694ae6a9f3b05"
+branch = "claude/issue-1348-refuse-foreign-pattern-kills"
+scope = ["docs/ARCHITECTURE.md", "plugins/atelier/hooks/claude-hooks.json", "plugins/atelier/hooks/kill_scope.py", "plugins/atelier/hooks/oom_first.py", "tests/hook_fixtures.py", "tests/test_kill_scope_hook.py"]
+opened_commit = "181ea1ff03b5cbd8aaab0cf18f3bc8d1be5977ec"
+whole_reason = "One hook, its wiring line, its tests and its architecture sentence prove one tripwire together."

@@ -1,8 +1,0 @@
-claim_id = "6c5dfba950e54df786553b5cfd315f57"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "095a1d50454bf01df89a9b68c14ea3f9ed8d6f28"
-branch = "claude/issue-1339-say-in-the-ready-to-land-land-action-to"
-scope = ["plugins/atelier/lane/main.js", "plugins/atelier/workflows/lane.js", "tests"]
-opened_commit = "7b9dce910cf52130acf6bd76a2ea01c8b134f29f"
-whole_reason = "the land action, its regenerated bundle and the node test that pins it are one change"

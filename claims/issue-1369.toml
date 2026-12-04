@@ -1,7 +1,0 @@
-claim_id = "07de5d77fa1d447ca028a04b214ab40e"
-agent = "Claude edf7b0d9-c694-42e7-9573-64aa901ba69a"
-role = "builder"
-base = "080cd639d04326a0ecc5a6696990f38ece5903a5"
-branch = "claude/issue-1369-marketplace-pins-quality-v0-33-0"
-scope = [".github/workflows/ci.yml", ".github/workflows/codeql.yml"]
-opened_commit = "040ce851d2392f7c88d9efca4fbc9f0a164e2253"

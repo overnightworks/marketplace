@@ -328,11 +328,10 @@ for (const [name, answer] of [
   })
 }
 
-test('run-record: the landing action of a stored run goes without --record', async () => {
+test('run-record: the land action of a stored run says to land without --record because the runs are stored on the claim', async () => {
   const { result } = await runLane(resumeArgs, readyAnswers)
   assert.equal(result.status, 'ready-to-land')
-  assert.ok(result.requiredHeadActions.includes(`land with \`aco land 1 --head ${resumeTip}\` only while the pull request head is still ${resumeTip}`))
-  assert.ok(result.requiredHeadActions.every(action => !action.includes('--record')))
+  assert.ok(result.requiredHeadActions.includes(`land with \`aco land 1 --head ${resumeTip}\`, without --record since the runs are stored on the claim, only while the pull request head is still ${resumeTip}`))
 })
 
 test('run-record: the abandon action of a begun run goes without --record', async () => {

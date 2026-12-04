@@ -47,6 +47,13 @@ lists `requiredHeadActions`.
    contract's Reviews does, against the lane's whole diff rather than the fix
    range. The order is review, tester, CI: the review proves what the
    diff shows, the tester proves what only the drive shows, CI proves the checks.
+   With `e2eAfterCi` the order is review, CI, tester: the tester starts only after
+   the CI watcher and the CI read found the tip clear (green, or the merge door
+   accepts the red), and its brief names the finished CI and the check listing
+   it may read once; a red, shared-red or door-refused read starts no tester
+   (the fix round or the stop is as without the flag, and the tester starts on
+   the first clear read of a later tip), and a watcher that ends pending, with a
+   problem or unreachable stops with no tester.
    No run ends while its tester runs: an early stop first waits for the tester,
    records a usable verdict and carries its findings in `testerAtStop`; a tester
    without a usable result (an error, no verdict, a load wait) is named in the
@@ -183,6 +190,10 @@ The design skill is advice and never blocks a landing:
 - `recut`: false. Pass `true` on the first run after a re-cut or a redone landing
   (the claim's first run after it, or the first lane of a redone landing); the record
   states `recut` true there and false otherwise. A value that is not a boolean is refused at input.
+
+- `e2eAfterCi`: false. Pass `true` on a lane whose `e2e` has no local entry point, so
+  the tester would only read CI (a CI-only lane); see stage 4 for where its tester starts.
+  A value that is not a boolean is refused at input.
 
 ## Routing defaults
 

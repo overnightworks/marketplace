@@ -2197,6 +2197,8 @@ function mergeReading({ conflicted, merged, mergedCut, generatedPaths }) {
 const TESTER_CI_PROOF_RULE = `Drive only the cells no named CI test proves; for every cell you skip, name the CI test that proves it, judge that test against the cell and mark the cell held or failed on that reading.`
 // The tested tip's own check runs are the only reading of a CI test: an older tip's runs say nothing about this one.
 const testerCiTipRule = (repoApi, tip) => `Read a CI test's result only from the check runs of the tip you test, \`gh api ${repoApi}/commits/${tip}/check-runs --paginate\`, never from an older commit's run; a cell whose CI test has no completed run at ${tip} you drive yourself or mark it not driven, and never mark it failed on another commit's run.`
+// A tester that starts after the CI read has its finished state in the brief and waits on no check.
+const testerCiReadRule = (ciRead, pr, repoFlag) => `${ciRead} Never watch or poll a check: list the checks once with \`gh pr checks ${pr}${repoFlag} --json name,bucket,link\`, never with --watch, and read each log you need once.`
 const TESTER_PREPARE_RULE = `Prepare and check everything that needs no server or browser first (build the page, install dependencies, start a throwaway database), because a setup that fails inside probe-run spends your turn; wrap only the drive in \`probe-run\`, which waits for the load limit and ends the stack at the cap, both as \`probe-run\` states them.`
 const TESTER_PROBE_BUSY_RULE = `If probe-run exits 75 (it ends without starting the stack because the load stayed above the limit), return verdict failed with lockBusy true instead of guessing.`
 const TESTER_FIX_RECHECK_SCOPE_RULE = `Mark a new finding against the lane's whole diff, \`git diff origin/main...HEAD\`, not the fix range.`
@@ -2221,6 +2223,7 @@ async function laneTest(A) {
       `First create your own directory with \`mktemp -d ${A.scratch}/${A.tag}-e2e-${A.n}-XXXXXX\` and write only there, besides ${A.surfaced ? 'the recording file and ' : ''}the environment the repository's own sync command creates in ${A.worktree}. For any server, browser or E2E run load the atelier:explorative-testing skill and follow its Probe stack section; use a free port above 8790 and keep your pid files in your directory. ` +
       `Never touch another session's server. ` +
       `${TESTER_CI_PROOF_RULE} ${testerCiTipRule(A.repoApi, tip)} ` +
+      `${A.ciRead ? testerCiReadRule(A.ciRead, pr, A.repoFlag) + ' ' : ''}` +
       `The state of a CI check (green, red, pending) is the CI step's to judge and never your finding; a CI test counts only as the proof of one of your cells. ` +
       `${TESTER_PREPARE_RULE} ` +
       `${TESTER_PROBE_BUSY_RULE} ` +
@@ -2379,10 +2382,13 @@ if (A.reviewer !== undefined && !['claude', 'codex'].includes(A.reviewer)) retur
 if (A.experiment !== undefined && !/^[a-z0-9-]{1,40}$/.test(A.experiment)) return { status: 'failed', stage: 'input', reason: 'experiment must be 1 to 40 lowercase letters, digits or hyphens' }
 // The head's word that this run is the first after a re-cut or a redone landing; a stray string must never count as true.
 if (A.recut !== undefined && typeof A.recut !== 'boolean') return { status: 'failed', stage: 'input', reason: 'recut must be true or false' }
+// The head's word that the lane's e2e drives nothing locally, so its tester starts after the CI read; a stray string must never count as true.
+if (A.e2eAfterCi !== undefined && typeof A.e2eAfterCi !== 'boolean') return { status: 'failed', stage: 'input', reason: 'e2eAfterCi must be true or false' }
 // The operator's words, as the item quotes them; the lane's one entry to routing above the effort cap and to models the table lacks.
 if (A.operatorWord !== undefined && !(typeof A.operatorWord === 'string' && /\S/.test(A.operatorWord))) return { status: 'failed', stage: 'input', reason: 'operatorWord must be a non-empty string: the operator\'s words as the item quotes them' }
 const OPERATOR_WORD = A.operatorWord
 const MATERIAL = A.risk === 'material'
+const E2E_AFTER_CI = A.e2eAfterCi === true
 // Every gh call names the repository explicitly: agents start in the head's own checkout, which may be another repository.
 if (A.repo && !/^[\w.-]+\/[\w.-]+$/.test(A.repo)) return { status: 'failed', stage: 'input', reason: 'repo must be owner/name' }
 const R = A.repo ? ` -R ${A.repo}` : ''
@@ -2889,7 +2895,7 @@ if (lookStop) return lookStop
 
 // ---------------------------- end-to-end test and CI side by side
 // laneTest returns the tester's answer, null when both agents ended without a result, or a problem the lane stops on.
-const explore = (n, fixRange) => runPart('lane-test', laneTest, { fixRange, delegatedLine: DELEGATED_LINE, n, pr, tip, worktree: A.worktree, repoApi: REPO_API, roots: checkoutRoots, scratch: A.scratch, tag: TAG, e2e: A.e2e, contract: A.contract, laneFacts, surfaceFacts: surfaceTesterFacts(), surfaced: surfaced(), blockingLine: BLOCKING_LINE, finding: FINDING, followup: REPORTED_FOLLOWUP, routing: claudeRole('test') })
+const explore = (n, fixRange, ciRead) => runPart('lane-test', laneTest, { fixRange, ciRead, repoFlag: R, delegatedLine: DELEGATED_LINE, n, pr, tip, worktree: A.worktree, repoApi: REPO_API, roots: checkoutRoots, scratch: A.scratch, tag: TAG, e2e: A.e2e, contract: A.contract, laneFacts, surfaceFacts: surfaceTesterFacts(), surfaced: surfaced(), blockingLine: BLOCKING_LINE, finding: FINDING, followup: REPORTED_FOLLOWUP, routing: claudeRole('test') })
 // The paths the watcher's findings name; the printer keeps those among the pull request's changed files.
 const findingPaths = (failing = []) => [...new Set(failing.map(finding => findingPath(finding.where)).filter(Boolean))]
 // Review and tester both passed on the tip, so a CI read that stays refused leaves only the check runs for the head to read.
@@ -2928,11 +2934,17 @@ let needTest = true
 let doorOpened = false  // the last CI read was a verdict red that quality's merge door accepted
 let lockRetried = false
 let rerunRed  // the red jobs a flake dispute hands to the next watch for one re-run
-function startTest() {
+// What the CI step read at this tip, for a tester that starts after it: the state and the red checks with their run and job ids.
+function ciReadOf(ci) {
+  const redChecks = ci.red.map(job => '"' + job.name + '" (run ' + (job.runId || 'none') + ', job ' + (job.jobId || 'none') + ')')
+  const red = redChecks.length ? ` Red checks: ${redChecks.join(', ')}.` : ''
+  return `CI at ${tip} has finished and the CI step read it: ${ci.state}.${red}`
+}
+function startTest(ci) {
   startedStages.test = true
   needTest = false
   productionSinceTest = false
-  trackTest(tip, explore(testCalls++, fixRangeOfTest()))
+  trackTest(tip, explore(testCalls++, fixRangeOfTest(), E2E_AFTER_CI ? ciReadOf(ci) : undefined))
 }
 // Judges the pending tester's answer; returns the result that stops the lane, or undefined. A lock-busy answer is retried once, awaited when CI has nothing of its own to fix.
 async function settleTest(ci, awaitRetry = true) {
@@ -2940,7 +2952,7 @@ async function settleTest(ci, awaitRetry = true) {
   if (e2e?.verdict === 'failed' && e2e.lockBusy && !lockRetried) {
     lockRetried = true
     log('the load stayed above the limit; trying the end-to-end test once more')
-    startTest()
+    startTest(ci)
     if (!awaitRetry) return
     e2e = await takePendingTest()
   }
@@ -2958,7 +2970,7 @@ while (true) {
   phase('Test and CI')
   const testBeginStop = needTest && !pendingTest ? await beginRun() : null
   if (testBeginStop) return testBeginStop
-  if (needTest && !pendingTest) startTest()
+  if (needTest && !pendingTest && !E2E_AFTER_CI) startTest()
   const rerunBatch = rerunRed
   const ci = await watchCi(n, rerunBatch?.red)
   rerunRed = undefined
@@ -2973,6 +2985,8 @@ while (true) {
   // A door that opens leaves no red for a fixer, as a green read does.
   const clear = ci.green || Boolean(ci.doorOpens)
   doorOpened = Boolean(ci.doorOpens)
+  // With e2eAfterCi the tester starts on the first clear read of a finished CI, never beside the watcher.
+  if (E2E_AFTER_CI && needTest && !pendingTest && clear && !ci.readError && !ci.pending && !ci.unproven) startTest(ci)
   if (pendingTest && (testSettled || clear || sharedOnly || ci.doorRefusal)) {
     const stop = await settleTest(ci, clear || sharedOnly || Boolean(ci.doorRefusal))
     if (stop) return stop
@@ -2988,7 +3002,7 @@ while (true) {
     continue
   }
   if (ci.doorRefusal && testBlocking.length === 0) {
-    if (needTest) continue
+    if (needTest && !E2E_AFTER_CI) continue
     return await openResult('awaiting-head', 'ci', { noResume: 'the head removes the cause the door names first, which the reason names; no run continues the lane', reason: doorRefusalReason(ci.doorRefusal) })
   }
   if (sharedOnly && testBlocking.length === 0) {

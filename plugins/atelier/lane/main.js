@@ -534,7 +534,7 @@ const explore = (n, fixRange) => runPart('lane-test', laneTest, { fixRange, dele
 const findingPaths = (failing = []) => [...new Set(failing.map(finding => findingPath(finding.where)).filter(Boolean))]
 // Review and tester both passed on the tip, so a CI read that stays refused leaves only the check runs for the head to read.
 const provenOnTip = () => approvedOn(history, tip) && !testBlocking.length && lastTestedTip === tip
-const restCheckAction = () => `without a new run: read the check runs of ${tip} with \`gh api ${REPO_API}/commits/${tip}/check-runs --paginate\` (REST, outside the GraphQL budget); once every one is completed and green, land with \`aco land ${pr} --head ${tip}\``
+const restCheckAction = () => `without a new run: read the check runs of ${tip} with \`gh api ${REPO_API}/commits/${tip}/check-runs --paginate\` (REST, outside the GraphQL budget); once at least one exists and every one is completed and green, land with \`aco land ${pr} --head ${tip}\``
 // The stop's reason names the shared checks and the withheld advisory findings; both are red on main too and fixed there.
 const withheldPath = (withheld, where) => { const rules = withheld.filter(finding => finding.where === where).map(finding => finding.rule).filter(Boolean); return `"${where}"` + (rules.length ? ` (${rules.join(', ')})` : '') }
 const redOnMainReason = (shared, withheld) => [
@@ -619,7 +619,7 @@ while (true) {
   }
   history.push({ after: spent.total, by: `ci-${n - 1}`, verdict: ci.verdict, blocking: ci.failing.map(f => f.where), deterministic: ci.failing.filter(f => f.deterministic === true).map(f => f.where) })
   if (ci.readError) return await openResult('failed', 'ci', { reason: ci.readError })
-  if (ci.pending) return await openResult('awaiting-head', 'ci', { reason: `${ci.pending} Start a new run with pr ${pr} and tip ${tip} once CI has finished.` })
+  if (ci.pending) return await openResult('awaiting-head', 'ci', { reason: `${ci.pending} Start a new run with pr ${pr} and tip ${tip} once CI has finished.`, ...(provenOnTip() && { requiredHeadActions: [restCheckAction()] }) })
   if (unproven) return await openResult('failed', 'ci', { reason: `CI reported green, but the check listing does not prove it: ${unproven}` })
   // The one re-run of a disputed flake came back red (a red shared with main aside): the disagreement between the fixer and CI is the head's.
   if (rerunBatch && !clear && !sharedOnly) return await awaitHeadOnDispute(rerunBatch.fixed, rerunBatch.blocking)

@@ -254,7 +254,8 @@ for (const [what, args] of [['without repo', lane], ['with repo', { ...lane, rep
     if (!args.repo) assert.ok(brief.slice(0, at).endsWith("`cd '/w' && "), 'the loop runs in the worktree')
     assert.ok(at > brief.indexOf('CONFLICTING'), 'the wait follows the conflicting-PR sentence')
     assert.ok(at < brief.indexOf('--watch'), 'the wait precedes the watch')
-    assert.match(brief, /no CI checks ran on the head commit/)
+    assert.match(brief, /at most 4 commands in all \(about 20 minutes after the push\)/)
+    assert.doesNotMatch(brief, /no CI checks ran on the head commit/)
   })
 }
 
@@ -381,7 +382,7 @@ test('ci-budget-key: a fix round with red CI but no failing entry and no tester 
   const answers = {
     ...roundReviews,
     'r0-review': APPROVE, 'e2e-0': PASS,
-    'ci-0': { head: resumeArgs.tip, green: false, failing: [] }, 'fix-1': reviewedRoundFix(1), 'r1-review': APPROVE, 'ci-1': greenCi(roundTip(1)),
+    'ci-0': ciAnswer([check('lint', 'fail')], { head: resumeArgs.tip, green: false }), 'fix-1': reviewedRoundFix(1), 'r1-review': APPROVE, 'ci-1': greenCi(roundTip(1)),
   }
   const { result } = await runLane(resumeArgs, answers)
   assert.equal(result.status, 'ready-to-land', result.reason)

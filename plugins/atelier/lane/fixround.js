@@ -3,12 +3,12 @@ const RESUME_AT_FIXER_RULE = `a new run with the arguments in resume starts at t
 // One fix round: the budget and no-progress stops, the fixer's relay, the acceptance of its tip and the scope check that follows.
 
 // A finding that comes back unchanged after a fix meant for it is no progress; the second return stops the lane.
-// A conflict with main or a missing CI run is a new event each time, never the same finding; a CI failure is the same
+// A conflict with main is a new event each time, never the same finding; a CI failure is the same
 // only when its evidence (the failing log tail) repeats, because a courier's text for two different failures can match.
 // Log tails often carry timestamps, so this rarely fires for CI; the ci budget is the real stop there.
 const progressKey = (f) => isCiCheckFinding(f) ? `${f.where}::${f.evidence}` : findingKey(f)
 function noProgress(blocking) {
-  const counted = blocking.filter(f => f.where !== MERGEABLE_WHERE && f.where !== CHECKS_WHERE)
+  const counted = blocking.filter(f => f.where !== MERGEABLE_WHERE)
   const repeated = counted.filter(f => (seen.get(progressKey(f)) || 0) >= 1)
   counted.forEach(f => seen.set(progressKey(f), (seen.get(progressKey(f)) || 0) + 1))
   return repeated

@@ -2,11 +2,14 @@
 
 // A disputed finding is a disagreement between two fresh agents about evidence: the head decides it.
 // With commits, a run continues at the fixer's tip from the delta the round started at, answering the batch's findings; its finding is not carried, since the same fixer would dispute it again.
-// With none, no run form re-runs only CI and the tester, so the head rules on the dispute first. Only a round that committed passes its batch;
+// With none, the head rules on the dispute first; a batch of CI findings alone at a tip that review approved and the tester passed lands through the REST check read, with no new run. Only a round that committed passes its batch;
 // a flake dispute leaves the tip unchanged (relay.js isFlakeDispute), so its callers pass none.
 async function awaitHeadOnDispute(fixed, blocking, batch) {
   disputed.push(...fixed.disputed)
-  if (!adoptFixerTip(fixed)) return openResult('awaiting-head', 'fix', { reason: 'the fixer disputes every finding with counter-evidence and committed nothing', lastBlocking: blocking, noResume: 'the fixer committed nothing and the head rules on the dispute first; lane.md\'s passage on a finding the head settled gives the run that follows, and no run form re-runs only CI and the tester' })
+  if (!adoptFixerTip(fixed)) {
+    const landsOnTip = blocking.every(isCiFinding) && provenOnTip()
+    return openResult('awaiting-head', 'fix', { reason: 'the fixer disputes every finding with counter-evidence and committed nothing', lastBlocking: blocking, noResume: `the fixer committed nothing and the head rules on the dispute first; ${landsOnTip ? 'when CI is green on the tip the head lands without a new run (requiredHeadActions)' : 'lane.md\'s passage on a finding the head settled gives the run that follows'}`, ...(landsOnTip && { requiredHeadActions: [restCheckAction()] }) })
+  }
   return openResult('awaiting-head', 'fix', { reason: 'the fixer disputes findings with counter-evidence; the returned tip carries fix commits no reviewer has seen', lastBlocking: blocking, next: fixRoundNext(batch, fixed),
     requiredHeadActions: ['settle the dispute first and add the ruling to answers of the new run; if the finding stands, add it as fixFirst too'] })
 }

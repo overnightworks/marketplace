@@ -225,8 +225,8 @@ test citations so every live spec ID is cited by a test.
 | `docs/mockups/<surface>.html` | Mockup | What does the decided surface look like? | one file per surface | it is the picture | from the decision that freezes it (`HEAD.md`, Pictures) until the landing that finishes its surface |
 
 Rule form: a rule is a Markdown list item that opens with its ID and a colon, as `- CALL-26: ...`. An ID is capital letters and digits in hyphen-joined parts that end in a number (`CALL-26`, `REQ-AUTH-3`), unique in its repository and never reused. A table whose header row's first cell is exactly `ID` defines its rows' first-cell IDs wherever it stands. Every other table defines only under a rule's list item: the rule's continuation lines, nested lists and tables belong to it, and a row of such a table whose first cell is an ID defines that ID; prose between rules defines nothing. A retired rule stays as `- CALL-26 (retired).` and needs no test. A test cites a rule at the head of its docstring, after an optional `Spec:`, or at the head of its name (`it("CALL-26: ...")`), or, where a test has neither
-(a shell or OpenTofu test, a CI job's `run:` script), at the head of its first
-comment line. The rules of a contract others implement are cited by the implementers' tests.
+(a shell or OpenTofu test, a CI job's `run:` script), in the form quality's
+`spec-citation` reads. The rules of a contract others implement are cited by the implementers' tests.
 
 A word budget counts every word of the file, split at white space, fenced code and diagrams included.
 

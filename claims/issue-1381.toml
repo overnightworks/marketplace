@@ -1,0 +1,8 @@
+claim_id = "7e06ecbbf3394b8cbd298f9871432d35"
+agent = "Claude edf7b0d9-c694-42e7-9573-64aa901ba69a"
+role = "builder"
+base = "4dca4e230a318590d039fab604552dc81c1c25b9"
+branch = "claude/issue-1381-resumed-run-record-entry"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
+opened_commit = "10c5999f1ca47d5d5f30b1137ef9db8b0cb75787"
+whole_reason = "The record step, its documentation and its harness test change together."

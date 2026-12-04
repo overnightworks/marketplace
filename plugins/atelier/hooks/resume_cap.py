@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 from pathlib import Path
+
+from pre_tool_use import run_pre_tool_use
 
 CONTEXT_LIMIT_TOKENS = 200_000
 CONTEXT_USAGE_FIELDS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
@@ -76,11 +77,7 @@ def decide(payload: dict[str, object]) -> str | None:
 
 
 def main() -> None:
-    reason = decide(json.load(sys.stdin))
-    if reason:
-        output = {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}
-        sys.stdout.write(json.dumps({"hookSpecificOutput": output}))
-        sys.stdout.flush()
+    run_pre_tool_use(decide)
 
 
 if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own

@@ -1,7 +1,0 @@
-claim_id = "653ea72bea624b38bb40b170b5def1a1"
-agent = "Claude edf7b0d9-c694-42e7-9573-64aa901ba69a"
-role = "builder"
-base = "8a26cd718ea5040f0a631f9a37138e9014751f52"
-branch = "claude/issue-1351-rule-form-defers-script-citation"
-scope = ["plugins/atelier/skills/write-docs/references/document-types.md"]
-opened_commit = "6cbe18051a82a0a75599a5dd65f15597eb6ccaa1"

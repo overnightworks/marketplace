@@ -1,8 +1,0 @@
-claim_id = "7fad87a30e264a8ebdf7118e097de4bf"
-agent = "Claude edf7b0d9-c694-42e7-9573-64aa901ba69a"
-role = "builder"
-base = "e983cb499cb8c68955b685ecc98fa288f7170821"
-branch = "claude/issue-1354-ci-only-lane-tester-after-ci-read"
-scope = ["plugins/atelier/lane/main.js", "plugins/atelier/lane/test.js", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "024d2dbad3da440270420d3773bfa2e7b3e5e865"
-whole_reason = "The tester's start, its brief, the lane.md stage and their harness tests change together."

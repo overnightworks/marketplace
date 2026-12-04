@@ -2934,7 +2934,7 @@ let lockRetried = false
 let rerunRed  // the red jobs a flake dispute hands to the next watch for one re-run
 // What the CI step read at this tip, for a tester that starts after it: the state and the red checks with their run and job ids.
 function ciReadOf(ci) {
-  const redChecks = (ci.red || []).map(job => '"' + job.name + '" (run ' + (job.runId || 'none') + ', job ' + (job.jobId || 'none') + ')')
+  const redChecks = ci.red.map(job => '"' + job.name + '" (run ' + (job.runId || 'none') + ', job ' + (job.jobId || 'none') + ')')
   const red = redChecks.length ? ` Red checks: ${redChecks.join(', ')}.` : ''
   return `CI at ${tip} has finished and the CI step read it: ${ci.state}.${red}`
 }

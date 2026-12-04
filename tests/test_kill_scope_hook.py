@@ -147,11 +147,11 @@ def exited_pid(marker) -> int:
 
 
 def test_a_pattern_kill_passes_for_a_process_of_another_user(bash):
-    init_name = (Path("/proc/1/comm")).read_text().strip()
+    init_name = Path("/proc/1/comm").read_text().strip()
     if Path("/proc/1").stat().st_uid == os.getuid():
         pytest.skip("process 1 belongs to the calling user")
 
-    assert bash(f"pkill -x {init_name}") == {}
+    assert bash(f"pkill -u 0 -x {init_name}") == {}
 
 
 def test_the_environment_of_an_exited_process_is_unreadable(exited_pid):

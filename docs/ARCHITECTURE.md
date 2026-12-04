@@ -158,7 +158,8 @@ environment cannot be read pass. It is a tripwire under `CONTRACT.md`, Reviews
 its contract is the forms above. The boundary that stops a non-cooperative
 agent is an OS user of its own for each agent. Codex and Grok heads (which run
 no hooks), shells nested in a command and the race between the check and the
-kill are outside it, as are a `VAR=1` prefix or `sudo -u user` before the command word.
+kill are outside it, as are a `VAR=1` prefix or `sudo -u user` before the
+command word.
 
 Only Claude Code runs the hooks; their file, `hooks/claude-hooks.json`, is named
 in `.claude-plugin/plugin.json` alone, so Codex does not discover it. A head

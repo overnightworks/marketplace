@@ -314,7 +314,7 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   the step again (a rerun the rate limit refuses again may wait again, within the
   same bound and at most `MAX_RATE_LIMIT_WAIT_CALLS` waits in total); a call that stays unreachable, or whose reset is unreadable,
   absent or more than that bound away, ends the lane awaiting-head at `scope` (resume
-  with a new run with `pr` and `tip`, and `deltaFrom` where the stop names it) or
+  with a new run with `pr` (once open) and `tip`, and `deltaFrom` where the stop names it) or
   at `ci` (resume with `pr` and `tip`; a resume from `ci` runs scope and the
   review again) with "GitHub is unreachable" instead of failed; a refusal by the
   rate limit says so in the reason. At `ci`, when review approved and the tester
@@ -489,7 +489,7 @@ On a PASS the entry also carries `recording: { digest, tip }` or `recording: { g
 the lane's `recording` relay step runs `aco recording add` on the file, and the digest is the `sha256:` line aco printed, with the tip the tester drove. A tester that reports none, a refused file, a relay step that ends without a result or an unreadable line,
 and a printed digest that is no `sha256:` and 64 lowercase hex digits each end in a `gap` naming the cause; none stops the lane, and no digest is ever invented. A round that does not pass, and a lane without a surface, write no `recording` key.
 
-A result `ci-red` or `unresolved` from a spent budget carries `resume`: `pr`,
+A result `ci-red` or `unresolved` from a spent budget carries `resume`: `pr` (once open),
 `tip`, `fixFirst` holding the remaining blocking findings and `deltaFrom` where the
 round would have reviewed from: that tip, or for a carried batch (a budget of zero
 reaches it) the head's own `deltaFrom` with his `answers`, none when he gave none.

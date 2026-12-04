@@ -26,3 +26,6 @@ dev = [
 
 [tool.pytest.ini_options]
 addopts = ["--durations=0", "--durations-min=1"]
+
+[tool.coverage.report]
+fail_under = 100

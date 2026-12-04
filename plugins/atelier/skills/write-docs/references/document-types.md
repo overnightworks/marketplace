@@ -264,10 +264,14 @@ keeps the words it was spoken in.
 The set's paths are exact; a file under another name or case is renamed to it.
 No sentence carries its provenance (a date, a ruling marker, an item number),
 except the Stand date of a legal page; a spec ID its tests cite names a rule,
-not its origin. A section of ruled sentences names in its first line who decided
-them: the repository's product owner (`AGENTS.md`, Owners) or the owner of a
-contract others implement. The product owner is the operator unless the
-repository's `AGENTS.md`, Owners grants that decision to its head. The landing
+not its origin. A section of ruled sentences opens with who decided them:
+`Ruled by the operator.`, `Decided by the head.`, or the owner of a contract
+others implement. The head's line covers only sentences a head decides under
+`HEAD.md`, Role, never one an expectation list would hold for his spoken
+ruling. A subsection's own line wins over its parent's. A sentence the operator
+ruled stands only under his line; a section that mixes both carries his until it
+is split. The product owner who confirms a printed wording is the operator
+unless the repository's `AGENTS.md`, Owners grants that to its head. The landing
 that removes a behaviour removes its ruled sentences and their tests.
 
 A reference holds the sentences its section's authority decided, before the code

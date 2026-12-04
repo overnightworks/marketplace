@@ -38,9 +38,9 @@ const closingLine = (text) => loosenLine(`! red · ${text} · 3s`)
 const verdictRedOnBase = [run(required, 'failure')]
 const redOnBase = [run(required, 'failure'), run(sonar, 'failure')]
 const ciFixer = 'fix-2'
-const driveDoor = async (t, { log = [declaredOnly], logCode, checks = redVerdict, ci = verdictRedCi, baseRuns, door }) => {
+const driveDoor = async (t, { log = [declaredOnly], logCode, checks = redVerdict, ci = verdictRedCi, baseRuns, door, args = lane }) => {
   const gh = harnessGhWithRunLog(t, { logLines: log, logCode })
-  return { gh, ...await driveCi(ci, lane, printingWith(gh, checks, tip, baseRuns, door)) }
+  return { gh, ...await driveCi(ci, args, printingWith(gh, checks, tip, baseRuns, door)) }
 }
 const doorRefusals = [[1, 'error: base behind'], [2, `error: no pull request ${tip}`], [127, '']]
 
@@ -95,6 +95,13 @@ for (const [base, baseRuns] of [['', undefined], [' with the verdict red on main
     })
   }
 }
+
+test('ci-door-dry-run: with e2eAfterCi a refused dry run ends awaiting-head at ci and starts no tester and no fixer', async (t) => {
+  const { result, launchedAgents } = await driveDoor(t, { door: { code: 1, error: 'error: base behind' }, args: { ...lane, e2eAfterCi: true } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
+  assert.deepEqual(testerLabels(launchedAgents), [])
+  assert.ok(!launchedAgents.includes(ciFixer))
+})
 
 const ownCauses = [
   ['a verdict log without the loosenings line', { log: [loosenLine('! red · 2 findings · 3s')] }],

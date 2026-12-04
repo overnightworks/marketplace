@@ -1,20 +1,16 @@
 // With e2eAfterCi the tester starts only after the CI watcher and the CI read found the tip clear, and its brief names the finished CI.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { testerLabels, runLane, resumeArgs, resumeTip, roundTip, roundRed, roundFix, roundReviews, heldTester, PASS, APPROVE, greenCi, check, required, ciAnswer, tolerates } from './lane_workflow_harness.mjs'
+import { testerLabels, runLane, resumeArgs, resumeTip, roundTip, roundRed, roundFix, roundReviews, PASS, APPROVE, greenCi, check, required, ciAnswer, tolerates } from './lane_workflow_harness.mjs'
 
 const afterCi = { ...resumeArgs, e2eAfterCi: true }
 const lateFinding = { where: 'flow.py:9', kind: 'defect', text: 'the flow loses data', rule: 'no data loss', evidence: 'repro' }
 
-test('e2eAfterCi: a tester starts only after ci-read-0 on a green tip', tolerates, async () => {
-  const { result, launchedAgents } = await runLane(afterCi, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) })
+test('e2eAfterCi: on a green tip a tester starts only after ci-read-0 and its brief names the finished CI', tolerates, async () => {
+  const { result, launchedAgents, agentCalls } = await runLane(afterCi, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) })
   assert.equal(result.status, 'ready-to-land', result.reason)
   assert.deepEqual(testerLabels(launchedAgents), ['e2e-0'])
   assert.ok(launchedAgents.indexOf('ci-read-0') >= 0 && launchedAgents.indexOf('ci-read-0') < launchedAgents.indexOf('e2e-0'), launchedAgents.join())
-})
-
-test('e2eAfterCi: the tester brief names the finished CI and tells it never to poll a check', tolerates, async () => {
-  const { agentCalls } = await runLane(afterCi, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) })
   const brief = agentCalls['e2e-0'].prompt
   assert.match(brief, /CI at \S+ has finished/)
   assert.match(brief, /Never watch or poll a check/)

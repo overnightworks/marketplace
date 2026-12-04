@@ -287,10 +287,11 @@ before the work is called done.
   item and waits for usage evidence, at the latest until the capability reaches
   people beyond the operator. A review judges a slice by its declared
   sentences, not by all conceivable hardness.
-- A slice is one coherent change a reviewer reads in one sitting, within ten
-  production files and 400 changed production lines (additions and deletions
-  apart, tests and generated files excluded); beyond that, the dispatch says in
-  one sentence why it does not split. This is reported, never gated.
+- A slice is one coherent change a reviewer reads in one sitting, within 30
+  production files and 1,500 changed production lines, a material-risk slice
+  within ten and 400 (additions and deletions apart, tests and generated files
+  excluded); beyond that, the dispatch says in one sentence why it does not
+  split. This is reported, never gated.
 - Code reached only by tests is dead; reachability counts from real entry
   points (composition root, routes, CLI, workflows). Code built ahead of its
   caller is frozen only while an open item names it as caller: it stays, keeps

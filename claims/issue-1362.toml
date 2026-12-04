@@ -1,7 +1,0 @@
-claim_id = "916effde48474b08a8c6502937727b50"
-agent = "Claude edf7b0d9-c694-42e7-9573-64aa901ba69a"
-role = "builder"
-base = "2c0ad76f5879a2ab43b597d071ecbaff5bd6ef6a"
-branch = "claude/issue-1362-larger-slices-trial"
-scope = ["docs/contract/CONTRACT.md"]
-opened_commit = "e2c3a227531b89682a6d0429d3c8a77d94cfa843"

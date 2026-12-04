@@ -1,7 +1,0 @@
-claim_id = "1f4bcb34db834b51adb0eea0be1843b8"
-agent = "Claude edf7b0d9-c694-42e7-9573-64aa901ba69a"
-role = "builder"
-base = "031574095b5909985d297379a854929dfc7a1d41"
-branch = "claude/issue-1344-who-may-stand-in-a-spec-section-s-author"
-scope = ["plugins/atelier/skills/write-docs/references/document-types.md"]
-opened_commit = "b003e9decf8161f55154510251044b1ff282ad50"

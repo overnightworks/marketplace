@@ -149,7 +149,9 @@ reads the contract again only at its session start, a compaction or a resume.
 Nothing runs as a service. The checkout on the operator's machine is the
 source: the contract is read through links into it, and the plugin is copied
 into each host by the host's own plugin command, from this checkout or from the
-published GitHub copy. CI runs on GitHub Actions.
+published GitHub copy. The launcher in `plugins/atelier/bin/` relies on the plugin
+running in place or from a cache with one directory per version; claude.ai and
+Cowork refuse a plugin with `bin/`, and neither installs atelier. CI runs on GitHub Actions.
 
 ## 5. Crosscutting Concepts
 

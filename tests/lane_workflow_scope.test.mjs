@@ -352,7 +352,7 @@ test('generated-failure: the sync prompt tells the agent to abort and put the ou
 test('generated-stages: the sync prompt tells the agent to git add the generated path itself and aborts only when the command fails or the path stays unmerged', async () => {
   const { agentCalls } = await runLane({ ...resumeArgs, generated })
   const prompt = agentCalls.sync.prompt
-  assert.match(prompt, /run each generated file's command, then `[^`]*add` its path yourself \(the command need not stage it\), commit the merge, run `[^`]*push[\s\S]*Only when a command fails, or its path is still unmerged after `[^`]*add`, run `[^`]*merge --abort/)
+  assert.match(prompt, /as the lane facts say, run each generated file's command, then `[^`]*add` its path yourself \(the command need not stage it\), commit the merge, run `[^`]*push[\s\S]*Only when a command fails, or its path is still unmerged after `[^`]*add`, run `[^`]*merge --abort/)
 })
 
 test('generated-absent: without generated no prompt mentions generated files', async () => {

@@ -134,7 +134,12 @@ def selections_of(command: str) -> list[list[str]]:
 
 
 def matched_pids(arguments: list[str]) -> list[int]:
-    result = subprocess.run(["pgrep", *arguments], capture_output=True, text=True, check=False)
+    result = subprocess.run(  # noqa: S603 - pgrep with the command's words as plain arguments and no shell
+        ["pgrep", *arguments],  # noqa: S607 - pgrep is found on PATH like every tool here
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     return [int(line) for line in result.stdout.split() if line.isdecimal()]
 
 

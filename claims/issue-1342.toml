@@ -1,8 +1,0 @@
-claim_id = "ef88b09eeb634ee39fbcb0c7c654674b"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
-role = "builder"
-base = "a5c3492e14f465b63982a03b21441149de423869"
-branch = "claude/issue-1342-a-push-github-delivers-late-is-watched-n"
-scope = ["plugins/atelier/lane/ci.js", "plugins/atelier/lane/fixround.js", "plugins/atelier/lane/fixstop.js", "plugins/atelier/lane/main.js", "plugins/atelier/lane/relay.js", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests/lane_workflow_ci.test.mjs", "tests/lane_workflow_ci_pending.test.mjs", "tests/lane_workflow_ci_rerun.test.mjs"]
-opened_commit = "2f2241dc1d448d1931f2a5c9f3610aa17fad73da"
-whole_reason = "The CI step's wait and the stop that reports its finding change together, with the generated workflow and its document."

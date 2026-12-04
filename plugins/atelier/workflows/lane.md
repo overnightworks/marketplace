@@ -30,8 +30,9 @@ lists `requiredHeadActions`.
    both texts in the reason. The first review is told that a tester drives the lane's `e2e` text
    (quoted, cut at `TESTER_DRIVE_LIMIT` characters) after it: a proof only that drive produces is
    not a finding at review and is named "left to the tester", and a line neither the diff nor that
-   drive proves stays blocking. Every lane has a tester, so the brief has no tester-less variant;
-   later rounds do not repeat it.
+   drive proves stays blocking; later rounds do not repeat it. With `e2eNone` the brief instead quotes
+   that reason, says no tester drives this lane and CI and the review are its proof, and makes a changed
+   command or entry point blocking.
 3. Fix: fresh fixers answer evidence-bearing findings; whoever raised a finding
    re-checks the delta. A review that passes with in-place follow-ups open (the
    reviewer's or gate's `inPlace` true, or named in `foldIn`) starts one
@@ -54,6 +55,10 @@ lists `requiredHeadActions`.
    (the fix round or the stop is as without the flag, and the tester starts on
    the first clear read of a later tip), and a watcher that ends pending, with a
    problem or unreachable stops with no tester.
+   With `e2eNone` no tester starts, also not after a fix: the lane ends ready-to-land on a clear CI and an
+   approving review, and its record says `test none`. After every scope check a lane with `e2eNone` whose
+   `touched_surfaces` is not empty stops awaiting-head with "new run with pr, tip and e2e" (a person drives a
+   changed surface); an unknown count (`touched_surfaces` absent) does not stop it.
    No run ends while its tester runs: an early stop first waits for the tester,
    records a usable verdict and carries its findings in `testerAtStop`; a tester
    without a usable result (an error, no verdict, a load wait) is named in the
@@ -89,7 +94,7 @@ The design skill is advice and never blocks a landing:
   fails at stage `input` naming both values and what it found.
 - `contract`: the item's ruled sentences every reviewer and the tester judge
   against.
-- `e2e`: what the explorative tester drives through the real entry point.
+- `e2e`: what the explorative tester drives through the real entry point. Required unless `e2eNone` is set.
 - `scratch`: a directory for briefs, Codex output and test evidence.
 - `build` (a builder brief) starts a new lane; `pr` and `tip` (an open pull
   request and its head sha) start a new run on an open pull request. Pass one of
@@ -196,6 +201,10 @@ The design skill is advice and never blocks a landing:
 - `e2eAfterCi`: false. Pass `true` on a lane whose `e2e` has no local entry point, so
   the tester would only read CI (a CI-only lane); see stage 4 for where its tester starts.
   A value that is not a boolean is refused at input.
+- `e2eNone`: unset. A non-empty string, the reason the lane changes nothing a person or agent drives (tests,
+  documents no agent reads, CI configuration CI proves); no tester runs and `e2e` is not passed. The lane never
+  infers it from prose. It excludes `e2e` and `e2eAfterCi`; an empty value or one beside either is refused at input.
+  `e2eAfterCi` is for a tester that reads CI's output, `e2eNone` for a lane where nothing is driven.
 
 ## Routing defaults
 
@@ -337,7 +346,8 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   listings, in at most 3 commands, and a bound that ends with a context missing
   or a check pending is reported as not driven, never as red. A head with no check
   after 4 registration waits of 5 minutes (a push GitHub delivers late) is the same stop, `PENDING`,
-  and its reason says no check registered within the delivery bound. Resume with `pr`
+  and its reason says no check registered within the delivery bound. A registration
+  wait that finds the pull request `CONFLICTING` ends at once with the `mergeable` entry. Resume with `pr`
   and `tip` once CI has finished.
 - When the open checks of a CI read are `quality / verdict` (with a job link) and at most
   `quality / sonar`, all red, the ci step runs quality's merge door as

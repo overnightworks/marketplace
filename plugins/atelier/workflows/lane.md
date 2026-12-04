@@ -292,7 +292,7 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   review again) with "GitHub is unreachable" instead of failed; a refusal by the
   rate limit says so in the reason. At `ci`, when review approved and the tester
   passed on the tip, `requiredHeadActions` name the head's way without a new run:
-  read the tip's check runs over REST and land once every one is green. The pending
+  read the tip's check runs over REST and land once at least one exists and every one is green. The pending
   `ci` stop below and the `fix` stop of a CI-only batch the fixer disputed with no commit
   name it under the same condition. The printer reads the pull request over REST (`gh api`), which spends no
   GraphQL points; `gh pr checks` stays on GraphQL.

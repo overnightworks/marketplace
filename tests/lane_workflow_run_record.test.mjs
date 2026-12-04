@@ -535,7 +535,7 @@ test('run-record: a ready-to-land run whose last proven point was stored writes 
   const { result, agentCalls, laneRecordCalls } = await runLane(resumeArgs, readyAnswers)
   assert.equal(result.status, 'ready-to-land')
   assert.deepEqual(Object.keys(agentCalls).filter(label => label.startsWith('record-')), ['record-1', 'record-2'])
-  assert.deepEqual(callsOf(laneRecordCalls, 'add').length, 2)
+  assert.equal(callsOf(laneRecordCalls, 'add').length, 2)
   assert.equal(result.record, '/s/lane-record.json')
 })
 

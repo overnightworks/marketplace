@@ -64,7 +64,7 @@ test('a fix that only merged main with a fold-in ends awaiting-head, folds nothi
   const foldIn = followup('x.py:1', 'tidy', 'distributor', true)
   const conflicting = { where: 'mergeable', kind: 'defect', text: 'the pull request conflicts with main', rule: 'r', evidence: 'CONFLICTING' }
   const { result } = await runLane({ ...webauthReplay.args, build: 'b' }, {
-    build: { pr: 2, tip: built, blocked: false },
+    build: { tip: built, body: 'proof', blocked: false },
     'r0-review': APPROVE,
     'r0-gate': { ...APPROVE, codexExit: 0 },
     'e2e-0': { ...PASS, followups: [foldIn] },

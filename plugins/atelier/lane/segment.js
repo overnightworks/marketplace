@@ -58,7 +58,7 @@ async function addRecord(written) {
 // A proven point adds the open segment, ending at the tip, and the next segment starts from that tip; a segment that started no stage since the last point stores nothing.
 async function storeProvenPoint() {
   const written = await writeRecord()
-  if (written.problem) return await openResult('awaiting-head', 'record', { reason: `${written.problem}. Start a new run with pr ${pr} and tip ${tip}.` })
+  if (written.problem) return await openResult('awaiting-head', 'record', { reason: `${written.problem}. Start a new run with ${runForm()}.` })
   const refusedAdd = await addRecord(written)
   if (refusedAdd) return await openResult('awaiting-head', 'record', { reason: refusedAddReason(refusedAdd, `by going on past the proven point at ${tip}`) })
   segmentNumber++

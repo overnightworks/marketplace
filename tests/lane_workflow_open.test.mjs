@@ -1,0 +1,103 @@
+// The lane, not the builder, opens the pull request: after the review approves and before the first CI read.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { runLane, built, builtLane, builtBody, resumeArgs, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, docsFinding, defectWithoutDraft, goOnLine, OPENED_PULL, courierBriefOf, noWait } from './lane_workflow_harness.mjs'
+
+const tipOnly = { ...resumeArgs, pr: undefined }
+const reviewApproved = { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
+const builtApproved = { build: built, ...reviewApproved }
+const refusal = 'the lines of the pull request are refused'
+
+// The forms of a run with no pull request yet.
+const runFormsWithoutPull = [
+  ['build', builtLane, builtApproved],
+  ['tip alone', tipOnly, reviewApproved],
+]
+
+test('a build that returns no pull request goes to review with the builder body quoted', async () => {
+  const { agentCalls } = await runLane(builtLane, { build: built, 'r0-review': APPROVE })
+  assert.match(agentCalls['r0-review'].prompt, /does not exist yet/)
+  assert.ok(agentCalls['r0-review'].prompt.includes(builtBody))
+  assert.doesNotMatch(agentCalls['r0-review'].prompt, /gh pr view/)
+})
+
+test('a Codex courier brief carries the builder body while no pull request exists', async () => {
+  const { agentCalls } = await runLane({ ...builtLane, risk: 'material' }, { build: built, 'r0-review': APPROVE })
+  const { brief } = courierBriefOf(agentCalls['r0-gate'].prompt)
+  assert.ok(brief.includes(builtBody))
+  assert.doesNotMatch(agentCalls['r0-gate'].prompt, /gh pr view/)
+})
+
+test('a fixer before the pull request exists returns an amended body that the review and the opened pull request carry', async () => {
+  const amended = 'Ran the lane tests; the doc fix changes what the proof says.'
+  const { agentCalls, pullBody } = await runLane(builtLane, {
+    build: built, 'r0-review': { verdict: 'REVISE', blocking: [docsFinding], followups: [] }, 'fix-1': { ...resumeFix, files: ['README.md'], body: amended },
+    'r1-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeFixedTip),
+  })
+  assert.ok(agentCalls['r1-review'].prompt.includes(amended))
+  assert.ok(pullBody.includes(amended))
+  assert.ok(!pullBody.includes(builtBody))
+})
+
+test('a tip-only run opens with the item lines and names the lane record as its proof', async () => {
+  const { pullBody } = await runLane(tipOnly, reviewApproved)
+  assert.match(pullBody, /^Work-Item: #1\nCloses #1\n\n.*lane record/)
+})
+
+for (const [form, args, answers] of runFormsWithoutPull) {
+  test(`a run started with ${form} opens the pull request once, after the approving review and before the first CI read, with the item title and the body file`, async () => {
+    const { result, launchedAgents, createdPulls, checkedPulls, pullBody } = await runLane(args, answers)
+    assert.equal(result.status, 'ready-to-land', result.reason)
+    assert.equal(result.pr, OPENED_PULL)
+    assert.equal(createdPulls.length, 1)
+    assert.match(createdPulls[0], /^pr create --head b --title The item title --body-file \S+pr-body\.md$/)
+    assert.deepEqual(checkedPulls, [`check ${OPENED_PULL}`])
+    assert.ok(pullBody.startsWith('Work-Item: #1\nCloses #1\n'))
+    assert.ok(launchedAgents.indexOf('r0-review') < launchedAgents.indexOf('open'))
+    assert.ok(launchedAgents.indexOf('open') < launchedAgents.indexOf('ci-0'))
+  })
+}
+
+test('a run started with pr and tip opens nothing', async () => {
+  const { result, launchedAgents, createdPulls } = await runLane(resumeArgs, reviewApproved)
+  assert.equal(result.status, 'ready-to-land', result.reason)
+  assert.ok(!launchedAgents.includes('open'))
+  assert.deepEqual(createdPulls, [])
+})
+
+test('an open pull request of the branch is adopted, not duplicated, and checked', async () => {
+  const { result, createdPulls, checkedPulls } = await runLane(tipOnly, { ...reviewApproved, open: { open_pulls: [5] } })
+  assert.equal(result.pr, 5)
+  assert.deepEqual([createdPulls, checkedPulls], [[], ['check 5']])
+})
+
+for (const [name, scenario, reason] of [
+  ['a refused gh pr create', { create_code: 1, create_error: 'HTTP 502' }, /gh pr create exited 1: HTTP 502/],
+  ['an unreadable item title', { item_code: 1, item_error: 'HTTP 404: Not Found' }, /reading the item title exited 1/],
+  ['an unreachable forge', { network_error: 'Could not resolve host: api.github.com', network_fails: 'always' }, /unreachable/],
+  ['an aco check refusal', { check_error: refusal }, new RegExp(`aco check ${OPENED_PULL} refused.*${refusal}`)],
+]) {
+  test(`${name} stops awaiting-head at open with the command to run and a resume of the tip alone`, async () => {
+    const { result, launchedAgents } = await runLane(builtLane, { ...builtApproved, open: scenario }, noWait)
+    assert.deepEqual([result.status, result.stage, result.pr], ['awaiting-head', 'open', null])
+    assert.match(result.reason, reason)
+    assert.match(result.reason, /gh pr create --head b --title "\$\(gh issue view 1 --json title --jq \.title\)" --body-file \S+pr-body\.md/)
+    assert.deepEqual(result.resume, { tip: resumeTip })
+    assert.ok(!launchedAgents.includes('ci-0'))
+  })
+}
+
+test('a blocked fixer before the pull request exists hands back a tip resume with the go-on line asking for the head', async () => {
+  const { result } = await runLane(builtLane, { build: built, 'r0-review': { verdict: 'REVISE', blocking: [defectWithoutDraft], followups: [] }, 'fix-1': { ...resumeFix, printed: '', blocked: true, blockedReason: 'the brief is contradictory' } })
+  assert.deepEqual([result.status, result.stage], ['escalated', 'fix'])
+  assert.equal(result.resume.pr, undefined)
+  assert.deepEqual(result.resume.fixFirst, [defectWithoutDraft])
+  assert.ok(result.requiredHeadActions.some(action => goOnLine.test(action) && /current head as tip/.test(action)))
+})
+
+test('a stop before the approval hands back a resume without a pull request', async () => {
+  const { result, createdPulls } = await runLane(builtLane, { build: built, 'scope-0': { network_stdout: JSON.stringify({ reason: 'unreachable' }), network_error: 'aco: forge unreachable', network_fails: 'always' } }, noWait)
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
+  assert.deepEqual(result.resume, { tip: resumeTip })
+  assert.deepEqual(createdPulls, [])
+})

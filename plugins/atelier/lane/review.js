@@ -21,6 +21,10 @@ const TEST_SHAPE_RULE_D3 = `D3 (cases that differ only in data are one parametri
 const REUSE_JUDGMENT_RULE = `Judge it: new code that repeats existing code the search should have found is a blocking finding.`
 const COURIER_REVISE_IS_VALID_RULE = `APPROVE, REVISE and architectural are all valid review results, and a REVISE with blocking findings is never failed — the lane sends those findings to a fixer. Copy them verbatim from the out.json into the StructuredOutput call.`
 const READ_BODIES_LIVE_RULE = `Read the item body and the pull request body live`
+// How a reviewer or fixer reads the pull request body: live while the pull request exists, else as the lane holds it, because the lane opens the pull request only after the review approves.
+const pullBodyReading = ({ pr, repoFlag, pullBody }) => pr
+  ? `the pull request body (gh pr view ${pr}${repoFlag} --json body --jq .body)`
+  : `the pull request body, which does not exist yet (the lane opens the pull request after the review approves, with this text):\n<pull-request-body>\n${pullBody}\n</pull-request-body>\n`
 const STRUCTURED_OUTPUT_ONLY_LINE = `Your only final action is the StructuredOutput call; never write a text answer first.`
 const SPEC_ID_LINE = `For each spec ID whose rule sentence or citing test the range adds, changes or deletes (\`git grep -w <ID>\` finds both): ` +
   `a change to the sentence that no line of the Contract states is a blocking finding; ` +
@@ -107,7 +111,7 @@ export async function laneReview(A) {
   // A Claude reviewer that fails (no usable answer, an error, or verdict failed) is started once more as a fresh agent with the same brief. Only the second failure counts, with both texts.
   async function claudeReview(label, routing, role, range) {
     const prompt = `${A.delegatedLine}\nWork read-only in ${A.worktree} on branch ${A.branch}: read files and run read-only commands freely; do not run tests and do not edit anything.\n` +
-      `Before judging, read the current item body (gh issue view ${A.item}${R} --json body --jq .body) and the pull request body (gh pr view ${A.pr}${R} --json body --jq .body): the contract core and the verification evidence.\n` + reviewerBrief(role, range)
+      `Before judging, read the current item body (gh issue view ${A.item}${R} --json body --jq .body) and ${pullBodyReading({ pr: A.pr, repoFlag: R, pullBody: A.pullBody })}: the contract core and the verification evidence.\n` + reviewerBrief(role, range)
     const start = reviewLabel => safeAgent(prompt, { label: reviewLabel, phase: 'Review', schema: VERDICT, agentType: 'atelier:code-reviewer', ...routing })
     const first = await start(label)
     if (first.verdict !== 'failed') return first
@@ -160,12 +164,13 @@ export async function laneReview(A) {
 
   function codexReview(label, routing, role, range) {
     const base = `${A.scratch}/${A.tag}-${label}`
-    const appendBodies = String.raw`{ cat ${base}-brief.md && printf '\n\n-----\nThe current item body (gh issue view):\n' && gh issue view ${A.item}${R} --json body --jq .body && printf '\n\n-----\nThe current pull request body (gh pr view):\n' && gh pr view ${A.pr}${R} --json body --jq .body; } > ${base}-brief.md.tmp && mv ${base}-brief.md.tmp ${base}-brief.md`
+    const appendPullBody = A.pr ? String.raw` && printf '\n\n-----\nThe current pull request body (gh pr view):\n' && gh pr view ${A.pr}${R} --json body --jq .body` : ''
+    const appendBodies = String.raw`{ cat ${base}-brief.md && printf '\n\n-----\nThe current item body (gh issue view):\n' && gh issue view ${A.item}${R} --json body --jq .body${appendPullBody}; } > ${base}-brief.md.tmp && mv ${base}-brief.md.tmp ${base}-brief.md`
     const killRun = `pgid=$(cat ${base}-run.pid) && kill -TERM -- -$pgid; sleep 5; kill -KILL -- -$pgid 2>/dev/null; sleep 1; if ps -eo pgid= | awk -v g=$pgid '$1==g' | grep -q .; then echo 'run still alive'; else echo 'run gone'; fi`
-    const brief = `${A.delegatedLine}\nRead-only sandbox: read files and run read-only commands freely; do not run tests. The item body and the pull request body follow this brief: they are the contract core and the verification evidence. The sandbox has no network and cannot write, /tmp included; report a command you cannot run as not verified, never as a blocking finding.\n` + reviewerBrief(role, range) +
+    const brief = `${A.delegatedLine}\nRead-only sandbox: read files and run read-only commands freely; do not run tests. ${A.pr ? 'The item body and the pull request body follow this brief' : 'The item body follows this brief and the pull request body stands inside it'}: they are the contract core and the verification evidence. The sandbox has no network and cannot write, /tmp included; report a command you cannot run as not verified, never as a blocking finding.\n` + reviewerBrief(role, range) + (A.pr ? '' : `\n\n${pullBodyReading({ pr: A.pr, repoFlag: R, pullBody: A.pullBody })}`) +
       `\nGive every finding its file:line in "where".`
     // The token carries the brief's checksum, so one marker pair names one text. The courier prompt holds the brief between the two marker lines and the courier's command cuts it out of the courier's own transcript.
-    const briefChecksum = crc32(brief.split(/[ \t\n\r\f\v]+/).filter(Boolean).join(' '))
+    const briefChecksum = foldedChecksum(brief)
     const token = `${A.tag}-${label}-${briefChecksum}`
     const markers = { start: `BRIEF-START ${token}`, end: `BRIEF-END ${token}` }
     const checkBrief = `{ [ "$(python3 -c '${BRIEF_CRC_PRINTER}' < ${base}-brief.md)" = ${briefChecksum} ] || { echo '${BRIEF_MISMATCH}' >&2; false; }; }`
@@ -324,6 +329,7 @@ function crc32(text) {
 }
 // Both sides compare the words of the brief: the Workflow runtime indents every line of a computed prompt and a model retyping the text adds blank lines, and neither changes what Codex reads.
 export const BRIEF_CRC_PRINTER = 'import sys,zlib;print("%08x"%zlib.crc32(b" ".join(sys.stdin.buffer.read().split())))'
+const foldedChecksum = (text) => crc32(text.split(/[ \t\n\r\f\v]+/).filter(Boolean).join(' '))
 // Cuts the brief out of the courier's own transcript, so no model copies it. The workflow host keeps the transcript of every workflow agent at
 // ~/.claude/projects/<project>/<session>/subagents/workflows/<run>/agent-<id>.jsonl and its first record holds the prompt; a head session's transcript lies one level up and is never read.
 // The marker lines are built from the token and count only as whole lines, so the command's own text and a brief that mentions a marker never match; the host indents every line of a prompt, which dedent removes, and a line that is not JSON, the host still writing it, is skipped.
@@ -373,7 +379,7 @@ const wholeLaneRange = (answers, deltaFrom) => answers && !deltaFrom ? `${WHOLE_
 // The range the first review round reads, and the commit it reviews from (none: the whole lane). Without a fixer's batch the head's
 // deltaFrom bounds it; with one the fixer's own range joins it. A fixer that changed nothing but answered in a body leaves no commit to
 // diff, so the re-check judges the whole tip against the bodies as they stand now.
-function firstReviewRange({ deltaFrom, answers, tip, item, pr, repoFlag, fix }) {
+function firstReviewRange({ deltaFrom, answers, tip, item, pr, repoFlag, pullBody, fix }) {
   const whole = wholeLaneRange(answers, deltaFrom)
   const delta = deltaFrom && `only this delta: git log -p --first-parent --remerge-diff ${deltaFrom}..HEAD — fix commits made for earlier blocking findings that no reviewer has seen yet. They answer:\n${answers || '(see the commit messages in the range)'}`
   if (!fix) return { range: delta || whole, from: deltaFrom }
@@ -389,5 +395,5 @@ function firstReviewRange({ deltaFrom, answers, tip, item, pr, repoFlag, fix }) 
   const unchanged = sameCommit(deltaFrom, tip)
   const what = unchanged ? 'the unchanged tip' : 'the tip'
   const scope = unchanged ? 'no commit is new, so judge the whole tip: git diff origin/main...HEAD' : 'only this delta: git diff ' + deltaFrom + '..HEAD'
-  return { from: fix.deltaFrom, range: `${scope}. The head's answers:\n${answers || '(none)'}\n${fix.range}\n${READ_BODIES_LIVE_RULE} (gh issue view ${item}${repoFlag} --json body --jq .body; gh pr view ${pr}${repoFlag} --json body --jq .body); for each finding say whether it still holds, and whether ${what} does more or less than the changed body asks.` }
+  return { from: fix.deltaFrom, range: `${scope}. The head's answers:\n${answers || '(none)'}\n${fix.range}\n${READ_BODIES_LIVE_RULE} (gh issue view ${item}${repoFlag} --json body --jq .body); ${pullBodyReading({ pr, repoFlag, pullBody })} for each finding say whether it still holds, and whether ${what} does more or less than the changed body asks.` }
 }

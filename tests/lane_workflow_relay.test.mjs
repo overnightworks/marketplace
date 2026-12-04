@@ -488,7 +488,7 @@ const relayStepRuns = {
   add: (edit) => [stepsRun, { ...stepFlow, add: { edit } }],
   fix: (edit) => [stepsRun, { ...stepFlow, 'fix-1': { ...stepFlow['fix-1'], edit } }],
   ci: (edit) => [stepsRun, { ...stepFlow, 'ci-read-0': { edit } }],
-  retitle: (edit) => [stepsRun, { ...stepFlow, retitle: { edit } }],
+  open: (edit) => [{ ...stepsRun, pr: undefined }, { ...stepFlow, open: { edit } }],
   wait: (edit) => [resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip), 'scope-resume': { ...exhaustedRateLimit, edit: (line) => line.includes('"step":"wait"') ? edit(line) : line } }, noWait],
 }
 

@@ -8,11 +8,16 @@ lists `requiredHeadActions`.
 
 1. Build: a builder runs the brief and answers with `reuse`, a required
    string: the owner it extended (module and function), or the search it ran and
-   why nothing found fits. The first review receives that text with the
-   instruction to judge it; a run started with `pr` and `tip` has none and says
-   so to the reviewer. The builder opens the pull request as its brief's RULES
-   say, so a head's build brief never forbids it; an answer without an open pull
-   request ends like a builder without a result (checkpoint, below).
+   why nothing found fits, and `body`, the proof text of the pull request body
+   (what it verified and how). The first review receives the `reuse` text with
+   the instruction to judge it; a run started with `tip` or with `pr` and `tip`
+   has none and says so to the reviewer. The builder pushes the branch and opens
+   no pull request, though a repository's build RULES say to: the lane opens it
+   after the review approves (the open step, below). Until then the lane quotes `body` to every
+   reviewer, the Codex courier's brief and the fixer in place of the pull request
+   body, and a fixer whose fix changes the proof returns an amended `body`; a
+   run with no builder `body` quotes a pointer to the lane record. An answer
+   without a `tip` ends like a builder without a result (checkpoint, below).
 2. Review: a fresh Claude reviewer (model and effort from `DEFAULT_ROUTING`). A
    material lane adds a Codex final gate, or a Claude gate through `routing.gate`. One normal lane in
    ten, the one whose item number is divisible by ten, gets the gate once, after its review approved
@@ -96,9 +101,11 @@ The design skill is advice and never blocks a landing:
   against.
 - `e2e`: what the explorative tester drives through the real entry point. Required unless `e2eNone` is set.
 - `scratch`: a directory for briefs, Codex output and test evidence.
-- `build` (a builder brief) starts a new lane; `pr` and `tip` (an open pull
+- `build` (a builder brief) starts a new lane; `tip` alone (the branch's head
+  sha) continues a lane whose pull request is not open yet, and the open step
+  adopts a pull request that exists for the branch; `pr` and `tip` (an open pull
   request and its head sha) start a new run on an open pull request. Pass one of
-  the two.
+  the three.
 
 ## Optional args
 
@@ -327,8 +334,7 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   reports nothing, a stored-runs view with nothing stored): one declaration per relay step in `lane/relay.js` names the
   defaults, the printer leaves them off, and the script puts them back only after the line's CRC32 passed. The reader
   leaves the declared defaults off before it compares the CRC32, so a copy that writes a default back still passes. A
-  null that reports a failed read (the claim flag after a failed `aco brief`, a pull request's draft flag after a
-  failed read) is no default: the printer prints it, and a copy that tidies it away stops with the CRC reason and the
+  null that reports a failed read (the claim flag after a failed `aco brief`, the number of an open step that found no pull request) is no default: the printer prints it, and a copy that tidies it away stops with the CRC reason and the
   printed line, which a stop's reason and actions name.
   The error values of a line's failed commands share one per-line budget; a value over its share keeps its front and
   ends with `...`. A line that fails its CRC twice adds the first failed command's exit and the front of its error to
@@ -364,9 +370,9 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
 - A Claude agent of any stage (builder, reviewer, fixer, tester, CI reader or
   mechanical step) that fails with its account usage limit returns awaiting-head
   at its stage with `claudeLimit` (`resetsAt` when the error names a reset), the
-  `history` so far and the resume arguments of that stage (`pr`, `tip`, and
-  `fixFirst` or, on a review round, `deltaFrom` and `answers`; `build` before a
-  pull request exists; at the worktree check, the run's own arguments), never failed. A Claude reviewer is not retried on a
+  `history` so far and the resume arguments of that stage (`pr` once the pull
+  request is open, `tip`, and `fixFirst` or, on a review round, `deltaFrom` and
+  `answers`; `build` before the builder returned a tip; at the worktree check, the run's own arguments), never failed. A Claude reviewer is not retried on a
   limit, and no role moves to another model or provider. The same holds for an
   agent the runtime ends with null while a probe agent of the same model ends
   with null too.
@@ -438,9 +444,9 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   fails the run at fix.
 - A builder or fixer that returns no result while its worktree holds commits
   past the start tip or uncommitted work has that work committed as an
-  unfinished checkpoint and pushed by a lane step (and, after a build, a draft
-  pull request opened); the lane returns awaiting-head at stage `build` or
-  `fix` with `resume` (`pr`, `tip` and `fixFirst`: the remaining blocking
+  unfinished checkpoint and pushed by a lane step, which opens no pull request;
+  the lane returns awaiting-head at stage `build` or
+  `fix` with `resume` (`tip`, plus `pr` when one is open, and `fixFirst`: the remaining blocking
   findings, or after a build a finding that tells a fresh finisher to complete
   the build brief). When the checkpoint push fails or the network is unreachable, the
   result is the ordinary `scope` (or `failed`) result, now carrying `resume`. A
@@ -449,14 +455,17 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   changes nothing and reports `briefMet`: the checkpoint is complete, and the
   review judges the whole lane as for a first build, even when `deltaFrom` is
   given. Any other finding a fixer leaves without a change still fails the
-  run at `fix`. Before `ready-to-land`, and before an `awaiting-head` end whose stored runs approve the pull
-  request's head (not one the usage limit caused, which names the resume
-  arguments instead), a pull request still titled
-  `Unfinished checkpoint of #<n>` gets the item's title by a relay step over
-  REST, and a pull request that is still a draft (read in the same call) is
-  marked ready with `gh pr ready <n>`, because `aco land` refuses a draft; a
-  pull request that is no draft gets no write. When a write fails, or the draft
-  flag cannot be read, `requiredHeadActions` name the rename or `gh pr ready <n>`.
+  run at `fix`.
+- The open step: a run with no `pr` opens the pull request after the first
+  review (and the sampled look) approve and before the first CI read, so no CI
+  run starts on a tip no reviewer has seen. One relay step adopts an open pull
+  request of the branch when one exists, else runs `gh pr create --head <branch>
+  --title <the item's title> --body-file <scratch>/<tag>-pr-body.md`, with the body
+  the lane writes (`Work-Item: #<n>` and `Closes #<n>` on their own lines, then
+  the builder's `body`), and runs `aco check <pr>` once. A failed or unreachable
+  call, or an `aco check` refusal, ends awaiting-head at stage `open` with the
+  command the head runs, and the resume is `tip`, which adopts the pull request
+  that exists. A run with `pr` and `tip` opens nothing.
 
 ## Result
 

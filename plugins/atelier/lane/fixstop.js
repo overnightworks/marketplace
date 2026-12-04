@@ -18,7 +18,7 @@ async function awaitHeadOnDispute(fixed, blocking, batch) {
 async function awaitHeadOnRejectedMerge(fixed) {
   const { rejection } = fixed
   adoptFixerTip(fixed)
-  return openResult('awaiting-head', 'fix', { ...rejection, reason: `${rejection.reason}; the fixer pushed a merge of main, so the branch head is now ${fixed.tip}: start a new run with pr ${pr} and tip ${fixed.tip}` })
+  return openResult('awaiting-head', 'fix', { ...rejection, reason: `${rejection.reason}; the fixer pushed a merge of main, so the branch head is now ${fixed.tip}: start a new run with ${runForm(fixed.tip)}` })
 }
 
 // A fixer's commits that the remote branch lacks are pushed once more through the scope step; a push that fails again hands the tip to the head, never reads as a fix that changed nothing.
@@ -28,7 +28,7 @@ async function retryFixerPush(fixed, batch) {
   const { push, remote, head } = retried.values
   if (push.code === 0 && sameCommit(remote.out, head.out)) return null
   adoptFixerTip(fixed)
-  return await openResult('awaiting-head', 'fix', { reason: `push failed: git push exited ${push.code} on the retry (${push.err}), origin/${A.branch} is ${remote.out || 'unreadable'} and lacks the fixer's tip ${fixed.tip}; push it, then start a new run with pr ${pr} and tip ${fixed.tip}`, next: fixRoundNext(batch, fixed) })
+  return await openResult('awaiting-head', 'fix', { reason: `push failed: git push exited ${push.code} on the retry (${push.err}), origin/${A.branch} is ${remote.out || 'unreadable'} and lacks the fixer's tip ${fixed.tip}; push it, then start a new run with ${runForm(fixed.tip)}`, next: fixRoundNext(batch, fixed) })
 }
 
 // What the fixer says it found already done is only reported to the head: an unaccepted fix folds nothing in.

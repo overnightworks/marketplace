@@ -11,16 +11,15 @@ environment cannot be read pass.
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import shlex
 import subprocess
-import sys
 from collections.abc import Callable
 from pathlib import Path
 
 from oom_first import PROC_ROOT, session_pid
+from pre_tool_use import run_pre_tool_use
 
 SIGNAL_OPTION = re.compile(r"-(\d+|(SIG)?[A-Z][A-Z0-9]+)")
 KILLALL_SIGNAL_OPTIONS = frozenset({"-s", "--signal"})
@@ -181,11 +180,7 @@ def decide(payload: dict[str, object]) -> str | None:
 
 
 def main() -> None:
-    reason = decide(json.load(sys.stdin))
-    if reason:
-        output = {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}
-        sys.stdout.write(json.dumps({"hookSpecificOutput": output}))
-        sys.stdout.flush()
+    run_pre_tool_use(decide)
 
 
 if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own

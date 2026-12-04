@@ -1,0 +1,8 @@
+claim_id = "cc919ec72b764a0ea93e6b6008606b62"
+agent = "Claude edf7b0d9-c694-42e7-9573-64aa901ba69a"
+role = "builder"
+base = "e983cb499cb8c68955b685ecc98fa288f7170821"
+branch = "claude/issue-1353-one-relay-per-proven-point-in-the-lane"
+scope = ["plugins/atelier/lane/main.js", "plugins/atelier/lane/segment.js", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
+opened_commit = "d01c99fd02049792a78993bfb89a8d828d479fd7"
+whole_reason = "One end-of-run rule in the lane source, its regenerated script, its lane.md sentence and its harness tests."

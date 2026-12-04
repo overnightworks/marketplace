@@ -3,7 +3,7 @@
 export const meta = {
   name: 'lane',
   description: 'One claimed lane to ready-to-land: build, review, fixes, then the explorative end-to-end test and CI side by side; landing stays with the head.',
-  whenToUse: 'After `aco start <item>` in a repository that coordinates with aco, to take its claimed lane to ready-to-land. Required args: item (GitHub issue number), worktree, branch, contract (the ruled sentences reviewers judge against), e2e (what the tester drives), scratch (a directory for briefs and evidence). Start with build (a builder brief) for a new lane, or with pr and tip to continue one. Optional args, routing, budgets and results: plugins/atelier/workflows/lane.md.',
+  whenToUse: 'After `aco start <item>` in a repository that coordinates with aco, to take its claimed lane to ready-to-land. Required args: item (GitHub issue number), worktree, branch, contract (the ruled sentences reviewers judge against), e2e (what the tester drives, unless e2eNone gives the reason nothing is driven), scratch (a directory for briefs and evidence). Start with build (a builder brief) for a new lane, or with pr and tip to continue one. Optional args, routing, budgets and results: plugins/atelier/workflows/lane.md.',
   phases: [
     { title: 'Build' },
     { title: 'Sync' },
@@ -2774,7 +2774,7 @@ async function pushAndCheckScope(label, unreachableNext, failureNext) {
   if (brief.code !== 0) return fail('scope', `aco brief ${A.item} --json exited ${brief.code}: ${brief.err}`)
   noteSurfaces(values.surfaces)
   // A lane declared as driving nothing that now touches a surface needs a tester: the head restarts it with an e2e text.
-  if (E2E_NONE && surfaced()) return { stop: await openResult('awaiting-head', 'scope', { noResume: 'the head declared e2eNone, and the lane now touches a surface', reason: `the lane declared e2eNone (${E2E_NONE}), but aco brief lists a touched surface, which a tester drives like a user. Start a new run with pr ${pr}, tip ${tip} and e2e.` }) }
+  if (E2E_NONE && surfaced()) return { stop: await openResult('awaiting-head', 'scope', { reason: `the lane declared e2eNone (${E2E_NONE}), but aco brief lists a touched surface, which a tester drives like a user. Start a new run with pr ${pr}, tip ${tip} and e2e.` }) }
   if (!values.claimed) return fail('scope', 'the lane holds no live claim (aco brief reports claim null); a lane without a claim does not reach review')
   return null
 }

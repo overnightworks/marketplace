@@ -25,7 +25,7 @@ test('e2eNone: the first review brief quotes the reason, names no tester and mak
 })
 
 test('e2eNone: a red CI goes to the fixer, and the production fix starts no tester', tolerates, async () => {
-  const answers = { ...roundReviews, 'r0-review': APPROVE, 'ci-0': roundRed(0), 'ci-1': greenCi(roundTip(1)), 'fix-1': roundFix(1) }
+  const answers = { ...roundReviews, 'r0-review': APPROVE, 'ci-0': roundRed(0), 'ci-1': greenCi(roundTip(1)), 'fix-1': { ...roundFix(1), files: ['src/x.py'] } }
   const { result, launchedAgents } = await runLane(none, answers)
   assert.equal(result.status, 'ready-to-land', result.reason)
   assert.ok(launchedAgents.indexOf('fix-1') >= 0)

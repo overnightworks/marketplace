@@ -671,11 +671,15 @@ const stillOpen = openFollowups()
 const lastJudged = lastVerdictSha(history)
 if (lastJudged !== tip) return await openResult('awaiting-head', 'record', { reason: `the tip ${tip} carries commits no review or gate verdict judged (the last verdict judged ${lastJudged ?? 'nothing'}), so aco would refuse to land it. Start a new run with pr ${pr} and tip ${tip} for a review of the whole lane.` })
 const finalRoutingLine = await routingLine()
-const finalRecord = await writeRecord()
-// The landing needs the file aco accepts, so a record that fails its check leaves the lane for the head.
-if (finalRecord.problem) return await openResult('awaiting-head', 'record', { reason: `${finalRecord.problem}. Start a new run with pr ${pr} and tip ${tip}.` })
-const refusedAdd = await addRecord(finalRecord)
-if (refusedAdd) return await openResult('awaiting-head', 'record', { reason: refusedAddReason(refusedAdd, 'ready-to-land') })
+// A run that reaches ready-to-land stored its last proven point, so only a segment begun since then still needs a record; the landing takes none.
+let finalRecord = lastWritten
+if (segmentBegun) {
+  finalRecord = await writeRecord()
+  // The landing needs the file aco accepts, so a record that fails its check leaves the lane for the head.
+  if (finalRecord.problem) return await openResult('awaiting-head', 'record', { reason: `${finalRecord.problem}. Start a new run with pr ${pr} and tip ${tip}.` })
+  const refusedAdd = await addRecord(finalRecord)
+  if (refusedAdd) return await openResult('awaiting-head', 'record', { reason: refusedAddReason(refusedAdd, 'ready-to-land') })
+}
 return resultInOrder({
   status: 'ready-to-land', pr, tip, spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), routingLine: finalRoutingLine, ...recordView(finalRecord, began), history, followups: stillOpen, raisedBeforeTip: raisedBeforeTip(stillOpen), folded: foldedFollowups(), disputed,
   ...gateUnseenView(), ...sampledView(),

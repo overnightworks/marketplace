@@ -485,7 +485,7 @@ the lane's misses as unknown then). When the read fails, the record leaves `miss
 misses as unknown, and the result names the gap in `missesGap`; the status stays. After a successful read the result shows `storedRuns`: the run's `follows` and the shas it read. The record also holds each review and gate verdict with the full sha it judged, the approving one last. No model retypes it: a
 courier cuts it out of its own transcript into the file, compares its CRC32 with the script's, and only
 then runs `aco lane-record check`, whose exit comes back on a CRC-signed printer line. Every status
-a release can follow carries `record`. A record that fails the check turns `ready-to-land` into
+a release can follow carries `record`. At `ready-to-land` the lane writes a record only for a segment begun since its last proven point; a run whose last proven point was stored writes none, and `record` keeps the last file written. A record that fails the check turns `ready-to-land` into
 `awaiting-head` at `record`, with `recordProblem` quoting aco; so does a tip no verdict judged (a clean merge of main after the last review), since aco lands only the head the last verdict judged, and `reason` names both shas; a run refused at input writes none, and a lane that hit the Claude usage limit at any point
 may end without a record, since the record courier is a Claude agent (no code guard).
 
@@ -508,8 +508,8 @@ run's counts up to now minus those up to the segment's start, judged by the firs
 stored runs sum to the figures of one unsplit run, a finding that comes back counting once; a miss that a later fix proof takes
 back stays counted in the record it was stored in. A finding that an earlier segment raised with a fix proof and a later one raises again without one leaves
 its blocking count in the earlier record and its miss in the later. aco sums the counts and joins the verdicts over the stored runs; the
-approvals of the earlier segments reach a later one through the history. At every end that writes a record, the open
-segment is added once the same way (one that started no stage stores nothing, since aco takes no empty `--ran` and the lane
+approvals of the earlier segments reach a later one through the history. At every stop and every `ready-to-land` with a begun segment, the open
+segment is recorded and added once the same way (one that started no stage stores nothing, since aco takes no empty `--ran` and the lane
 claims no stage that did not run). A review or gate approval that follows another reviewer's revision of the same tip is not stored before the fixer
 starts, since aco lands the last stored verdict. Every tip
 aco receives is the 40-digit sha `git rev-parse` resolves in the worktree,

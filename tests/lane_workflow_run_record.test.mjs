@@ -1,7 +1,7 @@
 // Each run stores its record on the claim as segments through aco lane-record begin and add: the first begins right after the run's input checks, each segment is added at a proven point or at the run's end, and the next begins right before its first stage.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, goOnLine, copiedWith, withoutEmpty, partReplaced, resumedLane, built, resumeArgs, resumeTip, tidy, reachesTheEnd, APPROVE, satisfied, unchangedFix, PASS, greenCi, noWait, resumeFix, roundTip, roundRed, reviewedRoundFix, roundReviews, heldTester, defectWithoutDraft, storedLane, builtLane, gateRaises, docsFinding, olderTip, resumeFixedTip } from './lane_workflow_harness.mjs'
+import { runLane, goOnLine, copiedWith, withoutEmpty, partReplaced, resumedLane, built, resumeArgs, resumeTip, tidy, reachesTheEnd, APPROVE, satisfied, unchangedFix, PASS, greenCi, noWait, resumeFix, roundTip, roundRed, reviewedRoundFix, roundReviews, heldTester, defectWithoutDraft, storedLane, builtLane, gateRaises, docsFinding, olderTip, resumeFixedTip, driveCi, ciAnswer, check, required, redJob } from './lane_workflow_harness.mjs'
 
 const worktreeHead = 'ab'.repeat(20)
 const FULL_SHA = /^[0-9a-f]{40}$/
@@ -362,7 +362,7 @@ const approvalAt = (stage, sha) => ({ stage, verdict: 'approve', sha })
 for (const [name, args, answers, killAt, stored] of [
   ['a review approval', resumeArgs, { 'r0-review': APPROVE }, 'e2e-0', [{ ran: ['review'], verdicts: [approvalAt('review', resumeTip)] }]],
   ['a gate approval on a material lane', materialArgs, { 'r0-review': APPROVE, 'r0-gate': APPROVE }, 'e2e-0', [{ ran: ['review', 'gate'], verdicts: [approvalAt('review', resumeTip), approvalAt('gate', resumeTip)] }]],
-  ['the tester\'s pass', resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }, 'record-3', [{ ran: ['review'], verdicts: [approvalAt('review', resumeTip)] }, { ran: ['test'], verdicts: [] }]],
+  ['the tester\'s pass', resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }, 'retitle', [{ ran: ['review'], verdicts: [approvalAt('review', resumeTip)] }, { ran: ['test'], verdicts: [] }]],
 ]) {
   test(`run-record: a run killed after ${name} leaves stored runs that carry it at its tip`, async () => {
     const run = await runLane(args, answers, { killAt })
@@ -524,11 +524,32 @@ test('run-record: a review that answers APPROVE with a blocking finding is store
   assert.deepEqual(run.laneRecordCalls.map(call => call[1]), ['begin', 'add'])
 })
 
-test('run-record: a final record that aco lane-record check refuses ends the run awaiting-head at record with the refusal quoted', async () => {
+test('run-record: a record that aco lane-record check refuses at the tester\'s proven point ends the run awaiting-head at record with the refusal quoted', async () => {
   const refusal = 'lane record is invalid: version 2 is unknown'
-  const { result } = await runLane(resumeArgs, { ...readyAnswers, 'record-3': { record_error: refusal } })
+  const { result } = await runLane(resumeArgs, { ...readyAnswers, 'record-2': { record_error: refusal } })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
   assert.match(result.reason, new RegExp(`aco lane-record check exited 2: ${refusal}`))
+})
+
+test('run-record: a ready-to-land run whose last proven point was stored writes no record and runs no record relay', async () => {
+  const { result, agentCalls, laneRecordCalls } = await runLane(resumeArgs, readyAnswers)
+  assert.equal(result.status, 'ready-to-land')
+  assert.deepEqual(Object.keys(agentCalls).filter(label => label.startsWith('record-')), ['record-1', 'record-2'])
+  assert.deepEqual(callsOf(laneRecordCalls, 'add').length, 2)
+  assert.equal(result.record, '/s/lane-record.json')
+})
+
+// A fixer that disputes the only CI finding as a flake commits nothing, so the run reaches ready-to-land with the fix stage begun after the tester's point.
+const disputedFlake = { head: resumeTip, mergeResolvedLaneConflict: false, files: [], regression: [], blocked: false, disputed: [{ finding: 1, where: 'Node: tests', text: 'Node: tests fails', counterEvidence: 'the same job passes on main' }] }
+const flakyCi = ciAnswer([check(required, 'pass'), check('Node: tests', 'fail')], { green: false, failing: redJob('Node: tests', 'Run the node tests').findings, red: [redJob('Node: tests', 'Run the node tests')] })
+const flakeRerun = { 'fix-2': disputedFlake, 'ci-1-rerun-1': { link: 'https://github.com/o/n/actions/runs/11/job/99', bucket: 'pass', findings: [] }, 'ci-read-1': { checks: [check(required, 'pass'), check('Node: tests', 'pass')] } }
+
+test('run-record: a ready-to-land run with a begun segment still records and adds it', async () => {
+  const run = await driveCi(flakyCi, undefined, undefined, flakeRerun)
+  assert.equal(run.result.status, 'ready-to-land', run.result.reason)
+  assert.equal(run.result.record, '/s/lane-record.json')
+  assert.deepEqual(Object.keys(run.agentCalls).filter(label => label.startsWith('record-')), ['record-1', 'record-2', 'record-3'])
+  assert.deepEqual(callsOf(run.laneRecordCalls, 'add').map(add => optionValues(add, '--ran')), [['review', 'fix'], ['test'], ['fix']])
 })
 
 // A relay agent that retypes one argument of the printer command: the first call carries the mistyped value, the reread the lane's own.

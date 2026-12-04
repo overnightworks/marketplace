@@ -1356,10 +1356,7 @@ async function relayStep(A) {
     const names = failing.map(f => `"${f.where}"`).join(', ')
     const state = ciState(proven, names)
     const settled = green || failing.length || open.some(c => c.bucket === 'fail')
-    // gh pr checks exits 1 with this line when the head has no check at all; an empty listing exits 0.
-    const noCheckListed = checks.code === 0 || (checks.code === 1 && /no checks reported/.test(checks.err || ''))
-    const undelivered = noCheckListed && !checks.count && !(headruns.open || []).length
-    const pending = settled ? null : pendingReason([...open.filter(c => c.bucket === 'pending').map(c => c.name), ...(headruns.open || []), ...missingRequired], undelivered)
+    const pending = settled ? null : pendingReason([...open.filter(c => c.bucket === 'pending').map(c => c.name), ...(headruns.open || []), ...missingRequired], noCheckDelivered(checks, headruns))
     const readError = ciReadError({ runsError, changedError, rulesError, verdictLogError: sharedGate ? verdictLogError(jobLog, door) : null })
     return withDoor({
       head, shared, withheld, failing, ownRed, green, unproven, readError, pending, proven,
@@ -1435,6 +1432,11 @@ const watcherDecides = ({ watched, sharedRerun, open, stillRunning }) => {
 }
 // A required check that appears only after the others finished is missing from a readable listing, which is pending, not red.
 const missingRequiredChecks = (checks, rules) => !checks.count ? [] : Object.entries(rules.required || {}).filter(([, bucket]) => bucket === 'missing').map(([name]) => name)
+// gh pr checks exits 1 with "no checks reported" when the head has no check at all; an empty listing exits 0.
+const noCheckDelivered = (checks, headruns) => {
+  const noCheckListed = checks.code === 0 || (checks.code === 1 && /no checks reported/.test(checks.err || ''))
+  return noCheckListed && !checks.count && !(headruns.open || []).length
+}
 const onlyLateChecks = ({ watched, sharedRerun, open, rules, missingRequired }) => watched.green && !sharedRerun && open.length === 0 && missingRequired.length > 0 && missingRequired.length === Object.keys(rules.required).length
 
 // Why the CI read is pending: the names still waiting, or that no check registered within the delivery bound, or null when none waits.

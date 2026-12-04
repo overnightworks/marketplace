@@ -1,0 +1,7 @@
+claim_id = "700c7e1160bd497dbe7d3f2df95cdcac"
+agent = "Claude edf7b0d9-c694-42e7-9573-64aa901ba69a"
+role = "builder"
+base = "080cd639d04326a0ecc5a6696990f38ece5903a5"
+branch = "claude/issue-1367-no-suppression-comments"
+scope = ["docs/contract/CONTRACT.md"]
+opened_commit = "172ae08f08283e125706ba284d76ed164a382eac"

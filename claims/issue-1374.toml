@@ -1,8 +1,0 @@
-claim_id = "32322e592e9a4a6bb855a86bd66496be"
-agent = "Claude edf7b0d9-c694-42e7-9573-64aa901ba69a"
-role = "builder"
-base = "1e8970139b3b963614cd297e40e9d7b5d6510cef"
-branch = "claude/issue-1374-ci-watcher-ends-wait-on-conflict"
-scope = ["plugins/atelier/lane/ci.js", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "ee772df5b07048438c5e42671838c0f450a7a78a"
-whole_reason = "The watcher's brief, lane.md's CI stage and their harness test change together."

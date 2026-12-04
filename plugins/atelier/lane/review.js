@@ -164,8 +164,7 @@ export async function laneReview(A) {
 
   function codexReview(label, routing, role, range) {
     const base = `${A.scratch}/${A.tag}-${label}`
-    const appendPullBody = A.pr ? String.raw` && printf '\n\n-----\nThe current pull request body (gh pr view):\n' && gh pr view ${A.pr}${R} --json body --jq .body` : ''
-    const appendBodies = String.raw`{ cat ${base}-brief.md && printf '\n\n-----\nThe current item body (gh issue view):\n' && gh issue view ${A.item}${R} --json body --jq .body${appendPullBody}; } > ${base}-brief.md.tmp && mv ${base}-brief.md.tmp ${base}-brief.md`
+    const appendBodies = String.raw`{ cat ${base}-brief.md && printf '\n\n-----\nThe current item body (gh issue view):\n' && gh issue view ${A.item}${R} --json body --jq .body${A.pr ? String.raw` && printf '\n\n-----\nThe current pull request body (gh pr view):\n' && gh pr view ${A.pr}${R} --json body --jq .body` : ''}; } > ${base}-brief.md.tmp && mv ${base}-brief.md.tmp ${base}-brief.md`
     const killRun = `pgid=$(cat ${base}-run.pid) && kill -TERM -- -$pgid; sleep 5; kill -KILL -- -$pgid 2>/dev/null; sleep 1; if ps -eo pgid= | awk -v g=$pgid '$1==g' | grep -q .; then echo 'run still alive'; else echo 'run gone'; fi`
     const brief = `${A.delegatedLine}\nRead-only sandbox: read files and run read-only commands freely; do not run tests. ${A.pr ? 'The item body and the pull request body follow this brief' : 'The item body follows this brief and the pull request body stands inside it'}: they are the contract core and the verification evidence. The sandbox has no network and cannot write, /tmp included; report a command you cannot run as not verified, never as a blocking finding.\n` + reviewerBrief(role, range) + (A.pr ? '' : `\n\n${pullBodyReading({ pr: A.pr, repoFlag: R, pullBody: A.pullBody })}`) +
       `\nGive every finding its file:line in "where".`

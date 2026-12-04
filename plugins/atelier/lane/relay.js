@@ -276,8 +276,7 @@ async function relayStep(A) {
   const CHECKPOINT_ANSWER = {
     required: ['work'],
     properties: {
-      work: { type: 'boolean', description: 'true when the worktree held commits past the start ref or uncommitted work, so there is something to checkpoint' },
-      note: { type: 'string', description: 'what stopped the checkpoint: the failed command and its output' },
+      work: { type: 'boolean', description: 'true when the worktree held commits past the start ref or uncommitted work, so there is something to checkpoint' }, note: { type: 'string', description: 'what stopped the checkpoint: the failed command and its output' },
     },
   }
   const git = `git -C '${A.worktree}'`
@@ -285,13 +284,11 @@ async function relayStep(A) {
   // The step runs where a builder or fixer ended without a result: it saves what they left, and the printer then reports the tip.
   function checkpointBrief({ facts, stage, startRef, branch, item }) {
     const who = stage === 'build' ? 'builder' : 'fixer'
-    return (
-      `${facts}\nThe ${who} of this lane ended without a result and may have left work in the worktree. Save it and change no file: run each command exactly as written, with its -C option. ` +
+    return `${facts}\nThe ${who} of this lane ended without a result and may have left work in the worktree. Save it and change no file: run each command exactly as written, with its -C option. ` +
       `Run \`${git} status --porcelain\` and \`${git} log --oneline ${startRef}..HEAD\`. When both print nothing, there is nothing to save: set work to false and run no command more. ` +
       `Otherwise set work to true, run \`${git} add -A\` (never a path outside the worktree, never \`-f\`), and when \`${git} diff --cached --quiet\` exits 1 run ` +
       `\`${git} commit -m 'Unfinished checkpoint of the ${who} of #${item}'\`. Run \`${git} push origin '${branch}'\`. Open no pull request. ` +
       `A command that fails: stop, and put the command and its output in note. Last, whatever happened,`
-    )
   }
 
   function syncBrief({ facts, branch, hasLedgers, hasGenerated }) {

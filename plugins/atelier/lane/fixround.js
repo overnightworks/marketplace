@@ -91,6 +91,11 @@ function fixRoundNext({ blocking, foldIn, origin }, answered) {
   return { deltaFrom: origin.deltaFrom, answers: `${earlier}${answeredText(blocking, foldIn, answered)}` }
 }
 
+// While no pull request exists, a fixer's amended proof text replaces the one the lane will open it with.
+function adoptAmendedBody(answered) {
+  if (!pr && answered.body?.trim()) proofBody = answered.body.trim()
+}
+
 async function fixRound(blocking, source, round, budgetKey, carried, stage = budgetKey) {
   const tipBeforeFix = tip
   const foldIn = inPlaceFollowups()
@@ -115,7 +120,7 @@ async function fixRound(blocking, source, round, budgetKey, carried, stage = bud
   const accepted = await acceptFix(answered, blocking, foldIn)
   if (accepted.stop) return unaccepted(answered, accepted.stop)
   history.push(...fixProofEntries(answered, blocking, spent.total))
-  if (!pr && answered.body?.trim()) proofBody = answered.body.trim()
+  adoptAmendedBody(answered)
   const { deltaFrom } = batch.origin
   const scopeStop = await pushAndCheckScope(`scope-${spent.total}`, fixRoundNext(batch, answered))
   if (scopeStop) return unaccepted(answered, scopeStop.stop)

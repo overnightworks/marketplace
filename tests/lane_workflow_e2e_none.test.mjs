@@ -49,6 +49,8 @@ test('e2eNone: touched surfaces stop the lane awaiting-head asking for a run wit
   const { result, launchedAgents } = await runLane(none, { ...finishes, 'scope-resume': surfaceScope })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
   assert.match(result.reason, /new run with pr \S+, tip \S+ and e2e/)
+  assert.ok(result.resume.pr && result.resume.tip, 'the stop carries a resume with pr and tip')
+  assert.equal(result.noResume, undefined)
   assert.deepEqual(testerLabels(launchedAgents), [])
 })
 

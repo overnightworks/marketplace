@@ -51,6 +51,12 @@ def sibling_candidates(root: Path) -> list[Path]:
     return [path for path in sorted(root.parent.glob(f"*/{PRINTER_RELATIVE_PATH.as_posix()}")) if path != own]
 
 
+def git_place(root: Path) -> str:
+    if shutil.which("git") is None:
+        return "no git objects: git is not on the PATH"
+    return f"git objects of the repository containing {root} (none there, or {root} is not in a repository)"
+
+
 def find_printer(wanted_id: str, root: Path, scratch: Path) -> Path | None:
     for path in (root / PRINTER_RELATIVE_PATH, *sibling_candidates(root)):
         found = matching_path(path, wanted_id)
@@ -71,7 +77,7 @@ def main(arguments: list[str], root: Path) -> None:
     with tempfile.TemporaryDirectory() as scratch:
         printer = find_printer(wanted_id, root, Path(scratch))
         if printer is None:
-            places = (root / PRINTER_RELATIVE_PATH, root.parent / "*" / PRINTER_RELATIVE_PATH, f"git objects of the repository containing {root}, if git is on the PATH")
+            places = (root / PRINTER_RELATIVE_PATH, root.parent / "*" / PRINTER_RELATIVE_PATH, git_place(root))
             raise SystemExit(f"atelier_relay: no lane printer with blob id {wanted_id}; looked in {', '.join(map(str, places))}")
         saved_arguments = sys.argv
         sys.argv = [str(printer), *arguments[1:]]

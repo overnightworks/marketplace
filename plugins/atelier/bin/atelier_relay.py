@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import hashlib
 import re
+import runpy
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 PRINTER_RELATIVE_PATH = Path("lane") / "printer.py"
@@ -22,12 +24,12 @@ def blob_id(content: bytes) -> str:
     return hashlib.sha1(b"blob %d\0" % len(content) + content, usedforsecurity=False).hexdigest()
 
 
-def read_matching(path: Path, wanted_id: str) -> bytes | None:
+def matching_path(path: Path, wanted_id: str) -> Path | None:
     try:
         content = path.read_bytes()
     except OSError:
         return None
-    return content if blob_id(content) == wanted_id else None
+    return path if blob_id(content) == wanted_id else None
 
 
 def read_from_git(root: Path, wanted_id: str) -> bytes | None:
@@ -49,24 +51,34 @@ def sibling_candidates(root: Path) -> list[Path]:
     return [path for path in sorted(root.parent.glob(f"*/{PRINTER_RELATIVE_PATH.as_posix()}")) if path != own]
 
 
-def find_printer(wanted_id: str, root: Path) -> bytes | None:
+def find_printer(wanted_id: str, root: Path, scratch: Path) -> Path | None:
     for path in (root / PRINTER_RELATIVE_PATH, *sibling_candidates(root)):
-        content = read_matching(path, wanted_id)
-        if content is not None:
-            return content
-    return read_from_git(root, wanted_id)
+        found = matching_path(path, wanted_id)
+        if found is not None:
+            return found
+    content = read_from_git(root, wanted_id)
+    if content is None:
+        return None
+    extracted = scratch / PRINTER_RELATIVE_PATH.name
+    extracted.write_bytes(content)
+    return extracted
 
 
 def main(arguments: list[str], root: Path) -> None:
     wanted_id = arguments[0] if arguments else ""
     if not BLOB_ID_PATTERN.fullmatch(wanted_id):
         raise SystemExit(f"atelier_relay: the first argument must be a 40-digit git blob id, got {wanted_id!r}")
-    content = find_printer(wanted_id, root)
-    if content is None:
-        places = (root / PRINTER_RELATIVE_PATH, root.parent / "*" / PRINTER_RELATIVE_PATH, f"git objects reached from {root}")
-        raise SystemExit(f"atelier_relay: no lane printer with blob id {wanted_id}; looked in {', '.join(map(str, places))}")
-    sys.argv = [str(root / PRINTER_RELATIVE_PATH), *arguments[1:]]
-    exec(compile(content, str(PRINTER_RELATIVE_PATH), "exec"), {"__name__": "__main__"})  # noqa: S102 - the content's blob id was just checked
+    with tempfile.TemporaryDirectory() as scratch:
+        printer = find_printer(wanted_id, root, Path(scratch))
+        if printer is None:
+            places = (root / PRINTER_RELATIVE_PATH, root.parent / "*" / PRINTER_RELATIVE_PATH, f"git objects of the repository containing {root}, if git is on the PATH")
+            raise SystemExit(f"atelier_relay: no lane printer with blob id {wanted_id}; looked in {', '.join(map(str, places))}")
+        saved_arguments = sys.argv
+        sys.argv = [str(printer), *arguments[1:]]
+        try:
+            runpy.run_path(str(printer), run_name="__main__")
+        finally:
+            sys.argv = saved_arguments
 
 
 if __name__ == "__main__":

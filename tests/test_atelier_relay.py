@@ -73,6 +73,24 @@ def test_reads_the_printer_from_git_objects_when_no_directory_holds_it(versions:
     assert output.read_text().startswith("git")
 
 
+def test_runs_the_printer_as_a_script_with_its_file_set(versions: Path, output: Path) -> None:
+    source = b"import sys, pathlib\npathlib.Path(sys.argv[1]).write_text(__file__)\n"
+    wanted = git_blob_id(install_printer(versions / "2.0", source))
+
+    atelier_relay.main([wanted, str(output)], versions / "2.0")
+
+    assert Path(output.read_text()).read_bytes() == source
+
+
+def test_leaves_sys_argv_as_it_found_it(versions: Path, output: Path) -> None:
+    wanted = git_blob_id(install_printer(versions / "2.0", printer_source("own")))
+    before = list(sys.argv)
+
+    atelier_relay.main([wanted, str(output)], versions / "2.0")
+
+    assert sys.argv == before
+
+
 def test_refuses_naming_the_id_and_the_places_when_nothing_matches(versions: Path, output: Path) -> None:
     install_printer(versions / "2.0", OTHER_SOURCE)
 

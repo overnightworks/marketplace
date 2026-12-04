@@ -3,7 +3,7 @@
 export const meta = {
   name: 'lane',
   description: 'One claimed lane to ready-to-land: build, review, fixes, then the explorative end-to-end test and CI side by side; landing stays with the head.',
-  whenToUse: 'After `aco start <item>` in a repository that coordinates with aco, to take its claimed lane to ready-to-land. Required args: item (GitHub issue number), worktree, branch, contract (the ruled sentences reviewers judge against), e2e (what the tester drives), scratch (a directory for briefs and evidence). Start with build (a builder brief) for a new lane, or with pr and tip to continue one. Optional args, routing, budgets and results: plugins/atelier/workflows/lane.md.',
+  whenToUse: 'After `aco start <item>` in a repository that coordinates with aco, to take its claimed lane to ready-to-land. Required args: item (GitHub issue number), worktree, branch, contract (the ruled sentences reviewers judge against), e2e (what the tester drives, unless e2eNone gives the reason nothing is driven), scratch (a directory for briefs and evidence). Start with build (a builder brief) for a new lane, or with pr and tip to continue one. Optional args, routing, budgets and results: plugins/atelier/workflows/lane.md.',
   phases: [
     { title: 'Build' },
     { title: 'Sync' },
@@ -1623,18 +1623,9 @@ async function laneReview(A) {
     return `The builder reports its reuse search:\n${A.reuse}\n${REUSE_JUDGMENT_RULE}\n\n`
   }
 
-  // Only the first round names the tester: later rounds judge a delta the first review already framed.
-  function testerParagraph() {
-    if (A.after !== 0) return ''
-    const drive = A.e2e.length > TESTER_DRIVE_LIMIT ? `${A.e2e.slice(0, TESTER_DRIVE_LIMIT)}\n[cut here: the lane's e2e argument is longer]` : A.e2e
-    return `This is the first review: a tester drives the change through its real entry point after this review; the lane asks it to drive:\n${drive}\n` +
-      `A proof only that drive produces (a browser proof, a live run, a screenshot) is not a finding at review: name that line as "left to the tester" in your report. ` +
-      `A line neither the diff nor that drive proves stays blocking.\n\n`
-  }
-
   function reviewerBrief(role, range) {
     return `You are the ${role} for work item #${A.item}: a fresh, independent reviewer who did not write this change. ` +
-      `Contract:\n${A.contract}\n\nReview ${range}.\n\n${reuseParagraph()}${testerParagraph()}${claimParagraph()}${A.blockingLine}\n\n${STOPGAP_LINE}\n\n${SPEC_ID_LINE}\n\n${TEST_VOLUME_LINE}\n\n` +
+      `Contract:\n${A.contract}\n\nReview ${range}.\n\n${reuseParagraph()}${testerParagraph(A)}${claimParagraph()}${A.blockingLine}\n\n${STOPGAP_LINE}\n\n${SPEC_ID_LINE}\n\n${TEST_VOLUME_LINE}\n\n` +
       `verdict is APPROVE with no blocking findings, REVISE with at least one, or architectural when the cut itself is wrong.`
   }
 
@@ -1826,6 +1817,19 @@ function withoutDecidedClaim(answer) {
 
 // The most characters of the lane's e2e argument the first review's brief quotes.
 const TESTER_DRIVE_LIMIT = 1500
+
+// Only the first round names the tester: later rounds judge a delta the first review already framed.
+function testerParagraph(A) {
+  if (A.after !== 0) return ''
+  if (A.e2eNone) {
+    return `No tester drives this lane: the head declared that it changes nothing a person or agent drives, because: ${A.e2eNone}\n` +
+      `CI and this review are the proof. A changed command or entry point (a script, a CLI, a route, a workflow) is blocking: name it, since only a tester run could prove it.\n\n`
+  }
+  const drive = A.e2e.length > TESTER_DRIVE_LIMIT ? `${A.e2e.slice(0, TESTER_DRIVE_LIMIT)}\n[cut here: the lane's e2e argument is longer]` : A.e2e
+  return `This is the first review: a tester drives the change through its real entry point after this review; the lane asks it to drive:\n${drive}\n` +
+    `A proof only that drive produces (a browser proof, a live run, a screenshot) is not a finding at review: name that line as "left to the tester" in your report. ` +
+    `A line neither the diff nor that drive proves stays blocking.\n\n`
+}
 
 // What the courier's start command prints when the brief file is not the brief the script wrote.
 const BRIEF_MISMATCH = 'brief file differs from the brief the script wrote'
@@ -2363,7 +2367,7 @@ const relativeAnswer = (answer, roots) => {
 
 // ---------------------------------------------------------------- inputs
 const A = args || {}
-const need = ['item', 'worktree', 'branch', 'contract', 'e2e', 'scratch']
+const need = ['item', 'worktree', 'branch', 'contract', ...(A.e2eNone === undefined ? ['e2e'] : []), 'scratch']
 const missing = need.filter(k => !A[k])
 if (missing.length) return { status: 'failed', stage: 'input', reason: `missing args: ${missing.join(', ')}` }
 if (!/^[1-9]\d*$/.test(String(A.item))) return { status: 'failed', stage: 'input', reason: 'item must be a GitHub issue number: the lane carries only issue items, and an issue-less claim runs by hand' }
@@ -2384,11 +2388,15 @@ if (A.experiment !== undefined && !/^[a-z0-9-]{1,40}$/.test(A.experiment)) retur
 if (A.recut !== undefined && typeof A.recut !== 'boolean') return { status: 'failed', stage: 'input', reason: 'recut must be true or false' }
 // The head's word that the lane's e2e drives nothing locally, so its tester starts after the CI read; a stray string must never count as true.
 if (A.e2eAfterCi !== undefined && typeof A.e2eAfterCi !== 'boolean') return { status: 'failed', stage: 'input', reason: 'e2eAfterCi must be true or false' }
+// The head's word, with its reason, that the lane changes nothing a person or agent drives, so no tester runs; the lane never infers it from prose.
+if (A.e2eNone !== undefined && !(typeof A.e2eNone === 'string' && /\S/.test(A.e2eNone))) return { status: 'failed', stage: 'input', reason: 'e2eNone must be a non-empty string: the reason no entry point is driven' }
+if (A.e2eNone !== undefined && (A.e2e || A.e2eAfterCi !== undefined)) return { status: 'failed', stage: 'input', reason: 'e2eNone excludes e2e and e2eAfterCi: a lane drives something or it does not' }
 // The operator's words, as the item quotes them; the lane's one entry to routing above the effort cap and to models the table lacks.
 if (A.operatorWord !== undefined && !(typeof A.operatorWord === 'string' && /\S/.test(A.operatorWord))) return { status: 'failed', stage: 'input', reason: 'operatorWord must be a non-empty string: the operator\'s words as the item quotes them' }
 const OPERATOR_WORD = A.operatorWord
 const MATERIAL = A.risk === 'material'
 const E2E_AFTER_CI = A.e2eAfterCi === true
+const E2E_NONE = A.e2eNone
 // Every gh call names the repository explicitly: agents start in the head's own checkout, which may be another repository.
 if (A.repo && !/^[\w.-]+\/[\w.-]+$/.test(A.repo)) return { status: 'failed', stage: 'input', reason: 'repo must be owner/name' }
 const R = A.repo ? ` -R ${A.repo}` : ''
@@ -2711,7 +2719,7 @@ async function reviewRound(which, range, from, sampledLook) {
   const after = sampledLook?.after ?? spent.total
   const owedRange = takeOwedGateRange()
   const reviewers = which.map(r => reviewerRow(r, owedRange))
-  const answer = await runPart('lane-review', laneReview, { item: A.item, pr, repo: A.repo, repoFlag: R, after, tip, delegatedLine: DELEGATED_LINE, worktree: A.worktree, roots: checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, reuse: buildReuse, e2e: A.e2e, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
+  const answer = await runPart('lane-review', laneReview, { item: A.item, pr, repo: A.repo, repoFlag: R, after, tip, delegatedLine: DELEGATED_LINE, worktree: A.worktree, roots: checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, reuse: buildReuse, e2e: A.e2e, e2eNone: A.e2eNone, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
   // A Codex gate that refused its model was replaced in its round by the stand-in; the run keeps it, so a re-check has the gate's row and the record names the one gate that ran.
   // A skipped sampled look gave no verdict, so no gate ran and the stand-in is neither held nor named.
   const skippedLook = sampledLook && LOOK_WITHOUT_VERDICT.has(answer.verdict?.state)
@@ -2744,6 +2752,13 @@ function scopeRelay(label, phaseName, nonce) {
   return relay(commandRequest({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, A.branch, nonce], nonce, facts: laneFacts }))
 }
 
+// A fix batch may leave a clean merge of origin/main on top of the tip; the lane goes on from that merge, never from any other difference.
+function isAdoptedMerge(values) {
+  const { push, remote, head, parents, second_parent_in_main: secondParent } = values
+  return push.code === 0 && !sameCommit(remote.out, tip) && sameCommit(remote.out, head.out) && mergedOnto(values, tip) &&
+    parents.out.split('\n').length === 2 && secondParent.code === 0
+}
+
 // unreachableNext is the next run of a stop for an unreachable forge; failureNext is the next run of a stop that failed: only a checkpoint's push names one.
 async function pushAndCheckScope(label, unreachableNext, failureNext) {
   phase('Scope')
@@ -2754,9 +2769,7 @@ async function pushAndCheckScope(label, unreachableNext, failureNext) {
   if (problem) return fail('scope', `the push and claim-scope check ${problem}`)
   if (checked.unreachable) return { stop: await openResult('awaiting-head', 'scope', { next: unreachableNext, reason: `${checked.unreachable} Start ${newRunOf(unreachableNext)} once it answers.` }) }
   const { push, remote, head, brief } = values
-  // A fix batch may leave a clean merge of origin/main on top of the tip; the lane goes on from that merge, never from any other difference.
-  const adoptedMerge = push.code === 0 && !sameCommit(remote.out, tip) && sameCommit(remote.out, head.out) && mergedOnto(values, tip) &&
-    values.parents.out.split('\n').length === 2 && values.second_parent_in_main.code === 0
+  const adoptedMerge = isAdoptedMerge(values)
   if (push.code !== 0 || !(adoptedMerge || sameCommit(remote.out, tip))) {
     return fail('push', `the remote branch ${A.branch} does not carry the lane tip ${tip}: git push exited ${push.code} (${push.err}), origin/${A.branch} is ${remote.out}, HEAD is ${head.out}`)
   }
@@ -2765,6 +2778,8 @@ async function pushAndCheckScope(label, unreachableNext, failureNext) {
   tip = adoptedMerge ? head.out : remote.out
   if (brief.code !== 0) return fail('scope', `aco brief ${A.item} --json exited ${brief.code}: ${brief.err}`)
   noteSurfaces(values.surfaces)
+  // A lane declared as driving nothing that now touches a surface needs a tester: the head restarts it with an e2e text.
+  if (E2E_NONE && surfaced()) return { stop: await openResult('awaiting-head', 'scope', { reason: `the lane declared e2eNone (${E2E_NONE}), but aco brief lists a touched surface, which a tester drives like a user. Start a new run with pr ${pr}, tip ${tip} and e2e.` }) }
   if (!values.claimed) return fail('scope', 'the lane holds no live claim (aco brief reports claim null); a lane without a claim does not reach review')
   return null
 }
@@ -2930,7 +2945,7 @@ async function watchCi(n, rerun) {
 // has nothing of its own to fix. The tester judges the tip it started on, which later fixes may move. One tester runs at a time.
 let n = 0
 let testCalls = 0
-let needTest = true
+let needTest = !E2E_NONE
 let doorOpened = false  // the last CI read was a verdict red that quality's merge door accepted
 let lockRetried = false
 let rerunRed  // the red jobs a flake dispute hands to the next watch for one re-run
@@ -3026,7 +3041,7 @@ while (true) {
   if (stop) return stop
   // The tester runs again when it had failed or when any fix since its last run (a review fix included) touched production.
   // A clean merge of main alone does not re-run it: the integrated tree is then proven by CI, not by the tester. CI always runs again.
-  needTest ||= taken.length > 0 || productionSinceTest
+  needTest ||= !E2E_NONE && (taken.length > 0 || productionSinceTest)
 }
 
 // A pull request still titled as the unfinished checkpoint gets the item's title and a draft is marked ready, by one relay step; a failed write or an unreadable draft flag is the head's, because aco land refuses a draft.

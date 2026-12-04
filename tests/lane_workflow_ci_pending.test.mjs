@@ -95,6 +95,13 @@ test('ci-pending: a head with no check and no open run after the delivery bound 
   assert.equal(result.history.find(entry => entry.by === 'ci-0').verdict, 'PENDING')
 })
 
+test('ci-pending: a head whose gh pr checks exits 1 with no checks reported ends awaiting-head at ci with no fixer', async () => {
+  const { result, launchedAgents } = await driveCi(ciAnswer([], { green: false }), lane, { checks_code: 1, checks_error: "no checks reported on the 'b' branch" })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
+  assert.match(result.reason, /No CI check registered[\s\S]*delivery bound/)
+  assert.ok(!launchedAgents.includes('fix-2'))
+})
+
 const restLanding = (result) => (result.requiredHeadActions ?? []).some(action => /check-runs/.test(action) && /aco land/.test(action))
 const noCheckAnswer = ciAnswer([], { green: false, head: resumeTip })
 const approvedAndTested = { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': noCheckAnswer }

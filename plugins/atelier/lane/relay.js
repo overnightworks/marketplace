@@ -563,7 +563,9 @@ async function relayStep(A) {
     const names = failing.map(f => `"${f.where}"`).join(', ')
     const state = ciState(proven, names)
     const settled = green || failing.length || open.some(c => c.bucket === 'fail')
-    const undelivered = checks.code === 0 && !checks.count && !(headruns.open || []).length
+    // gh pr checks exits 1 with this line when the head has no check at all; an empty listing exits 0.
+    const noCheckListed = checks.code === 0 || (checks.code === 1 && /no checks reported/.test(checks.err || ''))
+    const undelivered = noCheckListed && !checks.count && !(headruns.open || []).length
     const pending = settled ? null : pendingReason([...open.filter(c => c.bucket === 'pending').map(c => c.name), ...(headruns.open || []), ...missingRequired], undelivered)
     const readError = ciReadError({ runsError, changedError, rulesError, verdictLogError: sharedGate ? verdictLogError(jobLog, door) : null })
     return withDoor({

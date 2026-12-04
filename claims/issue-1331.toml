@@ -1,8 +1,0 @@
-claim_id = "2beb5fc8a7914831b4e3351614c8d5a8"
-agent = "Claude edf7b0d9-c694-42e7-9573-64aa901ba69a"
-role = "builder"
-base = "70d3d79e8f747a12f3f06d242fdca25304ec3333"
-branch = "claude/issue-1331-a-plugin-launcher-finds-the-lane-printer"
-scope = [".aco/ahead-of-caller.toml", ".github/workflows/ci.yml", ".github/workflows/codeql.yml", "README.md", "docs/ARCHITECTURE.md", "plugins/atelier/bin", "tests"]
-opened_commit = "3aeb78622d63aeff51c7fd450d22ea1d3a350977"
-whole_reason = "One launcher file with its tests, its CI coverage line, the quality pin and two doc lines."

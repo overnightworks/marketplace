@@ -681,7 +681,7 @@ return resultInOrder({
   ...gateUnseenView(), ...sampledView(),
   requiredHeadActions: [
     ...await checkpointRenameActions(),
-    `land with \`aco land ${pr} --head ${tip}\` only while the pull request head is still ${tip}${doorOpened ? '; the pull request is red only where quality\'s merge door accepts it, so aco land merges it through that door, which it runs itself and which needs the head to hold the base\'s tip' : ''}`,
+    `land with \`aco land ${pr} --head ${tip}\`, without --record since the runs are stored on the claim, only while the pull request head is still ${tip}${doorOpened ? '; the pull request is red only where quality\'s merge door accepts it, so aco land merges it through that door, which it runs itself and which needs the head to hold the base\'s tip' : ''}`,
     ...(OPERATOR_WORD ? [`quote the operatorWord with its source in the body of pull request #${pr}: the lane may have run above the effort cap or on fable on the operator's word`] : []),
     ...(gateRefused || (MATERIAL && isGateStandIn('gate', ROUTING.gate.model, ROUTING.gate.effort)) ? [`name the Opus 5.5 stand-in as the final gate in the body of pull request #${pr}: ${gateRefused ? 'Codex refused the gate model' : 'the lane ran no Codex gate'}`] : []),
     ...(gateUnseen ? [`name ${gateUnseen.seenTip}..${tip} in the body of pull request #${pr}: the final gate, at its usage limit, did not see that range`] : []),

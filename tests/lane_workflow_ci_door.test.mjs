@@ -38,9 +38,9 @@ const closingLine = (text) => loosenLine(`! red · ${text} · 3s`)
 const verdictRedOnBase = [run(required, 'failure')]
 const redOnBase = [run(required, 'failure'), run(sonar, 'failure')]
 const ciFixer = 'fix-2'
-const driveDoor = async (t, { log = [declaredOnly], logCode, checks = redVerdict, ci = verdictRedCi, baseRuns, door, args = lane }) => {
+const driveDoor = async (t, { log = [declaredOnly], logCode, checks = redVerdict, ci = verdictRedCi, baseRuns, door, args = lane, more }) => {
   const gh = harnessGhWithRunLog(t, { logLines: log, logCode })
-  return { gh, ...await driveCi(ci, args, printingWith(gh, checks, tip, baseRuns, door)) }
+  return { gh, ...await driveCi(ci, args, printingWith(gh, checks, tip, baseRuns, door), more) }
 }
 const doorRefusals = [[1, 'error: base behind'], [2, `error: no pull request ${tip}`], [127, '']]
 
@@ -95,6 +95,14 @@ for (const [base, baseRuns] of [['', undefined], [' with the verdict red on main
     })
   }
 }
+
+test('ci-door-dry-run: with e2eAfterCi an accepted dry run starts the tester, whose brief names the red checks with their ids or none', async (t) => {
+  const redCheck = (runId, jobId) => ({ name: required, link: verdictLink, runId, jobId, failingStep: null, findings: verdictFailing })
+  const red = [redCheck('11', ''), redCheck('', '22')]
+  const { result, agentCalls } = await driveDoor(t, { ci: { ...verdictRedCi, red }, door: { code: 0 }, args: { ...lane, e2eAfterCi: true }, more: { 'e2e-0': PASS } })
+  assert.equal(result.status, 'ready-to-land', result.reason)
+  assert.match(agentCalls['e2e-0'].prompt, new RegExp(`Red checks: "${required}" \\(run 11, job none\\), "${required}" \\(run none, job 22\\)`))
+})
 
 test('ci-door-dry-run: with e2eAfterCi a refused dry run ends awaiting-head at ci and starts no tester and no fixer', async (t) => {
   const { result, launchedAgents } = await driveDoor(t, { door: { code: 1, error: 'error: base behind' }, args: { ...lane, e2eAfterCi: true } })

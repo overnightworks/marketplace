@@ -1,0 +1,8 @@
+claim_id = "00b7bb1ceca64ad98fa8971ed2679244"
+agent = "Claude edf7b0d9-c694-42e7-9573-64aa901ba69a"
+role = "builder"
+base = "2380cda4ef8d25667c06c7a6574728a798981b3b"
+branch = "claude/issue-1366-draft-until-review"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
+opened_commit = "8ead372794d7fa265d4a1faa6afdaa4e1d106700"
+whole_reason = "The ready mark, the builder's brief, the CI wait, lane.md and their harness tests change together."

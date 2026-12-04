@@ -321,11 +321,10 @@ before the work is called done.
   reason, protocol quirk, data-loss risk or non-obvious tradeoff, in the
   present tense. A comment, docstring or test name cites no item, ruling or
   record and carries no date or ageing narrative ("formerly", "superseded").
-- Fix scanner and linter findings in code. An exception needs a code route that
-  was tried and measured or judged counterproductive, and lives in the
-  repository beside its reason (a rule-specific line marker, or a properties
-  entry naming its stronger owner); never a SonarCloud status change or a
-  file-wide ignore. A program's one output owner, the file whose job is
+- Fix scanner and linter findings in code, never with a suppression comment, a
+  file-wide ignore or a SonarCloud status change. A rule that misfits changes
+  once in its configuration, beside the reason; a comment stays only in a form
+  quality's rule accepts. A program's one output owner, the file whose job is
   printing, declares itself in the form quality's `python-print` rule accepts;
   that names the owner and is no file-wide ignore.
 - Size, complexity and duplication are held by ratchets over a baseline, not by

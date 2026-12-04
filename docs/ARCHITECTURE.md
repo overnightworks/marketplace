@@ -139,6 +139,27 @@ agent is an OS user of its own for each agent. Agents addressed by name, Codex
 and Grok heads (which run no hooks), the purpose of a resume and messages to
 workflow agents are outside it.
 
+A fifth hook, `plugins/atelier/hooks/kill_scope.py`, runs before each `Bash`
+call and refuses a kill by name or pattern that would reach a process of
+another session. The command is tokenised with `shlex`; a word in command
+position (also after `sudo`, `timeout`, `env`, `nohup`, `setsid` or `xargs`)
+counts: `pkill`, `killall`, and a `kill` fed by `pgrep`, `pidof` or `ps | grep`
+(the table `KILL_FORMS`). The hook runs the matching `pgrep` and reads the
+environment of each process of the calling user it finds: a process is the
+session's own when its `CLAUDE_PID` equals the hook's, the session pid
+`oom_first.py` reads. Ancestry cannot tell, because a head's background shell
+is reparented outside the head's tree yet keeps its `CLAUDE_PID`. A process
+with another or no `CLAUDE_PID` makes the hook deny, naming its pid and working
+directory and telling the agent to stop only what it started, by the pid it
+kept. `kill <pid>`, `kill %n`, `kill -0`, `pgrep` alone, a word only mentioned,
+a nested `bash -c`, a command `shlex` cannot parse and a process whose
+environment cannot be read pass. It is a tripwire under `CONTRACT.md`, Reviews
+('The exception is a **tripwire**'), with the same standing as `resume_cap.py`;
+its contract is the forms above. The boundary that stops a non-cooperative
+agent is an OS user of its own for each agent. Codex and Grok heads (which run
+no hooks), shells nested in a command and the race between the check and the
+kill are outside it.
+
 Only Claude Code runs the hooks; their file, `hooks/claude-hooks.json`, is named
 in `.claude-plugin/plugin.json` alone, so Codex does not discover it. A head
 running on Codex or Grok is therefore not told of a contract change; it

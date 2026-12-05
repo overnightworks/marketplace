@@ -1,7 +1,7 @@
 // The builder runs as laneBuild inside the lane script; a crash fails the lane at build naming it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, built, partReplaced, resumeArgs, resumeFixedTip, resumeTip, olderTip, defectWithoutDraft, unchangedFix, reachesTheEnd, APPROVE, builtLane, briefStates } from './lane_workflow_harness.mjs'
+import { runLane, built, partReplaced, resumeArgs, resumeFixedTip, resumeTip, olderTip, defectWithoutDraft, unchangedFix, reachesTheEnd, greenCi, APPROVE, builtLane, briefStates } from './lane_workflow_harness.mjs'
 
 test('a builder part that throws fails the lane at build naming the error', async () => {
   const { result } = await runLane(builtLane, { build: built }, { transform: partReplaced('laneBuild', "throw new Error('the builder part exploded')") })
@@ -32,17 +32,38 @@ test('neither the builder prompt nor the checkpoint prompt lets an agent open a 
 // A builder or fixer without a result: the lane's checkpoint step saves what the worktree holds.
 const checkpointTip = 'c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1'
 const blocking = defectWithoutDraft
+const weeklyLimit = "You've hit your weekly limit · resets Nov 20"
+const limitedBuilder = () => { throw new Error(weeklyLimit) }
+const cutBuild = { build: null, 'checkpoint-build': { work: true, head: checkpointTip } }
+const limitedBuild = { build: limitedBuilder, 'checkpoint-build': { work: true, head: checkpointTip } }
+const finisherMeetsBrief = { 'fix-1': { ...unchangedFix, head: checkpointTip, briefMet: true }, ...reachesTheEnd, 'ci-0': greenCi(checkpointTip) }
 
-test('a builder without a result and with work in the worktree returns awaiting-head with the checkpoint tip and a resume with a tip and no pull request', async () => {
-  const { result } = await runLane(builtLane, { build: null, 'checkpoint-build': { work: true, head: checkpointTip } })
+test('a cut builder whose work is saved is finished by a fresh fixer in the same run and reaches the review of the whole lane', async () => {
+  const { result, launchedAgents, agentCalls } = await runLane(builtLane, { ...cutBuild, ...finisherMeetsBrief })
+  assert.equal(result.status, 'ready-to-land', result.reason)
+  assert.equal(result.tip, checkpointTip)
+  assert.ok(launchedAgents.indexOf('fix-1') < launchedAgents.indexOf('r1-review'))
+  assert.match(agentCalls['fix-1'].prompt, /complete the build brief against it/)
+  assert.match(agentCalls['r1-review'].prompt, /the whole lane/)
+})
+
+test('a finisher that is cut too ends awaiting-head at fix with its checkpoint', async () => {
+  const { result } = await runLane(builtLane, { ...cutBuild, 'fix-1': null, 'checkpoint-fix': { work: true, head: resumeFixedTip } })
+  assert.deepEqual([result.status, result.stage, result.tip], ['awaiting-head', 'fix', resumeFixedTip])
+  assert.equal(result.resume.fixFirst[0].where, (await checkpointFinding()).where)
+})
+
+test('a builder stopped by the usage limit with work in the worktree returns awaiting-head with the checkpoint tip and a resume with a tip and no pull request, and no finisher', async () => {
+  const { result, launchedAgents } = await runLane(builtLane, limitedBuild)
   assert.deepEqual([result.status, result.stage, result.pr, result.tip], ['awaiting-head', 'build', null, checkpointTip])
   assert.deepEqual([result.resume.pr, result.resume.tip], [undefined, checkpointTip])
   assert.ok(result.resume.fixFirst[0].evidence.endsWith('\nb'))
+  assert.ok(!launchedAgents.includes('fix-1'))
 })
 
-test('a builder answer without a tip ends awaiting-head at build with its checkpoint before any review or test', async () => {
-  const { result, launchedAgents } = await runLane(builtLane, { build: { body: built.body, reuse: built.reuse, blocked: false }, 'checkpoint-build': { work: true, head: checkpointTip } })
-  assert.deepEqual([result.status, result.stage, result.tip], ['awaiting-head', 'build', checkpointTip])
+test('a builder answer without a tip is checkpointed and finished by a fixer before any review or test', async () => {
+  const { launchedAgents } = await runLane(builtLane, { build: { body: built.body, reuse: built.reuse, blocked: false }, 'checkpoint-build': { work: true, head: checkpointTip }, 'fix-1': null, 'checkpoint-fix': { work: false } })
+  assert.equal(launchedAgents.indexOf('fix-1') > launchedAgents.indexOf('checkpoint-build'), true)
   assert.deepEqual(launchedAgents.filter(label => /review|gate|test/.test(label)), [])
 })
 
@@ -88,7 +109,7 @@ for (const [what, args, answers, stage] of failedCheckpoints) {
 }
 
 // The resume the lane hands out after a build checkpoint carries the lane's own finding.
-const checkpointFinding = async () => (await runLane(builtLane, { build: null, 'checkpoint-build': { work: true, head: checkpointTip } })).result.resume.fixFirst[0]
+const checkpointFinding = async () => (await runLane(builtLane, limitedBuild)).result.resume.fixFirst[0]
 
 const unchangedCheckpointRuns = [
   ['the checkpoint finding alone and the brief reported met', (own) => [own], true, true],

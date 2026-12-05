@@ -2527,7 +2527,7 @@ const localCheckFacts =
 
 // The turn budget of each agent definition's maxTurns (plugins/atelier/agents), which a test keeps equal; an agent cannot read its own definition.
 const TURN_BUDGET = { build: 150, fix: 150 }
-const turnFacts = (role) => `You have ${TURN_BUDGET[role]} turns; do not stop earlier on a guess of how many are left, stop where your agent definition says.`
+const turnFacts = (role) => `You have ${TURN_BUDGET[role]} turns; do not stop earlier on a guess of how many are left. Work cut at the cap is committed and handed to a finisher.`
 
 const driveFacts = `Any drive you run keeps its pidfiles and evidence under ${A.scratch}.`
 
@@ -2655,6 +2655,7 @@ if (sameCommit(A.deltaFrom, A.tip) && !carriesBatch) return await openResult('fa
 
 // A builder or fixer that ends without a result may leave commits or uncommitted work in the worktree. The lane saves
 // it (commit and push) and hands the head a resumable awaiting-head result; a worktree with nothing new keeps the failed result.
+// A cut build whose work is saved returns null instead, when no usage limit is set: the run goes on at the fix round with the checkpoint finding.
 async function checkpointOrFail(stage, startRef, failure, fixer) {
   const failed = () => openResult('failed', stage, failure)
   phase('Checkpoint')
@@ -2669,6 +2670,12 @@ async function checkpointOrFail(stage, startRef, failure, fixer) {
   const next = checkpointNext(fixer, origin)
   const pushStop = await pushAndCheckScope(`scope-checkpoint-${stage}-${spent.total}`, next, next)
   if (pushStop) return pushStop.stop
+  // A cut build goes on in this run as the carried batch of a fix round, so a fresh fixer finishes it; a usage limit would cut that fixer too.
+  if (!fixer && !claudeLimit) {
+    carriedOver = next.fixFirst
+    carriesBatch = true
+    return null
+  }
   return await openResult('awaiting-head', stage, {
     reason: `the ${fixer ? 'fixer' : 'builder'} returned no result; the lane committed its work as an unfinished checkpoint at ${tip}, pushed ${A.branch}. Start a new run with ${runForm()} and the fixFirst in resume.`,
     ...(fixer && { lastBlocking: fixer.blocking }), next,
@@ -2712,11 +2719,15 @@ if (A.build) {
   startedStages.build = true
   const built = await runPart('lane-build', laneBuild, { delegatedLine: DELEGATED_LINE, laneFacts, driveFacts, scopeFacts, localCheckFacts: `${localCheckFacts} ${turnFacts('build')}${surfaceFacts()}`, build: A.build, routing: claudeRole('build') })
   if (built?.problem && !claudeLimit) return await openResult('failed', 'build', { reason: `the builder step ${built.problem}` })
-  if (!built || built.problem) return await checkpointOrFail('build', 'origin/main', { reason: `the builder returned no result; inspect ${A.worktree} for uncommitted work, checkpoint it, and hand it to a fresh finisher` })
-  if (built.blocked) return await openResult('escalated', 'build', { reason: blockedReasonOf(built) })
-  if (!SHA.test(built.tip || '')) return await openResult('failed', 'build', { reason: `the builder returned a tip that is not a sha: ${String(built.tip).slice(0, 80)}` })
-  tip = built.tip; buildReuse = built.reuse; proofBody = built.body?.trim() || null
-  log(`built ${tip}`)
+  if (!built || built.problem) {
+    const checkpointStop = await checkpointOrFail('build', 'origin/main', { reason: `the builder returned no result; inspect ${A.worktree} for uncommitted work, checkpoint it, and hand it to a fresh finisher` })
+    if (checkpointStop) return checkpointStop
+  } else {
+    if (built.blocked) return await openResult('escalated', 'build', { reason: blockedReasonOf(built) })
+    if (!SHA.test(built.tip || '')) return await openResult('failed', 'build', { reason: `the builder returned a tip that is not a sha: ${String(built.tip).slice(0, 80)}` })
+    tip = built.tip; buildReuse = built.reuse; proofBody = built.body?.trim() || null
+    log(`built ${tip}`)
+  }
 } else {
   phase('Sync')
   const nonce = `sync-${tip}`

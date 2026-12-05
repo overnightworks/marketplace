@@ -1,0 +1,8 @@
+claim_id = "6973e5319b6d4c1f91cd9ea375d1ebfa"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "d09fc5de5c4a5159c5d79f8cb43fe3fdd526b696"
+branch = "claude/issue-1414-the-lane-s-pull-request-body-carries-its"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "tests"]
+opened_commit = "b82ee76d7f2cd20af2e5b55488b5b0f1aeca1494"
+whole_reason = "The body composer, the brief sentences it makes redundant, the regenerated script and its test change together."

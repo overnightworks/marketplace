@@ -87,7 +87,8 @@ README owns how.
    gh issue list --state closed --search "distributor closed:>=<date 30 days ago>" --limit 100
    ```
 
-   Sharpen whichever distributor exists rather than opening a twin.
+   Outside a standing entry, sharpen whichever distributor exists rather than
+   opening a twin.
    A new distributor opens as a container with each slice as an uncut
    `[[slice]]` row in its `aco` block, as the `audit` skill's "Distributor
    hand-off" says; sharpening an existing one keeps its uncut rows. A run that
@@ -98,8 +99,12 @@ README owns how.
    `docs/specs/next.spec.md`): it opens its distributor at its start, also
    when the read turns out CLEAN, with the entry's label and a line of its own
    `audited through <full sha of the trunk tip it reads>`, and a CLEAN run
-   closes that issue at once, so the anchor stays. A run outside a standing
-   entry opens no issue for a CLEAN read.
+   closes that issue at once, so the anchor stays. A standing run always opens a
+   new labelled distributor, never sharpens the last one (aco anchors on the
+   newest issue with the label, so the old sha would keep the entry due), and
+   folds the still-open rows of the previous one into it or names it. A CLEAN
+   read closes the issue the run itself opened (a standing run) or sharpened (a
+   run outside a standing entry, which opens none for a CLEAN read).
 4. **Cut slices** in corridor size, one owner each, and dispatch them one at a
    time from the distributor. A finding becomes its own issue only when it is
    dispatched.

@@ -241,7 +241,11 @@ Every review finding is marked **blocking** or **follow-up**.
 # Code policy
 
 Rules for all code written for the operator. A violation is a defect to fix
-before the work is called done.
+before the work is called done. Code is written as a perfectionist with time
+and love for detail would write it: it removes the cause, fits or improves the
+existing architecture, and leaves the least to maintain, however much code the
+change itself takes. The care goes into the shape, never into extras: the right
+architecture makes the next case cheap to add, it does not add it ahead.
 
 ## Growth and ownership
 

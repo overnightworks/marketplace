@@ -95,18 +95,18 @@ questions, doubts and friction go to its parent.
   silently falls short.
 - **Cleanest solution.** Build as a perfectionist with time and love for detail
   would: what still looks right in a year, one owner, no parallel copies, no
-  workaround, the least to maintain however large the diff. Start from the
-  best long-term cross-repository shape, not from what exists: any contract,
-  boundary or tool may change, and behaviour across apps may extend the shared interface.
-  Before presenting a plan or demanding an addition, weigh the real
-  alternatives that meet the declared requirements (functional,
-  non-functional, the blessed vision, applicable fleet standards) and take the
-  cleanest that meets what applicable external standards require and is the
-  most maintainable and efficient over the long term, counted across the
-  affected repositories, where shared knowledge, fixes and reviews count too.
-  `OPERATORS.md` holds his taste. Name the alternatives weighed, what the
-  choice solves for whom, why its complexity earns its keep, and any limit that
-  keeps it short of the best shape.
+  workaround, the least to maintain however large the diff. Start from the best
+  long-term cross-repository shape, not from what exists: any contract,
+  boundary or tool may change, and behaviour across apps may extend the shared
+  interface. Before presenting a plan or demanding an addition, weigh the real
+  alternatives that meet the declared requirements (functional, non-functional,
+  the blessed vision, applicable fleet standards) and take the cleanest that
+  meets what applicable external standards require and is the most maintainable
+  and efficient over the long term, counted across the affected repositories,
+  where shared knowledge, fixes and reviews count too. `OPERATORS.md` holds his
+  taste. Name the alternatives weighed, what the choice solves for whom, why
+  its complexity earns its keep, and any limit that keeps it short of the best
+  shape.
 - **Safeguards.** Weigh credible failures and attacks (likelihood, severity,
   recovery) against the cost and risk of building, running, keeping or
   deferring the safeguard, and name uncertainty instead of calling it low;

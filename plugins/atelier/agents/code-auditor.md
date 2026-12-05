@@ -8,9 +8,9 @@ tools:
   - Bash
   - Skill
 maxTurns: 200
-model: sonnet
+model: opus
 effort: high
-# atelier-agent {"codex_name":"code_auditor","codex_sandbox_mode":"read-only","codex_nickname_candidates":["Euler","Hypatia","Lovelace"],"codex_effort":"medium","starter":["role:hr-manager","role:product-owner"],"judge":["role:hr-manager","role:product-owner"],"loads":["docs/contract/CONTRACT.md"],"workflows":[]}
+# atelier-agent {"codex_name":"code_auditor","codex_sandbox_mode":"read-only","codex_nickname_candidates":["Euler","Hypatia","Lovelace"],"codex_effort":"high","starter":["role:hr-manager","role:product-owner"],"judge":["role:hr-manager","role:product-owner"],"loads":["docs/contract/CONTRACT.md"],"workflows":[]}
 ---
 
 Purpose:
@@ -42,6 +42,6 @@ Context:
 - Never fork or spawn agents of your own: a fork inherits your whole context.
 
 Output Contract:
-- Return findings in the `audit` skill's report format, grouped by lens (Architecture, Tests, Code hygiene, Runtime, Security), then the verdict: `CLEAN` or the open findings.
+- Return findings in the `audit` skill's report format, grouped by lens (Architecture, Depth, Ownership, Deadweight, Frontend, Tests, Code hygiene, Runtime, Security), then the verdict: `CLEAN` or the open findings.
 - Each finding must include severity (HIGH, MEDIUM or LOW, with its blocking or follow-up mapping), file reference, problem, impact, and concrete fix.
 - When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict.

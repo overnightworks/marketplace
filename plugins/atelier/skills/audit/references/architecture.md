@@ -1,12 +1,18 @@
 # Architecture lens
 
-Judge whether the architecture the documents describe is the architecture the
-code enforces. Attack every claim: dispatch at least three subagents, one per
-numbered lens below, plus `depth.md` whenever modules or tests are in question.
-Each disproves a specific claim and sees none of the others' work, because a
-single reviewer inherits the system's own story.
+Judge two things: whether the architecture the documents describe is the
+architecture the code enforces, AND whether the architecture itself meets the
+global contract's "Cleanest solution" (what still looks right in a year, one
+owner, no parallel copies, no workaround, the least to maintain). When
+`docs/ARCHITECTURE.md` is absent in an active repository, report that gap as
+`MEDIUM` and derive the actual architecture from real entry points, the module
+graph and recent git history. Attack every claim: dispatch one subagent per
+numbered lens below (plus `depth.md`, `ownership.md`, `deadweight.md`, and
+`frontend.md` when the repository ships a frontend). Each disproves a specific
+claim and sees none of the others' work, because a single reviewer inherits the
+system's own story.
 
-Hand-offs: depth.md.
+Hand-offs: depth.md, ownership.md, deadweight.md, frontend.md.
 
 Standing audit: after every ~100 trunk landings or weekly, whichever comes
 first.
@@ -36,8 +42,29 @@ first.
    invariant without an enforcing function and a cost without a measurement
    are both findings.
 
-Add a lens when the change touches an area none above covers: security
-posture before an exposure change (`security.md`), frontend structure.
+4. **Shape, locality, and evolution cost.** Does the architecture make the next
+   change cheap, or do lanes work around it? Measure on the last 30 non-merge
+   commits touching production files (`git log --no-merges -n 30 --numstat`):
+   report median and p90 production files touched per commit and the top
+   co-changing pairs across different modules (shotgun surgery). Read the three
+   widest recent feature commits to check whether a missing owner or leaked
+   contract forced the scatter. Inspect `quality/baseline.toml` (or the
+   repository's ratchet baselines) and count production files in the 700–800
+   line cap zone: a cluster of core files hugging the cap or large grandfathered
+   baselines is evidence that linter limits, not domain owners, are shaping the
+   modules. Hunt adapter/translation tax (modules that translate near-identical
+   record shapes back and forth across layers or sibling packages) and
+   patch-on-patch workarounds accumulated across lanes.
+5. **Cross-repository boundaries** (run when the repository consumes or exposes
+   sibling fleet packages, or on a cross-repository audit). Check whether the
+   consumer rebuilds, re-implements or heavily wraps what a sibling repository
+   already owns or publishes (artifacts, shared cores, auth/design/logging
+   contracts), and whether the right fix belongs in the shared upstream owner
+   instead of per-consumer glue.
+
+Add a lens when the change touches an area none above covers: security posture
+before an exposure change (`security.md`), or frontend structure
+(`frontend.md`).
 
 ## The checklist each lens works
 
@@ -50,8 +77,9 @@ posture before an exposure change (`security.md`), frontend structure.
   landing window the parent names with code moved out of a file at the limit or
   with any entry in that rule's baseline, is a lead, never a finding by itself:
   read whether its cut follows an owner (one concept with its decisions and
-  writes) or only the limit. A cut that follows only the limit is a finding;
-  `depth.md`'s deletion test judges a split-off module.
+  writes) or only the limit. A cut that follows only the limit is a finding, and
+  a cluster of 3+ core files hugging the 700–800 line zone is a systemic
+  architecture finding; `depth.md`'s deletion test judges a split-off module.
 - Dependency direction: imports follow the configured contracts. External
   effects (filesystem, process, network, clock, randomness, services) sit
   behind explicit boundaries.

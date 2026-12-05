@@ -12,7 +12,8 @@ item or executes a cut.** Pick the goal, run its lenses, return one report.
 | Goal | Lenses (`references/<lens>.md`) |
 |---|---|
 | Cleanup: smaller and more maintainable | `deadweight`, `ownership`, `tests`, `depth`; procedure below |
-| Architecture check | `architecture`, plus `depth` whenever modules or tests are in question |
+| Architecture check | `architecture`, `depth`, `ownership`, `deadweight` (plus `frontend` when the repository ships a frontend) |
+| Cross-repository architecture check | `architecture` (Lens 4 + cross-repo boundary check) and `ownership` across the named repositories |
 | Security review | `security` |
 | Runtime and performance: leaks, blocking, growth, races | `runtime` |
 | Change audit: hygiene and tests on a diff | `hygiene`, `tests` |
@@ -26,7 +27,8 @@ Start `atelier:code-explorer` before an audit or a change when the code paths,
 owners and evidence are not yet known.
 
 The dispatching seat spawns one read-only `atelier:code-auditor` subagent per
-lens (per numbered lens inside `architecture.md`) and never audits alone. A lens
+lens (per numbered lens inside `architecture.md`, and `frontend.md` when the
+repository ships a frontend) and never audits alone. A lens
 subagent reads exactly this file's shared rules and its own reference, and
 spawns nothing; a seat that is itself a lens subagent takes the lens or goal
 its parent names and reads the same way. A `Hand-offs:` line names where a lead
@@ -176,6 +178,13 @@ names the call and its reason.
   landings = 50
   days = 7
   run = "Run the atelier audit skill with the tests and ownership lenses."
+
+  [[audit]]
+  name = "architecture"
+  label = "audit-architecture"
+  landings = 100
+  days = 7
+  run = "Run the atelier audit skill with the architecture check goal."
   ```
 - **Prevention check.** A lens whose reference names one closes its report
   with it: a gap in a guard is routed as a fix (flag, never edit), because an

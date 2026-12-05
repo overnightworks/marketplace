@@ -1,7 +1,7 @@
 // With e2eNone the head declares that no entry point is driven: no tester starts, CI and the review are the proof.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { testerLabels, runLane, resumeArgs, resumeTip, roundTip, roundRed, roundFix, roundReviews, APPROVE, greenCi, tolerates } from './lane_workflow_harness.mjs'
+import { testerLabels, runLane, resumeArgs, resumeTip, roundTip, roundRed, roundFix, roundReviews, APPROVE, greenCi, ciAnswer, tolerates } from './lane_workflow_harness.mjs'
 
 const reason = 'only tests change'
 const { e2e: _drives, ...withoutE2e } = resumeArgs
@@ -57,4 +57,10 @@ test('e2eNone: touched surfaces stop the lane awaiting-head asking for a run wit
 test('e2eNone: an unknown surface count runs on', tolerates, async () => {
   const { result } = await runLane(none, { ...finishes, 'scope-resume': { touched_surfaces: undefined } })
   assert.equal(result.status, 'ready-to-land', result.reason)
+})
+
+test('e2eNone: a pending CI stop on the approved tip names the REST landing action', async () => {
+  const { result } = await runLane(none, { 'r0-review': APPROVE, 'ci-0': ciAnswer([], { green: false, head: resumeTip }) })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
+  assert.ok((result.requiredHeadActions ?? []).some(action => /check-runs/.test(action) && /aco land/.test(action)), JSON.stringify(result.requiredHeadActions))
 })

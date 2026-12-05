@@ -284,10 +284,12 @@ made for him. It is measured with what exists (what he keeps or answers with
 "anders" or "weg", the kept and rolled-back shares, CI, the lane records), which
 its proposer does not judge alone, and is rolled back when it measures worse or
 on his "weg", said on the item or in chat to any head, who records it there. A
-change that cannot be rolled back waits for his yes; bounds 4 and 5 of
-`OPERATORS.md` keep their own guard, which no trial replaces. A rule the
-operator has just spoken is already ruled and needs no counter-check. Lane work
-keeps its own reviews.
+trial or other measurement waits on the cases it needs, never on a calendar
+date: it runs as soon as they exist, and an item waits on a date only for a
+deadline set outside it. A change that cannot be rolled back waits for his yes;
+bounds 4 and 5 of `OPERATORS.md` keep their own guard, which no trial replaces.
+A rule the operator has just spoken is already ruled and needs no counter-check.
+Lane work keeps its own reviews.
 
 ## Lanes
 
@@ -463,13 +465,14 @@ high.
   third round on what made the work hard, and the stage that found each
   blocking finding. One normal lane in ten, picked by the lane workflow, also
   gets the final gate; the blocking findings only that gate raises are the leak
-  of one review. Every two weeks, compare each risk class's misses, leak, fix
-  rounds and re-cuts (an item re-cut or a landing redone after its plan
-  review) with the last measurement: a kind of work that keeps needing the hard
-  row moves there, one that never does moves down. Propose any change through
-  Rule changes, except one to the ruler itself (bound 5 of `OPERATORS.md` names
-  the rulers), which follows bound 5, never the trial it would judge; open the
-  next measurement as an item.
+  of one review. As soon as the lanes landed since the last measurement reach
+  the count it named, compare each risk class's misses, leak, fix rounds and
+  re-cuts (an item re-cut or a landing redone after its plan review) with the
+  last measurement: a kind of work that keeps needing the hard row moves
+  there, one that never does moves down. Propose any change through Rule
+  changes, except one to the ruler itself (bound 5 of `OPERATORS.md` names the
+  rulers), which follows bound 5, never the trial it would judge; open the
+  next measurement as an item naming its count.
 
 ## Landing
 

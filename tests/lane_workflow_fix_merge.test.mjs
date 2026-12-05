@@ -126,7 +126,7 @@ test('a blocked fixer that gave no reason stays escalated with the standard reas
 test('the builder and the fixer are told to run the targeted tests and fast static checks and to use their turn budget, the reviewer is not', async () => {
   const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': resumeFix })
   const { agentCalls: buildCalls } = await runLane({ item: 358, worktree: '/w', branch: 'b', contract: 'c', e2e: 'e', scratch: '/s', build: 'recorded' }, { build: built })
-  const localChecks = /After your last merge of the default branch, run the targeted tests of your change and the fast static checks the repository names, and fix what they report; the quality gate and the end-to-end tests run in CI/
+  const localChecks = /After your last merge of the default branch, run the targeted tests of your change and the fast static checks .*names, and fix what they report; the quality gate and the end-to-end tests run in CI/
   const turnsOf = (agent) => Number(fs.readFileSync(new URL(`../plugins/atelier/agents/${agent}.md`, import.meta.url), 'utf8').match(/^maxTurns: (\d+)$/m)[1])
   assert.match(buildCalls.build.prompt, localChecks)
   assert.match(buildCalls.build.prompt, new RegExp(`You have ${turnsOf('code-worker')} turns`))

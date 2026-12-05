@@ -14,7 +14,7 @@ test('a review that passes with an in-place follow-up runs the fixer and a re-ch
   const { result, launchedAgents } = await runLane(resumeArgs, { ...approvedWith(polish), ...batchReachesTheEnd })
   assert.equal(result.status, 'ready-to-land', result.reason)
   assert.deepEqual(launchedAgents.filter(label => /^(r\d-review|fix-\d|e2e-\d)$/.test(label)), ['r0-review', 'fix-1', 'r1-review', 'e2e-0'])
-  assert.deepEqual(result.folded.map(f => [f.where, f.tip]), [[polish.where, resumeFixedTip]])
+  assert.deepEqual(result.folded.map(f => [f.where, f.tip, f.resolved]), [[polish.where, resumeFixedTip, true]])
   assert.deepEqual(result.followups, [])
 })
 
@@ -30,6 +30,7 @@ test('a follow-up whose in-place flag is false starts no batch and goes to the h
   assert.equal(result.status, 'ready-to-land', result.reason)
   assert.ok(!launchedAgents.includes('fix-1'))
   assert.deepEqual(result.followups.map(f => f.where), [elsewhere.where])
+  assert.ok(result.followups.every(f => !('resolved' in f)))
 })
 
 test('the batch re-check reads the range as follow-ups, not findings, and the fixer is asked for no merge of main', async () => {

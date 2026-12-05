@@ -85,8 +85,10 @@ async function waitForRateLimitReset(A, spentBefore, callsBefore) {
 
 // What a relay line leaves off: the value a key holds when it reports nothing (printer.py declares them per step). Copying agents tidy such values away,
 // so the printer never prints them and the reader puts them back once the CRC passed.
-const relayDefaults = (step) => JSON.parse(JSON.stringify(RELAY_SHARED.defaults[step]))
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+// The workflow runtime's context may lack structuredClone, so a value of JSON is copied by hand.
+const copiedJson = (value) => Array.isArray(value) ? value.map(copiedJson) : isPlainObject(value) ? Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, copiedJson(entry)])) : value
+const relayDefaults = (step) => copiedJson(RELAY_SHARED.defaults[step])
 const sameValue = (a, b) => isPlainObject(a) && isPlainObject(b) ? Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => key in b && sameValue(a[key], b[key])) : JSON.stringify(a) === JSON.stringify(b)
 // The values as the printer prints them: every entry equal to its declared default is left off, an entry that has defaults of its own key by key; a copier writes such entries back.
 const withoutDefaults = (defaults, values) => Object.fromEntries(Object.entries(values)

@@ -82,6 +82,8 @@ NETWORK_RETRIES = 2
 CALL_TIMEOUT_SECONDS = 60
 CALL_TIMEOUT_FLOOR_SECONDS = 5
 PRINTED_OUTPUT_LENGTH = 100
+REMOTE_PREFIX = "origin/"
+MAIN_REF = REMOTE_PREFIX + "main"
 NETWORK_REFUSAL = re.compile("Could not resolve host|Failed to connect to|check your internet connection or https://githubstatus.com")
 RATE_LIMIT_REFUSAL = re.compile("API rate limit already exceeded|API rate limit exceeded|secondary rate limit|rate limit is reached")
 ANSI_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
@@ -207,7 +209,7 @@ def opened(ran: Ran) -> list[dict[str, Json]]:
 def number(ran: Ran) -> int | None:
     if "create" not in ran:
         return None
-    created = [int(found) for found in re.findall(r"/pull/([0-9]+)", ran["create"].stdout)]
+    created = [int(found) for found in re.findall(r"/pull/(\d+)", ran["create"].stdout)]
     return next(iter([pull["number"] for pull in opened(ran)] + created), None)
 
 
@@ -254,11 +256,11 @@ def scope_commands(item: str, branch: str) -> Plan:
         ("attach", attach),
         ("current", ("git", "branch", "--show-current")),
         ("push", push),
-        ("remote", ("git", "rev-parse", "origin/" + branch)),
+        ("remote", ("git", "rev-parse", REMOTE_PREFIX + branch)),
         ("head", ("git", "rev-parse", "HEAD")),
-        ("behind", ("git", "merge-base", "--is-ancestor", "HEAD", "origin/" + branch)),
+        ("behind", ("git", "merge-base", "--is-ancestor", "HEAD", REMOTE_PREFIX + branch)),
         ("parents", ("git", "rev-parse", "HEAD^@")),
-        ("second_parent_in_main", ("git", "merge-base", "--is-ancestor", "HEAD^2", "origin/main")),
+        ("second_parent_in_main", ("git", "merge-base", "--is-ancestor", "HEAD^2", MAIN_REF)),
         ("brief", ("aco", "brief", item, "--json")),
     )
 
@@ -287,8 +289,8 @@ def sync_commands() -> Plan:
     return (
         ("head", ("git", "rev-parse", "HEAD")),
         ("parents", ("git", "rev-parse", "HEAD^@")),
-        ("main", ("git", "merge-base", "--is-ancestor", "origin/main", "HEAD")),
-        ("conflict", ("git", "-c", "core.quotePath=false", "merge-tree", "--write-tree", "--name-only", "--no-messages", "HEAD", "origin/main")),
+        ("main", ("git", "merge-base", "--is-ancestor", MAIN_REF, "HEAD")),
+        ("conflict", ("git", "-c", "core.quotePath=false", "merge-tree", "--write-tree", "--name-only", "--no-messages", "HEAD", MAIN_REF)),
     )
 
 
@@ -297,7 +299,7 @@ def fix_commands(start: str, paths: str, branch: str) -> Plan:
     history = ("git", "log", "-p", "--first-parent", "--remerge-diff", "--format=", f"{start}..HEAD")
     return (
         *sync_commands()[:3],
-        ("remote", ("git", "rev-parse", "origin/" + branch)),
+        ("remote", ("git", "rev-parse", REMOTE_PREFIX + branch)),
         *((f"diff{index}", (*history, "--", path)) for index, path in enumerate(diffed)),
         ("diffall", history),
         ("tree", ("git", "rev-parse", "HEAD^{tree}")),
@@ -371,7 +373,7 @@ def plain(line: str) -> str:
 
 def error_text(name: str, outcome: Outcome) -> str:
     """The error lines of a command, colours removed; the door's own errors are those marked `error:`, any other command's all but git's hints."""
-    kept = (line for line in map(plain, outcome.stderr.splitlines()) if (line[:6] == "error:" if name == "door" else line[:5] != "hint:"))
+    kept = (line for line in map(plain, outcome.stderr.splitlines()) if (line.startswith("error:") if name == "door" else not line.startswith("hint:")))
     return " ".join(kept)
 
 
@@ -382,7 +384,7 @@ def command_values(step: str, ran: Ran) -> dict[str, dict[str, Json]]:
         error = error_text(name, outcome)
         if (error or step != "ci") and (name != "log" or outcome.returncode):
             value["err"] = error
-        if name[:4] == "diff":
+        if name.startswith("diff"):
             value["size"] = len(outcome.stdout.strip())
         elif name not in UNPRINTED_OUTPUT:
             value["out"] = outcome.stdout.strip()[:PRINTED_OUTPUT_LENGTH]
@@ -428,7 +430,7 @@ def wait_values(ran: Ran, commands: Commands) -> dict[str, Json]:
 def verdict_job_ids(checked: list[dict[str, Json]]) -> list[str]:
     jobs = []
     for check in checked:
-        found = re.search("/job/([0-9]+)", check.get("link") or "")
+        found = re.search(r"/job/(\d+)", check.get("link") or "")
         if check["name"] == SHARED["VERDICT_CHECK"] and check["bucket"] == "fail" and found:
             jobs.append(found[1])
     return jobs
@@ -538,7 +540,7 @@ def stored_runs_view(listing: str, run: str) -> dict[str, Json]:
 def log_values(ran: Ran, values: dict[str, Json]) -> dict[str, Json]:
     """Whether a red verdict names only a pull request's own undeclared loosenings, and whether it accepts only declared ones."""
     lines = [re.sub(r"^[^\t]*\t[^\t]*\t\S+ ", "", plain(line)) for line in ran["log"].stdout.splitlines()]
-    pull_only = any(re.search(r"^! red .*[0-9]+ (undeclared loosenings?|declarations? unmatched)\b", line) for line in lines)
+    pull_only = any(re.search(r"^! red .*\d (undeclared loosenings?|declarations? unmatched)\b", line) for line in lines)
     loosenings = any(re.search(r"^! red\b", line) and "only declared loosenings" in line for line in lines)
     return {"log": {**values["log"], "pull_only": pull_only, "loosenings": loosenings}}
 
@@ -621,11 +623,25 @@ def relay_line(values: dict[str, Json]) -> str:
     return f'{{"crc":"{zlib.crc32(payload.encode()):08x}","v":{payload}}}'
 
 
+def crc_of(arguments: list[str]) -> str:
+    return f"{zlib.crc32(chr(0).join(arguments).encode()):08x}"
+
+
+def existing_directory(path: str) -> str:
+    """The real path of a directory that exists; the printer ends before a command runs when the lane named none."""
+    resolved = os.path.realpath(path)
+    if not os.path.isdir(resolved):
+        sys.exit(f"the worktree is not a directory: {path}")
+    return resolved
+
+
 def main(arguments: list[str]) -> None:
     worktree, step, *rest, nonce, crc = arguments
-    if crc != f"{zlib.crc32(chr(0).join(arguments[:-1]).encode()):08x}":
+    if crc != crc_of(arguments[:-1]):
         sys.exit("the arguments are not those the lane built")
-    os.chdir(worktree)
+    if step not in STEP_COMMANDS:
+        sys.exit(f"no such step: {step}")
+    os.chdir(existing_directory(worktree))
     values = cut_errors(printed_values(step, rest, nonce, Commands()))
     print(relay_line(without_defaults(values, SHARED["defaults"][step])))
 

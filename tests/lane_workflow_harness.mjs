@@ -136,7 +136,7 @@ export const resigned = (line) => {
 // (printerTransform, as withConstants does). The copy has another blob id, so the command names that one.
 const LAUNCHER_FILE = new URL('../plugins/atelier/bin/atelier_relay.py', import.meta.url)
 const PRINTER_FILE = new URL('../plugins/atelier/lane/printer.py', import.meta.url)
-const PRINTER_SEAMS = [['os.chdir(worktree)', '0'], ['time.sleep(slept)', '0']]
+const PRINTER_SEAMS = [['os.chdir(existing_directory(worktree))', '0'], ['time.sleep(slept)', '0']]
 const seamed = (printer) => PRINTER_SEAMS.reduce((text, [from, to]) => {
   if (!text.includes(from)) throw new Error(`printer.py no longer holds ${from}, so the harness cannot skip it`)
   return text.replace(from, to)

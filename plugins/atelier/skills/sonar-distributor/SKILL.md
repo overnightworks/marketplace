@@ -91,7 +91,15 @@ README owns how.
    A new distributor opens as a container with each slice as an uncut
    `[[slice]]` row in its `aco` block, as the `audit` skill's "Distributor
    hand-off" says; sharpening an existing one keeps its uncut rows. A run that
-   finds nothing closes its issue at once and needs no rows.
+   finds nothing (a CLEAN read) closes its issue at once and needs no rows.
+   A standing run, one an `[[audit]]` entry in the repository's `.aco/board.toml`
+   declares, anchors as the `audit` skill's "Standing audit" bullet says (grammar
+   and due rule: aco's `docs/specs/storage-pin.spec.md` and
+   `docs/specs/next.spec.md`): it opens its distributor at its start, also
+   when the read turns out CLEAN, with the entry's label and a line of its own
+   `audited through <full sha of the trunk tip it reads>`, and a CLEAN run
+   closes that issue at once, so the anchor stays. A run outside a standing
+   entry opens no issue for a CLEAN read.
 4. **Cut slices** in corridor size, one owner each, and dispatch them one at a
    time from the distributor. A finding becomes its own issue only when it is
    dispatched.

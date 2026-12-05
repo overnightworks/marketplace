@@ -59,7 +59,51 @@
     {
       "run": "run-2",
       "start_tip": "5eee11cecc90ba5e54c72b59226056358b8c397e",
-      "follows": true
+      "follows": true,
+      "end_tip": "ac1f359796ffafe8b3d9685f9a2019891dc07436",
+      "ran": [
+        "fix",
+        "review"
+      ],
+      "record": {
+        "version": 1,
+        "stages": {
+          "build": "none",
+          "fix": "gemini-4-flash/high",
+          "review": "gemini-4-neon/high",
+          "test": "none",
+          "gate": "none",
+          "land": "gemini-4-neon/high"
+        },
+        "fix_rounds": {
+          "review": 0,
+          "gate": 0,
+          "ci": 1,
+          "test": 0
+        },
+        "blocking": {
+          "review": 0,
+          "gate": 0,
+          "ci": 1,
+          "test": 0
+        },
+        "misses": {
+          "review": 0,
+          "gate": 0,
+          "ci": 0,
+          "test": 0
+        },
+        "verdicts": [
+          {
+            "stage": "review",
+            "verdict": "approve",
+            "sha": "ac1f359796ffafe8b3d9685f9a2019891dc07436"
+          }
+        ],
+        "risk": "normal",
+        "sample": "none",
+        "recut": false
+      }
     }
   ]
 }

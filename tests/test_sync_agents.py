@@ -562,3 +562,123 @@ def test_stale_detection_skips_unreadable_entries(
     assert exit_code == 0
     assert output.strip() == "Generated Codex agents are in sync."
     assert dangling_symlink.is_symlink()
+
+
+@pytest.mark.parametrize(
+    ("markdown_text", "expected_fragment"),
+    [
+        pytest.param(None, "No source agents found in", id="empty-source-dir"),
+        pytest.param(
+            agent_markdown(frontmatter_lines=["name: Bad_Name", 'description: "Bad."']),
+            "must be lower hyphen-case",
+            id="invalid-name",
+        ),
+        pytest.param(
+            agent_markdown(metadata=metadata_overrides(codex_sandbox_mode="sandboxed")),
+            "Unsupported codex_sandbox_mode",
+            id="unsupported-sandbox-mode",
+        ),
+        pytest.param(
+            agent_markdown(tools=list(sync_agents.WRITE_TOOLS)),
+            "do not match sandbox mode",
+            id="tools-sandbox-mismatch",
+        ),
+    ],
+)
+def test_library_functions_raise_refusal_instead_of_system_exit(
+    agent_tree: tuple[Path, Path], markdown_text: str | None, expected_fragment: str
+) -> None:
+    source_dir, _ = agent_tree
+    if markdown_text is not None:
+        write_source_agent(source_dir, markdown_text)
+
+    with pytest.raises(sync_agents.Refusal, match=expected_fragment):
+        sync_agents.load_reusable_agents(source_dir=source_dir, repo_root=source_dir.parent)
+
+
+@pytest.mark.parametrize(
+    ("name", "codex_name", "description", "expected_description", "claude_tools", "sandbox_mode", "antigravity_tools"),
+    [
+        pytest.param(
+            "demo-reader",
+            "demo_reader",
+            r'Reads \"carefully\".',
+            r'"Reads \"carefully\"."',
+            list(sync_agents.READ_TOOLS),
+            "read-only",
+            ["read_file", "run_command", "manage_task"],
+            id="read-only-helper",
+        ),
+        pytest.param(
+            "demo-writer",
+            "demo_writer",
+            "Writes files.",
+            '"Writes files."',
+            list(sync_agents.WRITE_TOOLS),
+            "workspace-write",
+            ["read_file", "edit_file", "write_file", "run_command", "manage_task"],
+            id="workspace-write-helper",
+        ),
+    ],
+)
+def test_build_antigravity_agents_renders_helper_for_sandbox_mode(
+    agent_tree: tuple[Path, Path],
+    name: str,
+    codex_name: str,
+    description: str,
+    expected_description: str,
+    claude_tools: list[str],
+    sandbox_mode: str,
+    antigravity_tools: list[str],
+) -> None:
+    source_dir, _ = agent_tree
+    write_source_agent(
+        source_dir,
+        agent_markdown(
+            frontmatter_lines=[f"name: {name}", f'description: "{description}"'],
+            tools=claude_tools,
+            instructions="Helper instructions.",
+            metadata=metadata_overrides(codex_name=codex_name, codex_sandbox_mode=sandbox_mode),
+        ),
+        filename=f"{name}.md",
+    )
+    write_source_agent(
+        source_dir,
+        agent_markdown(
+            frontmatter_lines=["name: demo-relay", 'description: "Claude-only."'],
+            tools=["Bash"],
+            metadata={"codex": False},
+        ),
+        filename="demo-relay.md",
+    )
+
+    rendered = sync_agents.build_antigravity_agents(source_dir=source_dir, repo_root=source_dir.parent)
+
+    assert list(rendered) == [f"{name}.md"]
+    assert rendered[f"{name}.md"] == "\n".join(
+        [
+            "---",
+            f"name: {name}",
+            f"description: {expected_description}",
+            "model: inherit",
+            "mainAgent: false",
+            "subagent: true",
+            "commandExecutionPolicy: sandbox",
+            "tools:",
+            *(f"  - {tool}" for tool in antigravity_tools),
+            "inheritMcp: false",
+            "---",
+            "",
+            "Helper instructions.",
+            "",
+        ]
+    )
+
+
+def test_build_antigravity_agents_builds_all_shipped_helpers() -> None:
+    expected = {f"{path.stem}.md" for path in sync_agents.CODEX_TARGET_DIR.glob("*.toml")}
+    rendered = sync_agents.build_antigravity_agents()
+
+    assert expected
+    assert set(rendered) == expected
+    assert all("inheritMcp: false" in content for content in rendered.values())

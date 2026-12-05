@@ -5,6 +5,7 @@ import { runLane, resumedLane, APPROVE, PASS, greenCi, finding, agentProvidersRe
 
 const reviseOnce = { verdict: 'REVISE', blocking: [{ ...defectWithoutDraft, kind: 'docs' }], followups: [] }
 const redCi = { head: resumeFixedTip, green: false, failing: [{ ...finding('ci', 'quality / verdict is red'), kind: 'defect' }], checks: [{ name: 'quality / verdict', bucket: 'fail' }], requiredChecks: ['quality / verdict'] }
+const otherCommit = 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'
 const aFixFor = { ...resumeFix, regression: [] }
 
 test('a live claim after a fixer goes to review unchanged', async () => {
@@ -150,15 +151,18 @@ test('a worktree detached at a descendant of the lane branch is re-attached by t
   assert.ok(result.history.some(entry => entry.by === 'scope' && entry.reattached), JSON.stringify(result.history))
 })
 
+const pushRejected = '! [rejected] b -> b (non-fast-forward)'
 for (const [state, answer, named] of [
   ['detached away from the lane branch', { branch: '', descends_code: 1 }, /HEAD is detached at .* does not descend from the local b/],
   ['that cannot be re-attached', { branch: '', attach_code: 1 }, /re-attaching b failed: git checkout -B exited 1/],
   ['on another branch', { branch: 'other' }, /branch other is checked out/],
+  ['with the lane branch behind origin', { behind_code: 0, remote_tip: otherCommit, push_error: pushRejected }, /local b at .* is behind origin\/b at e5e5/],
 ]) {
   test(`a worktree ${state} stops the scope step naming it, with nothing pushed and before any review`, async () => {
-    const { result, launchedAgents } = await runLane(builtLane, { build: built, 'scope-0': { ...answer, remote_tip: built.tip } })
+    const { result, launchedAgents, pushed } = await runLane(builtLane, { build: built, 'scope-0': { remote_tip: built.tip, ...answer } })
     assert.deepEqual([result.status, result.stage], ['failed', 'scope'])
     assert.match(result.reason, named)
+    assert.equal(pushed, false)
     assert.ok(!launchedAgents.some(label => label.includes('review')))
   })
 }
@@ -264,7 +268,6 @@ test('AC-scratch-and-load: the sync prompt does not carry the drive facts', asyn
 const syncedTip = 'd0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0'
 const reachesTheEndAt = (tip) => ({ ...reachesTheEnd, 'r0-review': APPROVE, 'ci-0': greenCi(tip) })
 
-const otherCommit = 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'
 const mainCommit = 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'
 
 for (const [what, parents, writesHistory] of [['moved the branch', [otherCommit], true], ['merged main onto the held tip', [resumeTip, mainCommit], false]]) {

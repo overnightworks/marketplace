@@ -389,6 +389,20 @@ function scopeRelay(label, phaseName, nonce) {
   return relay(commandRequest({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, A.branch, nonce], nonce, facts: laneFacts }))
 }
 
+// A fixer or reviewer may leave the worktree off the lane branch, or the branch behind what was pushed from a detached HEAD. The scope relay re-attaches a HEAD detached above the branch; this names every other state, with nothing pushed,
+// and records the re-attach in the history. It returns the reason of a stop, or null when the lane branch is checked out at a tip that is not behind origin.
+function checkBranchState(values) {
+  const { remote, head, before, current, descends, attach, behind } = values
+  if (current.out !== A.branch) {
+    const detached = descends.code === 0 ? `re-attaching ${A.branch} failed: git checkout -B exited ${attach.code} (${attach.err})` : `which does not descend from the local ${A.branch}`
+    const found = before.out ? `branch ${before.out} is checked out` : `HEAD is detached at ${head.out}, ${detached}`
+    return `the worktree does not have ${A.branch} checked out: ${found}; nothing was pushed. Re-attach the branch to the work (git checkout -B ${A.branch} <tip>) and start the run again`
+  }
+  if (behind.code === 0 && !sameCommit(remote.out, head.out)) return `local ${A.branch} at ${head.out} is behind origin/${A.branch} at ${remote.out}; nothing was pushed. Fast-forward it (git merge --ff-only origin/${A.branch}) and start the run again`
+  if (!before.out) history.push({ by: 'scope', reattached: head.out })
+  return null
+}
+
 // A fix batch may leave a clean merge of origin/main on top of the tip; the lane goes on from that merge, never from any other difference.
 function isAdoptedMerge(values) {
   const { push, remote, head, parents, second_parent_in_main: secondParent } = values
@@ -405,13 +419,9 @@ async function pushAndCheckScope(label, unreachableNext, failureNext) {
   const { values, problem } = checked
   if (problem) return fail('scope', `the push and claim-scope check ${problem}`)
   if (checked.unreachable) return { stop: await openResult('awaiting-head', 'scope', { next: unreachableNext, reason: `${checked.unreachable} Start ${newRunOf(unreachableNext)} once it answers.` }) }
-  const { push, remote, head, brief, before, current, descends, attach } = values
-  if (current.out !== A.branch) {
-    const detached = descends.code === 0 ? `re-attaching ${A.branch} failed: git checkout -B exited ${attach.code} (${attach.err})` : `which does not descend from the local ${A.branch}`
-    const found = before.out ? `branch ${before.out} is checked out` : `HEAD is detached at ${head.out}, ${detached}`
-    return fail('scope', `the worktree does not have ${A.branch} checked out: ${found}; nothing was pushed. Re-attach the branch to the work (git checkout -B ${A.branch} <tip>) and start the run again`)
-  }
-  if (!before.out) history.push({ by: 'scope', reattached: head.out })
+  const { push, remote, head, brief } = values
+  const branchState = checkBranchState(values)
+  if (branchState) return fail('scope', branchState)
   const adoptedMerge = isAdoptedMerge(values)
   if (push.code !== 0 || !(adoptedMerge || sameCommit(remote.out, tip))) {
     return fail('push', `the remote branch ${A.branch} does not carry the lane tip ${tip}: git push exited ${push.code} (${push.err}), origin/${A.branch} is ${remote.out}, HEAD is ${head.out}`)

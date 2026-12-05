@@ -26,6 +26,11 @@ async function retryFixerPush(fixed, batch) {
   const retried = await scopeRelay(`scope-push-${spent.total}`, 'Fix', `scope-push-${spent.total}-${fixed.tip}`)
   if (!retried || retried.problem) return await openResult('failed', 'fix', { reason: `the push of the fixer's commits was retried and its relay line ${retried ? retried.problem : 'came back empty'}${retried ? printedLine(retried) : ''}` })
   const { push, remote, head } = retried.values
+  const branchState = checkBranchState(retried.values)
+  if (branchState) {
+    adoptFixerTip(fixed)
+    return await openResult('failed', 'scope', { reason: `${branchState}${printedLine(retried)}`, next: fixRoundNext(batch, fixed) })
+  }
   if (push.code === 0 && sameCommit(remote.out, head.out)) return null
   adoptFixerTip(fixed)
   return await openResult('awaiting-head', 'fix', { reason: `push failed: git push exited ${push.code} on the retry (${push.err}), origin/${A.branch} is ${remote.out || 'unreadable'} and lacks the fixer's tip ${fixed.tip}; push it, then start a new run with ${runForm(fixed.tip)}`, next: fixRoundNext(batch, fixed) })

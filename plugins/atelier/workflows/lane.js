@@ -347,6 +347,11 @@ async function retryFixerPush(fixed, batch) {
   const retried = await scopeRelay(`scope-push-${spent.total}`, 'Fix', `scope-push-${spent.total}-${fixed.tip}`)
   if (!retried || retried.problem) return await openResult('failed', 'fix', { reason: `the push of the fixer's commits was retried and its relay line ${retried ? retried.problem : 'came back empty'}${retried ? printedLine(retried) : ''}` })
   const { push, remote, head } = retried.values
+  const branchState = checkBranchState(retried.values)
+  if (branchState) {
+    adoptFixerTip(fixed)
+    return await openResult('failed', 'scope', { reason: `${branchState}${printedLine(retried)}`, next: fixRoundNext(batch, fixed) })
+  }
   if (push.code === 0 && sameCommit(remote.out, head.out)) return null
   adoptFixerTip(fixed)
   return await openResult('awaiting-head', 'fix', { reason: `push failed: git push exited ${push.code} on the retry (${push.err}), origin/${A.branch} is ${remote.out || 'unreadable'} and lacks the fixer's tip ${fixed.tip}; push it, then start a new run with ${runForm(fixed.tip)}`, next: fixRoundNext(batch, fixed) })
@@ -1561,7 +1566,7 @@ async function laneReview(A) {
 
   // A Claude reviewer that fails (no usable answer, an error, or verdict failed) is started once more as a fresh agent with the same brief. Only the second failure counts, with both texts.
   async function claudeReview(label, routing, role, range) {
-    const prompt = `${A.delegatedLine}\nWork read-only in ${A.worktree} on branch ${A.branch}: read files and run read-only commands freely; do not run tests and do not edit anything.\n` +
+    const prompt = `${A.delegatedLine}\nWork read-only in ${A.worktree} on branch ${A.branch}: read files and run read-only commands freely; do not run tests and do not edit anything. ${A.noCheckout}\n` +
       `Before judging, read the current item body (gh issue view ${A.item}${R} --json body --jq .body) and ${pullBodyReading({ pr: A.pr, repoFlag: R, pullBody: A.pullBody })}: the contract core and the verification evidence.\n` + reviewerBrief(role, range)
     const start = reviewLabel => safeAgent(prompt, { label: reviewLabel, phase: 'Review', schema: VERDICT, agentType: 'atelier:code-reviewer', ...routing })
     const first = await start(label)
@@ -2422,10 +2427,12 @@ const printedLine = (relayed, { anyAbsolutePath = false } = {}) => {
   return `; the printed line: ${anyAbsolutePath ? withoutAbsolutePaths(relative) : relative}`
 }
 // ------------------------------------------------------ shared sentences
+// Every step that works in the worktree: a checked-out commit leaves HEAD detached, and the scope step then cannot push the branch.
+const NO_CHECKOUT = `Never check out a commit or detach HEAD (read a file at another revision with \`git show <rev>:<path>\`).`
 const generatedCommands = GENERATED.map(([path, command]) => `${path}: ${command}`).join('; ')
 const laneFacts =
   `Work item #${A.item}${IN_REPO}. Worktree ${A.worktree}, branch ${A.branch}; run every command from inside that worktree (cd there first). The head holds the claim: never claim, release, rescope, merge a pull request or land. ` +
-  `Never use git stash and never touch the main checkout. Read the item body first (gh issue view ${A.item}${R} --json body --jq .body), and where the worktree tracks \`.aco/brief.toml\`, run ` +
+  `Never use git stash and never touch the main checkout. ${NO_CHECKOUT} Read the item body first (gh issue view ${A.item}${R} --json body --jq .body), and where the worktree tracks \`.aco/brief.toml\`, run ` +
   `\`aco brief ${A.item} --step <step>\` for the repository's RULES and CHECKS; elsewhere its AGENTS.md and README name them. Local runs stay targeted under the worker count the contract names; ` +
   `run \`probe-run --wait-only\` before any test run; it returns once the machine has room. CI is the gate. ` +
   (LEDGERS.length ? `When you merge origin/main, a conflict in the append-only ledgers (${LEDGERS.join(' and ')}) keeps both sides, main's lines first. ` : '') +
@@ -2439,7 +2446,7 @@ const localCheckFacts =
 
 // The turn budget of each agent definition's maxTurns (plugins/atelier/agents), which a test keeps equal; an agent cannot read its own definition.
 const TURN_BUDGET = { build: 150, fix: 150 }
-const turnFacts = (role) => `You have ${TURN_BUDGET[role]} turns; do not stop earlier on a guess of how many are left, stop where your agent definition says.`
+const turnFacts = (role) => `You have ${TURN_BUDGET[role]} turns; do not stop earlier on a guess of how many are left. Work cut at the cap is committed and handed to a finisher.`
 
 const driveFacts = `Any drive you run keeps its pidfiles and evidence under ${A.scratch}.`
 
@@ -2567,6 +2574,7 @@ if (sameCommit(A.deltaFrom, A.tip) && !carriesBatch) return await openResult('fa
 
 // A builder or fixer that ends without a result may leave commits or uncommitted work in the worktree. The lane saves
 // it (commit and push) and hands the head a resumable awaiting-head result; a worktree with nothing new keeps the failed result.
+// A cut build whose work is saved returns null instead, when no usage limit is set: the run goes on at the fix round with the checkpoint finding.
 async function checkpointOrFail(stage, startRef, failure, fixer) {
   const failed = () => openResult('failed', stage, failure)
   phase('Checkpoint')
@@ -2581,6 +2589,12 @@ async function checkpointOrFail(stage, startRef, failure, fixer) {
   const next = checkpointNext(fixer, origin)
   const pushStop = await pushAndCheckScope(`scope-checkpoint-${stage}-${spent.total}`, next, next)
   if (pushStop) return pushStop.stop
+  // A cut build goes on in this run as the carried batch of a fix round, so a fresh fixer finishes it; a usage limit would cut that fixer too.
+  if (!fixer && !claudeLimit) {
+    carriedOver = next.fixFirst
+    carriesBatch = true
+    return null
+  }
   return await openResult('awaiting-head', stage, {
     reason: `the ${fixer ? 'fixer' : 'builder'} returned no result; the lane committed its work as an unfinished checkpoint at ${tip}, pushed ${A.branch}. Start a new run with ${runForm()} and the fixFirst in resume.`,
     ...(fixer && { lastBlocking: fixer.blocking }), next,
@@ -2624,11 +2638,15 @@ if (A.build) {
   startedStages.build = true
   const built = await runPart('lane-build', laneBuild, { delegatedLine: DELEGATED_LINE, laneFacts, driveFacts, scopeFacts, localCheckFacts: `${localCheckFacts} ${turnFacts('build')}${surfaceFacts()}`, build: A.build, routing: claudeRole('build') })
   if (built?.problem && !claudeLimit) return await openResult('failed', 'build', { reason: `the builder step ${built.problem}` })
-  if (!built || built.problem) return await checkpointOrFail('build', 'origin/main', { reason: `the builder returned no result; inspect ${A.worktree} for uncommitted work, checkpoint it, and hand it to a fresh finisher` })
-  if (built.blocked) return await openResult('escalated', 'build', { reason: blockedReasonOf(built) })
-  if (!SHA.test(built.tip || '')) return await openResult('failed', 'build', { reason: `the builder returned a tip that is not a sha: ${String(built.tip).slice(0, 80)}` })
-  tip = built.tip; buildReuse = built.reuse; proofBody = built.body?.trim() || null
-  log(`built ${tip}`)
+  if (!built || built.problem) {
+    const checkpointStop = await checkpointOrFail('build', 'origin/main', { reason: `the builder returned no result; inspect ${A.worktree} for uncommitted work, checkpoint it, and hand it to a fresh finisher` })
+    if (checkpointStop) return checkpointStop
+  } else {
+    if (built.blocked) return await openResult('escalated', 'build', { reason: blockedReasonOf(built) })
+    if (!SHA.test(built.tip || '')) return await openResult('failed', 'build', { reason: `the builder returned a tip that is not a sha: ${String(built.tip).slice(0, 80)}` })
+    tip = built.tip; buildReuse = built.reuse; proofBody = built.body?.trim() || null
+    log(`built ${tip}`)
+  }
 } else {
   phase('Sync')
   const nonce = `sync-${tip}`
@@ -2667,7 +2685,7 @@ async function reviewRound(which, range, from, sampledLook) {
   const after = sampledLook?.after ?? spent.total
   const owedRange = takeOwedGateRange()
   const reviewers = which.map(r => reviewerRow(r, owedRange))
-  const answer = await runPart('lane-review', laneReview, { item: A.item, pr, repo: A.repo, repoFlag: R, after, tip, delegatedLine: DELEGATED_LINE, worktree: A.worktree, roots: checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, pullBody: pullRequestBody(), reuse: buildReuse, e2e: A.e2e, e2eNone: A.e2eNone, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
+  const answer = await runPart('lane-review', laneReview, { item: A.item, pr, repo: A.repo, repoFlag: R, after, tip, delegatedLine: DELEGATED_LINE, noCheckout: NO_CHECKOUT, worktree: A.worktree, roots: checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, pullBody: pullRequestBody(), reuse: buildReuse, e2e: A.e2e, e2eNone: A.e2eNone, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
   // A Codex gate that refused its model was replaced in its round by the stand-in; the run keeps it, so a re-check has the gate's row and the record names the one gate that ran.
   // A skipped sampled look gave no verdict, so no gate ran and the stand-in is neither held nor named.
   const skippedLook = sampledLook && LOOK_WITHOUT_VERDICT.has(answer.verdict?.state)
@@ -2700,6 +2718,20 @@ function scopeRelay(label, phaseName, nonce) {
   return relay(commandRequest({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, A.branch, nonce], nonce, facts: laneFacts }))
 }
 
+// A fixer or reviewer may leave the worktree off the lane branch, or the branch behind what was pushed from a detached HEAD. The scope relay re-attaches a HEAD detached above the branch; this names every other state, with nothing pushed,
+// and records the re-attach in the history. It returns the reason of a stop, or null when the lane branch is checked out at a tip that is not behind origin.
+function checkBranchState(values) {
+  const { remote, head, before, current, descends, attach, behind } = values
+  if (current.out !== A.branch) {
+    const detached = descends.code === 0 ? `re-attaching ${A.branch} failed: git checkout -B exited ${attach.code} (${attach.err})` : `which does not descend from the local ${A.branch}`
+    const found = before.out ? `branch ${before.out} is checked out` : `HEAD is detached at ${head.out}, ${detached}`
+    return `the worktree does not have ${A.branch} checked out: ${found}; nothing was pushed. Re-attach the branch to the work (git checkout -B ${A.branch} <tip>) and start the run again`
+  }
+  if (behind.code === 0 && !sameCommit(remote.out, head.out)) return `local ${A.branch} at ${head.out} is behind origin/${A.branch} at ${remote.out}; nothing was pushed. Fast-forward it (git merge --ff-only origin/${A.branch}) and start the run again`
+  if (!before.out) history.push({ by: 'scope', reattached: head.out })
+  return null
+}
+
 // A fix batch may leave a clean merge of origin/main on top of the tip; the lane goes on from that merge, never from any other difference.
 function isAdoptedMerge(values) {
   const { push, remote, head, parents, second_parent_in_main: secondParent } = values
@@ -2717,6 +2749,8 @@ async function pushAndCheckScope(label, unreachableNext, failureNext) {
   if (problem) return fail('scope', `the push and claim-scope check ${problem}`)
   if (checked.unreachable) return { stop: await openResult('awaiting-head', 'scope', { next: unreachableNext, reason: `${checked.unreachable} Start ${newRunOf(unreachableNext)} once it answers.` }) }
   const { push, remote, head, brief } = values
+  const branchState = checkBranchState(values)
+  if (branchState) return fail('scope', branchState)
   const adoptedMerge = isAdoptedMerge(values)
   if (push.code !== 0 || !(adoptedMerge || sameCommit(remote.out, tip))) {
     return fail('push', `the remote branch ${A.branch} does not carry the lane tip ${tip}: git push exited ${push.code} (${push.err}), origin/${A.branch} is ${remote.out}, HEAD is ${head.out}`)

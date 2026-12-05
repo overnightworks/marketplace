@@ -121,3 +121,9 @@ test('a create that exits 0 but prints no pull request number ends awaiting the 
   assert.match(result.reason, /gh pr create printed no pull request number/)
   assert.deepEqual(checkedPulls, [])
 })
+
+test('the opened pull request drops classification and closing lines the proof text repeats and keeps prose that mentions the issue', async () => {
+  const proof = 'Work-Item: #1\nCloses #1\nNo-Item: none\nRan the tests; this fixes the bug that item #1 describes.'
+  const { pullBody } = await runLane(builtLane, { build: { ...built, body: proof }, ...reviewApproved })
+  assert.equal(pullBody.trimEnd(), 'Work-Item: #1\nCloses #1\n\nRan the tests; this fixes the bug that item #1 describes.')
+})

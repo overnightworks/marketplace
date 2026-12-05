@@ -22,13 +22,13 @@ async function laneBuild(A) {
   const BUILD = {
     type: 'object',
     required: ['tip', 'body', 'reuse', 'blocked'],
-    properties: { tip: { type: 'string', pattern: SHA.source, description: 'a commit sha from git rev-parse, nothing else' }, body: { type: 'string', description: "the pull request body's proof text: what you verified and how, without Work-Item or Closes lines, which the lane adds" }, summary: { type: 'string' }, reuse: { type: 'string', description: BUILD_REUSE_FIELD }, blocked: { type: 'boolean' }, blockedReason: { type: 'string' } },
+    properties: { tip: { type: 'string', pattern: SHA.source, description: 'a commit sha from git rev-parse, nothing else' }, body: { type: 'string', description: "the pull request body's proof text: what you verified and how" }, summary: { type: 'string' }, reuse: { type: 'string', description: BUILD_REUSE_FIELD }, blocked: { type: 'boolean' }, blockedReason: { type: 'string' } },
   }
 
   // An end without a result is a null the lane reports; so is an unblocked answer without a tip, which the schema requires but a runtime need not enforce.
   const { answer } = await settledAgent(
     `${A.delegatedLine}\n${A.laneFacts} ${A.driveFacts} ${A.scopeFacts} ${A.localCheckFacts}\nYou are the builder. ${A.build}\n${stoppedStepFacts('origin/main')}\nCommit each goal as soon as its targeted tests pass — never hold more than one goal uncommitted. Merge origin/main into the lane before pushing (a merge commit). ` +
-    `Never run \`gh pr create\` and open no pull request, though the build RULES say to: the lane opens it once the review approves. Push the branch, and return tip, body, summary and reuse: body is the pull request body's proof text (what you verified and how), without Work-Item or Closes lines; reuse is ${BUILD_REUSE_FIELD}.`,
+    `Never run \`gh pr create\` and open no pull request, though the build RULES say to: the lane opens it once the review approves. Push the branch, and return tip, body, summary and reuse: body is the pull request body's proof text (what you verified and how); reuse is ${BUILD_REUSE_FIELD}.`,
     { label: 'build', phase: 'Build', schema: BUILD, agentType: 'atelier:code-worker', ...A.routing })
   return answer?.blocked || answer?.tip ? answer : null
 }
@@ -1109,7 +1109,7 @@ async function relayStep(A) {
       },
       noBehaviourChange: { type: 'array', items: { type: 'integer', minimum: 1 }, description: 'the numbers of the blocking findings whose fix changes no behaviour of the code (formatting, lint, a ratchet baseline, a clone pair, a coverage floor, a code-smell rule, an ID marker); leave out a finding whose fix changes behaviour, and list none when unsure' },
       briefMet: { type: 'boolean', description: `true only when the one finding is the unfinished checkpoint of the build brief (where "${CHECKPOINT_FINDING_WHERE}") and the checkpoint already meets the brief with its checks green, so you changed nothing` },
-      body: { type: 'string', description: 'only while the pull request does not exist and your fix changes what its proof says: the whole amended proof text, without Work-Item or Closes lines' },
+      body: { type: 'string', description: 'only while the pull request does not exist and your fix changes what its proof says: the whole amended proof text' },
       summary: { type: 'string' }, blocked: { type: 'boolean' }, blockedReason: { type: 'string' },
     },
   }
@@ -1144,7 +1144,7 @@ async function relayStep(A) {
     const mergeBrief = mergeInstruction(blocking, isCiRound(round))
     const bodyDuty = pr
       ? 'patch the PR body where it became false or where a finding is about it (REST PATCH with --input, never gh pr edit --body-file); a finding the item body, the pull request body or an item comment answers goes in outside under its number in finding, and commit nothing for it.'
-      : `the pull request does not exist yet and you never create it: where your fix makes its proof false or a finding is about it, return the whole amended text in body, without Work-Item or Closes lines; a finding the item body or an item comment answers goes in outside under its number in finding, and commit nothing for it. The text now:\n${pullBody}\n`
+      : `the pull request does not exist yet and you never create it: where your fix makes its proof false or a finding is about it, return the whole amended text in body; a finding the item body or an item comment answers goes in outside under its number in finding, and commit nothing for it. The text now:\n${pullBody}\n`
     const answersBrief = A.answers ? `The head's answers on findings it settled, to read before you answer one of them:\n${A.answers}\n` : ''
     return (
       `${facts}\nYou are a fresh fixer for ${fixerSubject(pr, branch)} (lane tip ${tip}). ${mergeBrief} ${stoppedStepFacts(tip)} Commit each finding as soon as it is green. A blocking finding the lane tip already meets (for example by an earlier fixer's commit) is not redone: list it in resolved with its evidence, under its finding's number. List in noBehaviourChange the number of each blocking finding whose fix changes no behaviour of the code, and only those. Then commit what is green and return what is left in blockedReason with blocked true. ${task}${foldInBrief}\n\n` +
@@ -2568,9 +2568,10 @@ let pr = A.pr || null
 let tip = A.tip || null
 const moveTip = (next) => { tip = next }
 let buildReuse = null
-// The body the lane opens the pull request with: its own classification lines, then the builder's proof text (amended by a fixer), or the pointer to the lane record when the run did not build.
+// The body the lane opens the pull request with: its own classification lines, then the builder's proof text (amended by a fixer) without any classification or closing line of its own, or the pointer to the lane record when the run did not build.
+const CLASSIFICATION_LINE = /^\s*(Work-Item:|Closes\s+#|No-Item:)/i
 const pullRequestBody = () => {
-  const proof = proofBody ?? `The proof of this change lives in the lane record of item #${A.item} (aco lane-record show ${A.item}).`
+  const proof = proofBody === null ? `The proof of this change lives in the lane record of item #${A.item} (aco lane-record show ${A.item}).` : proofBody.split('\n').filter(line => !CLASSIFICATION_LINE.test(line)).join('\n').trim()
   return `Work-Item: #${A.item}\nCloses #${A.item}\n\n${proof}`
 }
 let proofBody = null  // the builder's proof text for the pull request body, or a fixer's amendment of it; a run that did not build has none

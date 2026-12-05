@@ -162,9 +162,10 @@ let pr = A.pr || null
 let tip = A.tip || null
 const moveTip = (next) => { tip = next }
 let buildReuse = null
-// The body the lane opens the pull request with: its own classification lines, then the builder's proof text (amended by a fixer), or the pointer to the lane record when the run did not build.
+// The body the lane opens the pull request with: its own classification lines, then the builder's proof text (amended by a fixer) without any classification or closing line of its own, or the pointer to the lane record when the run did not build.
+const CLASSIFICATION_LINE = /^\s*(Work-Item:|Closes\s+#|No-Item:)/i
 const pullRequestBody = () => {
-  const proof = proofBody ?? `The proof of this change lives in the lane record of item #${A.item} (aco lane-record show ${A.item}).`
+  const proof = proofBody === null ? `The proof of this change lives in the lane record of item #${A.item} (aco lane-record show ${A.item}).` : proofBody.split('\n').filter(line => !CLASSIFICATION_LINE.test(line)).join('\n').trim()
   return `Work-Item: #${A.item}\nCloses #${A.item}\n\n${proof}`
 }
 let proofBody = null  // the builder's proof text for the pull request body, or a fixer's amendment of it; a run that did not build has none

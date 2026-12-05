@@ -5,7 +5,7 @@
 // call runs it through the plugin's launcher by its git blob id. The bundle carries that id as PRINTER_BLOB and, as
 // RELAY_SHARED, the JSON block between the printer's relay-shared markers, the one owner of the values that the printer
 // and the lane script share.
-import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -31,7 +31,7 @@ export function relayShared(printerText) {
 
 /** The id git gives the bytes as a blob, which the launcher checks before it runs the printer. */
 export function blobId(bytes) {
-  return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex')
+  return execFileSync('git', ['hash-object', '--stdin'], { input: bytes, encoding: 'utf8' }).trim()
 }
 
 /** The two constants of the bundle that stand for the printer, each on one line so a test's edit of a value keeps the bundle's length. */

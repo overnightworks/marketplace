@@ -7,13 +7,13 @@ export async function laneBuild(A) {
   const BUILD = {
     type: 'object',
     required: ['tip', 'body', 'reuse', 'blocked'],
-    properties: { tip: { type: 'string', pattern: SHA.source, description: 'a commit sha from git rev-parse, nothing else' }, body: { type: 'string', description: "the pull request body's proof text: what you verified and how, without Work-Item or Closes lines, which the lane adds" }, summary: { type: 'string' }, reuse: { type: 'string', description: BUILD_REUSE_FIELD }, blocked: { type: 'boolean' }, blockedReason: { type: 'string' } },
+    properties: { tip: { type: 'string', pattern: SHA.source, description: 'a commit sha from git rev-parse, nothing else' }, body: { type: 'string', description: "the pull request body's proof text: what you verified and how" }, summary: { type: 'string' }, reuse: { type: 'string', description: BUILD_REUSE_FIELD }, blocked: { type: 'boolean' }, blockedReason: { type: 'string' } },
   }
 
   // An end without a result is a null the lane reports; so is an unblocked answer without a tip, which the schema requires but a runtime need not enforce.
   const { answer } = await settledAgent(
     `${A.delegatedLine}\n${A.laneFacts} ${A.driveFacts} ${A.scopeFacts} ${A.localCheckFacts}\nYou are the builder. ${A.build}\n${stoppedStepFacts('origin/main')}\nCommit each goal as soon as its targeted tests pass — never hold more than one goal uncommitted. Merge origin/main into the lane before pushing (a merge commit). ` +
-    `Never run \`gh pr create\` and open no pull request, though the build RULES say to: the lane opens it once the review approves. Push the branch, and return tip, body, summary and reuse: body is the pull request body's proof text (what you verified and how), without Work-Item or Closes lines; reuse is ${BUILD_REUSE_FIELD}.`,
+    `Never run \`gh pr create\` and open no pull request, though the build RULES say to: the lane opens it once the review approves. Push the branch, and return tip, body, summary and reuse: body is the pull request body's proof text (what you verified and how); reuse is ${BUILD_REUSE_FIELD}.`,
     { label: 'build', phase: 'Build', schema: BUILD, agentType: 'atelier:code-worker', ...A.routing })
   return answer?.blocked || answer?.tip ? answer : null
 }

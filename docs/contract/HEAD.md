@@ -422,20 +422,23 @@ and effort; a delegated agent runs only what the table names. Codex and Grok
 run at medium (mechanical work at low or medium), in the last three rows at
 high.
 
-| Work | Claude | Codex | Grok |
-|---|---|---|---|
-| Mechanical: landing, body edits, search, repetition, a behaviour-neutral fix batch | Haiku 5.5, low or medium | — | 4.6 |
-| Build, fix | Sonnet 5.5, medium | gpt-6-astra | 4.6 |
-| Hard build or fix: a material lane, a build past the slice limit (`CONTRACT.md`, Code), a lane's third fix round on, a failed cheaper attempt | Sonnet 5.5, high | gpt-6-astra | 4.6 |
-| Fact finding, test | Sonnet 5.5, medium; a material lane's test at high | gpt-6-astra | 4.6 |
-| Ordinary code, test or diff review | Sonnet 5.5, high | gpt-6-astra | — |
-| Material review; the hardest proof | Opus 5.5, medium | gpt-6-astra | 4.6 (no reviews) |
-| Plan review; architecture, security or product decision | Opus 5.5, high | gpt-6-astra | 4.6 (no reviews) |
-| Required final gate (provider: Reviews and gates, Independence) | Opus 5.5, high | gpt-6-astra | — |
+| Work | Claude | Codex | Grok | Antigravity |
+|---|---|---|---|---|
+| Mechanical: landing, body edits, search, repetition, a behaviour-neutral fix batch | Haiku 5.5, low or medium | — | 4.6 | — |
+| Build, fix | Sonnet 5.5, medium | gpt-6-astra | 4.6 | Gemini 4 Neon, high |
+| Hard build or fix: a material lane, a build past the slice limit (`CONTRACT.md`, Code), a lane's third fix round on, a failed cheaper attempt | Sonnet 5.5, high | gpt-6-astra | 4.6 | Gemini 4 Neon, high |
+| Fact finding, test | Sonnet 5.5, medium; a material lane's test at high | gpt-6-astra | 4.6 | Gemini 4 Neon, high |
+| Ordinary code, test or diff review | Sonnet 5.5, high | gpt-6-astra | — | Gemini 4 Neon, high |
+| Material review; the hardest proof | Opus 5.5, medium | gpt-6-astra | 4.6 (no reviews) | Gemini 4 Neon, high |
+| Plan review; architecture, security or product decision | Opus 5.5, high | gpt-6-astra | 4.6 (no reviews) | Gemini 4 Neon, high |
+| Required final gate (provider: Reviews and gates, Independence) | Opus 5.5, high | gpt-6-astra | — | Gemini 4 Neon, high |
 
 - A fix batch is behaviour-neutral when none of its findings can change
   behaviour: wording, a local rename, formatting, a one-line scanner fix. One
   finding that can, or that needs judgement, makes the whole batch a fix.
+- Gemini 4 Neon (Antigravity) is an independent cross-provider reviewer for
+  ordinary review, material review, plan review, final gate and rule
+  counter-checks alongside Claude and Codex.
 - Grok 4.6 holds no review role (ordinary review, plan review, final gate); it
   stays eligible for building, fixing, testing, fact finding and mechanical
   work.

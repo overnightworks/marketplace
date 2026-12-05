@@ -164,27 +164,32 @@ export const relayCommandOf = (line, printerTransform = (text) => text) => {
   return line.replace(LAUNCHER_CALL, `python3 ${directory}/bin/atelier_relay.py ${blob}`)
 }
 
-// A CI run that measures coverage (COVERAGE_RCFILE) runs the launcher of the temporary root under coverage.py, which writes one data file per call, for the first call of each scenario only: a call that gives the same printer, step,
-// arguments and fake answers as one already measured in this run (the ids, tips and temporary paths of a test aside) takes the same path through the printer and runs plain. A marker file per scenario in a directory of the run
-// (node's runner is the parent of every test file) tells which call came first.
-const MEASURED_SCENARIOS = path.join(os.tmpdir(), `lane-printer-measured-${process.ppid}`)
+// A CI run that measures coverage (COVERAGE_RCFILE) runs the launcher of the temporary root under coverage.py, which writes one data file per call, for the first call of each scenario in a test process only: a call that gives the same
+// printer, step, arguments, fake answers and fake state as one already measured in this process (the ids, tips and temporary paths of a test aside) takes the same path through the printer and runs plain. The scenario holds
+// every input that steers the printer, so the measured paths do not depend on which of equal calls comes first; the set lives in the process that runs the tests and is read by nothing else, so no test sees another's measure.
 const TEMPORARY_LAUNCHER = /python3 (?=\S*\/lane-printer-[^/\s]+\/bin\/atelier_relay\.py [0-9a-f]{40} )/
 const TEMPORARY_PATH = new RegExp(`${os.tmpdir()}/[^\\s'",\\\\]*`, 'g')
+const FAKE_STATE_FILE = /\.(attached|calls|rate-calls)$/
+const readIfPresent = (file) => file && fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+// What the fakes keep between calls and answer from: their counters and attached branch, how many lane-record adds the fake aco logged, and the verdict log the fake gh prints.
+const fakeStateOf = (env) => {
+  const fakeBin = env.PATH.split(path.delimiter)[0]
+  const kept = fs.existsSync(fakeBin) ? fs.readdirSync(fakeBin).filter(name => FAKE_STATE_FILE.test(name)).sort().map(name => `${name}=${readIfPresent(path.join(fakeBin, name))}`) : []
+  const adds = readIfPresent(path.join(fakeBin, 'aco.lane-record')).split('\n').filter(logged => logged.startsWith('lane-record add ')).length
+  return [...kept, `adds=${adds}`, readIfPresent(env.FAKE_RUN_LOG)].join('\n')
+}
 const scenarioOf = (line, env) => {
   const [, blob, tail] = /atelier_relay\.py ([0-9a-f]{40}) (.*)$/s.exec(line)
   const answers = Object.entries(env).filter(([name]) => name.startsWith('FAKE_')).sort().join('\n')
-  const stable = `${tail}\n${answers}`.replace(TEMPORARY_PATH, '/tmp').replace(/[0-9a-f]{7,}/g, (hex) => 'h'.repeat(hex.length))
+  const stable = `${tail}\n${answers}\n${fakeStateOf(env)}`.replace(TEMPORARY_PATH, '/tmp').replace(/[0-9a-f]{7,}/g, (hex) => 'h'.repeat(hex.length))
   return createHash('sha256').update(`${blob}\n${stable}`).digest('hex')
 }
+const measuredScenarios = new Set()
 const isFirstOfItsScenario = (line, env) => {
-  fs.mkdirSync(MEASURED_SCENARIOS, { recursive: true })
-  try {
-    fs.writeFileSync(path.join(MEASURED_SCENARIOS, scenarioOf(line, env)), '', { flag: 'wx' })
-    return true
-  } catch (error) {
-    if (error.code === 'EEXIST') return false
-    throw error
-  }
+  const scenario = scenarioOf(line, env)
+  if (measuredScenarios.has(scenario)) return false
+  measuredScenarios.add(scenario)
+  return true
 }
 const measured = (line, env) => process.env.COVERAGE_RCFILE && TEMPORARY_LAUNCHER.test(line) && isFirstOfItsScenario(line, env) ? line.replace(TEMPORARY_LAUNCHER, 'python3 -m coverage run --parallel-mode ') : line
 const editedBy = (scenario, printed) => scenario.edit ? scenario.edit(printed) : printed

@@ -25,7 +25,7 @@ for (const [name, value] of misspelledChoices) {
 const refusedInputs = [
   ['an item missing', { ...resumedLane, item: undefined }, /missing args: item/],
   ['a pr without its tip', { ...resumedLane, tip: undefined }, /with pr, pass tip/],
-  ['neither build nor pr', { ...resumedLane, pr: undefined, tip: undefined }, /pass build \(a brief\) or pr \+ tip/],
+  ['neither build nor tip', { ...resumedLane, pr: undefined, tip: undefined }, /pass build \(a brief\), tip, or pr \+ tip/],
   ['productionPaths that is no path list', { ...resumedLane, productionPaths: 'src/' }, /productionPaths must be a list/],
   ['ledgers that is no path list', { ...resumedLane, ledgers: [''] }, /ledgers must be a list/],
   ['a repo that is no owner/name', { ...resumedLane, repo: 'owner' }, /repo must be owner\/name/],

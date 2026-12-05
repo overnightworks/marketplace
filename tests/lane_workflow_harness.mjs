@@ -56,11 +56,10 @@ case "$1 $2" in
   "run list") [ "$FAKE_RUNLIST_CODE" = 0 ] || fail "$FAKE_RUNLIST_CODE" "$FAKE_RUNLIST_ERROR"; printf '%s' "$FAKE_RUNLIST" ;;
   "run view") printf '%s\\n' "$*" >> "$0.run-view"; [ "$FAKE_RUN_VIEW_CODE" = 0 ] || fail "$FAKE_RUN_VIEW_CODE" "\${FAKE_RUN_VIEW_ERROR-HTTP 410: logs expired}"; cat "$FAKE_RUN_LOG" ;;
   "pr checks") [ "$FAKE_CHECKS_CODE" = 0 ] || fail "$FAKE_CHECKS_CODE" "$FAKE_CHECKS_ERROR"; printf '%s' "$FAKE_CHECKS" ;;
-  "pr ready") [ "$FAKE_READY_CODE" = 0 ] || fail "$FAKE_READY_CODE" "\${FAKE_READY_ERROR:-the draft could not be marked ready}"; printf '%s\\n' "$3" >> "$0.readied" ;;
-  "api -X") [ "$FAKE_PATCH_CODE" = 0 ] || fail "$FAKE_PATCH_CODE" "\${FAKE_PATCH_ERROR:-the title write was refused}"; printf '%s\\n' "$6" >> "$0.patched" ;;
+  "pr list") [ "$FAKE_LIST_CODE" = 0 ] || fail "$FAKE_LIST_CODE" "$FAKE_LIST_ERROR"; printf '%s' "$FAKE_OPEN_PULLS" ;;
+  "pr create") [ "$FAKE_CREATE_CODE" = 0 ] || fail "$FAKE_CREATE_CODE" "$FAKE_CREATE_ERROR"; printf '%s\\n' "$*" >> "$0.created"; while [ $# -gt 0 ]; do [ "$1" != --body-file ] || cp "$2" "$0.body"; shift; done; printf 'https://github.com/o/r/pull/%s\\n' "$FAKE_CREATED_PULL" ;;
   "api repos/"*) [ "$4" != .body ] || { [ "$FAKE_ITEM_CODE" = 0 ] || fail "$FAKE_ITEM_CODE" "$FAKE_ITEM_ERROR"; printf '%s\\n' "$FAKE_ITEM_BODY"; exit 0; }
-    [ "$4" != "{title:.title,draft:.draft}" ] || { [ "$FAKE_PULL_CODE" = 0 ] || fail "$FAKE_PULL_CODE" "$FAKE_PULL_ERROR"; [ -z "$FAKE_PR_MALFORMED" ] || { printf '%s' "$FAKE_PR_MALFORMED"; exit 0; }; printf '{"title":%s,"draft":%s}' "$FAKE_PR_TITLE_JSON" "$FAKE_PR_DRAFT"; exit 0; }
-    [ "$4" != .title ] || { case "$2" in */pulls/*) printf '%s\\n' "$FAKE_PR_TITLE" ;; *) [ "$FAKE_ITEM_CODE" = 0 ] || fail "$FAKE_ITEM_CODE" "$FAKE_ITEM_ERROR"; printf '%s\\n' "$FAKE_ITEM_TITLE" ;; esac; exit 0; }
+    [ "$4" != .title ] || { [ "$FAKE_ITEM_CODE" = 0 ] || fail "$FAKE_ITEM_CODE" "$FAKE_ITEM_ERROR"; printf '%s\\n' "$FAKE_ITEM_TITLE"; exit 0; }
     case "$2" in
     */rules/branches/main) [ "$FAKE_RULES_CODE" = 0 ] || fail "$FAKE_RULES_CODE" "$FAKE_RULES_ERROR"; printf '%s' "$FAKE_RULES" ;;
     */pulls/*/files) [ "$FAKE_CHANGED_CODE" = 0 ] || fail "$FAKE_CHANGED_CODE" "$FAKE_CHANGED_ERROR"; printf '%s' "$FAKE_FILES" ;;
@@ -89,6 +88,7 @@ export const FAKE_ACO = `#!/bin/sh
 logged() { printf '%s\\n' "$*" >> "$0.lane-record"; }
 refuse() { logged "$@"; [ -z "$FAKE_REFUSAL" ] || { printf '%s\\n' "$FAKE_REFUSAL" >&2; exit "$FAKE_REFUSAL_CODE"; }; }
 case "$1 $2" in
+  "check "*) printf '%s\\n' "$*" >> "$0.checked"; [ -z "$FAKE_CHECK_ERROR" ] || { printf '%s\\n' "$FAKE_CHECK_ERROR" >&2; exit 2; }; exit 0 ;;
   "lane-record check") [ -z "$FAKE_RECORD_ERROR" ] || { printf '%s\\n' "$FAKE_RECORD_ERROR" >&2; exit 2; }; printf 'lane record %s\\n' "$3"; exit 0 ;;
   "lane-record begin") FAKE_REFUSAL=$FAKE_BEGIN_ERROR; [ -z "$FAKE_LATER_BEGIN_ERROR" ] || [ "$(cat "$0.lane-record" 2>/dev/null | grep -c '^lane-record add ')" -lt "$FAKE_ADDS_BEFORE_REFUSAL" ] || FAKE_REFUSAL=$FAKE_LATER_BEGIN_ERROR; refuse "$@"; printf '%s\\n' "$FAKE_BEGIN_ANSWER"; exit 0 ;;
   "lane-record show") [ "$FAKE_SHOW_CODE" = 0 ] || { printf '%s\\n' "$FAKE_SHOW_ERROR" >&2; exit "$FAKE_SHOW_CODE"; }; run=$(sed -n 's/.* --run \\([0-9a-f-]*\\).*/\\1/p' "$0.lane-record" | tail -1); printf '%s' "$FAKE_SHOW_OUTPUT" | sed "s/@RUN@/$run/g"; exit 0 ;;
@@ -149,10 +149,11 @@ const recordEnvironment = (scenario) => ({
 const checkoutEnvironment = (scenario) => ({ FAKE_TOPLEVEL: scenario.toplevel ?? '', FAKE_COMMON_DIR: scenario.common_dir ?? '' })
 // The fake gh's answer to a read of the item body.
 const itemEnvironment = (scenario) => ({ FAKE_ITEM_BODY: scenario.item_body ?? '', FAKE_ITEM_CODE: scenario.item_code ?? 0, FAKE_ITEM_ERROR: scenario.item_error ?? '' })
-// The fake gh's answers to the reads and writes of the pull request: its title and draft flag, the title write and the ready call.
+// The fake gh's and aco's answers to the open step: the item title, the open pull requests of the branch (open_pulls: their numbers), the number a created pull request gets and the refusals of each call.
+export const OPENED_PULL = 2
 const pullEnvironment = (scenario) => ({
-  FAKE_PR_TITLE: scenario.pr_title ?? 'Add the feature', FAKE_PR_TITLE_JSON: JSON.stringify('pr_title' in scenario ? scenario.pr_title : 'Add the feature'), FAKE_ITEM_TITLE: scenario.item_title ?? 'The item title', FAKE_PATCH_CODE: scenario.patch_code ?? 0, FAKE_PATCH_ERROR: scenario.patch_error ?? '',
-  FAKE_PR_MALFORMED: scenario.pull_output ?? '', FAKE_PULL_CODE: scenario.pull_code ?? 0, FAKE_PULL_ERROR: scenario.pull_error ?? '', FAKE_PR_DRAFT: 'draft' in scenario ? scenario.draft : false, FAKE_READY_CODE: scenario.ready_code ?? 0, FAKE_READY_ERROR: scenario.ready_error ?? '',
+  FAKE_ITEM_TITLE: scenario.item_title ?? 'The item title', FAKE_OPEN_PULLS: JSON.stringify((scenario.open_pulls ?? []).map(number => ({ number }))), FAKE_LIST_CODE: scenario.list_code ?? 0, FAKE_LIST_ERROR: scenario.list_error ?? '',
+  FAKE_CREATE_CODE: scenario.create_code ?? 0, FAKE_CREATE_ERROR: scenario.create_error ?? '', FAKE_CREATED_PULL: scenario.created_pull ?? OPENED_PULL, FAKE_CHECK_ERROR: scenario.check_error ?? '',
 })
 // The fake quality's answer to the dry run of the merge door: refused (exit 1) without an error line unless the caller gives the exit code and error line.
 export const doorEnvironment = ({ code = 1, error = '' } = {}) => ({ FAKE_DOOR_CODE: code, FAKE_DOOR_ERROR: error })
@@ -178,7 +179,7 @@ async function startsFrom(source, args) {
 }
 
 // Every awaiting-head result names how the lane goes on: a resume that replaces the run's own run-form arguments and passes the lane's input checks, or a noResume sentence.
-// A resume with a pull request and no tip belongs to a blocked fixer's continue line, which names the branch's current head as tip.
+// A resume with neither a build nor a tip belongs to a blocked fixer's continue line, which names the branch's current head as tip.
 async function assertNamesHowToGoOn(source, args, result, branchHead) {
   if (result?.status !== 'awaiting-head') return
   const named = ['resume', 'noResume'].filter(key => result[key] !== undefined)
@@ -186,7 +187,7 @@ async function assertNamesHowToGoOn(source, args, result, branchHead) {
   if (named[0] === 'noResume') return assert.match(result.noResume, /\S/)
   const { resume } = result
   assert.deepEqual(Object.keys(resume).filter(key => !RUN_FORM_KEYS.includes(key)), [], 'resume holds only the run-form keys')
-  const blockedFixer = Boolean(resume.pr) && !resume.tip
+  const blockedFixer = !resume.build && !resume.tip
   if (blockedFixer) assert.ok(result.requiredHeadActions.some(action => /current head as tip/.test(action)), 'a resume without a tip names the current head as tip in the actions')
   const kept = Object.fromEntries(Object.entries(args).filter(([key]) => !RUN_FORM_KEYS.includes(key)))
   const started = await startsFrom(source, { ...kept, ...resume, ...(blockedFixer && { tip: branchHead }) })
@@ -219,7 +220,7 @@ export async function runLane(args, answers = {}, options = {}) {
   const LIMIT_PROBE = 'limit-probe-'
   // A rate-limit wait agent answers with the scenario of the relay agent it waits for.
   const baseLabel = (label) => (label.endsWith(REREAD) ? label.slice(0, -REREAD.length) : label).replace(/-wait-\d+$/, '')
-  const isRelayed = (label) => /^(branch|begin|add|recording-|sync|scope-|ci-read-|fix-|checkpoint-|record-|retitle)/.test(baseLabel(label))
+  const isRelayed = (label) => /^(branch|begin|add|recording-|sync|scope-|ci-read-|fix-|checkpoint-|record-|open)/.test(baseLabel(label))
   const defaultAnswerFor = (label) => label.startsWith(LIMIT_PROBE) ? 'ok' : isRelayed(label) && !isFixer(label) ? {} : null
   // The branch carries the newest tip a builder, fixer or sync returned. A scope, sync or fixer answer says what the fake
   // git and aco print (scope: push_error, remote_tip, brief_error, claim; sync and fixer: head, parents, head_code,
@@ -254,7 +255,7 @@ export async function runLane(args, answers = {}, options = {}) {
     const watcher = answers[label.replace('ci-read-', 'ci-')]
     return watcher && typeof watcher === 'object' ? { pr_head: watcher.head, checks: watcher.checks, required: watcher.requiredChecks, base_runs: watcher.baseChecks, changed_files: watcher.changedFiles } : {}
   }
-  // The record courier's command as the agent runs it: its brief is cut out of a transcript of the courier (in a home of its own) into the scratch directory (a temporary one in place of the lane's), and the file it wrote is kept for the test.
+  // The command of a courier relay (the record's, the pull request body's) as the agent runs it: its brief is cut out of a transcript of the courier (in a home of its own) into the scratch directory (a temporary one in place of the lane's), and the file it wrote is kept for the test.
   const recordDirectories = []
   const recordPrinted = (prompt, line, env, scenario) => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-record-'))
@@ -288,7 +289,7 @@ export async function runLane(args, answers = {}, options = {}) {
     if ('printed' in scenario) return scenario.printed
     const line = prompt.split('\n').at(-1)
     const env = printerEnvironment(scenario, line)
-    if (label.startsWith('record-')) return editedBy(scenario, recordPrinted(prompt, line, env, scenario))
+    if (label.startsWith('record-') || label === 'open') return editedBy(scenario, recordPrinted(prompt, line, env, scenario))
     const printerOnly = (text, from, to) => { const replaced = text.replace(from, to); if (replaced === text) throw new Error(`the printer line of ${label} no longer holds ${from}, so the harness cannot skip it`); return replaced }
     // The lane's worktree is absent here, and the printer's sleeps would hold the run.
     const typed = typedLine(scenario, reread, printerOnly(printerOnly(line, 'time.sleep(slept)', '0'), 'os.chdir(worktree)', '0'))
@@ -308,7 +309,7 @@ export async function runLane(args, answers = {}, options = {}) {
     const printed = printedBy(prompt, answer, reread, label)
     if (/-wait-\d+$/.test(label)) rateLimitSleeps.push(JSON.parse(printed).v.slept)
     if (answer.head && !base.startsWith('scope-')) newestTip = answer.head
-    const { pr_title: _prTitle, item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, patch_code: _patchCode, draft: _draft, ready_code: _readyCode, ready_error: _readyError, patch_error: _patchError, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, claim: _claim, rate_exhausted_calls: _rateExhaustedCalls, rate_exhausted_again_at: _rateExhaustedAgainAt, rate_reset_in: _rateResetIn, rate_error: _rateError, printed: _printed, ...report } = answer
+    const { item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, open_pulls: _openPulls, list_code: _listCode, list_error: _listError, create_code: _createCode, create_error: _createError, created_pull: _createdPull, check_error: _checkError, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, claim: _claim, rate_exhausted_calls: _rateExhaustedCalls, rate_exhausted_again_at: _rateExhaustedAgainAt, rate_reset_in: _rateResetIn, rate_error: _rateError, printed: _printed, ...report } = answer
     return reread ? { printed } : { ...report, printed }
   }
   // The worktree check and the begin of the run come before every lane's work and the add and the record courier after every lane that leaves one, so the launch lists hold only the agents between them; agentCalls keeps both.
@@ -322,7 +323,7 @@ export async function runLane(args, answers = {}, options = {}) {
   const ignore = () => {}
   try {
     const result = await Promise.race([compileLane(source)(args, agent, parallel, async () => [], ignore, ignore), runEnded]).then(async ended => { await assertNamesHowToGoOn(source, args, ended, newestTip); return ended })
-    return { killed, result: structuredClone(result), patchedTitles: loggedLines(fakeBin, 'gh.patched'), readiedPulls: loggedLines(fakeBin, 'gh.readied'), laneRecordCalls: loggedLines(fakeBin, 'aco.lane-record').map(line => line.split(' ')), recordingCalls: loggedLines(fakeBin, 'aco.recording'), calls: callsOf(fakeBin), launchedAgents, launchedPrompts, agentCalls, writtenRecords, rateLimitSleeps }
+    return { killed, result: structuredClone(result), createdPulls: loggedLines(fakeBin, 'gh.created'), checkedPulls: loggedLines(fakeBin, 'aco.checked'), pullBody: fakeBin && fs.existsSync(path.join(fakeBin, 'gh.body')) ? fs.readFileSync(path.join(fakeBin, 'gh.body'), 'utf8') : null, laneRecordCalls: loggedLines(fakeBin, 'aco.lane-record').map(line => line.split(' ')), recordingCalls: loggedLines(fakeBin, 'aco.recording'), calls: callsOf(fakeBin), launchedAgents, launchedPrompts, agentCalls, writtenRecords, rateLimitSleeps }
   } finally {
     if (fakeBin) fs.rmSync(fakeBin, { recursive: true })
     recordDirectories.forEach(directory => fs.rmSync(directory, { recursive: true, force: true }))
@@ -372,6 +373,7 @@ export const finding = (where, text) => ({ where, text, rule: 'recorded rule', e
 export const followup = (where, text, owner, inPlace) => ({ where, text, owner, ...(inPlace !== undefined && { inPlace }) })
 
 export const builtReuse = 'extended lane/review.js reviewerBrief'
+export const builtBody = 'Ran the lane tests and the static checks; both pass.'
 export const webauthTips = { built: '7ac1653ab10c05e6b41a393d47a586a2bacb9640', firstFix: 'd7e50a7509ea87793fed5bdbabcf7df3955bc893', secondFix: '307742391d346d4579400c733ef7adbdeea5ef79' }
 
 export const webauthC1Finding = 'src/webauth/jwt_verification.py:65 (_URL_CONTROL_OR_SPACE) via is_https_url, reached through OidcClientConfig.__post_init__ (src/webauth/oidc.py:73-92)'
@@ -394,7 +396,8 @@ export const webauthReplay = {
   },
   followupsToRoute: 3,
   answers: {
-    build: { pr: 58, tip: webauthTips.built, reuse: builtReuse, blocked: false },
+    build: { tip: webauthTips.built, body: builtBody, reuse: builtReuse, blocked: false },
+    open: { created_pull: 58 },
     'r0-review': {
       verdict: 'REVISE',
       blocking: [
@@ -469,7 +472,8 @@ export const agentProvidersReplay = {
   },
   followupsToRoute: 4,
   answers: {
-    build: { pr: 26, tip: agentProvidersTips.built, reuse: builtReuse, blocked: false },
+    build: { tip: agentProvidersTips.built, body: builtBody, reuse: builtReuse, blocked: false },
+    open: { created_pull: 26 },
     'r0-review': {
       verdict: 'APPROVE', blocking: [],
       followups: [
@@ -583,7 +587,7 @@ export const testGap = { ...finding('t.py:1', 'a behaviour has no test'), kind: 
 
 export const secondFix = { ...resumeFix, head: 'e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3', parents: [resumeFixedTip], files: ['tests/x.py'], regression: [] }
 
-export const built = { pr: 2, tip: resumeTip, reuse: builtReuse, blocked: false }
+export const built = { tip: resumeTip, body: builtBody, reuse: builtReuse, blocked: false }
 
 export const mainMovedTip = 'f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3'
 

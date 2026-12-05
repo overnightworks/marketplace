@@ -39,7 +39,7 @@ for (const [name, lane] of [['a build', builtLane], ['a run on a pull request', 
 }
 
 test('a worktree with the lane branch checked out goes on to the builder', async () => {
-  const run = await runLane(builtLane, { build: { pr: 2, tip: 'abcdef0', blocked: false } })
+  const run = await runLane(builtLane, { build: { tip: 'abcdef0', body: 'proof', blocked: false } })
   assert.ok(run.launchedAgents.includes('build'))
 })
 

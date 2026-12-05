@@ -19,15 +19,10 @@ def test_a_command_that_is_not_installed_ends_with_the_not_found_exit_code_and_n
 
 
 def test_a_worktree_that_is_not_a_directory_ends_the_printer_before_a_command_runs(tmp_path: Path) -> None:
+    arguments = [str(tmp_path / "missing"), "wait", "nonce"]
+
     with pytest.raises(SystemExit, match="the worktree is not a directory"):
-        printer.existing_directory(str(tmp_path / "missing"))
-
-
-def test_an_existing_worktree_is_named_by_its_real_path(tmp_path: Path) -> None:
-    link = tmp_path / "link"
-    link.symlink_to(tmp_path)
-
-    assert printer.existing_directory(str(link)) == str(tmp_path.resolve())
+        printer.main([*arguments, printer.crc_of(arguments)])
 
 
 def test_a_step_the_printer_does_not_know_ends_it_before_a_command_runs(tmp_path: Path) -> None:

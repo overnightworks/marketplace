@@ -282,6 +282,13 @@ A begin or an add that aco refuses because another session holds the claim (the 
 
 A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record show <n> --json`. The lane is approved at a tip when its stored runs hold an approving verdict at that sha for every stage its risk requires: review, and the gate on a material lane. Land with `aco land <pr> --head <sha>` only when the lane is approved at the pull request's head, a stored run that ran `test` ends at that tip with `blocking.test` 0, and CI is green there, or red only in `quality / verdict` and `quality / sonar` with the door's dry run at exit 0. Otherwise a run that returned a result goes on with its `resume`; the rest of this paragraph derives the next run for a lost run, which returned none. Start a new run: with `pr`, `tip` and `deltaFrom` the last approved tip when it is an ancestor of the head, not the head itself, and the head has no approving review; with `pr` and `tip` and no `deltaFrom` when the head has an approving review but its gate, test segment or CI is missing or red (a head with a review approval only is not yet approved on a material lane, and the repeated review is the cost of that rarer case); when only CI is red there, the run takes `deltaFrom` equal to `tip` and `fixFirst` holding the CI finding, so its review reads only the fixer's commits. A run killed in the middle of a segment leaves a begun run without a record; the path above still holds. A CI finding read after the tester's pass begins no segment until a stage of it starts, so a run that ends ci-red without a fixer leaves none.
 
+- The scope step reads the worktree's checked-out branch before it pushes. A HEAD detached at a
+  descendant of the local lane branch is re-attached (`git checkout -B <branch> HEAD`, a
+  fast-forward) and the run goes on; any other state (detached elsewhere, another branch, the
+  lane branch behind `origin/<branch>`) ends the run `failed` at `scope` and names it. The
+  same check follows a fixer's retried push. The builder, fixer, tester
+  and Claude reviewer briefs forbid checking out a commit.
+
 - A fixer whose commits the remote branch lacks makes the lane push once more through the
   scope step. When the remote branch still lacks them, the run ends awaiting-head at `fix`
   with the reason `push failed` and the push's error output, carrying the fixer's tip; it

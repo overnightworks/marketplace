@@ -201,6 +201,22 @@ for (const [what, push, reason] of failedPushes) {
   })
 }
 
+const aheadOfLocal = 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'
+for (const [state, retried, named] of [
+  ['on another branch', { branch: 'other', remote_tip: resumeTip }, /branch other is checked out/],
+  ['detached away from the lane branch', { branch: '', descends_code: 1, remote_tip: resumeTip }, /HEAD is detached at .* does not descend from the local/],
+  ['with the lane branch behind origin', { behind_code: 0, remote_tip: aheadOfLocal, push_error: pushError }, /is behind origin\/b at e5e5/],
+]) {
+  test(`a fixer commit left in a worktree ${state} ends failed at scope naming the state, never a push that exited 0`, async () => {
+    const { result, pushed } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': unpushedFix, 'scope-push-1': retried })
+    assert.deepEqual([result.status, result.stage], ['failed', 'scope'])
+    assert.match(result.reason, named)
+    assert.doesNotMatch(result.reason, /git push exited/)
+    assert.equal(pushed, false)
+    assert.equal(result.tip, resumeFixedTip)
+  })
+}
+
 test('a fixer commit of a fold-in batch whose push fails twice resumes at the fixer\'s tip with the fold-ins in answers', async () => {
   const { result } = await runLane({ ...resumeArgs, foldIn: [tidy] }, { 'fix-1': unpushedFix, 'scope-push-1': { push_error: pushError, remote_tip: resumeTip } })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])

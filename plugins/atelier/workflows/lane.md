@@ -254,6 +254,12 @@ new run's arguments, here the stopped run itself continues.
 
 A new run is only for when that cannot work.
 
+A resumed run replays its first `aco lane-record begin` from the cache, so it goes on under the stopped run's id. When
+the stopped run had stored an entry under that id and the resumed run's record differs, aco refuses the add with `has
+another entry stored already` (its `docs/specs/lane-record.spec.md` takes an identical entry again as `ALREADY ADDED`).
+The lane then begins the segment again under a new run id, the minted one and `-r<n>`, with the same start tip, and adds
+its record there; the stopped run's entry stays stored.
+
 The same run again starts the stopped step as a fresh agent on its routed model
 and carries nothing of the stopped agent's context, so the check before it
 (`HEAD.md`, Steps) finds nothing to restart. Steps after the stopped one

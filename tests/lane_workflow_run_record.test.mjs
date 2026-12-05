@@ -573,3 +573,15 @@ for (const [what, label, argument] of retypedArguments) {
     assert.ok(laneRecordCalls.every(call => !call.join(' ').includes(typed[0])), `no aco lane-record call carries ${typed[0]}`)
   })
 }
+
+test('run-record: an add refused because the run id holds another entry begins the segment under a new run id and the run goes on', async () => {
+  const refusal = 'run eb1c372b9f314755a356a0dcfaf8977f of #1 has another entry stored already'
+  const { result, laneRecordCalls } = await runLane(resumeArgs, { ...readyAnswers, add: { add_error: refusal, add_refusals: 1 } })
+  assert.notEqual(result.stage, 'record', result.reason)
+  const [refused, stored] = callsOf(laneRecordCalls, 'add')
+  const [firstBegin, secondBegin] = callsOf(laneRecordCalls, 'begin')
+  assert.equal(optionValues(secondBegin, '--run')[0], `${optionValues(firstBegin, '--run')[0]}-r1`)
+  assert.deepEqual(optionValues(secondBegin, '--start-tip'), optionValues(firstBegin, '--start-tip'))
+  assert.equal(optionValues(stored, '--run')[0], optionValues(secondBegin, '--run')[0])
+  assert.deepEqual(optionValues(stored, '--ran'), optionValues(refused, '--ran'))
+})

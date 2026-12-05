@@ -179,6 +179,8 @@ function recordCourier({ record, file, scratch, label }) {
 
 // A run's first segment has the run's minted id; a later one adds its number, so every id stays within aco's grammar and derives from the minted one.
 const segmentRunId = (runId, number) => number === 1 ? runId : `${runId}-${number}`
+// The base id of a run that goes on past an entry its stopped run stored: the minted id and a hyphen with a letter, which no segment number takes, so the new ids never meet the stored ones.
+const resumedRunId = (runId, resumes) => `${runId}-r${resumes}`
 // The fix rounds a segment ran: what the run counted since the counts the segment started from.
 const fixRoundsSince = (counts, from) => Object.fromEntries(Object.entries(counts).map(([stage, count]) => [stage, count - from[stage]]))
 
@@ -234,6 +236,8 @@ async function beganRun(claim, printedLine, relay) {
   const read = storedRunsRead(shown.values)
   return read.gap ? { problem: `the read-back of the stored runs failed: ${read.gap}` } : { read }
 }
+// aco refuses a second, different entry under an added run id (its docs/specs/lane-record.spec.md owns the sentence); a resumed run reaches it when the stopped run stored its own entry under the cached id.
+const ANOTHER_ENTRY_REFUSAL = 'has another entry stored already'
 const refusedAddReason = (problem, wouldHaveEnded) => `aco did not store this run's record on the claim: ${problem}. The run would have ended ${wouldHaveEnded}`
 
 // The result shows what the read of the stored runs found (this run's follows and the earlier runs' approving shas), or names the failed read next to the record whose misses it left out.

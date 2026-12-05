@@ -487,7 +487,8 @@ The result lists the action fields first (`status`, `stage`, `reason`, `required
 Every follow-up a reviewer, the gate or the tester reports carries a required
 boolean `inPlace`: true when it meets `IN_PLACE_RULE`.
 `followups` holds each follow-up the lane left open, one the fixer declined with
-its `declined` reason; `folded` holds those a fixer resolved.
+its `declined` reason; `folded` holds those a fixer resolved: each entry is done, never open, and says so with
+`resolved: true` beside `tip`, the tip of the accepted fix that resolved it.
 A path outside the claim does not stop the lane and asks no action of the head. aco's scope check alone decides the claim, and a lane-shared path counts as inside it:
 the review brief says so. A blocking finding of kind `claim` is dropped from the round, whatever its `where`,
 and listed in the review's or the gate's history entry under `claimDecided`; a round it alone made REVISE becomes APPROVE and counts no REVISE toward the gate stop.

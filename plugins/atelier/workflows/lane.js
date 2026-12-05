@@ -2523,7 +2523,7 @@ const laneFacts =
 
 // For the builder and the fixer: the fast static checks run before the push; the quality gate and the end-to-end tests run in CI.
 const localCheckFacts =
-  `After your last merge of the default branch, run the targeted tests of your change and the fast static checks the repository names, and fix what they report; the quality gate and the end-to-end tests run in CI.`
+  `After your last merge of the default branch, run the targeted tests of your change and the fast static checks the repository's AGENTS.md names, and fix what they report; the quality gate and the end-to-end tests run in CI.`
 
 // The turn budget of each agent definition's maxTurns (plugins/atelier/agents), which a test keeps equal; an agent cannot read its own definition.
 const TURN_BUDGET = { build: 150, fix: 150 }

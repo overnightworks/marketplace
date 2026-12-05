@@ -374,7 +374,7 @@ async function fixAnswerStop(answered, batch) {
 // A fold-in counts as folded only once the fix that carries it is accepted; until then it stays open.
 // The criterion the briefs and the schemas state for a follow-up the fixer resolves in place; the contract's section "Reviews" owns it.
 const IN_PLACE_RULE = 'it sits in a file the lane already changed, its fix cannot change behaviour outside the reviewed diff and it takes about ten lines'
-const folded = new Map()  // follow-up key -> the follow-up, with the tip of the accepted fix that folded it in
+const folded = new Map()  // follow-up key -> the follow-up, marked `resolved: true`, with the tip of the accepted fix that folded it in
 const declined = new Map()  // follow-up key -> the reason the fixer gave for leaving it; it stays open and no fixer is handed it again
 const inPlaceFollowups = () => {
   const namedByHead = new Set((A.foldIn || []).map(findingKey))
@@ -384,7 +384,7 @@ const inPlaceFollowups = () => {
 function recordFoldIns(foldIn, answered) {
   for (const f of foldIn) {
     if (Object.hasOwn(answered.foldInDeclined, f.where)) declined.set(findingKey(f), answered.foldInDeclined[f.where])
-    else folded.set(findingKey(f), { ...f, tip: answered.tip, ...(answered.foldInEvidence[f.where] && { evidence: answered.foldInEvidence[f.where] }) })
+    else folded.set(findingKey(f), { ...f, resolved: true, tip: answered.tip, ...(answered.foldInEvidence[f.where] && { evidence: answered.foldInEvidence[f.where] }) })
   }
 }
 const foldedFollowups = () => [...folded.values()]
@@ -2523,7 +2523,7 @@ const laneFacts =
 
 // For the builder and the fixer: the fast static checks run before the push; the quality gate and the end-to-end tests run in CI.
 const localCheckFacts =
-  `After your last merge of the default branch, run the targeted tests of your change and the fast static checks the repository names, and fix what they report; the quality gate and the end-to-end tests run in CI.`
+  `After your last merge of the default branch, run the targeted tests of your change and the fast static checks the repository's AGENTS.md names, and fix what they report; the quality gate and the end-to-end tests run in CI.`
 
 // The turn budget of each agent definition's maxTurns (plugins/atelier/agents), which a test keeps equal; an agent cannot read its own definition.
 const TURN_BUDGET = { build: 150, fix: 150 }

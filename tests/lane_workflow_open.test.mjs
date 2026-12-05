@@ -106,3 +106,18 @@ test('a stop before the approval hands back a resume without a pull request', as
   assert.deepEqual(result.resume, { tip: resumeTip })
   assert.deepEqual(createdPulls, [])
 })
+
+for (const [name, repo, suffix] of [['plain', undefined, ''], ['on another repository', 'o/n', ''], ['followed by a zero-width space', 'o/n', '\u200b'], ['followed by a further line', undefined, '\nA further line']]) {
+  test(`the number of a created pull request whose URL is printed ${name} is read and checked`, async () => {
+    const { result, checkedPulls } = await runLane({ ...tipOnly, repo }, { ...reviewApproved, open: { created_pull: 100, create_suffix: suffix } })
+    assert.equal(result.pr, 100, result.reason)
+    assert.deepEqual(checkedPulls, ['check 100'])
+  })
+}
+
+test('a create that exits 0 but prints no pull request number ends awaiting the head at open', async () => {
+  const { result, checkedPulls } = await runLane(tipOnly, { ...reviewApproved, open: { created_pull: '' } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'open'])
+  assert.match(result.reason, /gh pr create printed no pull request number/)
+  assert.deepEqual(checkedPulls, [])
+})

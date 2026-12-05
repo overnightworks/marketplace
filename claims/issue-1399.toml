@@ -1,8 +1,0 @@
-claim_id = "317073300a5c473b942c0b1bed90245d"
-agent = "agy-marketplace-head"
-role = "builder"
-base = "e7a815ed0747036ce671336b717f8801d3a1623e"
-branch = "agy-marketplace-head/issue-1399-antigravity-marketplace-support"
-scope = ["README.md", "docs/ARCHITECTURE.md", "scripts/install_marketplace.py", "scripts/sync_agents.py", "tests/install_fixtures.py", "tests/test_install.py", "tests/test_install_antigravity.py", "tests/test_sync_agents.py"]
-opened_commit = "d37acb0f0ec55cf129885f5abf1d7f2fb64f5358"
-whole_reason = "The Antigravity agent renderer, installer staging and contract splitter, shared test fixtures and tests, and the architecture and README docs form one vertical integration slice."

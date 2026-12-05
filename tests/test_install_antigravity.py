@@ -297,7 +297,7 @@ def test_splits_contract_with_preamble_or_no_headings(
     assert [f.name for f in files] == [f"atelier-contract-{i}.md" for i in range(1, len(expected_descriptions) + 1)]
     for path, description, snippet in zip(files, expected_descriptions, expected_snippets, strict=True):
         content = path.read_text(encoding="utf-8")
-        assert f"---\ntrigger: always_on\ndescription: {description}\n---\n\n{snippet}" == content
+        assert content == f"---\ntrigger: always_on\ndescription: {description}\n---\n\n{snippet}"
 
 
 def test_removes_stale_contract_rules_and_preserves_user_rules(

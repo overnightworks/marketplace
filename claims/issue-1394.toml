@@ -1,0 +1,7 @@
+claim_id = "ecc27ffc66b2484a8cc0e0b44a06429f"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "179b962981642a66d0430acc50211d8a7485dcb2"
+branch = "claude/issue-1394-perfectionist-craft"
+scope = ["docs/contract/CONTRACT.md"]
+opened_commit = "70fa11f7d7caad60ac5142da6c697a35c214543c"

@@ -1,8 +1,5 @@
 # Measured by `quality check --fix`. Entries only ever go down.
 
-[ccn."plugins/atelier/lane/main.js"]
-"checkpointOrFail" = 16
-
 [ccn."plugins/atelier/lane/relay.js"]
 "judgeFix" = 15
 "readCi" = 25

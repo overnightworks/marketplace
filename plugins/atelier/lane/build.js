@@ -6,14 +6,14 @@ const BUILD_REUSE_FIELD = 'the owner you extended (module and function), or the 
 export async function laneBuild(A) {
   const BUILD = {
     type: 'object',
-    required: ['pr', 'tip', 'reuse', 'blocked'],
-    properties: { pr: { type: 'number', minimum: 1, description: 'the number of the open pull request you opened for this lane' }, tip: { type: 'string', pattern: SHA.source, description: 'a commit sha from git rev-parse, nothing else' }, summary: { type: 'string' }, reuse: { type: 'string', description: BUILD_REUSE_FIELD }, blocked: { type: 'boolean' }, blockedReason: { type: 'string' } },
+    required: ['tip', 'body', 'reuse', 'blocked'],
+    properties: { tip: { type: 'string', pattern: SHA.source, description: 'a commit sha from git rev-parse, nothing else' }, body: { type: 'string', description: "the pull request body's proof text: what you verified and how, without Work-Item or Closes lines, which the lane adds" }, summary: { type: 'string' }, reuse: { type: 'string', description: BUILD_REUSE_FIELD }, blocked: { type: 'boolean' }, blockedReason: { type: 'string' } },
   }
 
-  // An end without a result is a null the lane reports; so is an unblocked answer without an open pull request, which the schema's minimum names but a runtime need not enforce.
+  // An end without a result is a null the lane reports; so is an unblocked answer without a tip, which the schema requires but a runtime need not enforce.
   const { answer } = await settledAgent(
     `${A.delegatedLine}\n${A.laneFacts} ${A.driveFacts} ${A.scopeFacts} ${A.localCheckFacts}\nYou are the builder. ${A.build}\n${stoppedStepFacts('origin/main')}\nCommit each goal as soon as its targeted tests pass — never hold more than one goal uncommitted. Merge origin/main into the lane before pushing (a merge commit). ` +
-    `Open the pull request as the build RULES say, run \`aco check <pr>\`, and return pr, tip, summary and reuse: ${BUILD_REUSE_FIELD}.`,
+    `Never run \`gh pr create\` and open no pull request, though the build RULES say to: the lane opens it once the review approves. Push the branch, and return tip, body, summary and reuse: body is the pull request body's proof text (what you verified and how), without Work-Item or Closes lines; reuse is ${BUILD_REUSE_FIELD}.`,
     { label: 'build', phase: 'Build', schema: BUILD, agentType: 'atelier:code-worker', ...A.routing })
-  return answer?.blocked || (Number.isInteger(answer?.pr) && answer.pr >= 1) ? answer : null
+  return answer?.blocked || answer?.tip ? answer : null
 }

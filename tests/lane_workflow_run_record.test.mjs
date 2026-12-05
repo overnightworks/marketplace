@@ -362,7 +362,6 @@ const approvalAt = (stage, sha) => ({ stage, verdict: 'approve', sha })
 for (const [name, args, answers, killAt, stored] of [
   ['a review approval', resumeArgs, { 'r0-review': APPROVE }, 'e2e-0', [{ ran: ['review'], verdicts: [approvalAt('review', resumeTip)] }]],
   ['a gate approval on a material lane', materialArgs, { 'r0-review': APPROVE, 'r0-gate': APPROVE }, 'e2e-0', [{ ran: ['review', 'gate'], verdicts: [approvalAt('review', resumeTip), approvalAt('gate', resumeTip)] }]],
-  ['the tester\'s pass', resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }, 'retitle', [{ ran: ['review'], verdicts: [approvalAt('review', resumeTip)] }, { ran: ['test'], verdicts: [] }]],
 ]) {
   test(`run-record: a run killed after ${name} leaves stored runs that carry it at its tip`, async () => {
     const run = await runLane(args, answers, { killAt })

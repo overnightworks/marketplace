@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -69,6 +71,8 @@ def build_fake_plugin(
         (plugin / ".mcp.json").write_text(json.dumps(mcp), encoding="utf-8")
     (plugin / "skills" / "demo").mkdir(parents=True)
     (plugin / "skills" / "demo" / "SKILL.md").write_text("# Demo\n", encoding="utf-8")
+    (plugin / "hooks").mkdir()
+    (plugin / "hooks" / "contract_change.py").write_text("", encoding="utf-8")
     (plugin / "agents").mkdir()
     (plugin / "agents" / "sample-helper.md").write_text(agent_text, encoding="utf-8")
     return plugin
@@ -112,6 +116,22 @@ def test_installs_staged_antigravity_plugin_when_agy_is_on_path(
         content = agent_path.read_text(encoding="utf-8")
         assert "inheritMcp: false" in content
         assert "model: inherit" in content
+
+
+def test_staged_session_restart_skill_resolves_its_hook_import(machine: Machine, tmp_path: Path) -> None:
+    captured = tmp_path / "captured"
+    machine.install_provider("agy", {"capture_to": str(captured)})
+
+    assert install.main([]) == 0
+
+    staged_script = captured / "skills" / "session-restart" / "scripts" / "restart_sessions.py"
+    loaded = subprocess.run(
+        [sys.executable, "-I", "-c", "import runpy, sys; runpy.run_path(sys.argv[1])", str(staged_script)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert loaded.returncode == 0, loaded.stderr
 
 
 def test_skips_agy_when_not_on_path_and_still_syncs_antigravity_contract(

@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import vm from 'node:vm'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
@@ -156,18 +157,41 @@ const printerRootOf = (printerTransform) => {
 }
 // The relay command line of a lane step as an agent runs it with the plugin's bin directory on its PATH: the real launcher finds the real printer by its blob id and changes into the real worktree, which a test that holds a real repository wants.
 export const realRelayCommandOf = (line) => line.replace('atelier_relay.py', fileURLToPath(LAUNCHER_FILE))
-// The relay command line of a lane step as it runs against the temporary root; a CI run that measures coverage (COVERAGE_RCFILE) runs the launcher under coverage.py, which writes one data file per call.
+// The relay command line of a lane step as it runs against the temporary root.
 export const relayCommandOf = (line, printerTransform = (text) => text) => {
   const { directory, blob } = printerRootOf(printerTransform)
-  const interpreter = process.env.COVERAGE_RCFILE ? 'python3 -m coverage run --parallel-mode' : 'python3'
   assert.match(line, LAUNCHER_CALL, 'the command line calls the launcher')
-  return line.replace(LAUNCHER_CALL, `${interpreter} ${directory}/bin/atelier_relay.py ${blob}`)
+  return line.replace(LAUNCHER_CALL, `python3 ${directory}/bin/atelier_relay.py ${blob}`)
 }
+
+// A CI run that measures coverage (COVERAGE_RCFILE) runs the launcher of the temporary root under coverage.py, which writes one data file per call, for the first call of each scenario only: a call that gives the same printer, step,
+// arguments and fake answers as one already measured in this run (the ids, tips and temporary paths of a test aside) takes the same path through the printer and runs plain. A marker file per scenario in a directory of the run
+// (node's runner is the parent of every test file) tells which call came first.
+const MEASURED_SCENARIOS = path.join(os.tmpdir(), `lane-printer-measured-${process.ppid}`)
+const TEMPORARY_LAUNCHER = /python3 (?=\S*\/lane-printer-[^/\s]+\/bin\/atelier_relay\.py [0-9a-f]{40} )/
+const TEMPORARY_PATH = new RegExp(`${os.tmpdir()}/[^\\s'",\\\\]*`, 'g')
+const scenarioOf = (line, env) => {
+  const [, blob, tail] = /atelier_relay\.py ([0-9a-f]{40}) (.*)$/s.exec(line)
+  const answers = Object.entries(env).filter(([name]) => name.startsWith('FAKE_')).sort().join('\n')
+  const stable = `${tail}\n${answers}`.replace(TEMPORARY_PATH, '/tmp').replace(/[0-9a-f]{7,}/g, (hex) => 'h'.repeat(hex.length))
+  return createHash('sha256').update(`${blob}\n${stable}`).digest('hex')
+}
+const isFirstOfItsScenario = (line, env) => {
+  fs.mkdirSync(MEASURED_SCENARIOS, { recursive: true })
+  try {
+    fs.writeFileSync(path.join(MEASURED_SCENARIOS, scenarioOf(line, env)), '', { flag: 'wx' })
+    return true
+  } catch (error) {
+    if (error.code === 'EEXIST') return false
+    throw error
+  }
+}
+const measured = (line, env) => process.env.COVERAGE_RCFILE && TEMPORARY_LAUNCHER.test(line) && isFirstOfItsScenario(line, env) ? line.replace(TEMPORARY_LAUNCHER, 'python3 -m coverage run --parallel-mode ') : line
 const editedBy = (scenario, printed) => scenario.edit ? scenario.edit(printed) : printed
 
 // Runs a command line the way the agent does and returns what it printed (its error output when it printed nothing).
 export const runCommandLine = (line, { cwd, env, shell = 'sh' }) => {
-  const ran = spawnSync(shell, ['-c', line], { cwd, env, encoding: 'utf8' })
+  const ran = spawnSync(shell, ['-c', measured(line, env)], { cwd, env, encoding: 'utf8' })
   return (ran.stdout || ran.stderr).trim()
 }
 

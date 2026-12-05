@@ -20,9 +20,8 @@ jobs:
   checks:
     name: Sync check and tests
     runs-on: ubuntu-latest
-    # Every workflow test that reads the lane printer runs the real launcher and, under coverage.py, the printer as a
-    # process of its own; that run takes about twice as long as one without the printer's coverage.
-    timeout-minutes: 25
+    # Every relay call of the workflow tests starts the launcher and the printer as a process of its own.
+    timeout-minutes: 15
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -93,9 +92,9 @@ jobs:
         run: uv sync --locked --no-build
       # The lcov report carries the JavaScript coverage the quality gate's Sonar scan reads.
       # The lane bundle is measured with the scripts; the floors below hold each at its own percentage.
-      # The lane's relay calls run the Python printer through its launcher; the harness runs that call under
-      # coverage.py when COVERAGE_RCFILE is set, and the data files it writes beside .coverage are combined into the
-      # pytest run's report below, which measures printer.py.
+      # The lane's relay calls run the Python printer through its launcher; the harness runs the first call of each
+      # scenario under coverage.py when COVERAGE_RCFILE is set, and the data files it writes beside .coverage are
+      # combined into the pytest run's report below, which measures printer.py.
       - name: Run workflow tests
         env:
           COVERAGE_RCFILE: ${{ github.workspace }}/tests/printer_coverage.toml

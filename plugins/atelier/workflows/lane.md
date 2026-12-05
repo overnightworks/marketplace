@@ -285,8 +285,8 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
 - The scope step reads the worktree's checked-out branch before it pushes. A HEAD detached at a
   descendant of the local lane branch is re-attached (`git checkout -B <branch> HEAD`, a
   fast-forward) and the run goes on; any other state (detached elsewhere, another branch)
-  ends the run `failed` at `scope`, names it and pushes nothing. Every lane step's brief,
-  reviewers' included, forbids checking out a commit.
+  ends the run `failed` at `scope`, names it and pushes nothing. The builder, fixer, tester
+  and Claude reviewer briefs forbid checking out a commit.
 
 - A fixer whose commits the remote branch lacks makes the lane push once more through the
   scope step. When the remote branch still lacks them, the run ends awaiting-head at `fix`

@@ -147,6 +147,7 @@ test('a worktree detached at a descendant of the lane branch is re-attached by t
   const { result, launchedAgents } = await runLane(builtLane, { build: built, 'scope-0': { branch: '', remote_tip: built.tip } })
   assert.notEqual(result.stage, 'push')
   assert.ok(launchedAgents.includes('r0-review'), launchedAgents.join())
+  assert.ok(result.history.some(entry => entry.by === 'scope' && entry.reattached), JSON.stringify(result.history))
 })
 
 for (const [state, answer, named] of [

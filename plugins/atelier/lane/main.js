@@ -405,9 +405,10 @@ async function pushAndCheckScope(label, unreachableNext, failureNext) {
   const { values, problem } = checked
   if (problem) return fail('scope', `the push and claim-scope check ${problem}`)
   if (checked.unreachable) return { stop: await openResult('awaiting-head', 'scope', { next: unreachableNext, reason: `${checked.unreachable} Start ${newRunOf(unreachableNext)} once it answers.` }) }
-  const { push, remote, head, brief, before, current } = values
+  const { push, remote, head, brief, before, current, descends, attach } = values
   if (current.out !== A.branch) {
-    const found = before.out ? `branch ${before.out} is checked out` : `HEAD is detached at ${head.out}, which does not descend from the local ${A.branch}`
+    const detached = descends.code === 0 ? `re-attaching ${A.branch} failed: git checkout -B exited ${attach.code} (${attach.err})` : `which does not descend from the local ${A.branch}`
+    const found = before.out ? `branch ${before.out} is checked out` : `HEAD is detached at ${head.out}, ${detached}`
     return fail('scope', `the worktree does not have ${A.branch} checked out: ${found}; nothing was pushed. Re-attach the branch to the work (git checkout -B ${A.branch} <tip>) and start the run again`)
   }
   if (!before.out) history.push({ by: 'scope', reattached: head.out })

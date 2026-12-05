@@ -143,6 +143,24 @@ for (const [step, args, answers, scopeLabel, stepTip] of stepsThatMustPush) {
   }
 }
 
+test('a worktree detached at a descendant of the lane branch is re-attached by the scope step and the lane goes on to review', async () => {
+  const { result, launchedAgents } = await runLane(builtLane, { build: built, 'scope-0': { branch: '', remote_tip: built.tip } })
+  assert.notEqual(result.stage, 'push')
+  assert.ok(launchedAgents.includes('r0-review'), launchedAgents.join())
+})
+
+for (const [state, answer, named] of [
+  ['detached away from the lane branch', { branch: '', descends_code: 1 }, /HEAD is detached at .* does not descend from the local b/],
+  ['on another branch', { branch: 'other' }, /branch other is checked out/],
+]) {
+  test(`a worktree ${state} stops the scope step naming it, with nothing pushed and before any review`, async () => {
+    const { result, launchedAgents } = await runLane(builtLane, { build: built, 'scope-0': { ...answer, remote_tip: built.tip } })
+    assert.deepEqual([result.status, result.stage], ['failed', 'scope'])
+    assert.match(result.reason, named)
+    assert.ok(!launchedAgents.some(label => label.includes('review')))
+  })
+}
+
 const aBuiltLaneWith = (scopeAnswer) => runLane(builtLane, { build: built, 'scope-0': scopeAnswer })
 const stopsBeforeAnyReview = (result, launchedAgents, stage, rereads = ['scope-0-reread']) => {
   assert.deepEqual([result.status, result.stage], ['failed', stage])
@@ -405,4 +423,10 @@ test('AC-outside-facts: the builder and the fixer prompts tell them to edit a pa
     assert.match(prompt, /Never touch a value another lane holds exclusively/)
     assert.doesNotMatch(prompt, /edit nothing there/)
   }
+})
+
+test('the builder, fixer and reviewer prompts forbid checking out a commit', async () => {
+  const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': resumeFix })
+  const { agentCalls: builderCalls } = await runLane(builtLane, { build: built })
+  for (const prompt of [builderCalls.build.prompt, agentCalls['fix-1'].prompt, agentCalls['r1-review'].prompt]) assert.match(prompt, /Never check out a commit/)
 })

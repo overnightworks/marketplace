@@ -1,0 +1,8 @@
+claim_id = "9305f3c29e9648ff9805fc10daff609d"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "e7a815ed0747036ce671336b717f8801d3a1623e"
+branch = "claude/issue-1398-the-contract-loses-what-other-texts-or-c"
+scope = ["docs/contract/CONTRACT.md", "docs/contract/HEAD.md", "docs/standards.md", "plugins/atelier/.codex/agents", "plugins/atelier/agents", "plugins/atelier/lane/main.js", "plugins/atelier/skills/audit/references/architecture.md", "plugins/atelier/skills/explorative-testing/SKILL.md", "plugins/atelier/workflows/lane.js"]
+opened_commit = "a43d1f999644a8a9e58cf67befdf26670f182fa3"
+whole_reason = "One sentence pass over the contract: each moved rule must land in its target in the same change, or a rule is lost between landings."

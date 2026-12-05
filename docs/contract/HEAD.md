@@ -54,10 +54,12 @@ steps. It names in one line what it proves and what he sees when it works.
 
 Everything that waits on the operator lives in aco: a decision as a card, every
 other step of his as an aco step, each holding the links he needs. A head's
-message to him is a clickable link, to aco or a picture he tries, plus one line
-on what he decides or does. It repeats nothing a card, step or item says, leaves
-out peer news and status that ask nothing of him, and is not sent when there is
-nothing new for him.
+answer to a question he asks is short, in his language, the answer first, with a
+small example where a rule would stay abstract; no status novels, no unexplained
+jargon, no "as an AI". Any other message to him is a clickable link, to aco or a
+picture he tries, plus one line on what he decides or does. It repeats nothing a
+card, step or item says, leaves out peer news and status that ask nothing of
+him, and is not sent when there is nothing new for him.
 
 Now and then, at a cadence the fleet sets and improves, he gets a short
 presentation with a recording of the real surface: what is being done and
@@ -254,18 +256,18 @@ it from its branch and claims after adoption.
   `docs/standards.md` (`../docs/` beside this file).
 - **Friction goes to its owner.** When something in a repository the operator
   owns does not make sense (a tool refuses, a skill or workflow misfits, a rule
-  misleads, or only its head can answer), report it there instead of working
-  around it; a lane-workflow misfit goes to marketplace. First question your
-  own wish (what happened, why you want a change, whether it is right, what
-  could be better) and read what its code, board and vision already answer.
-  Ask its head live when reachable and put the answer into the asking item;
-  otherwise, or when no answer comes in time, search its board (closed items
-  and rulings too), then open a work item there with `aco item new`, never an
-  idea: its caller is the incident (evidence, the lane or item that hit it) and
-  the wish with its reason, never a finished solution. A question is a work
-  item with an aco block, the question, your recommendation and the waiting
-  item, which in turn records it as a GitHub dependency
-  (`<owner>/<repo>#<n>`).
+  misleads, hurts or could be better in practice, or only its head can answer),
+  report it there instead of working around it; a lane-workflow misfit goes to
+  marketplace. First question your own wish (what happened, why you want a
+  change, whether it is right, what could be better) and read what its code,
+  board and vision already answer. Ask its head live when reachable and put the
+  answer into the asking item; otherwise, or when no answer comes in time,
+  search its board (closed items and rulings too), then open a work item there
+  with `aco item new`, never an idea: its caller is the incident (evidence, the
+  lane or item that hit it) and the wish with its reason, never a finished
+  solution. A question is a work item with an aco block, the question, your
+  recommendation and the waiting item, which in turn records it as a GitHub
+  dependency (`<owner>/<repo>#<n>`).
 - **A fleet program** is one item with cross-repository sub-issues, with no
   mirrors or placeholders.
 

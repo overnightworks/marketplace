@@ -39,5 +39,6 @@ and change only as its preamble says.
   package a repository already depends on stays an ordinary release.
 - A deviation request names enduring harm (a lost capability, recurring upkeep,
   an unmet operational constraint or a credible risk) with its uncertainty
-  stated. The owning head reviews it; only the operator rules it, and the
+  stated. Initial effort bears on the trigger, never on whether a covered
+  repository conforms. The owning head reviews it; only the operator rules it, and the
   ruling is recorded at the owner.

@@ -574,9 +574,10 @@ for (const [what, label, argument] of retypedArguments) {
   })
 }
 
+const anotherEntryRefusal = 'run eb1c372b9f314755a356a0dcfaf8977f of #1 has another entry stored already'
+
 test('run-record: an add refused because the run id holds another entry begins the segment under a new run id and the run goes on', async () => {
-  const refusal = 'run eb1c372b9f314755a356a0dcfaf8977f of #1 has another entry stored already'
-  const { result, laneRecordCalls } = await runLane(resumeArgs, { ...readyAnswers, add: { add_error: refusal, add_refusals: 1 } })
+  const { result, laneRecordCalls } = await runLane(resumeArgs, { ...readyAnswers, add: { add_error: anotherEntryRefusal, add_refusals: 1 } })
   assert.notEqual(result.stage, 'record', result.reason)
   const [refused, stored] = callsOf(laneRecordCalls, 'add')
   const [firstBegin, secondBegin] = callsOf(laneRecordCalls, 'begin')
@@ -586,7 +587,6 @@ test('run-record: an add refused because the run id holds another entry begins t
   assert.deepEqual(optionValues(stored, '--ran'), optionValues(refused, '--ran'))
 })
 
-const anotherEntryRefusal = 'run eb1c372b9f314755a356a0dcfaf8977f of #1 has another entry stored already'
 const loudEndings = {
   'the begin under the new run id is refused': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 1 }, begin: { later_begin_error: 'aco refused the begin' } }, reason: /beginning the segment again under run .* failed/ },
   'the add under the new run id is refused for the same sentence': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 2 } }, reason: /has another entry stored already/ },

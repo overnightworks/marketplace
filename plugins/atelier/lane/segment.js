@@ -14,7 +14,7 @@ let resumes = 0  // the times an add found its run id held by an entry of the st
 let recordsWritten = 0
 let lastWritten = null  // the last record file that passed aco lane-record check, which the result names
 
-const segmentRunIdNow = () => segmentRunId(runId, segmentNumber)
+const segmentRunIdNow = () => segmentRunId(resumes ? resumedRunId(runId, resumes) : runId, segmentNumber)
 // A tester that has not answered belongs to the segment its answer lands in, so it counts as started only once it is judged.
 const segmentSlice = () => ({ history: history.slice(segmentFrom.history), fixRole: fixRolesRun.slice(segmentFrom.fixRoles).at(-1) ?? null, testStarted: startedStages.test && !pendingTest })
 // The stages the open segment started, in aco's order; a segment that started none (the run ending after a CI finding read at a proven point, with no fixer) stores nothing, since aco takes no empty --ran and a stage that did not run is never claimed.
@@ -58,7 +58,7 @@ async function addRecord(written) {
   addAttempted = true
   const problem = await addUnderRunId(written, ran)
   if (!problem?.includes(ANOTHER_ENTRY_REFUSAL)) return problem
-  runId = resumedRunId(runId, ++resumes)
+  resumes++
   const claim = { item: A.item, runId: segmentRunIdNow(), startTip: segmentBegunAt, facts: laneFacts }
   const begun = await beganRun(claim, printedLine, relay)
   if (begun.problem) return `${problem}; beginning the segment again under run ${claim.runId} failed: ${begun.problem}`

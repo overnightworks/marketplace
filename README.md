@@ -1,18 +1,18 @@
 # Atelier Marketplace
 
 Atelier is the operator's shared agent toolkit: a plugin of skills,
-provider-native agents and Claude Code workflows for Codex and Claude Code, plus
-the agent contract and code policy that Codex, Claude Code and Grok all read:
-one file for every agent and one more for the head. It serves the agent sessions
-across the overnightworks repositories.
+provider-native agents and Claude Code workflows for Claude Code, Codex and
+Antigravity, plus the agent contract and code policy that Claude Code, Codex,
+Antigravity and Grok all read: one file for every agent and one more for the
+head. It serves the agent sessions across the overnightworks repositories.
 
 Licensed under the [MIT License](LICENSE).
 
 ## Layout
 
-- `plugins/atelier/` is the plugin: `skills/` is shared by both hosts,
-  `agents/` holds the Markdown source of every agent (loaded directly by Claude
-  Code), and `workflows/` holds the Claude Code workflows.
+- `plugins/atelier/` is the plugin: `skills/` is shared by Claude Code, Codex
+  and Antigravity, `agents/` holds the Markdown source of every agent (loaded
+  directly by Claude Code), and `workflows/` holds the Claude Code workflows.
 - `plugins/atelier/bin/` holds the commands the plugin puts on the Bash `PATH` of a Claude Code session
   (after a reload): `atelier_relay.py` runs the lane printer whose git blob id it is given. The printer,
   `plugins/atelier/lane/printer.py`, runs the commands of one relay step and prints one CRC-guarded line;
@@ -28,14 +28,16 @@ Licensed under the [MIT License](LICENSE).
   at an out-of-memory kill the session and what it started rank with the
   platform's BestEffort pods. `resume_cap.py` refuses a `SendMessage` resume
   of a finished subagent past the context limit of `HEAD.md`, Steps.
-- `plugins/atelier/.mcp.json` registers aco's MCP server (`aco mcp`) for both
-  hosts.
+- `plugins/atelier/.mcp.json` registers aco's MCP server (`aco mcp`) for Claude
+  Code, Codex and Antigravity (the installer writes it as `mcp_config.json` in
+  the staged Antigravity plugin with stdio `"type"` stripped).
 - `plugins/atelier/.codex/agents/` is generated from `agents/`; change the
   Markdown source and run `python3 scripts/sync_agents.py`, never edit the
-  generated files.
+  generated files. Antigravity helper agents are rendered from the same
+  `agents/` source at install time without committing generated files.
   An agent whose `atelier-agent` comment carries `{"codex":false}` (today `relay`
   and the two session roles, `hr-manager` and `product-owner`) is Claude-only and
-  gets no Codex mirror. A session role has no body: its `mandate` names the text
+  gets no Codex or Antigravity translation. A session role has no body: its `mandate` names the text
   that owns it. `python3 scripts/organisation_graph.py` reads every agent file and
   workflow file and prints who starts each role and workflow, in the format of
   `scripts/organisation.schema.json`. It also refuses an `agent` in
@@ -67,9 +69,18 @@ python3 scripts/install_marketplace.py
 ```
 
 The same command serves a first install and every later update;
-`--from-checkout` adds the marketplace from this checkout, for developing it.
-It also links the contract into each provider's user-level instructions (see
-[Architecture](docs/ARCHITECTURE.md)); a contract link that points into this checkout is re-pointed, any other existing path is refused. It links `scripts/probe_run.sh` as `probe-run`, which starts a
+`--from-checkout` adds the Claude Code and Codex marketplaces from this checkout,
+for developing it (Antigravity always stages from this checkout).
+It also links the contract into Claude Code's and Codex's user-level instructions
+and splits it on top-level `# ` headings into Antigravity `always_on` rules under
+`~/.gemini/config/rules/atelier-contract-*.md` so each file stays within
+Antigravity's 24,000-byte rule limit (see [Architecture](docs/ARCHITECTURE.md));
+a contract link that points into this checkout is re-pointed, any other existing
+path or an Antigravity rules directory/target symlink, directory or oversized
+chunk is refused before writing. When `agy` is on `PATH`, the install stages a
+native Antigravity plugin (`plugin.json`, `mcp_config.json`, `skills/`, and
+translated helper `agents/`) in a temporary directory and runs `agy plugin install`.
+It links `scripts/probe_run.sh` as `probe-run`, which starts a
 probe stack once the machine's load allows (`probe-run --wait-only` waits for that room alone), into `~/.local/bin`, which must be on your `PATH`
 (the script warns when it is not). `probe-run` runs the stack in a network namespace of its own, so the
 bridge and veth changes other sessions' containers cause never reach a browser proof; host ports on `127.0.0.1` stay reachable on `localhost` (the namespace is IPv4 only, so a host listener on `::1` alone is not), the stack keeps the starter's uid and gid, and a container that calls back to a server inside the namespace is not reached; the namespace needs
@@ -88,12 +99,13 @@ so. An unreadable user file or a shipped value of the wrong type fails the
 install before the copy or a `sudo` line.
 
 `codex plugin add` removes the previously installed version directory, so the
-script waits until no Codex job runs before it updates Codex. Afterwards start
-a new Codex thread or run `/reload-plugins` in Claude Code.
+script waits until no Codex job runs before it updates Codex. Afterwards run
+`/reload-plugins` in Claude Code, start a new Codex thread, or start a new
+Antigravity session.
 
-No manifest carries a `version`: updates reach Codex only through
-`scripts/install_marketplace.py`, and each host shows the version as a commit SHA (Claude
-Code) or `local` (Codex).
+No manifest carries a `version`: updates reach Codex and Antigravity only through
+`scripts/install_marketplace.py`; Claude Code shows the version as a commit SHA,
+Codex shows `local`, and Antigravity installs a staged copy without a pinned version.
 
 ## Read On
 

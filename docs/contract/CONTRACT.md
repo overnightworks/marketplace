@@ -193,8 +193,8 @@ Every review finding is marked **blocking** or **follow-up**.
   only the tests that prove its own change (named modules, or `-k` on the
   behaviour) and the static checks the repository's `AGENTS.md` names; a full
   suite, coverage run or full E2E or Playwright suite runs in CI on the pushed
-  branch, never here unless the operator asked. A repository's `AGENTS.md` may name cheaper
-  commands, never looser ones.
+  branch, never here unless the operator asked. A repository's `AGENTS.md` may
+  name cheaper commands, never looser ones.
 - No repository makes `-n auto` its pytest default (CI passes it); every local
   shell keeps `PYTEST_XDIST_AUTO_NUM_WORKERS=4`, never higher.
 - Before a local test run, run `probe-run --wait-only`: it returns once the

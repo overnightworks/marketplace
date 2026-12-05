@@ -95,9 +95,9 @@ questions, doubts and friction go to its parent.
   silently falls short.
 - **Cleanest solution.** Build as a perfectionist with time and love for detail
   would: what still looks right in a year, one owner, no parallel copies, no
-  workaround, the least to maintain however large the diff. Start from the best long-term
-  cross-repository shape, not from what exists: any contract, boundary or tool
-  may change, and behaviour across apps may extend the shared interface.
+  workaround, the least to maintain however large the diff. Start from the
+  best long-term cross-repository shape, not from what exists: any contract,
+  boundary or tool may change, and behaviour across apps may extend the shared interface.
   Before presenting a plan or demanding an addition, weigh the real
   alternatives that meet the declared requirements (functional,
   non-functional, the blessed vision, applicable fleet standards) and take the

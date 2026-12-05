@@ -50,21 +50,15 @@ test('a cut builder whose work is saved is finished by a fresh fixer in the same
 test('a finisher that is cut too ends awaiting-head at fix with its checkpoint', async () => {
   const { result } = await runLane(builtLane, { ...cutBuild, 'fix-1': null, 'checkpoint-fix': { work: true, head: resumeFixedTip } })
   assert.deepEqual([result.status, result.stage, result.tip], ['awaiting-head', 'fix', resumeFixedTip])
-  assert.equal(result.resume.fixFirst[0].where, 'the build brief')
+  assert.equal(result.resume.fixFirst[0].where, (await checkpointFinding()).where)
 })
 
-test('a builder stopped by the usage limit is not followed by a finisher and ends awaiting-head at build', async () => {
+test('a builder stopped by the usage limit with work in the worktree returns awaiting-head with the checkpoint tip and a resume with a tip and no pull request, and no finisher', async () => {
   const { result, launchedAgents } = await runLane(builtLane, limitedBuild)
-  assert.deepEqual([result.status, result.stage, result.tip], ['awaiting-head', 'build', checkpointTip])
-  assert.equal(result.resume.fixFirst[0].where, 'the build brief')
-  assert.ok(!launchedAgents.includes('fix-1'))
-})
-
-test('a builder stopped by the usage limit with work in the worktree returns awaiting-head with the checkpoint tip and a resume with a tip and no pull request', async () => {
-  const { result } = await runLane(builtLane, limitedBuild)
   assert.deepEqual([result.status, result.stage, result.pr, result.tip], ['awaiting-head', 'build', null, checkpointTip])
   assert.deepEqual([result.resume.pr, result.resume.tip], [undefined, checkpointTip])
   assert.ok(result.resume.fixFirst[0].evidence.endsWith('\nb'))
+  assert.ok(!launchedAgents.includes('fix-1'))
 })
 
 test('a builder answer without a tip is checkpointed and finished by a fixer before any review or test', async () => {

@@ -18,6 +18,12 @@ test('a review that passes with an in-place follow-up runs the fixer and a re-ch
   assert.deepEqual(result.followups, [])
 })
 
+test('every folded entry of the result is marked resolved, so a head cannot read it as an open follow-up', async () => {
+  const { result } = await runLane(resumeArgs, { ...approvedWith(polish), ...batchReachesTheEnd })
+  assert.deepEqual(result.folded.map(f => f.resolved), [true])
+  assert.ok(result.followups.every(f => f.resolved === undefined))
+})
+
 test('the follow-up batch counts one round under the review budget and no other key', async () => {
   const { result } = await runLane(resumeArgs, { ...approvedWith(polish), ...batchReachesTheEnd })
   assert.equal(result.status, 'ready-to-land', result.reason)

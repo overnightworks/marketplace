@@ -459,7 +459,11 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   findings, or after a build a finding that tells a fresh finisher to complete
   the build brief). When the checkpoint push fails or the network is unreachable, the
   result is the ordinary `scope` (or `failed`) result, now carrying `resume`. A
-  worktree with nothing new stays failed. A run resumed with that build
+  worktree with nothing new stays failed. A cut build is not handed back
+  while no Claude usage limit is set: the same run goes on at a fix round whose
+  only `fixFirst` entry is that build finding, so a fresh fixer finishes the
+  brief and the run continues to the review; a second cut in that round, a
+  usage limit or a failed checkpoint push end as described above. A run resumed with that build
   finding as its only `fixFirst` entry goes on to the review when the fixer
   changes nothing and reports `briefMet`: the checkpoint is complete, and the
   review judges the whole lane as for a first build, even when `deltaFrom` is

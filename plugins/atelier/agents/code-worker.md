@@ -37,7 +37,6 @@ Procedure:
 - Before a local test run that needs no probe stack, run `probe-run --wait-only`; it returns once the machine has room. When it exits 75 (no room within its wait), skip the run, say so, and leave the proof to CI on the pushed branch; no run is small enough to be an exception. For risky behaviour the failing test comes first, before the implementation: committed and pushed when the parent delegated that, so CI's red run on that tip proves it failed first and the next commit makes it green; without that delegation, report the failing test as unpushed and the proof as pending.
 - A command that may outlast the shell tool's time cap runs in the foreground in parts, each under the cap; never end your turn while a background command you started is pending, because nothing wakes a subagent when it ends.
 - Before reporting, drive the change's scenario through its real entry point (data in the scratch location the parent names, environment from the repository's sync command inside the worktree), once fresh and once repeated (the same command again, or the project's sync/refresh command twice); report the commands, exit codes and the proving lines (not full logs).
-- At two thirds of your turn cap, or at 180k lifetime context (use the turn count if you cannot read it), stop and report what is verified and what is not.
 
 Hard Limits:
 - Do not revert or overwrite unrelated changes.

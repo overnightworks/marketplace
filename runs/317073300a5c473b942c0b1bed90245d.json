@@ -4,7 +4,57 @@
     {
       "run": "run-1",
       "start_tip": "e7a815ed0747036ce671336b717f8801d3a1623e",
-      "follows": false
+      "follows": false,
+      "end_tip": "5eee11cecc90ba5e54c72b59226056358b8c397e",
+      "ran": [
+        "build",
+        "review",
+        "fix"
+      ],
+      "record": {
+        "version": 1,
+        "stages": {
+          "build": "gemini-4-neon/high",
+          "fix": "gemini-4-neon/high",
+          "review": "gemini-4-neon/high",
+          "test": "none",
+          "gate": "none",
+          "land": "gemini-4-neon/high"
+        },
+        "fix_rounds": {
+          "review": 1,
+          "gate": 0,
+          "ci": 0,
+          "test": 0
+        },
+        "blocking": {
+          "review": 1,
+          "gate": 0,
+          "ci": 0,
+          "test": 0
+        },
+        "misses": {
+          "review": 0,
+          "gate": 0,
+          "ci": 0,
+          "test": 0
+        },
+        "verdicts": [
+          {
+            "stage": "review",
+            "verdict": "revise",
+            "sha": "c0f155c6fa08bc3af5f4d2e21eb3483c6a994f72"
+          },
+          {
+            "stage": "review",
+            "verdict": "approve",
+            "sha": "5eee11cecc90ba5e54c72b59226056358b8c397e"
+          }
+        ],
+        "risk": "normal",
+        "sample": "none",
+        "recut": false
+      }
     }
   ]
 }

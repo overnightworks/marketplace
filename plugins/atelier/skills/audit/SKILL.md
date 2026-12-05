@@ -13,7 +13,7 @@ item or executes a cut.** Pick the goal, run its lenses, return one report.
 |---|---|
 | Cleanup: smaller and more maintainable | `deadweight`, `ownership`, `tests`, `depth`; procedure below |
 | Architecture check | `architecture`, `depth`, `ownership`, `deadweight` (plus `frontend` when the repository ships a frontend) |
-| Cross-repository architecture check | `architecture` (Lens 4 + cross-repo boundary check) and `ownership` across the named repositories |
+| Cross-repository architecture check | `architecture` (Lenses 4–6: shape/locality, cross-repo boundaries, first-principles & growth forensics), `ownership`, and `tests` across the named repositories |
 | Security review | `security` |
 | Runtime and performance: leaks, blocking, growth, races | `runtime` |
 | Change audit: hygiene and tests on a diff | `hygiene`, `tests` |

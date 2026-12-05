@@ -83,6 +83,13 @@ One owner for judging whether tests are too large:
   reference is never cut for length alone; it may merge into a table-driven
   test that proves the same. Judge lines per proven behaviour, not in total: a
   cut that deletes a behaviour's only proof is a loss, not a saving.
+- Growth amplification and shared testkits: measure 30-day net test vs
+  production growth; above 5x without a matching coverage-floor catch-up is a
+  finding naming the driver (overlapping layers where joined coverage does not
+  yet span JS/TS, transitional dual-path branches, or mirrored unit+flow
+  tests). Flag test harnesses, log parsers or fake clients repeated across
+  sibling repositories so they move into a thin `*-testing` package beside the
+  upstream library that owns the contract.
 
 Severity: `HIGH` missing behavior coverage, live dependencies in pure tests,
 known flakiness; `MEDIUM` brittle coupling, unsafe parallelism, unclear

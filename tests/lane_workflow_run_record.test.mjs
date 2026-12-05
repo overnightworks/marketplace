@@ -592,6 +592,8 @@ const loudEndings = {
   'the begin under the new run id is refused': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 1 }, begin: { later_begin_error: 'aco refused the begin' } }, reason: /beginning the segment again under run .* failed/ },
   'the add under the new run id is refused for the same sentence': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 2 } }, reason: /has another entry stored already/ },
   'the read of the stored runs after the refusal fails': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 1 }, 'begin-resume-show': { show_code: 2, show_error: 'aco: boom' } }, reason: /the read of the stored runs failed: aco lane-record show exited 2/ },
+  'the read of the stored runs ends without a result': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 1 }, 'begin-resume-show': null }, reason: /the read of the stored runs ended without a result/ },
+  'the read of the stored runs prints no relay line': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 1 }, 'begin-resume-show': () => ({ printed: 'aco shows nothing' }) }, reason: /the read of the stored runs is not a relay line/ },
   'the newest stored run has no end tip': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 1 }, 'begin-resume-show': { stored_runs: [storedOwnRun()] } }, reason: /no end tip/ },
 }
 for (const [name, { answer, reason }] of Object.entries(loudEndings)) {

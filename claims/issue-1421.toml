@@ -1,0 +1,7 @@
+claim_id = "9a1138b200894364be4e56bfc379cbf3"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "cc325b3014137ff5a380ae3ef06f534946682328"
+branch = "claude/issue-1421-a-standing-sonar-read-anchors-its-entry"
+scope = ["plugins/atelier/skills/sonar-distributor/SKILL.md"]
+opened_commit = "cf435a6cd4b43def0e973b1ca237d10106bb0158"

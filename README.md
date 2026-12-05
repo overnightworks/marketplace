@@ -100,8 +100,8 @@ script waits until no Codex job runs before it updates Codex. Afterwards run
 Antigravity session.
 
 No manifest carries a `version`: updates reach Codex and Antigravity only through
-`scripts/install_marketplace.py`, and each host shows the version as a commit SHA (Claude
-Code) or `local` (Codex).
+`scripts/install_marketplace.py`; Claude Code shows the version as a commit SHA,
+Codex shows `local`, and Antigravity installs a staged copy without a pinned version.
 
 ## Read On
 

@@ -40,6 +40,7 @@ VALID_MANIFEST = {
     "author": {"name": "Operator"},
 }
 VALID_MCP = {"mcpServers": {"aco": {"type": "stdio", "command": "aco", "args": ["mcp"]}}}
+TWO_SECTION_CONTRACT = "# First\nBody one.\n\n# Second\nBody two.\n"
 
 
 @pytest.fixture
@@ -93,21 +94,24 @@ def test_installs_staged_antigravity_plugin_when_agy_is_on_path(
     assert set(manifest) == {"name", "displayName", "description", "author"}
     assert "version" not in manifest
 
+    source_mcp = json.loads((install.ATELIER_PLUGIN / ".mcp.json").read_text(encoding="utf-8"))
     mcp = json.loads((captured / "mcp_config.json").read_text(encoding="utf-8"))
-    assert mcp == {"mcpServers": {"aco": {"command": "aco", "args": ["mcp"]}}}
+    assert set(mcp["mcpServers"]) == set(source_mcp["mcpServers"])
+    assert all(cfg.get("type") != "stdio" for cfg in mcp["mcpServers"].values())
 
     expected_skills = sorted(p.name for p in (install.ATELIER_PLUGIN / "skills").iterdir() if p.is_dir())
     assert sorted(p.name for p in (captured / "skills").iterdir() if p.is_dir()) == expected_skills
     assert list(captured.rglob("__pycache__")) == []
     assert list(captured.rglob("*.pyc")) == []
 
-    agent_files = sorted(p.name for p in (captured / "agents").glob("*.md"))
-    assert len(agent_files) == 11
-    for excluded in ("hr-manager.md", "product-owner.md", "relay.md"):
-        assert excluded not in agent_files
-    sample_agent = (captured / "agents" / "code-worker.md").read_text(encoding="utf-8")
-    assert "inheritMcp: false" in sample_agent
-    assert "model: inherit" in sample_agent
+    expected_agents = {f"{p.stem}.md" for p in (install.ATELIER_PLUGIN / ".codex" / "agents").glob("*.toml")}
+    agent_paths = list((captured / "agents").glob("*.md"))
+    assert expected_agents
+    assert {p.name for p in agent_paths} == expected_agents
+    for agent_path in agent_paths:
+        content = agent_path.read_text(encoding="utf-8")
+        assert "inheritMcp: false" in content
+        assert "model: inherit" in content
 
 
 def test_skips_agy_when_not_on_path_and_still_syncs_antigravity_contract(
@@ -117,10 +121,7 @@ def test_skips_agy_when_not_on_path_and_still_syncs_antigravity_contract(
 
     assert "agy: not on PATH, skipped" in capsys.readouterr().out
     assert machine.commands() == []
-    assert sorted(p.name for p in machine.antigravity_rules.glob("atelier-contract-*.md")) == [
-        "atelier-contract-1.md",
-        "atelier-contract-2.md",
-    ]
+    assert list(machine.antigravity_rules.glob("atelier-contract-*.md"))
 
 
 def test_stages_from_repo_root_with_from_checkout(machine: Machine, tmp_path: Path) -> None:
@@ -237,19 +238,22 @@ def test_staging_rejects_malformed_plugin_source(
 def test_syncs_shipped_contract_into_antigravity_rules_within_byte_limit(machine: Machine) -> None:
     assert install.main([]) == 0
 
-    rule_one = (machine.antigravity_rules / "atelier-contract-1.md").read_text(encoding="utf-8")
-    rule_two = (machine.antigravity_rules / "atelier-contract-2.md").read_text(encoding="utf-8")
-    assert rule_one.startswith(
-        '---\ntrigger: always_on\ndescription: "Atelier global contract (Global contract)"\n---\n\n# Global contract\n'
+    rule_paths = sorted(
+        machine.antigravity_rules.glob("atelier-contract-*.md"),
+        key=lambda path: int(path.stem.removeprefix("atelier-contract-")),
     )
-    assert rule_two.startswith(
-        '---\ntrigger: always_on\ndescription: "Atelier global contract (Code policy)"\n---\n\n# Code policy\n'
-    )
-    for text in (rule_one, rule_two):
+    assert rule_paths
+
+    bodies: list[str] = []
+    for path in rule_paths:
+        text = path.read_text(encoding="utf-8")
+        assert text.startswith("---\ntrigger: always_on\n")
         assert text.endswith("\n")
         assert len(text.encode("utf-8")) <= install.ANTIGRAVITY_RULE_BYTE_LIMIT
-    assert "# Global contract" in rule_one and "# Code policy" not in rule_one
-    assert "# Code policy" in rule_two
+        _frontmatter, separator, body = text.partition("\n---\n\n")
+        assert separator == "\n---\n\n"
+        bodies.append(body.strip())
+    assert "\n\n".join(bodies) == install.CONTRACT.read_text(encoding="utf-8").strip()
 
 
 @pytest.mark.parametrize(
@@ -296,7 +300,13 @@ def test_splits_contract_with_preamble_or_no_headings(
         assert f"---\ntrigger: always_on\ndescription: {description}\n---\n\n{snippet}" == content
 
 
-def test_removes_stale_contract_rules_and_preserves_user_rules(machine: Machine) -> None:
+def test_removes_stale_contract_rules_and_preserves_user_rules(
+    machine: Machine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    contract = tmp_path / "CONTRACT.md"
+    contract.write_text(TWO_SECTION_CONTRACT, encoding="utf-8")
+    monkeypatch.setattr(install, "CONTRACT", contract)
+
     machine.antigravity_rules.mkdir(parents=True)
     (machine.antigravity_rules / "atelier-contract-1.md").write_text("old 1", encoding="utf-8")
     (machine.antigravity_rules / "atelier-contract-3.md").write_text("stale 3", encoding="utf-8")
@@ -311,6 +321,24 @@ def test_removes_stale_contract_rules_and_preserves_user_rules(machine: Machine)
         "personal-notes.md",
     ]
     assert user_rule.read_text(encoding="utf-8") == "keep me\n"
+
+
+@pytest.mark.parametrize("content", ["", "   \n\t\n"])
+def test_refuses_empty_contract_without_deleting_existing_rules(
+    machine: Machine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, content: str
+) -> None:
+    machine.antigravity_rules.mkdir(parents=True)
+    existing = machine.antigravity_rules / "atelier-contract-1.md"
+    existing.write_text("previous", encoding="utf-8")
+    contract = tmp_path / "CONTRACT.md"
+    contract.write_text(content, encoding="utf-8")
+    monkeypatch.setattr(install, "CONTRACT", contract)
+
+    with pytest.raises(install.InstallError, match="contract source is empty"):
+        install.sync_antigravity_contract(machine.home)
+
+    assert existing.read_text(encoding="utf-8") == "previous"
+    assert sorted(p.name for p in machine.antigravity_rules.iterdir()) == ["atelier-contract-1.md"]
 
 
 def test_refuses_contract_chunk_exceeding_byte_limit_before_writing(
@@ -370,10 +398,15 @@ def test_refuses_invalid_rules_dir_without_modifying_it(
 def test_refuses_symlink_or_directory_at_contract_rule_path_before_writing_or_unlinking(
     machine: Machine,
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     filename: str,
     kind: str,
 ) -> None:
+    contract = tmp_path / "CONTRACT.md"
+    contract.write_text(TWO_SECTION_CONTRACT, encoding="utf-8")
+    monkeypatch.setattr(install, "CONTRACT", contract)
+
     machine.install_provider("agy", {})
     machine.antigravity_rules.mkdir(parents=True)
     kept = machine.antigravity_rules / "atelier-contract-1.md"

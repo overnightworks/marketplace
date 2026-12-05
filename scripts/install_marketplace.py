@@ -402,6 +402,8 @@ def sync_antigravity_contract(home: Path) -> None:
 def render_antigravity_contract_files(text: str) -> dict[str, str]:
     """Split Markdown on top-level `# ` headings and wrap each chunk in Antigravity always_on frontmatter."""
     chunks = [part.strip() for part in re.split(r"(?m)^(?=# )", text) if part.strip()]
+    if not chunks:
+        raise InstallError("Antigravity contract source is empty")
     files: dict[str, str] = {}
     for index, chunk in enumerate(chunks, start=1):
         first_line = chunk.splitlines()[0]

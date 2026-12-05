@@ -144,9 +144,9 @@ agent, passes. It is a tripwire under `CONTRACT.md`, Reviews ('The exception is 
 operator's identity, filters no outside text and serves no protective check. It
 fires in every Claude session on this machine, `claude -p` helpers included,
 and its contract is the cases above. The boundary that stops a non-cooperative
-agent is an OS user of its own for each agent. Agents addressed by name, Codex
-and Grok heads (which run no hooks), the purpose of a resume and messages to
-workflow agents are outside it.
+agent is an OS user of its own for each agent. Agents addressed by name, Codex,
+Antigravity and Grok heads (which run no hooks), the purpose of a resume and
+messages to workflow agents are outside it.
 
 A fifth hook, `plugins/atelier/hooks/kill_scope.py`, runs before each `Bash`
 call and refuses a kill by name or pattern that would reach a process of
@@ -165,10 +165,10 @@ a nested `bash -c`, a command `shlex` cannot parse and a process whose
 environment cannot be read pass. It is a tripwire under `CONTRACT.md`, Reviews
 ('The exception is a **tripwire**'), with the same standing as `resume_cap.py`;
 its contract is the forms above. The boundary that stops a non-cooperative
-agent is an OS user of its own for each agent. Codex and Grok heads (which run
-no hooks), shells nested in a command and the race between the check and the
-kill are outside it, as are a `VAR=1` prefix or `sudo -u user` before the
-command word.
+agent is an OS user of its own for each agent. Codex, Antigravity and Grok
+heads (which run no hooks), shells nested in a command and the race between
+the check and the kill are outside it, as are a `VAR=1` prefix or
+`sudo -u user` before the command word.
 
 Only Claude Code runs the hooks; their file, `hooks/claude-hooks.json`, is named
 in `.claude-plugin/plugin.json` alone, so Codex and Antigravity do not discover

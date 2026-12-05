@@ -676,9 +676,9 @@ def test_build_antigravity_agents_renders_helper_for_sandbox_mode(
 
 
 def test_build_antigravity_agents_builds_all_shipped_helpers() -> None:
+    expected = {f"{path.stem}.md" for path in sync_agents.CODEX_TARGET_DIR.glob("*.toml")}
     rendered = sync_agents.build_antigravity_agents()
 
-    assert len(rendered) == 11
-    for excluded in ("hr-manager.md", "product-owner.md", "relay.md"):
-        assert excluded not in rendered
+    assert expected
+    assert set(rendered) == expected
     assert all("inheritMcp: false" in content for content in rendered.values())

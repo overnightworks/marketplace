@@ -24,12 +24,11 @@ import uuid
 import zlib
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
 
 # scripts/build_lane.mjs bakes this block into the lane script as RELAY_SHARED, so each value that the printer and the
 # lane script share has this one owner.
 # NO_BRIEF_RECORD and BRIEF_MISMATCH are here for the printers embedded in review.js and record.js, which read them
-# from RELAY_SHARED until they move into this printer.
+# from RELAY_SHARED.
 # ERROR_LINE_BUDGET is the characters of error text one relay line carries, shared by its failed commands: the longest
 # GitHub rate-limit answer to a run listing seen in the lane journals (533 characters, with the request id and the
 # request URL) plus the longest refusal aco printed there (212 characters; aco's own cap is 200 and a forge's foreign
@@ -95,7 +94,7 @@ QUOTATION_MARKS = (('"', '"'), ("„", "“"), ("“", "”"))
 
 Command = tuple[str, ...]
 # A value parsed from JSON, of any shape.
-Json = Any
+type Json = None | bool | int | float | str | list[Json] | dict[str, Json]
 
 
 @dataclass(frozen=True)

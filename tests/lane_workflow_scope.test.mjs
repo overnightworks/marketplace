@@ -152,6 +152,7 @@ test('a worktree detached at a descendant of the lane branch is re-attached by t
 
 for (const [state, answer, named] of [
   ['detached away from the lane branch', { branch: '', descends_code: 1 }, /HEAD is detached at .* does not descend from the local b/],
+  ['that cannot be re-attached', { branch: '', attach_code: 1 }, /re-attaching b failed: git checkout -B exited 1/],
   ['on another branch', { branch: 'other' }, /branch other is checked out/],
 ]) {
   test(`a worktree ${state} stops the scope step naming it, with nothing pushed and before any review`, async () => {

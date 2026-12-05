@@ -1,7 +1,0 @@
-claim_id = "71a8abef5d4e4d8394fae04333247130"
-agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
-role = "builder"
-base = "d266f1cbe8c8bf3cecd1a6c385cbfc258b15428d"
-branch = "claude/issue-1423-a-standing-run-opens-a-new-distributor-r"
-scope = ["plugins/atelier/skills/audit/SKILL.md", "plugins/atelier/skills/sonar-distributor/SKILL.md"]
-opened_commit = "d9e7f5e067ed9d1a73fad6ec533bb9dc8a12f38d"

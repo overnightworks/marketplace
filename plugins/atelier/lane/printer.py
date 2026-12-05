@@ -72,6 +72,10 @@ SHARED = json.loads("""
 # relay-shared: end
 
 # Values only the printer needs.
+# A git or gh call that fails with one of the untranslated (LC_ALL=C) network or rate-limit markers below, or an aco brief
+# call whose stdout JSON has the reason unreachable, is run again after NETWORK_WAIT_SECONDS, at most NETWORK_RETRIES times
+# and not once the run nears PRINTER_BOUND_SECONDS; each call gets CALL_TIMEOUT_SECONDS, at least CALL_TIMEOUT_FLOOR_SECONDS.
+# The tests set the waits to zero.
 NETWORK_WAIT_SECONDS = 30
 NETWORK_RETRIES = 2
 CALL_TIMEOUT_SECONDS = 60

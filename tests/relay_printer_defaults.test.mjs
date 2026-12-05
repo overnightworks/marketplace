@@ -39,7 +39,7 @@ cases = json.load(sys.stdin)
 print(json.dumps([printer.without_defaults(case["values"], printer.SHARED["defaults"][case["step"]]) for case in cases]))
 `
 const printed = () => {
-  const run = spawnSync('python3', ['-I', '-c', PYTHON_SIDE, PRINTER], { input: JSON.stringify(cases), encoding: 'utf8', maxBuffer: 1 << 26 })
+  const run = spawnSync('python3', ['-I', '-B', '-c', PYTHON_SIDE, PRINTER], { input: JSON.stringify(cases), encoding: 'utf8', maxBuffer: 1 << 26 })
   assert.equal(run.status, 0, run.stderr)
   return JSON.parse(run.stdout)
 }

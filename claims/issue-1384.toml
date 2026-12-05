@@ -1,7 +1,0 @@
-claim_id = "d9dda65976a145419c0cc445cdacb048"
-agent = "Claude edf7b0d9-c694-42e7-9573-64aa901ba69a"
-role = "builder"
-base = "b988d5a07f0840192dc3a1f67560b1c4a9825619"
-branch = "claude/issue-1384-follow-up-goes-to-open-owner"
-scope = ["docs/contract/CONTRACT.md", "docs/contract/HEAD.md", "plugins/atelier/workflows/lane.md"]
-opened_commit = "038d33ec76dbc70064f439171ecc403eed1a2ae6"

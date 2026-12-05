@@ -82,7 +82,7 @@ exit "$FAKE_DOOR_CODE"
 // recording add logs its arguments in a file beside the fake, prints FAKE_RECORDING_OUTPUT and exits 0, or prints FAKE_RECORDING_ERROR and exits 2, as aco does.
 // aco lane-record reads no network: check prints the file path on success and FAKE_RECORD_ERROR makes it refuse the file, as aco does; begin and add log their arguments in a file beside the fake and
 // FAKE_BEGIN_ERROR and FAKE_ADD_ERROR make them refuse, as aco does, with the exit code FAKE_REFUSAL_CODE (124 as the relay's timeout does); FAKE_BEGIN_ANSWER is a begin's success line.
-// The begin and its retry are two relay agents, so each takes its own scenario. An add refuses only once FAKE_ADDS_BEFORE_ADD_REFUSAL adds are logged,
+// The begin and its retry are two relay agents, so each takes its own scenario. An add refuses only once FAKE_ADDS_BEFORE_ADD_REFUSAL adds are logged, and for FAKE_ADD_REFUSALS adds,
 // and FAKE_LATER_BEGIN_ERROR makes a begin refuse once FAKE_ADDS_BEFORE_REFUSAL adds are logged; show prints FAKE_SHOW_OUTPUT with the run id of the logged begin in place of @RUN@, or fails with FAKE_SHOW_CODE and FAKE_SHOW_ERROR.
 export const FAKE_ACO = `#!/bin/sh
 logged() { printf '%s\\n' "$*" >> "$0.lane-record"; }
@@ -93,7 +93,7 @@ case "$1 $2" in
   "lane-record begin") FAKE_REFUSAL=$FAKE_BEGIN_ERROR; [ -z "$FAKE_LATER_BEGIN_ERROR" ] || [ "$(cat "$0.lane-record" 2>/dev/null | grep -c '^lane-record add ')" -lt "$FAKE_ADDS_BEFORE_REFUSAL" ] || FAKE_REFUSAL=$FAKE_LATER_BEGIN_ERROR; refuse "$@"; printf '%s\\n' "$FAKE_BEGIN_ANSWER"; exit 0 ;;
   "lane-record show") [ "$FAKE_SHOW_CODE" = 0 ] || { printf '%s\\n' "$FAKE_SHOW_ERROR" >&2; exit "$FAKE_SHOW_CODE"; }; run=$(sed -n 's/.* --run \\([0-9a-f-]*\\).*/\\1/p' "$0.lane-record" | tail -1); printf '%s' "$FAKE_SHOW_OUTPUT" | sed "s/@RUN@/$run/g"; exit 0 ;;
   "recording add") printf '%s\\n' "$*" >> "$0.recording"; [ -z "$FAKE_RECORDING_ERROR" ] || { printf '%s\\n' "$FAKE_RECORDING_ERROR" >&2; exit 2; }; printf '%s\\n' "$FAKE_RECORDING_OUTPUT"; exit 0 ;;
-  "lane-record add") FAKE_REFUSAL=$FAKE_ADD_ERROR; [ "$(cat "$0.lane-record" 2>/dev/null | grep -c '^lane-record add ')" -ge "$FAKE_ADDS_BEFORE_ADD_REFUSAL" ] || FAKE_REFUSAL=; refuse "$@"; printf 'ADDED run\\n'; exit 0 ;;
+  "lane-record add") FAKE_REFUSAL=$FAKE_ADD_ERROR; adds=$(cat "$0.lane-record" 2>/dev/null | grep -c '^lane-record add '); { [ "$adds" -ge "$FAKE_ADDS_BEFORE_ADD_REFUSAL" ] && [ "$adds" -lt $((FAKE_ADDS_BEFORE_ADD_REFUSAL + FAKE_ADD_REFUSALS)) ]; } || FAKE_REFUSAL=; refuse "$@"; printf 'ADDED run\\n'; exit 0 ;;
 esac
 ${NETWORK_DOWN}[ -z "$FAKE_BRIEF_ERROR" ] || printf '%s\\n' "$FAKE_BRIEF_ERROR" >&2
 printf '%s' "$FAKE_BRIEF_OUTPUT"
@@ -278,7 +278,7 @@ export async function runLane(args, answers = {}, options = {}) {
     return adds.map((line, index) => {
       const words = line.split(' ')
       const valueOf = (option) => words[words.indexOf(option) + 1]
-      return { run: valueOf('--run'), start_tip: null, follows: true, end_tip: valueOf('--end-tip'), ran: words.slice(words.indexOf('--ran') + 1), record: JSON.parse(writtenRecords[index]) }
+      return { run: valueOf('--run'), start_tip: null, follows: true, end_tip: valueOf('--end-tip'), ran: words.slice(words.indexOf('--ran') + 1), record: JSON.parse(writtenRecords[index] ?? writtenRecords.at(-1)) }
     })
   }
   const printerEnvironment = (scenario, line) => ({
@@ -317,7 +317,7 @@ export async function runLane(args, answers = {}, options = {}) {
   let killed = false
   let endRun
   const runEnded = new Promise(resolve => { endRun = resolve })
-  const agent = async (prompt, agentOptions = {}) => { if (killed || agentOptions.label === options.killAt) { killed = true; endRun(); return new Promise(() => {}) } if (![WORKTREE_CHECK, 'begin', 'begin-retry', 'begin-show', 'add'].includes(agentOptions.label) && !agentOptions.label.startsWith('record-') && !agentOptions.label.startsWith('recording-') && !agentOptions.label.startsWith(LIMIT_PROBE)) { launchedAgents.push(agentOptions.label); launchedPrompts.push(prompt) } agentCalls[agentOptions.label] = { prompt, options: structuredClone(agentOptions) }; return answerFor(agentOptions.label, prompt) }
+  const agent = async (prompt, agentOptions = {}) => { if (killed || agentOptions.label === options.killAt) { killed = true; endRun(); return new Promise(() => {}) } if (![WORKTREE_CHECK, 'begin', 'begin-retry', 'begin-show', 'begin-resume-show', 'add'].includes(agentOptions.label) && !agentOptions.label.startsWith('record-') && !agentOptions.label.startsWith('recording-') && !agentOptions.label.startsWith(LIMIT_PROBE)) { launchedAgents.push(agentOptions.label); launchedPrompts.push(prompt) } agentCalls[agentOptions.label] = { prompt, options: structuredClone(agentOptions) }; return answerFor(agentOptions.label, prompt) }
   // A thunk that throws resolves to null, as in the Workflow runtime.
   const parallel = async thunks => Promise.all(thunks.map(thunk => thunk().catch(() => null)))
   const ignore = () => {}
@@ -343,7 +343,7 @@ export const storedLane = (run) => {
 }
 
 const transportEnvironment = (scenario) => ({
-  FAKE_LATER_BEGIN_ERROR: scenario.later_begin_error ?? '', FAKE_ADDS_BEFORE_REFUSAL: scenario.adds_before_refusal ?? 1, FAKE_ADDS_BEFORE_ADD_REFUSAL: scenario.adds_before_add_refusal ?? 0, FAKE_PUSH_ERROR: scenario.push_error ?? '', FAKE_NETWORK_ERROR: scenario.network_error ?? '', FAKE_NETWORK_STDOUT: scenario.network_stdout ?? '', FAKE_NETWORK_FAILS: scenario.network_fails ?? 1, FAKE_BRIEF_ERROR: scenario.brief_error ?? '', FAKE_RATE_EXHAUSTED_CALLS: scenario.rate_exhausted_calls ?? 0, FAKE_RATE_EXHAUSTED_AGAIN_AT: scenario.rate_exhausted_again_at ?? 0, FAKE_RATE_RESET_IN: scenario.rate_reset_in ?? 600, FAKE_RATE_ERROR: scenario.rate_error ?? '',
+  FAKE_LATER_BEGIN_ERROR: scenario.later_begin_error ?? '', FAKE_ADDS_BEFORE_REFUSAL: scenario.adds_before_refusal ?? 1, FAKE_ADDS_BEFORE_ADD_REFUSAL: scenario.adds_before_add_refusal ?? 0, FAKE_ADD_REFUSALS: scenario.add_refusals ?? 1000, FAKE_PUSH_ERROR: scenario.push_error ?? '', FAKE_NETWORK_ERROR: scenario.network_error ?? '', FAKE_NETWORK_STDOUT: scenario.network_stdout ?? '', FAKE_NETWORK_FAILS: scenario.network_fails ?? 1, FAKE_BRIEF_ERROR: scenario.brief_error ?? '', FAKE_RATE_EXHAUSTED_CALLS: scenario.rate_exhausted_calls ?? 0, FAKE_RATE_EXHAUSTED_AGAIN_AT: scenario.rate_exhausted_again_at ?? 0, FAKE_RATE_RESET_IN: scenario.rate_reset_in ?? 600, FAKE_RATE_ERROR: scenario.rate_error ?? '',
 })
 
 // The runs `aco lane-record show --json` lists for the claim: this run's own entry (the printer's run id replaces @RUN@) and the earlier runs with the review verdicts their stored records hold.

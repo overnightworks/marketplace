@@ -644,6 +644,8 @@ const recordCourier = ({ record, file, scratch, label }) => textCourier({ text: 
 
 // A run's first segment has the run's minted id; a later one adds its number, so every id stays within aco's grammar and derives from the minted one.
 const segmentRunId = (runId, number) => number === 1 ? runId : `${runId}-${number}`
+// The base id of a run that goes on past an entry its stopped run stored: the minted id and a hyphen with a letter, which no segment number takes, so the new ids never meet the stored ones.
+const resumedRunId = (runId, resumes) => `${runId}-r${resumes}`
 // The fix rounds a segment ran: what the run counted since the counts the segment started from.
 const fixRoundsSince = (counts, from) => Object.fromEntries(Object.entries(counts).map(([stage, count]) => [stage, count - from[stage]]))
 
@@ -651,7 +653,7 @@ const fixRoundsSince = (counts, from) => Object.fromEntries(Object.entries(count
 // The retry of a begin is a request of its own, which asks for the same run id and start tip.
 const beginRequest = ({ item, runId, startTip, facts }, label = 'begin') => commandRequest({ label, phase: 'Record', step: 'begin', relayArgs: [item, runId, ...(startTip ? [startTip] : []), 'begin'], nonce: 'begin', facts })
 // The read-back of the stored runs after a begin whose relay line carried none: the same read the begin step makes, as a step of its own.
-const showRequest = ({ item, runId, facts }) => commandRequest({ label: 'begin-show', phase: 'Record', step: 'show', relayArgs: [item, runId, 'show'], nonce: 'show', facts })
+const showRequest = ({ item, runId, facts }, label = 'begin-show') => commandRequest({ label, phase: 'Record', step: 'show', relayArgs: [item, runId, 'show'], nonce: 'show', facts })
 const addRequest = ({ item, runId, file, tip, ran, facts }) => commandRequest({ label: 'add', phase: 'Record', step: 'add', relayArgs: [item, file, runId, tip ?? 'HEAD', ...ran, 'add'], nonce: 'add', facts })
 // aco's own success answers (its docs/specs/lane-record.spec.md owns them): a relay agent that ran aco itself and printed its answer instead of the relay line still proves the run began or was added.
 // A begin answered ALREADY BEGUN and an add answered ALREADY ADDED are retries that changed nothing.
@@ -669,12 +671,12 @@ function storeProblem(verb, relayed, printedLine, { item, runId }) {
   return code === 0 ? null : `aco lane-record ${verb} exited ${code}: ${err}`
 }
 // What the begin step relayed of `aco lane-record show`: whether this run follows, the shas the earlier runs' stored review verdicts approve, whether an earlier run ran the gate with its last gate verdict and whether a run is lost,
-// or the gap that a failed or unreadable read leaves.
+// the end tip of the newest stored run (null while it has none), or the gap that a failed or unreadable read leaves.
 function storedRunsRead(values) {
-  const { code, err, follows, approved, gateRan, lastGate, lost } = values.lane
+  const { code, err, follows, approved, gateRan, lastGate, lost, ended } = values.lane
   if (code !== 0) return { gap: `aco lane-record show exited ${code}: ${err}` }
-  if (typeof follows !== 'boolean' || !Array.isArray(approved) || typeof gateRan !== 'boolean' || typeof lost !== 'boolean' || ![null, 'approve', 'revise'].includes(lastGate)) return { gap: 'aco lane-record show printed stored runs the lane cannot read' }
-  return { follows, approved, gateRan, lastGate, lost }
+  if (typeof follows !== 'boolean' || !Array.isArray(approved) || typeof gateRan !== 'boolean' || typeof lost !== 'boolean' || ![null, 'approve', 'revise'].includes(lastGate) || typeof (ended ?? '') !== 'string') return { gap: 'aco lane-record show printed stored runs the lane cannot read' }
+  return { follows, approved, gateRan, lastGate, lost, ended: ended ?? null }
 }
 // A begin is run once more when its relay command timed out (exit 124, which may have begun the run) or aco refused it as a concurrent write; any other refusal stands.
 const BEGIN_RETRY_REFUSAL = 'were written since this command read them'
@@ -699,6 +701,17 @@ async function beganRun(claim, printedLine, relay) {
   const read = storedRunsRead(shown.values)
   return read.gap ? { problem: `the read-back of the stored runs failed: ${read.gap}` } : { read }
 }
+// The end tip of the newest stored run, which a run begun at a start tip descending from it follows (LANREC-54), or the problem that a failed or unreadable read, or a newest run without an end tip, leaves.
+async function storedEndTip(claim, printedLine, relay) {
+  const shown = await relay(showRequest(claim, 'begin-resume-show'))
+  if (!shown) return { problem: 'the read of the stored runs ended without a result' }
+  if (shown.problem) return { problem: `the read of the stored runs ${shown.problem}${printedLine(shown)}` }
+  const read = storedRunsRead(shown.values)
+  if (read.gap) return { problem: `the read of the stored runs failed: ${read.gap}` }
+  return read.ended ? { endTip: read.ended } : { problem: 'the newest stored run has no end tip' }
+}
+// aco refuses a second, different entry under an added run id (its docs/specs/lane-record.spec.md owns the sentence); a resumed run reaches it when the stopped run stored its own entry under the cached id.
+const ANOTHER_ENTRY_REFUSAL = 'has another entry stored already'
 const refusedAddReason = (problem, wouldHaveEnded) => `aco did not store this run's record on the claim: ${problem}. The run would have ended ${wouldHaveEnded}`
 
 // The result shows what the read of the stored runs found (this run's follows and the earlier runs' approving shas), or names the failed read next to the record whose misses it left out.
@@ -896,7 +909,7 @@ function relayDefaults(step) {
   const exited = () => ({ code: 0, err: '' })
   const exitedWithOutput = () => ({ ...exited(), out: '' })
   const quiet = () => ({ code: 0 })
-  const storedRuns = () => ({ ...exited(), approved: [], gateRan: false, lastGate: null, lost: false })
+  const storedRuns = () => ({ ...exited(), approved: [], gateRan: false, lastGate: null, lost: false, ended: null })
   const listedChecks = () => ({ ...quiet(), open: [] })
   return {
     wait: { rate: exited(), exhausted: [], slept: 0 },
@@ -992,7 +1005,7 @@ async function relayStep(A) {
     'limit=re.compile("API rate limit already exceeded|API rate limit exceeded|secondary rate limit|rate limit is reached")',
     `timed_out=lambda c:subprocess.CompletedProcess(c,${RELAY_TIMEOUT_EXIT_CODE},"","timed out: "+c[0])`,
     String.raw`exec("def typed(s):\n try:return json.loads(s).get(\"reason\")==\"unreachable\"\n except Exception:return False\ndef down(c,p):return bool(limit.search(p.stderr)) or (typed(p.stdout) if c[:2]==(\"aco\",\"brief\") else bool(network.search(p.stderr)))\ndef call(c):\n while 1:\n  try:p=subprocess.run(c,capture_output=True,text=True,env={**os.environ,\"LC_ALL\":\"C\"},timeout=max(5,min(60,240-time.monotonic()+start)))\n  except subprocess.TimeoutExpired:p=timed_out(c);p.down=1;return p\n  if p.returncode==0 or not down(c,p):return p\n  if len(waits)>1 or time.monotonic()-start+wait>=240:p.down=1;return p\n  waits.append(1);time.sleep(wait)")`,
-    String.raw`exec("def laneview(s,run):\n try:\n  runs=json.loads(s)[\"runs\"];own=[r for r in runs if r[\"run\"]==run][0];others=[r for r in runs if r[\"run\"]!=run];verdicts=[v for r in others for v in((r[\"record\"] or {}).get(\"verdicts\") or[])];gates=[v for v in verdicts if v[\"stage\"]==\"gate\"]\n  return dict(follows=own[\"follows\"],approved=list(dict.fromkeys(v[\"sha\"] for v in verdicts if v[\"stage\"]==\"review\" and v[\"verdict\"]==\"approve\")),gateRan=any(\"gate\" in(r[\"ran\"] or[]) for r in others),lastGate=gates[-1][\"verdict\"] if gates else None,lost=any(r[\"record\"] is None for r in others) or not all(r[\"follows\"] for r in others))\n except Exception:return {}")`,
+    String.raw`exec("def laneview(s,run):\n try:\n  runs=json.loads(s)[\"runs\"];own=[r for r in runs if r[\"run\"]==run][0];others=[r for r in runs if r[\"run\"]!=run];verdicts=[v for r in others for v in((r[\"record\"] or {}).get(\"verdicts\") or[])];gates=[v for v in verdicts if v[\"stage\"]==\"gate\"]\n  return dict(follows=own[\"follows\"],approved=list(dict.fromkeys(v[\"sha\"] for v in verdicts if v[\"stage\"]==\"review\" and v[\"verdict\"]==\"approve\")),gateRan=any(\"gate\" in(r[\"ran\"] or[]) for r in others),lastGate=gates[-1][\"verdict\"] if gates else None,lost=any(r[\"record\"] is None for r in others) or not all(r[\"follows\"] for r in others),ended=runs[-1][\"end_tip\"])\n except Exception:return {}")`,
     String.raw`run=lambda*c:call(c) if shutil.which(c[0]) else subprocess.CompletedProcess(c,127,"","not found: "+c[0]);plain=lambda l:re.sub(r"\x1b\[[0-9;]*m","",l)`,
     'target=lambda repo:("-R",repo) if repo else ()',
     'api=lambda repo:"repos/"+(repo or "{owner}/{repo}")',
@@ -2077,10 +2090,11 @@ let segmentBegun = false  // the open segment has begun on the claim and is not 
 let segmentStartTip = null  // the tip the open segment begins at: the previous segment's end tip, none for the first segment of a build
 let segmentFrom = { history: 0, fixRoles: 0, fixRounds: zeroCounts() }  // what the run held when the open segment started
 let addAttempted = false  // aco lane-record add runs once per segment
+let resumes = 0  // the times an add found its run id held by an entry of the stopped run, each one a new base id
 let recordsWritten = 0
 let lastWritten = null  // the last record file that passed aco lane-record check, which the result names
 
-const segmentRunIdNow = () => segmentRunId(runId, segmentNumber)
+const segmentRunIdNow = () => segmentRunId(resumes ? resumedRunId(runId, resumes) : runId, segmentNumber)
 // A tester that has not answered belongs to the segment its answer lands in, so it counts as started only once it is judged.
 const segmentSlice = () => ({ history: history.slice(segmentFrom.history), fixRole: fixRolesRun.slice(segmentFrom.fixRoles).at(-1) ?? null, testStarted: startedStages.test && !pendingTest })
 // The stages the open segment started, in aco's order; a segment that started none (the run ending after a CI finding read at a proven point, with no fixer) stores nothing, since aco takes no empty --ran and a stage that did not run is never claimed.
@@ -2115,11 +2129,25 @@ async function beginRun(startTip = segmentStartTip, batch = {}) {
   return null
 }
 // The open segment's record goes to the claim once, with the stages the segment started; aco takes no empty --ran, so a begun segment that started no stage stores nothing.
+// A refusal that the run id holds another entry (the stopped run stored it before the resume) begins the segment under a new run id at the stored entry's end tip, so the new entry follows it, and adds there; the stored entry stays and the run goes on.
 async function addRecord(written) {
   if (!segmentBegun || addAttempted || !written?.file || approvesRevisedTip(history)) return null
   const ran = stagesStarted()
   if (!ran.length) return null
   addAttempted = true
+  const problem = await addUnderRunId(written, ran)
+  if (!problem?.includes(ANOTHER_ENTRY_REFUSAL)) return problem
+  const segmentRunIdBefore = segmentRunIdNow()
+  resumes++
+  const stored = await storedEndTip({ item: A.item, runId: segmentRunIdBefore, facts: laneFacts }, printedLine, relay)
+  if (stored.problem) return `${problem}; ${stored.problem}`
+  const claim = { item: A.item, runId: segmentRunIdNow(), startTip: stored.endTip, facts: laneFacts }
+  const begun = await beganRun(claim, printedLine, relay)
+  if (begun.problem) return `${problem}; beginning the segment again under run ${claim.runId} failed: ${begun.problem}`
+  began = begun.read
+  return await addUnderRunId(written, ran)
+}
+const addUnderRunId = async (written, ran) => {
   const runId = segmentRunIdNow()
   return storeProblem('add', await relay(addRequest({ item: A.item, runId, file: written.file, tip, ran, facts: laneFacts })), printedLine, { item: A.item, runId })
 }

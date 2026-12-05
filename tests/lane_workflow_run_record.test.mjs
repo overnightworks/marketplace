@@ -1,7 +1,7 @@
 // Each run stores its record on the claim as segments through aco lane-record begin and add: the first begins right after the run's input checks, each segment is added at a proven point or at the run's end, and the next begins right before its first stage.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, goOnLine, copiedWith, withoutEmpty, partReplaced, resumedLane, built, resumeArgs, resumeTip, tidy, reachesTheEnd, APPROVE, satisfied, unchangedFix, PASS, greenCi, noWait, resumeFix, roundTip, roundRed, reviewedRoundFix, roundReviews, heldTester, defectWithoutDraft, storedLane, builtLane, gateRaises, docsFinding, olderTip, resumeFixedTip, driveCi, ciAnswer, check, required, redJob } from './lane_workflow_harness.mjs'
+import { runLane, goOnLine, copiedWith, withoutEmpty, partReplaced, resumedLane, built, resumeArgs, resumeTip, tidy, reachesTheEnd, APPROVE, satisfied, unchangedFix, PASS, greenCi, noWait, resumeFix, roundTip, roundRed, reviewedRoundFix, roundReviews, heldTester, defectWithoutDraft, storedLane, builtLane, gateRaises, docsFinding, olderTip, storedOwnRun, resumeFixedTip, driveCi, ciAnswer, check, required, redJob } from './lane_workflow_harness.mjs'
 
 const worktreeHead = 'ab'.repeat(20)
 const FULL_SHA = /^[0-9a-f]{40}$/
@@ -570,5 +570,37 @@ for (const [what, label, argument] of retypedArguments) {
     assert.ok(`${label}-reread` in agentCalls, `${label} was read again`)
     assert.deepEqual(laneRecordCalls.map(call => call[1]), clean.laneRecordCalls.map(call => call[1]), 'the mistyped call ran no aco command')
     assert.ok(laneRecordCalls.every(call => !call.join(' ').includes(typed[0])), `no aco lane-record call carries ${typed[0]}`)
+  })
+}
+
+// The stopped run's entry as aco shows it before the lane begins again: stored, ended at an older tip.
+const stoppedRunStored = { 'begin-resume-show': { stored_runs: [{ ...storedOwnRun(), end_tip: olderTip }] } }
+const anotherEntryRefusal = 'run eb1c372b9f314755a356a0dcfaf8977f of #1 has another entry stored already'
+
+test('run-record: an add refused because the run id holds another entry begins the segment under a new run id and the run goes on', async () => {
+  const { result, laneRecordCalls } = await runLane(resumeArgs, { ...readyAnswers, add: { add_error: anotherEntryRefusal, add_refusals: 1 }, ...stoppedRunStored })
+  assert.notEqual(result.stage, 'record', result.reason)
+  const [refused, stored] = callsOf(laneRecordCalls, 'add')
+  const [firstBegin, secondBegin] = callsOf(laneRecordCalls, 'begin')
+  assert.equal(optionValues(secondBegin, '--run')[0], `${optionValues(firstBegin, '--run')[0]}-r1`)
+  assert.deepEqual(optionValues(secondBegin, '--start-tip'), [olderTip])
+  assert.equal(optionValues(stored, '--run')[0], optionValues(secondBegin, '--run')[0])
+  assert.deepEqual(optionValues(stored, '--ran'), optionValues(refused, '--ran'))
+})
+
+const loudEndings = {
+  'the begin under the new run id is refused': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 1 }, begin: { later_begin_error: 'aco refused the begin' } }, reason: /beginning the segment again under run .* failed/ },
+  'the add under the new run id is refused for the same sentence': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 2 } }, reason: /has another entry stored already/ },
+  'the read of the stored runs after the refusal fails': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 1 }, 'begin-resume-show': { show_code: 2, show_error: 'aco: boom' } }, reason: /the read of the stored runs failed: aco lane-record show exited 2/ },
+  'the read of the stored runs ends without a result': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 1 }, 'begin-resume-show': null }, reason: /the read of the stored runs ended without a result/ },
+  'the read of the stored runs prints no relay line': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 1 }, 'begin-resume-show': () => ({ printed: 'aco shows nothing' }) }, reason: /the read of the stored runs is not a relay line/ },
+  'the newest stored run has no end tip': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 1 }, 'begin-resume-show': { stored_runs: [storedOwnRun()] } }, reason: /no end tip/ },
+}
+for (const [name, { answer, reason }] of Object.entries(loudEndings)) {
+  test(`run-record: a resume whose record differs stops awaiting-head at record when ${name}`, async () => {
+    const { result } = await runLane(resumeArgs, { ...readyAnswers, ...stoppedRunStored, ...answer })
+    assert.equal(result.status, 'awaiting-head')
+    assert.equal(result.stage, 'record')
+    assert.match(result.reason, reason)
   })
 }

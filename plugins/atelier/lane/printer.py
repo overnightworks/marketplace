@@ -161,7 +161,7 @@ class Commands:
         while True:
             budget = SHARED["PRINTER_BOUND_SECONDS"] - self.elapsed()
             try:
-                process = subprocess.run(  # noqa: S603 - the commands are fixed words and arguments the lane built under the CRC, run without a shell
+                process = subprocess.run(  # noqa: S603 - the commands are fixed words and arguments the lane built under the CRC and run without a shell
                     command,
                     capture_output=True,
                     text=True,
@@ -444,15 +444,28 @@ def sorted_checks(ran: Ran) -> list[dict[str, Json]] | None:
     return listing and sorted(listing, key=lambda check: (check["name"], check["bucket"]))
 
 
+def required_values(ran: Ran, listing: list[dict[str, Json]] | None) -> dict[str, Json] | None:
+    """The required checks the pull request's listing does not show as passed, or no value when the rules cannot be read."""
+    rules = parsed(ran, "rules")
+    if rules is None:
+        return None
+    buckets = {check["name"]: check["bucket"] for check in listing or []}
+    contexts = [context["context"] for rule in rules if rule["type"] == "required_status_checks" for context in rule["parameters"]["required_status_checks"]]
+    unmet = {context: buckets.get(context, "missing") for context in contexts if buckets.get(context, "missing") != "pass"}
+    return {"required": unmet} if unmet else {}
+
+
+def open_values(listing: list[dict[str, Json]] | None) -> dict[str, Json] | None:
+    """The count of the listed checks and those not yet passed or skipped, or no value when the listing cannot be read."""
+    if listing is None:
+        return None
+    return {"count": len(listing), "open": [{"name": check["name"], "bucket": check["bucket"]} for check in listing if check["bucket"] not in ("pass", "skipping")]}
+
+
 def check_values(ran: Ran, values: dict[str, Json], listing: list[dict[str, Json]] | None) -> dict[str, Json]:
     """The open and the missing required checks of a pull request's listing."""
-    rules = parsed(ran, "rules")
-    buckets = {check["name"]: check["bucket"] for check in listing or []}
-    contexts = None if rules is None else [context["context"] for rule in rules if rule["type"] == "required_status_checks" for context in rule["parameters"]["required_status_checks"]]
-    unmet = {context: buckets.get(context, "missing") for context in contexts or [] if buckets.get(context, "missing") != "pass"}
-    open_checks = None if listing is None else {"count": len(listing), "open": [{"name": check["name"], "bucket": check["bucket"]} for check in listing if check["bucket"] not in ("pass", "skipping")]}
-    required = None if contexts is None else {"required": unmet} if unmet else {}
-    return {name: {**values[name], **found} for name, found in (("checks", open_checks), ("rules", required)) if found is not None}
+    found = (("checks", open_values(listing)), ("rules", required_values(ran, listing)))
+    return {name: {**values[name], **value} for name, value in found if value is not None}
 
 
 def failed_on_base(ran: Ran) -> set[str]:
@@ -480,20 +493,30 @@ def pull_values(ran: Ran, values: dict[str, Json], paths: list[str]) -> dict[str
     return found
 
 
+def stored_verdicts(others: list[dict[str, Json]]) -> list[dict[str, Json]]:
+    """The verdicts the earlier runs of the lane stored."""
+    return [verdict for stored in others for verdict in ((stored["record"] or {}).get("verdicts") or [])]
+
+
+def lost_runs(others: list[dict[str, Json]]) -> bool:
+    """Whether an earlier run of the lane stored no record or does not follow its predecessor."""
+    return any(stored["record"] is None for stored in others) or not all(stored["follows"] for stored in others)
+
+
 def stored_runs_view(listing: str, run: str) -> dict[str, Json]:
     """This run's `follows` and what the earlier runs of the lane stored, from `aco lane-record show --json`."""
     try:
         runs = json.loads(listing)["runs"]
         own = next(stored for stored in runs if stored["run"] == run)
         others = [stored for stored in runs if stored["run"] != run]
-        verdicts = [verdict for stored in others for verdict in ((stored["record"] or {}).get("verdicts") or [])]
+        verdicts = stored_verdicts(others)
         gates = [verdict for verdict in verdicts if verdict["stage"] == "gate"]
         return {
             "follows": own["follows"],
             "approved": list(dict.fromkeys(verdict["sha"] for verdict in verdicts if verdict["stage"] == "review" and verdict["verdict"] == "approve")),
             "gateRan": any("gate" in (stored["ran"] or []) for stored in others),
             "lastGate": gates[-1]["verdict"] if gates else None,
-            "lost": any(stored["record"] is None for stored in others) or not all(stored["follows"] for stored in others),
+            "lost": lost_runs(others),
             "ended": runs[-1]["end_tip"],
         }
     except (ValueError, LookupError, TypeError, AttributeError, StopIteration):

@@ -585,3 +585,17 @@ test('run-record: an add refused because the run id holds another entry begins t
   assert.equal(optionValues(stored, '--run')[0], optionValues(secondBegin, '--run')[0])
   assert.deepEqual(optionValues(stored, '--ran'), optionValues(refused, '--ran'))
 })
+
+const anotherEntryRefusal = 'run eb1c372b9f314755a356a0dcfaf8977f of #1 has another entry stored already'
+const loudEndings = {
+  'the begin under the new run id is refused': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 1 }, begin: { later_begin_error: 'aco refused the begin' } }, reason: /beginning the segment again under run .* failed/ },
+  'the add under the new run id is refused for the same sentence': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 2 } }, reason: /has another entry stored already/ },
+}
+for (const [name, { answer, reason }] of Object.entries(loudEndings)) {
+  test(`run-record: a resume whose record differs stops awaiting-head at record when ${name}`, async () => {
+    const { result } = await runLane(resumeArgs, { ...readyAnswers, ...answer })
+    assert.equal(result.status, 'awaiting-head')
+    assert.equal(result.stage, 'record')
+    assert.match(result.reason, reason)
+  })
+}

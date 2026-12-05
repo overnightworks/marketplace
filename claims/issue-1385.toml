@@ -1,0 +1,8 @@
+claim_id = "825fdf2e06944cfab0f38129843e3642"
+agent = "Claude edf7b0d9-c694-42e7-9573-64aa901ba69a"
+role = "builder"
+base = "8418b335d74c2cb98e8478e9f7571b478135eeba"
+branch = "claude/issue-1385-folded-marked-done"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
+opened_commit = "3bb0594831a08f824bbd2c371c4c2ae1e83609de"
+whole_reason = "the result printer, its documentation and its harness test change together"

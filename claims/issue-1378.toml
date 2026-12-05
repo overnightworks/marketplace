@@ -1,0 +1,7 @@
+claim_id = "8a1538ec64794adea79999fcacef7708"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "8418b335d74c2cb98e8478e9f7571b478135eeba"
+branch = "claude/issue-1378-e2e-none-proven-tip"
+scope = ["plugins/atelier/lane/main.js", "plugins/atelier/workflows/lane.js", "tests/lane_workflow_e2e_none.test.mjs"]
+opened_commit = "e9f6d2a0af6894a5f9f612912ad26d74852f7dd5"

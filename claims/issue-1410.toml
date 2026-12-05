@@ -1,0 +1,7 @@
+claim_id = "f44ce7ee701544bea2d5655f2fc6d825"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "dbad68e060658294f64d4f8749ab33912a637019"
+branch = "claude/issue-1410-antigravity-s-staged-skills-carry-what-s"
+scope = ["scripts/install_marketplace.py", "tests/test_install_antigravity.py"]
+opened_commit = "3211c0eb73c4ea4b5a351f7d56c0f421fea92ed8"

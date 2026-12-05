@@ -20,7 +20,9 @@ jobs:
   checks:
     name: Sync check and tests
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Every workflow test that reads the lane printer runs the real launcher and, under coverage.py, the printer as a
+    # process of its own; that run takes about twice as long as one without the printer's coverage.
+    timeout-minutes: 25
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

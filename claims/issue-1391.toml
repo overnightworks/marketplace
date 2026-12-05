@@ -1,0 +1,7 @@
+claim_id = "80118b5d445a4ebe84426dea7664e544"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "1206a7d6fd1b8434dbeba57d4725fe189d2c41f3"
+branch = "claude/issue-1391-no-date-waits"
+scope = ["docs/contract/HEAD.md"]
+opened_commit = "6aa40905d5026d01047efae1542f762386cdd1de"

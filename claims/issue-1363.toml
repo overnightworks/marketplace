@@ -1,8 +1,0 @@
-claim_id = "82d81ac1c6ce433287553af1846b7a38"
-agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
-role = "builder"
-base = "8418b335d74c2cb98e8478e9f7571b478135eeba"
-branch = "claude/issue-1363-same-run-finisher"
-scope = ["plugins/atelier/.codex/agents", "plugins/atelier/agents/code-fixer.md", "plugins/atelier/agents/code-worker.md", "plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "640db599bb12bd94ba5010f2c7c5e4f6a647ef3c"
-whole_reason = "The checkpoint path, its documentation, the two agent files and their harness test change together."

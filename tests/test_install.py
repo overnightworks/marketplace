@@ -4,131 +4,36 @@ import json
 import os
 import re
 import shlex
-import sys
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from hook_fixtures import install_fake
-from script_under_test import load_script
+from install_fixtures import (
+    CLAUDE_ABSENT,
+    CLAUDE_PRESENT,
+    CODEX_ABSENT,
+    CODEX_FROM_GITHUB,
+    CODEX_FROM_LOCAL,
+    CodexJobs,
+    Machine,
+    bind_codex_jobs,
+    bind_machine,
+    install,
+)
 
-
-install = load_script("install_marketplace")
-
-FAKE_PROVIDER = f"""#!{sys.executable}
-import json, os, sys
-from pathlib import Path
-
-provider = sys.argv[0].rsplit("/", 1)[-1]
-state = json.loads(Path(os.environ["FAKE_PROVIDER_STATE"]).read_text())[provider]
-command = " ".join(sys.argv[1:])
-with Path(os.environ["FAKE_PROVIDER_LOG"]).open("a") as log:
-    log.write(provider + " " + command + "\\n")
-if command == state.get("fail_on"):
-    sys.exit(7)
-if command.endswith("list --json"):
-    print(json.dumps(state[command]))
-"""
-
-CODEX_ABSENT = {"plugin marketplace list --json": {"marketplaces": []}}
-CODEX_FROM_GITHUB = {
-    "plugin marketplace list --json": {
-        "marketplaces": [{"name": "atelier", "marketplaceSource": {"sourceType": "git"}}]
-    }
-}
-CODEX_FROM_LOCAL = {
-    "plugin marketplace list --json": {
-        "marketplaces": [{"name": "atelier", "marketplaceSource": {"sourceType": "local"}}]
-    }
-}
-CLAUDE_ABSENT = {"plugin marketplace list --json": [], "plugin list --json": []}
-CLAUDE_PRESENT = {
-    "plugin marketplace list --json": [{"name": "atelier"}],
-    "plugin list --json": [{"id": "atelier@atelier"}],
-}
 
 GITHUB = install.GITHUB_URL
 CHECKOUT = str(install.REPO_ROOT)
 
 
-class Machine:
-    """A temporary home and PATH holding fake provider CLIs that record their argv."""
-
-    def __init__(self, root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        self.home = root / "home"
-        self.home.mkdir()
-        self.bin = root / "bin"
-        self.bin.mkdir()
-        self.log = root / "log"
-        self.drop_in = root / "etc" / "50-marketplace.json"
-        monkeypatch.setattr(install, "MANAGED_DROP_IN", self.drop_in)
-        self.state_file = root / "state.json"
-        self.state: dict[str, object] = {}
-        monkeypatch.setenv("HOME", str(self.home))
-        monkeypatch.setenv("PATH", str(self.bin))
-        monkeypatch.setenv("FAKE_PROVIDER_STATE", str(self.state_file))
-        monkeypatch.setenv("FAKE_PROVIDER_LOG", str(self.log))
-
-    def install_provider(self, name: str, state: dict[str, object]) -> None:
-        install_fake(self.bin, name, FAKE_PROVIDER)
-        self.state.setdefault(name, {}).update(state)
-        self.state_file.write_text(json.dumps(self.state))
-
-    def commands(self) -> list[str]:
-        return self.log.read_text().splitlines() if self.log.exists() else []
-
-    def contract_link(self, relative: str) -> Path:
-        return self.home / relative
-
-    @property
-    def managed_copy(self) -> Path:
-        return self.home / ".local" / "share" / "marketplace" / "claude-managed.json"
-
-    @property
-    def user_settings(self) -> Path:
-        return self.home / ".claude" / "settings.json"
-
-    def link_drop_in(self) -> None:
-        self.drop_in.parent.mkdir(parents=True, exist_ok=True)
-        self.drop_in.symlink_to(self.managed_copy)
-
-    def write_user_settings(self, text: str) -> Path:
-        self.user_settings.parent.mkdir(parents=True, exist_ok=True)
-        self.user_settings.write_text(text)
-        return self.user_settings
-
-
-class CodexJobs:
-    """Running jobs the script sees in turn (the last list repeats); sleeps are recorded, not slept."""
-
-    def __init__(self) -> None:
-        self.polls: list[list[install.CodexJob]] = [[]]
-        self.pauses: list[float] = []
-        self.commands_at_pause: list[list[str]] = []
-        self.read_commands: Callable[[], list[str]] = list
-
-    def pause(self, seconds: float) -> None:
-        self.pauses.append(seconds)
-        self.commands_at_pause.append(self.read_commands())
-
-    def find(self) -> list[install.CodexJob]:
-        return self.polls.pop(0) if len(self.polls) > 1 else self.polls[0]
-
-
 @pytest.fixture
 def codex_jobs(monkeypatch: pytest.MonkeyPatch) -> CodexJobs:
-    jobs = CodexJobs()
-    monkeypatch.setattr(install, "find_codex_jobs", jobs.find)
-    monkeypatch.setattr(install, "pause", jobs.pause)
-    return jobs
+    return bind_codex_jobs(monkeypatch)
 
 
 @pytest.fixture
-def machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, codex_jobs) -> Machine:
-    environment = Machine(tmp_path, monkeypatch)
-    codex_jobs.read_commands = environment.commands
-    return environment
+def machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, codex_jobs: CodexJobs) -> Machine:
+    return bind_machine(tmp_path, monkeypatch, codex_jobs)
 
 
 @pytest.mark.parametrize(

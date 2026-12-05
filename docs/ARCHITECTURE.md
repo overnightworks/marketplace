@@ -13,11 +13,12 @@ several of the operator's repositories and links to its owner.
 ## 1. Context and Scope
 
 Guidance has three owners, and each reaches an agent by its own route: the
-contract and code policy by a per-machine link, the plugin by plugin install,
-and a repository's own facts through git. This repository owns the first two,
-and the Claude Code settings every session shares (section 5).
-Outside it stand the hosts that read the guidance (Claude Code, Codex, Grok),
-the operator's machine, and every repository the operator's agents work in.
+contract and code policy by a per-machine link or generated rule files, the
+plugin by plugin install, and a repository's own facts through git. This
+repository owns the first two, and the Claude Code settings every session
+shares (section 5). Outside it stand the hosts that read the guidance (Claude
+Code, Codex, Antigravity, Grok), the operator's machine, and every repository
+the operator's agents work in.
 
 ```mermaid
 flowchart LR
@@ -30,13 +31,15 @@ flowchart LR
     end
     subgraph machine["each machine"]
         userfiles["~/.claude/CLAUDE.md<br/>~/.codex/AGENTS.md"]
-        host["Claude, Codex, Grok"]
+        agyrules["~/.gemini/config/rules/<br/>atelier-contract-*.md"]
+        host["Claude, Codex, Antigravity, Grok"]
     end
     subgraph repository["any repository"]
         facts["AGENTS.md (facts)<br/>CLAUDE.md = @AGENTS.md"]
         docs["docs/VISION.md<br/>docs/ARCHITECTURE.md, specs"]
     end
     contract -- symlink --> userfiles --> host
+    contract -- split rules --> agyrules --> host
     headfile -- head reads beside the link --> host
     bounds -- read beside the link --> host
     plugin -- plugin install --> host
@@ -50,9 +53,12 @@ flowchart LR
 - `docs/contract/` holds the contract and code policy (`CONTRACT.md`, for every
   agent), the head contract (`HEAD.md`, for the head alone) and the operator's
   bounds (`OPERATORS.md`).
-- `plugins/atelier/` is the plugin: skills shared by both hosts, the Markdown
-  source of every agent, and the Claude Code workflows. The Codex agent files
-  are generated from that source, except for an agent marked Claude-only
+- `plugins/atelier/` is the plugin: skills shared by Claude Code, Codex and
+  Antigravity, the Markdown source of every agent, and the Claude Code
+  workflows. The Codex agent files are generated from that source and committed
+  under `.codex/agents/`; Antigravity helper agents are rendered from the same
+  source in memory at install time (with `inheritMcp: false` and mapped
+  sandbox tools, never committed), both skipping agents marked Claude-only
   (`relay` and the session roles). The role files and the workflow files are the
   organisation's source, each naming its starter; `scripts/organisation_graph.py` is
   its only view, so a consumer takes the organisation from its output and never
@@ -65,9 +71,12 @@ flowchart LR
   tracked `.claude/settings.json` names its role file (`agent`) and the role aco
   stores on its cards and steps (`env.ACO_ROLE`), and the reader refuses an
   `agent` there that names no session role.
-- `scripts/install_marketplace.py` is the one installer: it links the contract and has one
-  branch per host (link, marketplace and plugin commands). The Codex agents
-  come from `scripts/sync_agents.py`; the other scripts check the sources. The
+- `scripts/install_marketplace.py` is the one installer: it links the contract
+  for Claude Code and Codex, splits it into Antigravity `always_on` rules under
+  `~/.gemini/config/rules/`, and has one branch per host (Claude Code,
+  Antigravity staged in a temporary directory from this checkout, and Codex).
+  The Codex and Antigravity agent translations both come from
+  `scripts/sync_agents.py`; the other scripts check the sources. The
   [README](../README.md) owns the layout and commands.
 
 ## 3. Runtime View
@@ -79,11 +88,11 @@ front of every host on the machine.
 sequenceDiagram
     actor Operator
     participant Installer as scripts/install_marketplace.py
-    participant Home as ~/.claude, ~/.codex
-    participant Hosts as claude, codex CLIs
+    participant Home as ~/.claude, ~/.codex, ~/.gemini/config/rules
+    participant Hosts as claude, agy, codex CLIs
     Operator->>Installer: run
-    Installer->>Home: link docs/contract/CONTRACT.md
-    Installer->>Hosts: marketplace add or update, plugin install or update
+    Installer->>Home: link CONTRACT.md and sync split Antigravity rules
+    Installer->>Hosts: marketplace/plugin install or update (staged for agy)
     Operator->>Hosts: new session or /reload-plugins
 ```
 
@@ -162,18 +171,22 @@ kill are outside it, as are a `VAR=1` prefix or `sudo -u user` before the
 command word.
 
 Only Claude Code runs the hooks; their file, `hooks/claude-hooks.json`, is named
-in `.claude-plugin/plugin.json` alone, so Codex does not discover it. A head
-running on Codex or Grok is therefore not told of a contract change; it
-reads the contract again only at its session start, a compaction or a resume.
+in `.claude-plugin/plugin.json` alone, so Codex and Antigravity do not discover
+it. A head running on Codex, Antigravity or Grok is therefore not told of a
+contract change; it reads the contract again only at its session start, a
+compaction or a resume.
 
 ## 4. Deployment View
 
 Nothing runs as a service. The checkout on the operator's machine is the
-source: the contract is read through links into it, and the plugin is copied
-into each host by the host's own plugin command, from this checkout or from the
-published GitHub copy. The launcher in `plugins/atelier/bin/` relies on the plugin
-running in place or from a cache with one directory per version; claude.ai and
-Cowork refuse a plugin with `bin/`, and neither installs atelier. CI runs on GitHub Actions.
+source: Claude Code and Codex read the contract through links into it,
+Antigravity reads split copies under `~/.gemini/config/rules/` refreshed on
+each install, and the plugin is copied into each host by the host's own plugin
+command, from this checkout (always for Antigravity, via a temporary staged
+tree) or from the published GitHub copy. The launcher in `plugins/atelier/bin/`
+relies on the plugin running in place or from a cache with one directory per
+version; claude.ai and Cowork refuse a plugin with `bin/`, and neither installs
+atelier. CI runs on GitHub Actions.
 
 ## 5. Crosscutting Concepts
 
@@ -184,14 +197,21 @@ trusted with the operator's home directory: it creates only the two contract
 links and the `probe-run` link in `~/.local/bin`, and their parent directories,
 where they are missing; it re-points a contract link whose stored target lies
 inside this checkout in one atomic replace, and refuses before touching anything when any of the
-three paths holds something else; it writes the managed-settings copy and,
-once the drop-in links it, removes the shipped keys from `~/.claude/settings.json`; and it runs the
-`claude` and `codex` CLIs with fixed arguments, nothing built from external
-input. The plugin hosts (Claude Code, Codex) and Grok, which reads the contract
-through its Claude compatibility, are trusted to load what they read. The
-installer adds the published GitHub copy by default (the operator's own remote),
-which is trusted likewise. Skills, agents and workflows run with the permissions
-the operator gives the host, and this repository adds no sandbox around them.
+three paths holds something else; it writes split Antigravity contract rules
+under `~/.gemini/config/rules/atelier-contract-*.md` after pre-validating the
+24,000-byte per-rule limit and refusing symlinks or directories at the rules
+directory or any contract rule path, removes stale `atelier-contract-*.md`
+files and leaves all other user rule files untouched; it writes the
+managed-settings copy and, once the drop-in links it, removes the shipped keys
+from `~/.claude/settings.json`; and it runs the `claude`, `agy` (against a
+temporary staged plugin directory built from this checkout) and `codex` CLIs
+with fixed arguments, nothing built from external input. The plugin hosts
+(Claude Code, Codex, Antigravity) and Grok, which reads the contract through
+its Claude compatibility, are trusted to load what they read. The installer
+adds the published GitHub copy by default for Claude Code and Codex (the
+operator's own remote), which is trusted likewise. Skills, agents and workflows
+run with the permissions the operator gives the host, and this repository adds
+no sandbox around them.
 Dependencies are pinned: CI actions and the shared quality workflows by commit
 SHA, `uv` and Python by version, test dependencies in `uv.lock`; Dependabot
 proposes monthly bumps that are reviewed like any change. No narrower trust
@@ -236,6 +256,22 @@ Documentation is proven by review.
 
 - Copying the contract into each repository: see section 6. Reopen if a
   host stops reading user-level instructions.
+- A committed `.antigravity-plugin/plugin.json` inside `plugins/atelier/`:
+  Antigravity reads `<plugin-root>/agents/*.md` natively and silently drops
+  agents whose frontmatter carries Claude-only model or tool names, copies
+  Claude/Codex-only directories (`lane/`, `workflows/`, `hooks/`, `.codex/`),
+  and would require a second committed MCP configuration beside `.mcp.json`.
+  Staging a temporary native plugin from the single repository sources keeps
+  zero duplicate generated files in git. Reopen if Antigravity lets a plugin
+  manifest map non-default agent and MCP sources without dropping translated
+  helpers.
+- A single-file symlink of `docs/contract/CONTRACT.md` into
+  `~/.gemini/config/rules/`: Antigravity caps each rule file at 24,000 bytes
+  and silently truncates beyond that limit, whereas `CONTRACT.md` is ~30 KB.
+  Splitting on top-level `# ` headings and checking the full UTF-8 byte length
+  before writing delivers the entire contract without truncation. Reopen if
+  Antigravity raises or removes its per-rule size cap above the contract's
+  limit.
 - Loading `HEAD.md` through a provider: none loads it by itself. Reopen when a
   host offers a channel for one agent role only.
 - A top role that draws its work from weighted moods and tunes the weights by
@@ -272,13 +308,17 @@ Documentation is proven by review.
 
 - Agents read whatever the checkout holds, so it must be an up-to-date `main`;
   a stale or half-merged checkout silently changes every agent's rules.
+- Antigravity reads split contract copies under `~/.gemini/config/rules/`
+  rather than a live symlink, so contract changes reach Antigravity only after
+  re-running `scripts/install_marketplace.py`; a single top-level `# ` section
+  that grows past 24,000 UTF-8 bytes fails the install loud until split.
 - Grok depends on another provider's compatibility setting to see the
   contract.
 - After an install, a running session keeps the plugin version it loaded,
   the hooks included; the out-of-memory rank reaches it at its next restart.
 - The out-of-memory rank is cooperative: an agent can lower its own score
   again, and Docker containers take their score from their container spec.
-  Codex and Grok heads are not reached.
+  Codex, Antigravity and Grok heads are not reached.
 - The lane's Codex courier takes its brief from its own transcript under
   `~/.claude/projects/*/*/subagents/workflows/*/agent-*.jsonl`, which a
   workflow script cannot write itself. A host that moves that layout shows as

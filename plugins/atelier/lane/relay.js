@@ -199,7 +199,7 @@ async function relayStep(A) {
       },
       noBehaviourChange: { type: 'array', items: { type: 'integer', minimum: 1 }, description: 'the numbers of the blocking findings whose fix changes no behaviour of the code (formatting, lint, a ratchet baseline, a clone pair, a coverage floor, a code-smell rule, an ID marker); leave out a finding whose fix changes behaviour, and list none when unsure' },
       briefMet: { type: 'boolean', description: `true only when the one finding is the unfinished checkpoint of the build brief (where "${CHECKPOINT_FINDING_WHERE}") and the checkpoint already meets the brief with its checks green, so you changed nothing` },
-      body: { type: 'string', description: 'only while the pull request does not exist and your fix changes what its proof says: the whole amended proof text, without Work-Item or Closes lines' },
+      body: { type: 'string', description: 'only while the pull request does not exist and your fix changes what its proof says: the whole amended proof text' },
       summary: { type: 'string' }, blocked: { type: 'boolean' }, blockedReason: { type: 'string' },
     },
   }
@@ -234,7 +234,7 @@ async function relayStep(A) {
     const mergeBrief = mergeInstruction(blocking, isCiRound(round))
     const bodyDuty = pr
       ? 'patch the PR body where it became false or where a finding is about it (REST PATCH with --input, never gh pr edit --body-file); a finding the item body, the pull request body or an item comment answers goes in outside under its number in finding, and commit nothing for it.'
-      : `the pull request does not exist yet and you never create it: where your fix makes its proof false or a finding is about it, return the whole amended text in body, without Work-Item or Closes lines; a finding the item body or an item comment answers goes in outside under its number in finding, and commit nothing for it. The text now:\n${pullBody}\n`
+      : `the pull request does not exist yet and you never create it: where your fix makes its proof false or a finding is about it, return the whole amended text in body; a finding the item body or an item comment answers goes in outside under its number in finding, and commit nothing for it. The text now:\n${pullBody}\n`
     const answersBrief = A.answers ? `The head's answers on findings it settled, to read before you answer one of them:\n${A.answers}\n` : ''
     return (
       `${facts}\nYou are a fresh fixer for ${fixerSubject(pr, branch)} (lane tip ${tip}). ${mergeBrief} ${stoppedStepFacts(tip)} Commit each finding as soon as it is green. A blocking finding the lane tip already meets (for example by an earlier fixer's commit) is not redone: list it in resolved with its evidence, under its finding's number. List in noBehaviourChange the number of each blocking finding whose fix changes no behaviour of the code, and only those. Then commit what is green and return what is left in blockedReason with blocked true. ${task}${foldInBrief}\n\n` +

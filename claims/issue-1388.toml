@@ -1,8 +1,0 @@
-claim_id = "71d285937ac5400394b40a37d15ceb1a"
-agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
-role = "builder"
-base = "1206a7d6fd1b8434dbeba57d4725fe189d2c41f3"
-branch = "claude/issue-1388-pr-number-read"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "tests"]
-opened_commit = "d47ab87f11d164a42ae3184f5d6537134ab6013f"
-whole_reason = "The printer line that reads the number lives in relay.js; the regenerated bundle and the relay test change with it."

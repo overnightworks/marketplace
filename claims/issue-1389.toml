@@ -3,6 +3,6 @@ agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
 role = "builder"
 base = "1206a7d6fd1b8434dbeba57d4725fe189d2c41f3"
 branch = "claude/issue-1389-printer-through-launcher"
-scope = [".aco/ahead-of-caller.toml", ".github/workflows/ci.yml", ".gitignore", "README.md", "docs/ARCHITECTURE.md", "plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "pyproject.toml", "scripts/build_lane.mjs", "sonar-project.properties", "tests"]
+scope = [".aco/ahead-of-caller.toml", ".github/workflows/ci.yml", ".gitignore", "README.md", "docs/ARCHITECTURE.md", "plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "pyproject.toml", "quality/baseline.toml", "scripts/build_lane.mjs", "sonar-project.properties", "tests"]
 opened_commit = "fff0f39ae9a3db7b16089fa89a0e387b62f469b2"
 whole_reason = "a printer cannot be half-moved: its file, the shared values, every relay call and the harness change together"

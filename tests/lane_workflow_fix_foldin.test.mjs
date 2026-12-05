@@ -138,7 +138,7 @@ for (const [what, foldIn, resolved] of satisfiedFoldIns) {
   test(`${what} the fixer proves already satisfied at an unchanged tip are folded with its evidence and the lane goes on`, async () => {
     const { result, launchedAgents } = await runLane({ ...resumeArgs, foldIn }, { 'fix-1': { ...unchangedFix, resolved }, ...reachesTheEnd })
     assert.equal(result.status, 'ready-to-land', result.reason)
-    assert.deepEqual(result.folded, foldIn.map((f, i) => ({ ...f, tip: resumeTip, evidence: resolved[i].evidence })))
+    assert.deepEqual(result.folded, foldIn.map((f, i) => ({ ...f, resolved: true, tip: resumeTip, evidence: resolved[i].evidence })))
     assert.deepEqual(result.followups, [])
     assert.ok(launchedAgents.includes('r1-review') && launchedAgents.includes('e2e-0'))
   })
@@ -240,7 +240,7 @@ test('a batch with one fold-in committed and one already satisfied folds both, t
   const resolved = [satisfied(alsoTidy, undefined, undefined, 2)]
   const { result } = await runLane({ ...resumeArgs, foldIn: [tidy, alsoTidy] }, { 'fix-1': { ...resumeFix, resolved }, 'r1-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeFixedTip) })
   assert.equal(result.status, 'ready-to-land')
-  assert.deepEqual(result.folded, [{ ...tidy, tip: resumeFixedTip }, { ...alsoTidy, tip: resumeFixedTip, evidence: resolved[0].evidence }])
+  assert.deepEqual(result.folded, [{ ...tidy, resolved: true, tip: resumeFixedTip }, { ...alsoTidy, resolved: true, tip: resumeFixedTip, evidence: resolved[0].evidence }])
 })
 
 test('the fixer is told to list every fold-in already done with its evidence, and the schema requires it', async () => {

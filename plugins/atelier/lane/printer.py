@@ -58,7 +58,7 @@ SHARED = json.loads("""
     "wait": {"rate":{"code":0,"err":""},"exhausted":[],"slept":0},
     "open": {"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},
     "branch": {"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},
-    "scope": {"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},
+    "scope": {"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},
     "record": {"check":{"code":0,"err":""}},
     "begin": {"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},
     "show": {"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},
@@ -88,7 +88,7 @@ ANSI_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 # A command whose failure ends the commands after it: the commands that follow read what these produced.
 GATE_COMMANDS = ("view", "start", "end", "begin", "list", "create")
 # The commands whose output is not printed: their exit code and error text say what a decision needs.
-UNPRINTED_OUTPUT = frozenset(("brief", "view", "check", "checks", "rules", "runs", "log", "door", "changed", "headruns", "lane", "rate", "conflict", "merged", "item", "list"))
+UNPRINTED_OUTPUT = frozenset(("brief", "view", "check", "checks", "rules", "runs", "log", "door", "changed", "headruns", "lane", "rate", "conflict", "merged", "item", "list", "descends", "behind"))
 # The pairs of quotation marks an operator's word may stand between in an item body.
 QUOTATION_MARKS = (('"', '"'), ("„", "“"), ("“", "”"))
 
@@ -241,10 +241,22 @@ def branch_commands(*word: str) -> Plan:
 
 
 def scope_commands(item: str, branch: str) -> Plan:
+    def attach(ran: Ran) -> Command:
+        detached_at_descendant = not ran["before"].stdout.strip() and not ran["descends"].returncode
+        return ("git", "checkout", "-B", branch, "HEAD") if detached_at_descendant else ("true",)
+
+    def push(ran: Ran) -> Command:
+        return ("git", "push", "origin", branch) if ran["current"].stdout.strip() == branch else ("true",)
+
     return (
-        ("push", ("git", "push", "origin", branch)),
+        ("before", ("git", "branch", "--show-current")),
+        ("descends", ("git", "merge-base", "--is-ancestor", "refs/heads/" + branch, "HEAD")),
+        ("attach", attach),
+        ("current", ("git", "branch", "--show-current")),
+        ("push", push),
         ("remote", ("git", "rev-parse", "origin/" + branch)),
         ("head", ("git", "rev-parse", "HEAD")),
+        ("behind", ("git", "merge-base", "--is-ancestor", "HEAD", "origin/" + branch)),
         ("parents", ("git", "rev-parse", "HEAD^@")),
         ("second_parent_in_main", ("git", "merge-base", "--is-ancestor", "HEAD^2", "origin/main")),
         ("brief", ("aco", "brief", item, "--json")),

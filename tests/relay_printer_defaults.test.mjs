@@ -58,6 +58,7 @@ test('relay-defaults: the declared defaults themselves leave nothing, and 0 is n
   assert.deepEqual(at('wait', shared.defaults.wait), {})
   assert.deepEqual(at('wait', { ...shared.defaults.wait, slept: false }), { slept: false })
   assert.deepEqual(at('begin', { ...shared.defaults.begin, lane: { ...shared.defaults.begin.lane, gateRan: 0 } }), { lane: { gateRan: 0 } })
+  assert.deepEqual(at('show', { lane: { ...shared.defaults.show.lane, lastGate: '' } }), { lane: { lastGate: '' } })
 })
 
 test('relay-timeouts: the relay agent is asked to wait longer than the printer runs', () => {

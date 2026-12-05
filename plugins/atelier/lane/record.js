@@ -188,7 +188,7 @@ const fixRoundsSince = (counts, from) => Object.fromEntries(Object.entries(count
 // The retry of a begin is a request of its own, which asks for the same run id and start tip.
 const beginRequest = ({ item, runId, startTip, facts }, label = 'begin') => commandRequest({ label, phase: 'Record', step: 'begin', relayArgs: [item, runId, ...(startTip ? [startTip] : []), 'begin'], nonce: 'begin', facts })
 // The read-back of the stored runs after a begin whose relay line carried none: the same read the begin step makes, as a step of its own.
-const showRequest = ({ item, runId, facts }) => commandRequest({ label: 'begin-show', phase: 'Record', step: 'show', relayArgs: [item, runId, 'show'], nonce: 'show', facts })
+const showRequest = ({ item, runId, facts }, label = 'begin-show') => commandRequest({ label, phase: 'Record', step: 'show', relayArgs: [item, runId, 'show'], nonce: 'show', facts })
 const addRequest = ({ item, runId, file, tip, ran, facts }) => commandRequest({ label: 'add', phase: 'Record', step: 'add', relayArgs: [item, file, runId, tip ?? 'HEAD', ...ran, 'add'], nonce: 'add', facts })
 // aco's own success answers (its docs/specs/lane-record.spec.md owns them): a relay agent that ran aco itself and printed its answer instead of the relay line still proves the run began or was added.
 // A begin answered ALREADY BEGUN and an add answered ALREADY ADDED are retries that changed nothing.
@@ -206,12 +206,12 @@ function storeProblem(verb, relayed, printedLine, { item, runId }) {
   return code === 0 ? null : `aco lane-record ${verb} exited ${code}: ${err}`
 }
 // What the begin step relayed of `aco lane-record show`: whether this run follows, the shas the earlier runs' stored review verdicts approve, whether an earlier run ran the gate with its last gate verdict and whether a run is lost,
-// or the gap that a failed or unreadable read leaves.
+// the end tip of the newest stored run (null while it has none), or the gap that a failed or unreadable read leaves.
 function storedRunsRead(values) {
-  const { code, err, follows, approved, gateRan, lastGate, lost } = values.lane
+  const { code, err, follows, approved, gateRan, lastGate, lost, ended } = values.lane
   if (code !== 0) return { gap: `aco lane-record show exited ${code}: ${err}` }
-  if (typeof follows !== 'boolean' || !Array.isArray(approved) || typeof gateRan !== 'boolean' || typeof lost !== 'boolean' || ![null, 'approve', 'revise'].includes(lastGate)) return { gap: 'aco lane-record show printed stored runs the lane cannot read' }
-  return { follows, approved, gateRan, lastGate, lost }
+  if (typeof follows !== 'boolean' || !Array.isArray(approved) || typeof gateRan !== 'boolean' || typeof lost !== 'boolean' || ![null, 'approve', 'revise'].includes(lastGate) || typeof (ended ?? '') !== 'string') return { gap: 'aco lane-record show printed stored runs the lane cannot read' }
+  return { follows, approved, gateRan, lastGate, lost, ended: ended ?? null }
 }
 // A begin is run once more when its relay command timed out (exit 124, which may have begun the run) or aco refused it as a concurrent write; any other refusal stands.
 const BEGIN_RETRY_REFUSAL = 'were written since this command read them'
@@ -235,6 +235,15 @@ async function beganRun(claim, printedLine, relay) {
   if (shown.problem) return { problem: `the read-back of the stored runs ${shown.problem}${printedLine(shown)}` }
   const read = storedRunsRead(shown.values)
   return read.gap ? { problem: `the read-back of the stored runs failed: ${read.gap}` } : { read }
+}
+// The end tip of the newest stored run, which a run begun at a start tip descending from it follows (LANREC-54), or the problem that a failed or unreadable read, or a newest run without an end tip, leaves.
+async function storedEndTip(claim, printedLine, relay) {
+  const shown = await relay(showRequest(claim, 'begin-resume-show'))
+  if (!shown) return { problem: 'the read of the stored runs ended without a result' }
+  if (shown.problem) return { problem: `the read of the stored runs ${shown.problem}${printedLine(shown)}` }
+  const read = storedRunsRead(shown.values)
+  if (read.gap) return { problem: `the read of the stored runs failed: ${read.gap}` }
+  return read.ended ? { endTip: read.ended } : { problem: 'the newest stored run has no end tip' }
 }
 // aco refuses a second, different entry under an added run id (its docs/specs/lane-record.spec.md owns the sentence); a resumed run reaches it when the stopped run stored its own entry under the cached id.
 const ANOTHER_ENTRY_REFUSAL = 'has another entry stored already'

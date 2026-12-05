@@ -1,7 +1,7 @@
 // Each run stores its record on the claim as segments through aco lane-record begin and add: the first begins right after the run's input checks, each segment is added at a proven point or at the run's end, and the next begins right before its first stage.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, goOnLine, copiedWith, withoutEmpty, partReplaced, resumedLane, built, resumeArgs, resumeTip, tidy, reachesTheEnd, APPROVE, satisfied, unchangedFix, PASS, greenCi, noWait, resumeFix, roundTip, roundRed, reviewedRoundFix, roundReviews, heldTester, defectWithoutDraft, storedLane, builtLane, gateRaises, docsFinding, olderTip, resumeFixedTip, driveCi, ciAnswer, check, required, redJob } from './lane_workflow_harness.mjs'
+import { runLane, goOnLine, copiedWith, withoutEmpty, partReplaced, resumedLane, built, resumeArgs, resumeTip, tidy, reachesTheEnd, APPROVE, satisfied, unchangedFix, PASS, greenCi, noWait, resumeFix, roundTip, roundRed, reviewedRoundFix, roundReviews, heldTester, defectWithoutDraft, storedLane, builtLane, gateRaises, docsFinding, olderTip, storedOwnRun, resumeFixedTip, driveCi, ciAnswer, check, required, redJob } from './lane_workflow_harness.mjs'
 
 const worktreeHead = 'ab'.repeat(20)
 const FULL_SHA = /^[0-9a-f]{40}$/
@@ -573,15 +573,17 @@ for (const [what, label, argument] of retypedArguments) {
   })
 }
 
+// The stopped run's entry as aco shows it before the lane begins again: stored, ended at an older tip.
+const stoppedRunStored = { 'begin-resume-show': { stored_runs: [{ ...storedOwnRun(), end_tip: olderTip }] } }
 const anotherEntryRefusal = 'run eb1c372b9f314755a356a0dcfaf8977f of #1 has another entry stored already'
 
 test('run-record: an add refused because the run id holds another entry begins the segment under a new run id and the run goes on', async () => {
-  const { result, laneRecordCalls } = await runLane(resumeArgs, { ...readyAnswers, add: { add_error: anotherEntryRefusal, add_refusals: 1 } })
+  const { result, laneRecordCalls } = await runLane(resumeArgs, { ...readyAnswers, add: { add_error: anotherEntryRefusal, add_refusals: 1 }, ...stoppedRunStored })
   assert.notEqual(result.stage, 'record', result.reason)
   const [refused, stored] = callsOf(laneRecordCalls, 'add')
   const [firstBegin, secondBegin] = callsOf(laneRecordCalls, 'begin')
   assert.equal(optionValues(secondBegin, '--run')[0], `${optionValues(firstBegin, '--run')[0]}-r1`)
-  assert.deepEqual(optionValues(secondBegin, '--start-tip'), optionValues(firstBegin, '--start-tip'))
+  assert.deepEqual(optionValues(secondBegin, '--start-tip'), [olderTip])
   assert.equal(optionValues(stored, '--run')[0], optionValues(secondBegin, '--run')[0])
   assert.deepEqual(optionValues(stored, '--ran'), optionValues(refused, '--ran'))
 })
@@ -592,7 +594,7 @@ const loudEndings = {
 }
 for (const [name, { answer, reason }] of Object.entries(loudEndings)) {
   test(`run-record: a resume whose record differs stops awaiting-head at record when ${name}`, async () => {
-    const { result } = await runLane(resumeArgs, { ...readyAnswers, ...answer })
+    const { result } = await runLane(resumeArgs, { ...readyAnswers, ...stoppedRunStored, ...answer })
     assert.equal(result.status, 'awaiting-head')
     assert.equal(result.stage, 'record')
     assert.match(result.reason, reason)

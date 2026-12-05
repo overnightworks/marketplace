@@ -94,7 +94,7 @@ function relayDefaults(step) {
   const exited = () => ({ code: 0, err: '' })
   const exitedWithOutput = () => ({ ...exited(), out: '' })
   const quiet = () => ({ code: 0 })
-  const storedRuns = () => ({ ...exited(), approved: [], gateRan: false, lastGate: null, lost: false })
+  const storedRuns = () => ({ ...exited(), approved: [], gateRan: false, lastGate: null, lost: false, ended: null })
   const listedChecks = () => ({ ...quiet(), open: [] })
   return {
     wait: { rate: exited(), exhausted: [], slept: 0 },
@@ -190,7 +190,7 @@ async function relayStep(A) {
     'limit=re.compile("API rate limit already exceeded|API rate limit exceeded|secondary rate limit|rate limit is reached")',
     `timed_out=lambda c:subprocess.CompletedProcess(c,${RELAY_TIMEOUT_EXIT_CODE},"","timed out: "+c[0])`,
     String.raw`exec("def typed(s):\n try:return json.loads(s).get(\"reason\")==\"unreachable\"\n except Exception:return False\ndef down(c,p):return bool(limit.search(p.stderr)) or (typed(p.stdout) if c[:2]==(\"aco\",\"brief\") else bool(network.search(p.stderr)))\ndef call(c):\n while 1:\n  try:p=subprocess.run(c,capture_output=True,text=True,env={**os.environ,\"LC_ALL\":\"C\"},timeout=max(5,min(60,240-time.monotonic()+start)))\n  except subprocess.TimeoutExpired:p=timed_out(c);p.down=1;return p\n  if p.returncode==0 or not down(c,p):return p\n  if len(waits)>1 or time.monotonic()-start+wait>=240:p.down=1;return p\n  waits.append(1);time.sleep(wait)")`,
-    String.raw`exec("def laneview(s,run):\n try:\n  runs=json.loads(s)[\"runs\"];own=[r for r in runs if r[\"run\"]==run][0];others=[r for r in runs if r[\"run\"]!=run];verdicts=[v for r in others for v in((r[\"record\"] or {}).get(\"verdicts\") or[])];gates=[v for v in verdicts if v[\"stage\"]==\"gate\"]\n  return dict(follows=own[\"follows\"],approved=list(dict.fromkeys(v[\"sha\"] for v in verdicts if v[\"stage\"]==\"review\" and v[\"verdict\"]==\"approve\")),gateRan=any(\"gate\" in(r[\"ran\"] or[]) for r in others),lastGate=gates[-1][\"verdict\"] if gates else None,lost=any(r[\"record\"] is None for r in others) or not all(r[\"follows\"] for r in others))\n except Exception:return {}")`,
+    String.raw`exec("def laneview(s,run):\n try:\n  runs=json.loads(s)[\"runs\"];own=[r for r in runs if r[\"run\"]==run][0];others=[r for r in runs if r[\"run\"]!=run];verdicts=[v for r in others for v in((r[\"record\"] or {}).get(\"verdicts\") or[])];gates=[v for v in verdicts if v[\"stage\"]==\"gate\"]\n  return dict(follows=own[\"follows\"],approved=list(dict.fromkeys(v[\"sha\"] for v in verdicts if v[\"stage\"]==\"review\" and v[\"verdict\"]==\"approve\")),gateRan=any(\"gate\" in(r[\"ran\"] or[]) for r in others),lastGate=gates[-1][\"verdict\"] if gates else None,lost=any(r[\"record\"] is None for r in others) or not all(r[\"follows\"] for r in others),ended=runs[-1][\"end_tip\"])\n except Exception:return {}")`,
     String.raw`run=lambda*c:call(c) if shutil.which(c[0]) else subprocess.CompletedProcess(c,127,"","not found: "+c[0]);plain=lambda l:re.sub(r"\x1b\[[0-9;]*m","",l)`,
     'target=lambda repo:("-R",repo) if repo else ()',
     'api=lambda repo:"repos/"+(repo or "{owner}/{repo}")',

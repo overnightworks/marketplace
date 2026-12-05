@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { resigned, rereadAgents, runLane, withoutEmpty, withoutEmptyEntries, noWait, partReplaced, runCommandLine, installFake, FAKE_ACO, resumedLane, resumeArgs, resumeTip, resumeFix, defectWithoutDraft, finding, reachesTheEnd, greenCi, APPROVE, PASS, resumeFixedTip, tidy, unchangedFix, satisfied, builtLane } from './lane_workflow_harness.mjs'
+import { resigned, realRelayCommandOf, rereadAgents, runLane, withoutEmpty, withoutEmptyEntries, noWait, partReplaced, runCommandLine, installFake, FAKE_ACO, resumedLane, resumeArgs, resumeTip, resumeFix, defectWithoutDraft, finding, reachesTheEnd, greenCi, APPROVE, PASS, resumeFixedTip, tidy, unchangedFix, satisfied, builtLane } from './lane_workflow_harness.mjs'
 
 const BRANCH = 'lane'
 
@@ -57,7 +57,7 @@ const liveClaim = { role: 'builder' }
 // The scope step's agent answers by running the command line it was handed, in the lane's real worktree.
 const agentRunning = (lane, claim, printedLines = [], briefExtras = {}) => (prompt) => {
   const env = { ...lane.env, FAKE_BRIEF_OUTPUT: JSON.stringify({ claim, ...briefExtras }) }
-  const printed = runCommandLine(prompt.split('\n').at(-1), { cwd: os.tmpdir(), env })
+  const printed = runCommandLine(realRelayCommandOf(prompt.split('\n').at(-1)), { cwd: os.tmpdir(), env })
   printedLines.push(printed)
   return { printed }
 }
@@ -77,7 +77,7 @@ const syncAgentRunning = (lane) => (prompt) => {
       note = 'conflict in lane-file'
     }
   }
-  return { printed: runCommandLine(prompt.split('\n').at(-1), { cwd: os.tmpdir(), env: lane.env }), ...(note && { note }) }
+  return { printed: runCommandLine(realRelayCommandOf(prompt.split('\n').at(-1)), { cwd: os.tmpdir(), env: lane.env }), ...(note && { note }) }
 }
 
 const laneArgs = (lane) => ({ ...resumedLane, item: 7, worktree: lane.worktree, branch: BRANCH, scratch: lane.root, pr: 1, tip: lane.tip })
@@ -123,11 +123,12 @@ test('AC-scope-relay: a null claim stops the lane without a live claim', async (
   assert.match(result.reason, /no live claim/)
 })
 
-test('AC-scope-relay: the printer text holds no single quote, so the shell passes it as one argument', async (t) => {
+test('AC-scope-relay: the relay command is the launcher on the printer blob id and the quoted arguments, not the printer text', async (t) => {
   const lane = laneRepository(t)
   const { agentCalls } = await runLane(laneArgs(lane), { 'scope-resume': agentRunning(lane, liveClaim) })
   const commandLine = agentCalls['scope-resume'].prompt.split('\n').at(-1)
-  assert.match(commandLine, new RegExp(`^python3 -c '[^']+' '${lane.worktree}' 'scope' '7' '${BRANCH}' 'scope-resume-${lane.tip}' [0-9a-f]{8}$`))
+  assert.match(commandLine, new RegExp(`^atelier_relay\\.py [0-9a-f]{40} '${lane.worktree}' 'scope' '7' '${BRANCH}' 'scope-resume-${lane.tip}' [0-9a-f]{8}$`))
+  assert.ok(commandLine.length < 400, `a relay command of ${commandLine.length} characters`)
 })
 
 test('AC-review-schema-quotes: the Codex schema text holds no single quote, so the shell passes it as one argument', async () => {
@@ -232,7 +233,7 @@ test('AC-sync-relay-real-git: a scope printer line that carries the sync nonce e
   const scopePrinterAnswer = (prompt) => {
     const syncCommandLine = prompt.split('\n').at(-1)
     const scopeCommandLine = resigned(syncCommandLine.replace(/ 'sync' ('sync-[0-9a-f]+') [0-9a-f]{8}$/, ` 'scope' '7' '${BRANCH}' $1 0`))
-    return { printed: runCommandLine(scopeCommandLine, { cwd: os.tmpdir(), env: { ...lane.env, FAKE_BRIEF_OUTPUT: JSON.stringify({ claim: liveClaim }) } }) }
+    return { printed: runCommandLine(realRelayCommandOf(scopeCommandLine), { cwd: os.tmpdir(), env: { ...lane.env, FAKE_BRIEF_OUTPUT: JSON.stringify({ claim: liveClaim }) } }) }
   }
   const { result, launchedAgents } = await runLane(laneArgs(lane), { sync: scopePrinterAnswer })
   assert.deepEqual([result.status, result.stage], ['failed', 'sync'])
@@ -243,7 +244,7 @@ test('AC-sync-relay-real-git: a scope printer line that carries the sync nonce e
 // The fixer does what its prompt says with real git, then runs the relay line it was handed last.
 const fixerAgentRunning = (lane, work) => (prompt) => {
   work()
-  const printed = runCommandLine(prompt.split('\n').at(-1), { cwd: os.tmpdir(), env: lane.env })
+  const printed = runCommandLine(realRelayCommandOf(prompt.split('\n').at(-1)), { cwd: os.tmpdir(), env: lane.env })
   return { mergeResolvedLaneConflict: false, files: ['fix-file'], disputed: [], blocked: false, regression: [], printed }
 }
 const mergeMain = (lane) => {

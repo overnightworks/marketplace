@@ -25,7 +25,7 @@ test('relay-error-budget: failed commands that share one line each keep the fron
     assert.ok(error.startsWith(GITHUB_CAUSE), error)
     assert.ok(error.endsWith(marker), error)
   }
-  assert.ok(errors.join('').length <= await bundleConstant('ERROR_LINE_BUDGET'))
+  assert.ok(errors.join('').length <= (await bundleConstant('RELAY_SHARED')).ERROR_LINE_BUDGET)
 })
 
 test('relay-error-budget: an aco refusal in the line of a failed command reaches the head whole', async () => {

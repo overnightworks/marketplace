@@ -1,0 +1,6 @@
+# The coverage.py configuration of the workflow tests' relay calls: tests/lane_workflow_harness.mjs runs the launcher
+# under `coverage run` when COVERAGE_RCFILE names this file, so the printer is measured where the lane runs it.
+[tool.coverage.run]
+branch = true
+parallel = true
+include = ["*/lane-printer-*/lane/printer.py"]

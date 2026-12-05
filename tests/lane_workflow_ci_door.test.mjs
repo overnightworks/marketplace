@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { testerLabels, runLane, FAKE_GH, FAKE_QUALITY, noWait, runCommandLine, installFake, resumeArgs, resumeFix, roundTip, roundRed, heldTester, PASS, APPROVE, tidy, run, tip, lane, reachesCi, required, check, ciAnswer, driveCi, tolerates, loggedLines, doorEnvironment } from './lane_workflow_harness.mjs'
+import { testerLabels, runLane, FAKE_GH, FAKE_QUALITY, noWait, NO_WAIT, withConstants, relayCommandOf, runCommandLine, installFake, resumeArgs, resumeFix, roundTip, roundRed, heldTester, PASS, APPROVE, tidy, run, tip, lane, reachesCi, required, check, ciAnswer, driveCi, tolerates, loggedLines, doorEnvironment } from './lane_workflow_harness.mjs'
 
 // A lane whose verdict, and perhaps Sonar, is red: the printer reads the verdict job log through a fake gh and asks quality's merge door a dry run through a fake quality.
 const verdictLink = 'https://github.com/o/n/actions/runs/11/job/22'
@@ -24,9 +24,9 @@ const doorCalls = (gh) => loggedLines(gh.bin, 'quality.door')
 // The printer's other gh reads (rules, changed files, runs) answer an empty list.
 const emptyGhReads = { FAKE_RULES: '[]', FAKE_RULES_CODE: 0, FAKE_FILES: '[]', FAKE_CHANGED_CODE: 0, FAKE_RUNLIST: '[]', FAKE_RUNLIST_CODE: 0, FAKE_BASE_RUNS: '[]' }
 const printerEnvironment = ({ bin, logCode = 0, logError }, checks, head, baseRuns, door) => ({ ...process.env, PATH: `${bin}:${process.env.PATH}`, FAKE_PR_HEAD: head, FAKE_VIEW_CODE: 0, FAKE_CHECKS: JSON.stringify(checks), FAKE_CHECKS_CODE: 0, ...emptyGhReads, FAKE_BASE_RUNS: JSON.stringify(baseRuns.map(baseRun => ({ check_runs: [baseRun] }))), FAKE_RUN_LOG: path.join(bin, 'log'), FAKE_RUN_VIEW_CODE: logCode, ...(logError !== undefined && { FAKE_RUN_VIEW_ERROR: logError }), ...doorEnvironment(door), FAKE_DOOR_SLEEP: door.sleep ?? '' })
-const printLine = (prompt, environment) => runCommandLine(prompt.split('\n').at(-1).replace('os.chdir(worktree)', '0'), { cwd: os.tmpdir(), env: environment })
+const printLine = (prompt, environment, printerTransform) => runCommandLine(relayCommandOf(prompt.split('\n').at(-1), printerTransform), { cwd: os.tmpdir(), env: environment })
 // The ci-read answer of a scenario; the dry run exits as `door` says, refused (1) by default.
-const printingWith = (gh, checks, head = tip, baseRuns = [], door = {}) => (prompt) => ({ printed: printLine(prompt, printerEnvironment(gh, checks, head, baseRuns, door)) })
+const printingWith = (gh, checks, head = tip, baseRuns = [], door = {}, printerTransform) => (prompt) => ({ printed: printLine(prompt, printerEnvironment(gh, checks, head, baseRuns, door), printerTransform) })
 const redVerdict = [{ name: required, bucket: 'fail', link: verdictLink }, { name: 'Python: tests', bucket: 'pass', link: 'https://github.com/o/n/actions/runs/11/job/23' }]
 const redSonar = [...redVerdict, { name: sonar, bucket: 'fail', link: 'https://github.com/o/n/actions/runs/11/job/25' }]
 const verdictFailing = [{ where: required, kind: 'defect', text: 'red', rule: 'CI check quality / verdict', evidence: 'red' }]
@@ -149,13 +149,13 @@ test('ci-door-dry-run: a passing verdict check runs no dry run and reads no log'
 })
 
 const unreachableDoors = [
-  ['fails with a network error', { code: 1, error: 'Could not resolve host: api.github.com' }, noWait.transform],
-  ['is cut by the printer\'s bound', { code: 0, sleep: 30 }, (source) => noWait.transform(source).replace('max(5,min(60,', 'max(1,min(1, ')],
+  ['fails with a network error', { code: 1, error: 'Could not resolve host: api.github.com' }, noWait],
+  ['is cut by the printer\'s bound', { code: 0, sleep: 30 }, withConstants({ ...NO_WAIT, CALL_TIMEOUT_SECONDS: 1, CALL_TIMEOUT_FLOOR_SECONDS: 1 })],
 ]
-for (const [what, door, transform] of unreachableDoors) {
+for (const [what, door, printerBound] of unreachableDoors) {
   test(`ci-door-dry-run: a dry run that ${what} ends awaiting-head at ci as unreachable and starts no fixer`, tolerates, async (t) => {
     const gh = harnessGhWithRunLog(t, { logLines: [declaredOnly] })
-    const { result, launchedAgents } = await runLane({ ...lane, foldIn: [tidy] }, { ...reachesCi, 'ci-0': verdictRedCi, 'ci-read-0': printingWith(gh, redVerdict, tip, [], door) }, { transform })
+    const { result, launchedAgents } = await runLane({ ...lane, foldIn: [tidy] }, { ...reachesCi, 'ci-0': verdictRedCi, 'ci-read-0': printingWith(gh, redVerdict, tip, [], door, printerBound.printerTransform) }, printerBound)
     assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
     assert.match(result.reason, /unreachable[\s\S]*door/)
     assert.ok(!launchedAgents.includes(ciFixer))

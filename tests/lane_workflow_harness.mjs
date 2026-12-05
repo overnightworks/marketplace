@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import vm from 'node:vm'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
+import { blobId } from '../scripts/build_lane.mjs'
 
 // The generated bundle is the one script the Workflow runtime evaluates.
 const LANE_BUNDLE = new URL('../plugins/atelier/workflows/lane.js', import.meta.url)
@@ -118,13 +119,48 @@ export const withoutEmptyEntries = (values) => Object.fromEntries(Object.entries
   .filter(entry => !isEmptyEntry(entry))
   .map(([key, value]) => [key, value && typeof value === 'object' && !Array.isArray(value) ? withoutEmptyEntries(value) : value]))
 export const withoutEmpty = copiedWith(withoutEmptyEntries)
-// A printer command line whose arguments a harness rewrites on purpose (the scratch directory of the record courier, the nonce a scenario prints), signed again with the CRC32 of the new arguments: only a scenario's typedCommand leaves its line unsigned.
+// A relay command line whose arguments a harness rewrites on purpose (the scratch directory of the record courier, the nonce a scenario prints), signed again with the CRC32 of the new arguments: only a scenario's typedCommand leaves its line unsigned.
 const SHELL_WORD = /'(?:[^']|'\\'')*'|[^\s']+/g
+const LAUNCHER_CALL = /atelier_relay\.py [0-9a-f]{40}/
 export const resigned = (line) => {
-  const [, command, tail] = /^(.*python3 -c '[^']*' )(.*)$/s.exec(line)
+  const [, command, tail] = /^(.*atelier_relay\.py [0-9a-f]{40} )(.*)$/s.exec(line)
   const words = tail.match(SHELL_WORD)
   const values = words.slice(0, -1).map(word => word.startsWith("'") ? word.slice(1, -1).replaceAll("'\\''", "'") : word)
   return `${command}${words.slice(0, -1).join(' ')} ${zlib.crc32(values.join('\0')).toString(16).padStart(8, '0')}`
+}
+
+// The relay command runs the plugin's launcher, which finds the printer by its git blob id in the launcher's own plugin root. A test runs the real launcher in a temporary root of its own, whose printer.py is a transformed copy of
+// the real one: the lane's worktree is absent in a test and the printer's sleeps would hold the run, so the copy skips both (a line-keeping edit, so a coverage run still attributes to the true lines), and a test may change the copy further
+// (printerTransform, as withConstants does). The copy has another blob id, so the command names that one.
+const LAUNCHER_FILE = new URL('../plugins/atelier/bin/atelier_relay.py', import.meta.url)
+const PRINTER_FILE = new URL('../plugins/atelier/lane/printer.py', import.meta.url)
+const PRINTER_SEAMS = [['os.chdir(worktree)', '0'], ['time.sleep(slept)', '0']]
+const seamed = (printer) => PRINTER_SEAMS.reduce((text, [from, to]) => {
+  if (!text.includes(from)) throw new Error(`printer.py no longer holds ${from}, so the harness cannot skip it`)
+  return text.replace(from, to)
+}, printer)
+const printerRoots = new Map()
+process.on('exit', () => printerRoots.forEach(({ directory }) => fs.rmSync(directory, { recursive: true, force: true })))
+const printerRootOf = (printerTransform) => {
+  const printer = printerTransform(seamed(fs.readFileSync(PRINTER_FILE, 'utf8')))
+  if (!printerRoots.has(printer)) {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-printer-'))
+    fs.mkdirSync(path.join(directory, 'bin'))
+    fs.mkdirSync(path.join(directory, 'lane'))
+    fs.copyFileSync(LAUNCHER_FILE, path.join(directory, 'bin', 'atelier_relay.py'))
+    fs.writeFileSync(path.join(directory, 'lane', 'printer.py'), printer)
+    printerRoots.set(printer, { directory, blob: blobId(Buffer.from(printer)) })
+  }
+  return printerRoots.get(printer)
+}
+// The relay command line of a lane step as an agent runs it with the plugin's bin directory on its PATH: the real launcher finds the real printer by its blob id and changes into the real worktree, which a test that holds a real repository wants.
+export const realRelayCommandOf = (line) => line.replace('atelier_relay.py', fileURLToPath(LAUNCHER_FILE))
+// The relay command line of a lane step as it runs against the temporary root; a CI run that measures coverage (COVERAGE_RCFILE) runs the launcher under coverage.py, which writes one data file per call.
+export const relayCommandOf = (line, printerTransform = (text) => text) => {
+  const { directory, blob } = printerRootOf(printerTransform)
+  const interpreter = process.env.COVERAGE_RCFILE ? 'python3 -m coverage run --parallel-mode' : 'python3'
+  assert.match(line, LAUNCHER_CALL, 'the command line calls the launcher')
+  return line.replace(LAUNCHER_CALL, `${interpreter} ${directory}/bin/atelier_relay.py ${blob}`)
 }
 const editedBy = (scenario, printed) => scenario.edit ? scenario.edit(printed) : printed
 
@@ -209,7 +245,7 @@ const compileLane = (body) => new vm.Script(wrapped(body), keepsBundleLength(bod
 
 // answers holds each agent's result by its label; an agent without one ends without a result. Without answers only
 // the sync step answers (an up-to-date lane), so a run gets as far as starting its first review round.
-// options.transform rewrites the bundle source, so a test can break one part of it (partReplaced) or change one constant.
+// options.transform rewrites the bundle source, so a test can break one part of it (partReplaced) or change one constant, and options.printerTransform rewrites the printer's source the same way (withConstants returns both).
 export async function runLane(args, answers = {}, options = {}) {
   const source = (options.transform ?? ((text) => text))(laneSource())
   const launchedAgents = []
@@ -265,7 +301,7 @@ export async function runLane(args, answers = {}, options = {}) {
     fs.writeFileSync(transcript, `${JSON.stringify({ message: { content: prompt } })}\n`)
     const scratch = path.join(directory, 'scratch')
     // The lane's own working directory is absent here; the word boundary keeps a token ending in "cd" from being read as that command.
-    const command = resigned(line.replaceAll(`'${args.scratch}'`, `'${scratch}'`).replaceAll(`'${args.scratch}/`, `'${scratch}/`)).replace('os.chdir(worktree)', '0')
+    const command = relayCommandOf(resigned(line.replaceAll(`'${args.scratch}'`, `'${scratch}'`).replaceAll(`'${args.scratch}/`, `'${scratch}/`)), options.printerTransform)
     const printed = runCommandLine(scenario.record_command ? scenario.record_command(command) : command, { cwd: os.tmpdir(), shell: 'bash', env: { ...env, HOME: path.join(directory, 'home') } })
     const file = path.join(scratch, 'lane-record.json')
     if (fs.existsSync(file)) writtenRecords.push(fs.readFileSync(file, 'utf8'))
@@ -290,11 +326,9 @@ export async function runLane(args, answers = {}, options = {}) {
     const line = prompt.split('\n').at(-1)
     const env = printerEnvironment(scenario, line)
     if (label.startsWith('record-') || label === 'open') return editedBy(scenario, recordPrinted(prompt, line, env, scenario))
-    const printerOnly = (text, from, to) => { const replaced = text.replace(from, to); if (replaced === text) throw new Error(`the printer line of ${label} no longer holds ${from}, so the harness cannot skip it`); return replaced }
-    // The lane's worktree is absent here, and the printer's sleeps would hold the run.
-    const typed = typedLine(scenario, reread, printerOnly(printerOnly(line, 'time.sleep(slept)', '0'), 'os.chdir(worktree)', '0'))
+    const typed = typedLine(scenario, reread, line)
     const asked = scenario.printerMode ? resigned(typed.replace(/ 'scope' .* ('[^']*') [0-9a-f]{8}$/, ` '${scenario.printerMode}' $1 0`)) : typed
-    const printed = runCommandLine(scenario.nonce ? resigned(asked.replace(/'[^']*' [0-9a-f]{8}$/, `'${scenario.nonce}' 0`)) : asked, { cwd: os.tmpdir(), env })
+    const printed = runCommandLine(relayCommandOf(scenario.nonce ? resigned(asked.replace(/'[^']*' [0-9a-f]{8}$/, `'${scenario.nonce}' 0`)) : asked, options.printerTransform), { cwd: os.tmpdir(), env })
     return editedBy(scenario, printed)
   }
   // A -reread agent is the printer-only second read of a relay line: it answers its own label, else repeats its relay agent's scenario, and returns the printed line only.
@@ -520,13 +554,23 @@ export function answersWith(replay, { kind, mutation, testDraft = false, after =
   return answers
 }
 
-// Sets the named number constants of the bundle; a shorter value is padded with trailing spaces so the run keeps the bundle's length; a name the bundle does not declare throws, so a rename never leaves a test waiting for real.
+// Sets the named number constants of the lane: a value of the shared block (RELAY_SHARED in the bundle, the relay-shared JSON of the printer) in both, a printer constant in the printer copy and any other constant in the bundle.
+// The bundle edit pads a shorter value with trailing spaces so the run keeps the bundle's length; a name that neither declares throws, so a rename never leaves a test waiting for real.
+const sharedDeclaration = (name) => new RegExp(`("${name}":\\s*)(\\d+)`)
+const printerDeclaration = (name) => new RegExp(`^(${name} = )(\\d+)$`, 'm')
+const bundleDeclaration = (name) => new RegExp(`^(\\s*const ${name} = )(\\d+)$`, 'm')
+const edited = (text, declaration, value, padded) => text.replace(declaration, (_, head, digits) => `${head}${padded ? String(value).padEnd(digits.length) : value}`)
 export const withConstants = (constants) => ({
   transform: (source) => Object.entries(constants).reduce((text, [name, value]) => {
-    const declaration = new RegExp(`^(\\s*const ${name} = )(\\d+)$`, 'm')
-    if (!declaration.test(text)) throw new Error(`the bundle declares no number constant ${name}`)
-    return text.replace(declaration, (_, head, digits) => `${head}${String(value).padEnd(digits.length)}`)
+    const declaration = [sharedDeclaration(name), bundleDeclaration(name)].find(candidate => candidate.test(text))
+    if (declaration) return edited(text, declaration, value, true)
+    if (!printerDeclaration(name).test(fs.readFileSync(PRINTER_FILE, 'utf8'))) throw new Error(`neither the bundle nor the printer declares the number constant ${name}`)
+    return text
   }, source),
+  printerTransform: (printer) => Object.entries(constants).reduce((text, [name, value]) => {
+    const declaration = [sharedDeclaration(name), printerDeclaration(name)].find(candidate => candidate.test(text))
+    return declaration ? edited(text, declaration, value, false) : text
+  }, printer),
 })
 // Zeroes the wait before a retry of an unreachable forge and the sleep of the rate-limit wait step.
 export const NO_WAIT = { NETWORK_WAIT_SECONDS: 0, RATE_LIMIT_SLEEP_SECONDS: 0 }

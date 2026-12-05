@@ -29,3 +29,12 @@ addopts = ["--durations=0", "--durations-min=1"]
 
 [tool.coverage.report]
 fail_under = 100
+
+# The workflow tests run the lane printer from a temporary copy of the plugin root
+# (tests/lane_workflow_harness.mjs) and write their coverage data beside pytest's;
+# combining maps that copy back to the printer's own path.
+[tool.coverage.run]
+branch = true
+
+[tool.coverage.paths]
+printer = ["plugins/atelier/lane/", "*/lane-printer-*/lane/"]

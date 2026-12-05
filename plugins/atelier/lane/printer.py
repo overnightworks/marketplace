@@ -1,0 +1,594 @@
+# ruff: noqa: T201 - this program's one job is to print the relay line
+"""The lane printer: runs the commands of one relay step and prints one CRC-guarded line of what they reported.
+
+A lane step runs `atelier_relay.py <blob id> <worktree> <step> <step arguments> <nonce> <crc>`, and the agent relays the
+printed line unchanged. A value a command prints reaches a decision of the lane only through that line: a retyped or
+edited line fails its CRC32, and the nonce ties it to the call that asked for it. The crc is the CRC32 of every argument
+before it, joined by NUL; it is checked before the first command, so a mistyped argument ends the program before
+anything runs. Only the printer sees the full output of a command: the line holds exit codes, cut error text and the few
+values a decision reads, and leaves out each entry that equals its declared default (an agent that copies the line tends
+to tidy such entries away, and the reader puts them back once the CRC passed).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.parse
+import uuid
+import zlib
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+# scripts/build_lane.mjs bakes this block into the lane script as RELAY_SHARED, so each value that the printer and the
+# lane script share has this one owner.
+# ERROR_LINE_BUDGET is the characters of error text one relay line carries, shared by its failed commands: the longest
+# GitHub rate-limit answer to a run listing seen in the lane journals (533 characters, with the request id and the
+# request URL) plus the longest refusal aco printed there (212 characters; aco's own cap is 200 and a forge's foreign
+# text can pass it).
+# PRINTER_BOUND_SECONDS is the time after which the printer stops retrying; it lies inside RELAY_ASK_TIMEOUT_SECONDS,
+# the Bash timeout the relay agent is asked to run the command with.
+# defaults holds, per step, the value a key has when it reports nothing: exit code 0 with no error text or output, an
+# empty list, no finding paths, a stored-runs view with nothing stored. A value with no declared default (`lane.follows`,
+# the scope step's `claimed`, the fix step's `diff` entries) is always printed.
+# relay-shared: begin
+SHARED = json.loads("""
+{
+  "PRINTED_PATH_LIMIT": 50,
+  "RELAY_TIMEOUT_EXIT_CODE": 124,
+  "VERDICT_CHECK": "quality / verdict",
+  "SONAR_CHECK": "quality / sonar",
+  "RATE_LIMIT_WAIT_BOUND_SECONDS": 3600,
+  "RATE_LIMIT_RESET_SKEW_SECONDS": 60,
+  "RATE_LIMIT_SLEEP_SECONDS": 240,
+  "ERROR_LINE_BUDGET": 745,
+  "ERROR_CUT_MARKER": "...",
+  "NO_BRIEF_RECORD": "no transcript record of this courier holds the brief between its two marker lines",
+  "BRIEF_MISMATCH": "brief file differs from the brief the script wrote",
+  "PRINTER_BOUND_SECONDS": 240,
+  "RELAY_ASK_TIMEOUT_SECONDS": 300,
+  "defaults": {
+    "wait": {"rate":{"code":0,"err":""},"exhausted":[],"slept":0},
+    "open": {"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},
+    "branch": {"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},
+    "scope": {"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},
+    "record": {"check":{"code":0,"err":""}},
+    "begin": {"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},
+    "show": {"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},
+    "add": {"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},
+    "recording": {"add":{"code":0,"err":"","out":""}},
+    "sync": {"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},
+    "fix": {"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},
+    "ci": {"view":{"code":0},"runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}
+  }
+}
+""")
+# relay-shared: end
+
+# Values only the printer needs.
+NETWORK_WAIT_SECONDS = 30
+NETWORK_RETRIES = 2
+CALL_TIMEOUT_SECONDS = 60
+CALL_TIMEOUT_FLOOR_SECONDS = 5
+PRINTED_OUTPUT_LENGTH = 100
+NETWORK_REFUSAL = re.compile("Could not resolve host|Failed to connect to|check your internet connection or https://githubstatus.com")
+RATE_LIMIT_REFUSAL = re.compile("API rate limit already exceeded|API rate limit exceeded|secondary rate limit|rate limit is reached")
+ANSI_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
+# A command whose failure ends the commands after it: the commands that follow read what these produced.
+GATE_COMMANDS = ("view", "start", "end", "begin", "list", "create")
+# The commands whose output is not printed: their exit code and error text say what a decision needs.
+UNPRINTED_OUTPUT = frozenset(("brief", "view", "check", "checks", "rules", "runs", "log", "door", "changed", "headruns", "lane", "rate", "conflict", "merged", "item", "list"))
+# The pairs of quotation marks an operator's word may stand between in an item body.
+QUOTATION_MARKS = (('"', '"'), ("„", "“"), ("“", "”"))
+
+Command = tuple[str, ...]
+# A value parsed from JSON, of any shape.
+Json = Any
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """What a command did; `unreachable` marks a call the network, the forge's rate limit or the time limit refused."""
+
+    process: subprocess.CompletedProcess[str]
+    unreachable: bool = False
+
+    @property
+    def returncode(self) -> int:
+        return self.process.returncode
+
+    @property
+    def stdout(self) -> str:
+        return self.process.stdout
+
+    @property
+    def stderr(self) -> str:
+        return self.process.stderr
+
+    @property
+    def rate_limited(self) -> bool:
+        return self.unreachable and bool(RATE_LIMIT_REFUSAL.search(self.stderr))
+
+
+Ran = dict[str, Outcome]
+# The commands of a step: each a name with its command, or a function of what ran before it that returns the command.
+Plan = tuple[tuple[str, Command | Callable[[Ran], Command]], ...]
+
+
+def stand_in(command: Command, returncode: int, stderr: str) -> subprocess.CompletedProcess[str]:
+    """The process of a command that did not run to its end."""
+    return subprocess.CompletedProcess(command, returncode, "", stderr)
+
+
+def reports_unreachable(stdout: str) -> bool:
+    try:
+        return json.loads(stdout).get("reason") == "unreachable"
+    except (ValueError, AttributeError):
+        return False
+
+
+def is_refused(command: Command, process: subprocess.CompletedProcess[str]) -> bool:
+    """Whether the call was refused for a reason a retry or a wait can end."""
+    if RATE_LIMIT_REFUSAL.search(process.stderr):
+        return True
+    if command[:2] == ("aco", "brief"):
+        return reports_unreachable(process.stdout)
+    return bool(NETWORK_REFUSAL.search(process.stderr))
+
+
+class Commands:
+    """Runs the step's commands inside the printer's time bound, retrying a refused call a bounded number of times."""
+
+    def __init__(self) -> None:
+        self.started = time.monotonic()
+        self.retries = 0
+
+    def elapsed(self) -> float:
+        return time.monotonic() - self.started
+
+    def call(self, command: Command) -> Outcome:
+        while True:
+            budget = SHARED["PRINTER_BOUND_SECONDS"] - self.elapsed()
+            try:
+                process = subprocess.run(  # noqa: S603 - the commands are fixed words and arguments the lane built under the CRC, run without a shell
+                    command,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    env={**os.environ, "LC_ALL": "C"},
+                    timeout=max(CALL_TIMEOUT_FLOOR_SECONDS, min(CALL_TIMEOUT_SECONDS, budget)),
+                )
+            except subprocess.TimeoutExpired:
+                return Outcome(stand_in(command, SHARED["RELAY_TIMEOUT_EXIT_CODE"], "timed out: " + command[0]), unreachable=True)
+            if process.returncode == 0 or not is_refused(command, process):
+                return Outcome(process)
+            if self.retries >= NETWORK_RETRIES or self.elapsed() + NETWORK_WAIT_SECONDS >= SHARED["PRINTER_BOUND_SECONDS"]:
+                return Outcome(process, unreachable=True)
+            self.retries += 1
+            time.sleep(NETWORK_WAIT_SECONDS)
+
+    def run(self, *command: str) -> Outcome:
+        if shutil.which(command[0]):
+            return self.call(command)
+        return Outcome(stand_in(command, 127, "not found: " + command[0]))
+
+
+# --- the commands of each step: pairs of a name and a command, or a function of what ran so far that returns it ---
+
+
+def target(repository: str) -> Command:
+    return ("-R", repository) if repository else ()
+
+
+def api(repository: str) -> str:
+    return "repos/" + (repository or "{owner}/{repo}")
+
+
+def viewed(ran: Ran, key: str) -> str:
+    return json.loads(ran["view"].stdout)[key]
+
+
+def opened(ran: Ran) -> list[dict[str, Json]]:
+    listed = ran["list"]
+    return json.loads(listed.stdout) if listed.returncode == 0 and listed.stdout.strip() else []
+
+
+def number(ran: Ran) -> int | None:
+    if "create" not in ran:
+        return None
+    created = [int(found) for found in re.findall(r"/pull/([0-9]+)\s*$", ran["create"].stdout)]
+    return next(iter([pull["number"] for pull in opened(ran)] + created), None)
+
+
+def titled(ran: Ran) -> bool:
+    return ran["item"].returncode == 0 and bool(ran["item"].stdout.strip())
+
+
+def open_commands(item: str, branch: str, repository: str, file: str) -> Plan:
+    def create(ran: Ran) -> Command:
+        if opened(ran) or not titled(ran):
+            return ("true",)
+        return ("gh", "pr", "create", "--head", branch, "--title", ran["item"].stdout.strip(), "--body-file", file, *target(repository))
+
+    return (
+        ("list", ("gh", "pr", "list", "--head", branch, "--state", "open", "--json", "number", *target(repository))),
+        ("item", ("gh", "api", api(repository) + "/issues/" + item, "--jq", ".title")),
+        ("create", create),
+        ("check", lambda ran: ("aco", "check", str(number(ran))) if number(ran) else ("true",)),
+    )
+
+
+def branch_commands(*word: str) -> Plan:
+    commands = (
+        ("branch", ("git", "branch", "--show-current")),
+        ("top", ("git", "rev-parse", "--show-toplevel")),
+        ("common", ("git", "rev-parse", "--path-format=absolute", "--git-common-dir")),
+    )
+    if not word:
+        return commands
+    return (*commands, ("item", ("gh", "api", api(word[1]) + "/issues/" + word[0], "--jq", ".body")))
+
+
+def scope_commands(item: str, branch: str) -> Plan:
+    return (
+        ("push", ("git", "push", "origin", branch)),
+        ("remote", ("git", "rev-parse", "origin/" + branch)),
+        ("head", ("git", "rev-parse", "HEAD")),
+        ("parents", ("git", "rev-parse", "HEAD^@")),
+        ("second_parent_in_main", ("git", "merge-base", "--is-ancestor", "HEAD^2", "origin/main")),
+        ("brief", ("aco", "brief", item, "--json")),
+    )
+
+
+def show_commands(item: str, _run: str) -> Plan:
+    return (("lane", ("aco", "lane-record", "show", item, "--json")),)
+
+
+def begin_commands(item: str, run: str, *ref: str) -> Plan:
+    def begin(ran: Ran) -> Command:
+        start_tip = ("--start-tip", ran["start"].stdout.strip()) if ref else ()
+        return ("aco", "lane-record", "begin", item, "--run", run, *start_tip)
+
+    start = (("start", ("git", "rev-parse", "--verify", ref[0] + "^{commit}")),) if ref else ()
+    return (*start, ("begin", begin), *show_commands(item, run))
+
+
+def add_commands(item: str, file: str, run: str, ref: str, *stages: str) -> Plan:
+    def add(ran: Ran) -> Command:
+        return ("aco", "lane-record", "add", item, file, "--run", run, "--end-tip", ran["end"].stdout.strip(), "--ran", *stages)
+
+    return (("end", ("git", "rev-parse", "--verify", ref + "^{commit}")), ("add", add))
+
+
+def sync_commands() -> Plan:
+    return (
+        ("head", ("git", "rev-parse", "HEAD")),
+        ("parents", ("git", "rev-parse", "HEAD^@")),
+        ("main", ("git", "merge-base", "--is-ancestor", "origin/main", "HEAD")),
+        ("conflict", ("git", "-c", "core.quotePath=false", "merge-tree", "--write-tree", "--name-only", "--no-messages", "HEAD", "origin/main")),
+    )
+
+
+def fix_commands(start: str, paths: str, branch: str) -> Plan:
+    diffed = decoded_paths(paths)
+    history = ("git", "log", "-p", "--first-parent", "--remerge-diff", "--format=", f"{start}..HEAD")
+    return (
+        *sync_commands()[:3],
+        ("remote", ("git", "rev-parse", "origin/" + branch)),
+        *((f"diff{index}", (*history, "--", path)) for index, path in enumerate(diffed)),
+        ("diffall", history),
+        ("tree", ("git", "rev-parse", "HEAD^{tree}")),
+        ("mergetree", ("git", "merge-tree", "--write-tree", "HEAD^1", "HEAD^2")),
+        ("merged", ("git", "-c", "core.quotePath=false", "log", "--first-parent", "--merges", "--remerge-diff", "--name-only", "--format=", f"{start}..HEAD")),
+    )
+
+
+def ci_commands(pull: str, repository: str, _paths: str) -> Plan:
+    pulls = api(repository) + "/pulls/" + pull
+    return (
+        ("view", ("gh", "api", pulls, "--jq", "{headRefOid:.head.sha,baseRefName:.base.ref,baseRepo:.base.repo.full_name}")),
+        ("changed", ("gh", "api", pulls + "/files", "--paginate", "--slurp")),
+        ("headruns", lambda ran: ("gh", "run", "list", "--commit", viewed(ran, "headRefOid"), "--json", "status,name", "--limit", "100", *target(repository))),
+        ("checks", ("gh", "pr", "checks", pull, "--json", "name,bucket,link", *target(repository))),
+        ("rules", lambda ran: ("gh", "api", api(repository) + "/rules/branches/" + viewed(ran, "baseRefName"))),
+        ("runs", lambda ran: ("gh", "api", api(repository) + "/commits/" + viewed(ran, "baseRefName") + "/check-runs", "--paginate", "--slurp")),
+    )
+
+
+def wait_commands() -> Plan:
+    return (("rate", ("gh", "api", "rate_limit")),)
+
+
+def record_commands(file: str) -> Plan:
+    return (("check", ("aco", "lane-record", "check", file)),)
+
+
+def recording_commands(file: str) -> Plan:
+    return (("add", ("aco", "recording", "add", file)),)
+
+
+STEP_COMMANDS = {
+    "wait": wait_commands,
+    "open": open_commands,
+    "branch": branch_commands,
+    "scope": scope_commands,
+    "record": record_commands,
+    "begin": begin_commands,
+    "show": show_commands,
+    "recording": recording_commands,
+    "add": add_commands,
+    "sync": sync_commands,
+    "fix": fix_commands,
+    "ci": ci_commands,
+}
+
+
+def decoded_paths(argument: str) -> list[str]:
+    return [urllib.parse.unquote(path) for path in argument.split(",") if path]
+
+
+def run_step_commands(step: str, rest: list[str], commands: Commands) -> Ran:
+    """Runs the step's commands in order, each after the ones it reads from; a failed gate command ends the run."""
+    ran: Ran = {}
+    if step == "branch":
+        ran["run"] = Outcome(subprocess.CompletedProcess(("uuid",), 0, uuid.uuid4().hex, ""))
+    for name, command in STEP_COMMANDS[step](*rest):
+        if any(ran[gate].returncode for gate in GATE_COMMANDS if gate in ran):
+            continue
+        ran[name] = commands.run(*(command(ran) if callable(command) else command))
+    return ran
+
+
+# --- the values of the printed line ---
+
+
+def plain(line: str) -> str:
+    return ANSI_COLOUR.sub("", line)
+
+
+def error_text(name: str, outcome: Outcome) -> str:
+    """The error lines of a command, colours removed; the door's own errors are those marked `error:`, any other command's all but git's hints."""
+    kept = (line for line in map(plain, outcome.stderr.splitlines()) if (line[:6] == "error:" if name == "door" else line[:5] != "hint:"))
+    return " ".join(kept)
+
+
+def command_values(step: str, ran: Ran) -> dict[str, dict[str, Json]]:
+    values = {}
+    for name, outcome in ran.items():
+        value: dict[str, Json] = {"code": outcome.returncode}
+        error = error_text(name, outcome)
+        if (error or step != "ci") and (name != "log" or outcome.returncode):
+            value["err"] = error
+        if name[:4] == "diff":
+            value["size"] = len(outcome.stdout.strip())
+        elif name not in UNPRINTED_OUTPUT:
+            value["out"] = outcome.stdout.strip()[:PRINTED_OUTPUT_LENGTH]
+        values[name] = value
+    return values
+
+
+def unique_lines(outcome: Outcome, skip: int) -> list[str]:
+    return list(dict.fromkeys(line for line in outcome.stdout.splitlines()[skip:] if line))
+
+
+def path_values(ran: Ran) -> dict[str, dict[str, Json]]:
+    """The paths a conflicting merge-tree or the merges of a fix touch, cut at the printed limit with their full count."""
+    values: dict[str, dict[str, Json]] = {}
+    if "conflict" in ran and ran["conflict"].returncode:
+        conflict = ran["conflict"]
+        paths = unique_lines(conflict, 1)
+        values["conflict"] = {"code": conflict.returncode, "tree": (conflict.stdout.splitlines() or [""])[0], "paths": paths[: SHARED["PRINTED_PATH_LIMIT"]], "count": len(paths)}
+    if "merged" in ran and unique_lines(ran["merged"], 0):
+        paths = unique_lines(ran["merged"], 0)
+        values["merged"] = {"code": ran["merged"].returncode, "paths": paths[: SHARED["PRINTED_PATH_LIMIT"]], "count": len(paths)}
+    return values
+
+
+def parsed(ran: Ran, name: str) -> Json:
+    return json.loads(ran[name].stdout) if name in ran and ran[name].returncode == 0 else None
+
+
+def wait_values(ran: Ran, commands: Commands) -> dict[str, Json]:
+    """The rate limit's exhausted resources and the seconds slept toward their reset, which are cut at the printer's own bound."""
+    resources = (parsed(ran, "rate") or {}).get("resources") or {}
+    exhausted = {name: resource["reset"] for name, resource in resources.items() if resource.get("remaining") == 0}
+    now = int(time.time())
+    slept = 0
+    if exhausted and max(exhausted.values()) - now <= SHARED["RATE_LIMIT_WAIT_BOUND_SECONDS"] + SHARED["RATE_LIMIT_RESET_SKEW_SECONDS"]:
+        slept = max(0, min(max(exhausted.values()) - now, SHARED["RATE_LIMIT_SLEEP_SECONDS"] - int(commands.elapsed())))
+    time.sleep(slept)
+    if "rate" not in ran or ran["rate"].returncode != 0:
+        return {}
+    return {"now": now, "slept": slept, "exhausted": sorted(exhausted), **({"reset": max(exhausted.values())} if exhausted else {})}
+
+
+def verdict_job_ids(checked: list[dict[str, Json]]) -> list[str]:
+    jobs = []
+    for check in checked:
+        found = re.search("/job/([0-9]+)", check.get("link") or "")
+        if check["name"] == SHARED["VERDICT_CHECK"] and check["bucket"] == "fail" and found:
+            jobs.append(found[1])
+    return jobs
+
+
+def run_verdict_reads(ran: Ran, rest: list[str], commands: Commands) -> None:
+    """A red verdict check gets its job's log read; a red verdict beside only a red Sonar check also gets the merge door's dry run."""
+    checked = parsed(ran, "checks") or []
+    jobs = verdict_job_ids(checked)
+    if not jobs:
+        return
+    ran["log"] = commands.run("gh", "run", "view", "--job", jobs[0], *target(rest[1]), "--log")
+    only_quality_red = all(
+        check["name"] in (SHARED["VERDICT_CHECK"], SHARED["SONAR_CHECK"]) and check["bucket"] == "fail"
+        for check in checked
+        if check["bucket"] not in ("pass", "skipping")
+    )
+    if only_quality_red:
+        ran["door"] = commands.run("quality", "merge", viewed(ran, "baseRepo") + "#" + rest[0], "--head", viewed(ran, "headRefOid"), "--dry-run")
+
+
+def sorted_checks(ran: Ran) -> list[dict[str, Json]] | None:
+    """The checks of the pull request in the order of name and bucket: the order of the listing decides nothing."""
+    listing = parsed(ran, "checks")
+    return listing and sorted(listing, key=lambda check: (check["name"], check["bucket"]))
+
+
+def check_values(ran: Ran, values: dict[str, Json], listing: list[dict[str, Json]] | None) -> dict[str, Json]:
+    """The open and the missing required checks of a pull request's listing."""
+    rules = parsed(ran, "rules")
+    buckets = {check["name"]: check["bucket"] for check in listing or []}
+    contexts = None if rules is None else [context["context"] for rule in rules if rule["type"] == "required_status_checks" for context in rule["parameters"]["required_status_checks"]]
+    unmet = {context: buckets.get(context, "missing") for context in contexts or [] if buckets.get(context, "missing") != "pass"}
+    open_checks = None if listing is None else {"count": len(listing), "open": [{"name": check["name"], "bucket": check["bucket"]} for check in listing if check["bucket"] not in ("pass", "skipping")]}
+    required = None if contexts is None else {"required": unmet} if unmet else {}
+    return {name: {**values[name], **found} for name, found in (("checks", open_checks), ("rules", required)) if found is not None}
+
+
+def failed_on_base(ran: Ran) -> set[str]:
+    """The checks whose latest completed run on the base tip failed."""
+    runs = (check_run for page in parsed(ran, "runs") or [] for check_run in page["check_runs"] if check_run["status"] == "completed")
+    latest = {check_run["name"]: check_run for check_run in sorted(runs, key=lambda check_run: (check_run.get("completed_at") or "", check_run["id"]))}
+    return {name for name, check_run in latest.items() if check_run["conclusion"] == "failure"}
+
+
+def pull_values(ran: Ran, values: dict[str, Json], paths: list[str]) -> dict[str, Json]:
+    listing = sorted_checks(ran)
+    found: dict[str, Json] = check_values(ran, values, listing)
+    unfinished = sorted({check_run["name"] for check_run in parsed(ran, "headruns") or [] if check_run["status"] != "completed"})
+    if unfinished:
+        found["headruns"] = {**values["headruns"], "open": unfinished}
+    view = parsed(ran, "view")
+    if view:
+        changed = {file["filename"] for page in parsed(ran, "changed") or [] for file in page}
+        failed = failed_on_base(ran)
+        found.update(
+            head=view["headRefOid"],
+            changed_index=[index for index, path in enumerate(paths) if path in changed],
+            shared=[check["name"] for check in listing or [] if check["bucket"] == "fail" and check["name"] in failed],
+        )
+    return found
+
+
+def stored_runs_view(listing: str, run: str) -> dict[str, Json]:
+    """This run's `follows` and what the earlier runs of the lane stored, from `aco lane-record show --json`."""
+    try:
+        runs = json.loads(listing)["runs"]
+        own = next(stored for stored in runs if stored["run"] == run)
+        others = [stored for stored in runs if stored["run"] != run]
+        verdicts = [verdict for stored in others for verdict in ((stored["record"] or {}).get("verdicts") or [])]
+        gates = [verdict for verdict in verdicts if verdict["stage"] == "gate"]
+        return {
+            "follows": own["follows"],
+            "approved": list(dict.fromkeys(verdict["sha"] for verdict in verdicts if verdict["stage"] == "review" and verdict["verdict"] == "approve")),
+            "gateRan": any("gate" in (stored["ran"] or []) for stored in others),
+            "lastGate": gates[-1]["verdict"] if gates else None,
+            "lost": any(stored["record"] is None for stored in others) or not all(stored["follows"] for stored in others),
+            "ended": runs[-1]["end_tip"],
+        }
+    except (ValueError, LookupError, TypeError, AttributeError, StopIteration):
+        return {}
+
+
+def log_values(ran: Ran, values: dict[str, Json]) -> dict[str, Json]:
+    """Whether a red verdict names only a pull request's own undeclared loosenings, and whether it accepts only declared ones."""
+    lines = [re.sub(r"^[^\t]*\t[^\t]*\t\S+ ", "", plain(line)) for line in ran["log"].stdout.splitlines()]
+    pull_only = any(re.search(r"^! red .*[0-9]+ (undeclared loosenings?|declarations? unmatched)\b", line) for line in lines)
+    loosenings = any(re.search(r"^! red\b", line) and "only declared loosenings" in line for line in lines)
+    return {"log": {**values["log"], "pull_only": pull_only, "loosenings": loosenings}}
+
+
+def folded(text: str) -> str:
+    return " ".join(text.split())
+
+
+def quoted_values(ran: Ran, word: str) -> dict[str, Json]:
+    """Whether the item body quotes the word, whitespace runs folded to one space on both sides; only the outcome leaves the printer, never the body."""
+    body = folded(ran["item"].stdout)
+    return {"quoted": ran["item"].returncode == 0 and any(opening + folded(word) + closing in body for opening, closing in QUOTATION_MARKS)}
+
+
+def refusal_values(ran: Ran, step: str, nonce: str) -> dict[str, Json]:
+    refused = sorted(name for name, outcome in ran.items() if outcome.unreachable)
+    limited = sorted(name for name, outcome in ran.items() if outcome.rate_limited)
+    found: dict[str, Json] = {"nonce": nonce, "step": step}
+    if refused:
+        found["unreachable"] = refused
+    if limited:
+        found["limited"] = limited
+    if "brief" in ran:
+        brief = parsed(ran, "brief") or {}
+        surfaces = brief.get("touched_surfaces")
+        found.update(claimed=brief.get("claim") is not None, surfaces=len(surfaces) if isinstance(surfaces, list) else None)
+    return found
+
+
+def printed_values(step: str, rest: list[str], nonce: str, commands: Commands) -> dict[str, Json]:
+    ran = run_step_commands(step, rest, commands)
+    run_verdict_reads(ran, rest, commands)
+    values = command_values(step, ran)
+    values.update(path_values(ran))
+    if step == "wait":
+        values.update(wait_values(ran, commands))
+    if step == "open":
+        values["number"] = number(ran)
+    values.update(pull_values(ran, values, decoded_paths(rest[2]) if step == "ci" else []))
+    if "lane" in ran and ran["lane"].returncode == 0:
+        values["lane"] = {**values["lane"], **stored_runs_view(ran["lane"].stdout, rest[1])}
+    if "log" in ran:
+        values.update(log_values(ran, values))
+    values.update(refusal_values(ran, step, nonce))
+    if step == "branch" and len(rest) > 2 and "item" in ran:
+        values.update(quoted_values(ran, urllib.parse.unquote(rest[2])))
+    return values
+
+
+# --- the printed line ---
+
+
+def cut_errors(values: dict[str, Json]) -> dict[str, Json]:
+    """Cuts each failed command's error text to its share of the line's budget, keeping its front (the refusals of aco and GitHub put the reason first)."""
+    errored = [name for name, value in values.items() if isinstance(value, dict) and value.get("err")]
+    room = SHARED["ERROR_LINE_BUDGET"] // max(1, len(errored))
+    marker = SHARED["ERROR_CUT_MARKER"]
+    cut = {name: {**values[name], "err": values[name]["err"][: room - len(marker)] + marker} for name in errored if len(values[name]["err"]) > room}
+    return {**values, **cut}
+
+
+def same_value(left: object, right: object) -> bool:
+    """Equal as JSON texts, so 0 is not False and 1 is not True; objects equal key by key."""
+    if isinstance(left, dict) and isinstance(right, dict):
+        return len(left) == len(right) and all(key in right and same_value(value, right[key]) for key, value in left.items())
+    return json.dumps(left) == json.dumps(right)
+
+
+def without_defaults(values: dict[str, Json], defaults: dict[str, Json]) -> dict[str, Json]:
+    """The values with every entry that equals its declared default left off; an entry that has defaults of its own is cut key by key."""
+    return {
+        key: without_defaults(value, defaults[key]) if isinstance(value, dict) and isinstance(defaults.get(key), dict) else value
+        for key, value in values.items()
+        if not (key in defaults and same_value(defaults[key], value))
+    }
+
+
+def relay_line(values: dict[str, Json]) -> str:
+    payload = json.dumps(values, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
+    return f'{{"crc":"{zlib.crc32(payload.encode()):08x}","v":{payload}}}'
+
+
+def main(arguments: list[str]) -> None:
+    worktree, step, *rest, nonce, crc = arguments
+    if crc != f"{zlib.crc32(chr(0).join(arguments[:-1]).encode()):08x}":
+        sys.exit("the arguments are not those the lane built")
+    os.chdir(worktree)
+    values = cut_errors(printed_values(step, rest, nonce, Commands()))
+    print(relay_line(without_defaults(values, SHARED["defaults"][step])))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

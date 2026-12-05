@@ -60,7 +60,21 @@ first.
    consumer rebuilds, re-implements or heavily wraps what a sibling repository
    already owns or publishes (artifacts, shared cores, auth/design/logging
    contracts), and whether the right fix belongs in the shared upstream owner
-   instead of per-consumer glue.
+   instead of per-consumer glue (closing the missing last 10% of the upstream
+   seam rather than polishing consumer wrappers).
+6. **First-principles shape and growth forensics.** Step outside the existing
+   architecture and judge whether the system itself is the cleanest shape for
+   its declared capability. First measure 30-day net line growth
+   (`git diff --numstat <30d-base> <trunk>`) split across hand-written
+   production code, tests, generated/i18n artefacts and docs/config: a
+   test:prod net growth ratio above 5x, or sustained growth driven by
+   transitional dual-path migrations spread across routes instead of behind one
+   adapter, is a structural finding. Then ask the blank-sheet question: if a
+   perfectionist systems engineer built this capability from scratch today,
+   which whole subsystems, flat-namespace walls, transitional shims or
+   redundant layers would disappear? Report concrete root redesigns (marked
+   `needs plan review`) naming the recurring cost class removed and the target
+   shape.
 
 Add a lens when the change touches an area none above covers: security posture
 before an exposure change (`security.md`), or frontend structure

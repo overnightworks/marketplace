@@ -206,7 +206,7 @@ def opened(ran: Ran) -> list[dict[str, Json]]:
 def number(ran: Ran) -> int | None:
     if "create" not in ran:
         return None
-    created = [int(found) for found in re.findall(r"/pull/([0-9]+)\s*$", ran["create"].stdout)]
+    created = [int(found) for found in re.findall(r"/pull/([0-9]+)", ran["create"].stdout)]
     return next(iter([pull["number"] for pull in opened(ran)] + created), None)
 
 

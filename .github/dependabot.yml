@@ -6,12 +6,22 @@ updates:
   # root-level action.yml.
   - package-ecosystem: "github-actions"
     directory: "/"
+    # quality's pins are checked every day of the week, so a quality release
+    # arrives as one grouped pull request within a day; Dependabot's "daily"
+    # skips the weekend, hence the cron. Other actions are proposed only once
+    # a release is 30 days old; quality's own are excluded so its releases
+    # arrive at once.
     schedule:
-      # CI actions change rarely; a monthly bump that gets reviewed beats a
-      # weekly one that gets ignored across six repositories. A security fix
-      # is not gated by this interval once Dependabot security updates are
-      # enabled for the repository (tracked separately, see PR description).
-      interval: "monthly"
+      interval: "cron"
+      cronjob: "0 5 * * *"
+    cooldown:
+      default-days: 30
+      exclude:
+        - "overnightworks/quality*"
+    groups:
+      quality:
+        patterns:
+          - "overnightworks/quality*"
   # uv.lock pins the test dependencies; pyproject.toml and uv.lock sit at the
   # repository root, and directories are relative to it.
   - package-ecosystem: "uv"

@@ -407,6 +407,7 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   limit, and no role moves to another model or provider. The same holds for an
   agent the runtime ends with null while a probe agent of the same model ends
   with null too.
+- A sync whose merge is clean but leaves the tip without `origin/main` (trunk moved while it merged: no note, and git's merge of the tip and `origin/main` shows no conflict) runs again, fetching and merging anew, up to `SYNC_TRIES` (3) merges in all. Trunk still ahead after the last one escalates at `sync` with a reason saying `origin/main` kept moving. A conflict, a note, or a failed command ends the loop at once as below.
 - A run started with `pr` and `tip` whose sync hits a merge conflict outside `ledgers`
   and `generated` does not escalate: the sync's printer reads git's own merge of the
   tip and `origin/main` (not the sync agent's note), and a conflict it names, or a

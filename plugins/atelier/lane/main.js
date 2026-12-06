@@ -332,13 +332,19 @@ if (A.build) {
   }
 } else {
   phase('Sync')
-  const nonce = `sync-${tip}`
-  const synced = await relay({ label: 'sync', phase: 'Sync', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'sync', facts: laneFacts, branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0 })
+  let synced
+  let syncTries = 0
+  do {
+    syncTries += 1
+    const nonce = syncTries === 1 ? `sync-${tip}` : `sync-${tip}-${syncTries}`
+    synced = await relay({ label: syncTries === 1 ? 'sync' : `sync-${syncTries}`, phase: 'Sync', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'sync', facts: laneFacts, branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0 })
+  } while (syncTries < SYNC_TRIES && trunkMovedDuringSync(synced))
   if (!synced) return await openResult('failed', 'sync', { reason: 'the sync agent returned no result' })
   const { values, problem } = synced
   if (problem || synced.commandFailed) return await openResult('failed', 'sync', { reason: `the sync's relay line ${problem || 'reports a failed git command'}${printedLine(synced)}` })
   if (values.main.code === 1) {
     const conflict = syncConflictOf(values, [...LEDGERS, ...GENERATED.map(([path]) => path)])
+    if (!conflict && trunkMovedDuringSync(synced)) return await openResult('escalated', 'sync', { reason: `origin/main kept moving: the lane tip ${values.head.out} still does not contain it after ${SYNC_TRIES} merges, each clean` })
     if (!conflict) return await openResult('escalated', 'sync', { reason: synced.note || `the lane tip ${values.head.out} does not contain origin/main, and the sync named no cause` })
     syncRaisedConflict = true
     carriedOver = [syncConflictFinding(conflict), ...carriedOver.filter(f => f.where !== MERGEABLE_WHERE)]

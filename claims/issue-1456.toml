@@ -1,0 +1,7 @@
+claim_id = "de04888ef16b4b258ba5392db3eea45d"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "c2b124dcbb470620c65cf28af71f182985b110c7"
+branch = "claude/issue-1456-the-contract-and-the-architecture-lens-h"
+scope = ["docs/contract/CONTRACT.md", "plugins/atelier/skills/audit/references/architecture.md"]
+opened_commit = "f190dfc4204e2aabb05a983a2041fad4caed457b"

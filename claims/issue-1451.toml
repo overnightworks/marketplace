@@ -1,8 +1,0 @@
-claim_id = "02c38c76cee84e0885548c7ca9b1beaf"
-agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
-role = "builder"
-base = "de99afeed30668ba36b5c064896c977b5c4ae50c"
-branch = "claude/issue-1451-pc-tidy-list-unplaced-entries-and-propos"
-scope = ["plugins/atelier/skills/pc-security/scripts", "plugins/atelier/skills/pc-tidy", "tests/test_pc_tidy_list.py"]
-opened_commit = "1e8e894fc505cdf93ba63c1845620c90640cee2b"
-whole_reason = "The listing skill, its script, the wrapper seam it scans through and its test are one capability."

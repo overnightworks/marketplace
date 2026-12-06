@@ -64,7 +64,8 @@ done-when and does not block.
   sentences (see "Scenario matrix" in the explorative-testing skill) — flag
   its absence as a gap.
 - Deletion/simplification: the plan names what can be removed or simplified when
-  the work lands.
+  the work lands. A migration's second path sits behind one adapter with its
+  exit named; a new optional field is justified against a phase or sum type.
 
 ## Verdict
 

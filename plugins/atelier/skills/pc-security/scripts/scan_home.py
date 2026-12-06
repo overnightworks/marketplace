@@ -191,7 +191,7 @@ class Survey:
                 entries = listing(directory)
             except OSError:
                 self.skipped["directories not readable"] += 1
-                self.complete = False
+                self.complete &= locating
                 continue
             if any(entry.name in PROFILE_MARKERS for entry in entries):
                 if not locating:
@@ -217,7 +217,7 @@ class Survey:
             return
         except OSError:
             self.skipped["entries not readable"] += 1
-            self.complete = False
+            self.complete &= locating
             return
         path = Path(entry.path)
         if locating:

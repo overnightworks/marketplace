@@ -210,5 +210,5 @@ def main() -> int:
     return 0
 
 
-if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own
+if __name__ == "__main__": 
     raise SystemExit(main())

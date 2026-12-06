@@ -80,5 +80,5 @@ def main() -> None:
     run_pre_tool_use(decide)
 
 
-if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own
+if __name__ == "__main__": 
     main()

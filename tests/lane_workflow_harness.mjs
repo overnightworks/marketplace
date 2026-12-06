@@ -83,6 +83,8 @@ printf 'row: a stdout row the lane never reads\\n'
 [ -z "$FAKE_DOOR_ERROR" ] || printf '%s\\n' "$FAKE_DOOR_ERROR" >&2
 exit "$FAKE_DOOR_CODE"
 `
+// aco's `--json` success answer of a begin or an add (its docs/specs/lane-record.spec.md, LANREC-69), as a relay agent that ran aco itself prints it; the fake aco prints the same shape with its item and run substituted.
+export const acoAnswer = (reason, runId, item = 1) => JSON.stringify({ ok: true, reason, item, branch: null, run: runId, ...(reason.endsWith('added') ? { stored: 1 } : { follows: true }) })
 // recording add logs its arguments in a file beside the fake, prints FAKE_RECORDING_OUTPUT and exits 0, or prints FAKE_RECORDING_ERROR and exits 2, as aco does.
 // aco lane-record reads no network: check prints the file path on success and FAKE_RECORD_ERROR makes it refuse the file, as aco does; begin and add log their arguments in a file beside the fake and
 // FAKE_BEGIN_ERROR and FAKE_ADD_ERROR make them refuse, as aco does, with the exit code FAKE_REFUSAL_CODE (124 as the relay's timeout does); FAKE_BEGIN_ANSWER is a begin's success answer; a refusal prints aco's `--json` object with the reason token FAKE_REFUSAL_REASON beside the error line, but a timeout prints none.
@@ -91,20 +93,19 @@ exit "$FAKE_DOOR_CODE"
 export const FAKE_ACO = `#!/bin/sh
 logged() { printf '%s\\n' "$*" >> "$0.lane-record"; }
 refuse() { logged "$@"; [ -z "$FAKE_REFUSAL" ] || { printf '%s\\n' "$FAKE_REFUSAL" >&2; [ "$FAKE_REFUSAL_CODE" = 124 ] || printf '{"ok": false, "reason": "%s", "message": "%s"}\\n' "$FAKE_REFUSAL_REASON" "$FAKE_REFUSAL"; exit "$FAKE_REFUSAL_CODE"; }; }
+answered() { printf '%s\\n' "$1" | sed "s/@RUN@/$3/;s/\\"item\\":0/\\"item\\":$2/"; }
 case "$1 $2" in
   "check "*) printf '%s\\n' "$*" >> "$0.checked"; [ -z "$FAKE_CHECK_ERROR" ] || { printf '%s\\n' "$FAKE_CHECK_ERROR" >&2; exit 2; }; [ -z "$FAKE_CHECK_OUTPUT" ] || printf '%s\\n' "$FAKE_CHECK_OUTPUT"; exit 0 ;;
   "lane-record check") [ -z "$FAKE_RECORD_ERROR" ] || { printf '%s\\n' "$FAKE_RECORD_ERROR" >&2; exit 2; }; printf 'lane record %s\\n' "$3"; exit 0 ;;
-  "lane-record begin") FAKE_REFUSAL=$FAKE_BEGIN_ERROR; [ -z "$FAKE_LATER_BEGIN_ERROR" ] || [ "$(cat "$0.lane-record" 2>/dev/null | grep -c '^lane-record add ')" -lt "$FAKE_ADDS_BEFORE_REFUSAL" ] || FAKE_REFUSAL=$FAKE_LATER_BEGIN_ERROR; refuse "$@"; run=$(printf '%s\\n' "$*" | sed -n 's/.* --run \\([0-9a-f-]*\\).*/\\1/p'); [ -n "$FAKE_BEGIN_ANSWER" ] && printf '%s\\n' "$FAKE_BEGIN_ANSWER" || printf '{"ok": true, "reason": "begun", "item": %s, "branch": null, "run": "%s", "follows": true}\\n' "$3" "$run"; exit 0 ;;
+  "lane-record begin") FAKE_REFUSAL=$FAKE_BEGIN_ERROR; [ -z "$FAKE_LATER_BEGIN_ERROR" ] || [ "$(cat "$0.lane-record" 2>/dev/null | grep -c '^lane-record add ')" -lt "$FAKE_ADDS_BEFORE_REFUSAL" ] || FAKE_REFUSAL=$FAKE_LATER_BEGIN_ERROR; refuse "$@"; run=$(printf '%s\\n' "$*" | sed -n 's/.* --run \\([0-9a-f-]*\\).*/\\1/p'); [ -n "$FAKE_BEGIN_ANSWER" ] && printf '%s\\n' "$FAKE_BEGIN_ANSWER" || answered '${acoAnswer('begun', '@RUN@', 0)}' "$3" "$run"; exit 0 ;;
   "lane-record show") [ "$FAKE_SHOW_CODE" = 0 ] || { printf '%s\\n' "$FAKE_SHOW_ERROR" >&2; exit "$FAKE_SHOW_CODE"; }; run=$(sed -n 's/.* --run \\([0-9a-f-]*\\).*/\\1/p' "$0.lane-record" | tail -1); printf '%s' "$FAKE_SHOW_OUTPUT" | sed "s/@RUN@/$run/g"; exit 0 ;;
   "recording add") printf '%s\\n' "$*" >> "$0.recording"; [ -z "$FAKE_RECORDING_ERROR" ] || { printf '%s\\n' "$FAKE_RECORDING_ERROR" >&2; exit 2; }; printf '%s\\n' "$FAKE_RECORDING_OUTPUT"; exit 0 ;;
-  "lane-record add") FAKE_REFUSAL=$FAKE_ADD_ERROR; adds=$(cat "$0.lane-record" 2>/dev/null | grep -c '^lane-record add '); { [ "$adds" -ge "$FAKE_ADDS_BEFORE_ADD_REFUSAL" ] && [ "$adds" -lt $((FAKE_ADDS_BEFORE_ADD_REFUSAL + FAKE_ADD_REFUSALS)) ]; } || FAKE_REFUSAL=; refuse "$@"; run=$(printf '%s\\n' "$*" | sed -n 's/.* --run \\([0-9a-f-]*\\).*/\\1/p'); printf '{"ok": true, "reason": "added", "item": %s, "branch": null, "run": "%s", "stored": 1}\\n' "$3" "$run"; exit 0 ;;
+  "lane-record add") FAKE_REFUSAL=$FAKE_ADD_ERROR; adds=$(cat "$0.lane-record" 2>/dev/null | grep -c '^lane-record add '); { [ "$adds" -ge "$FAKE_ADDS_BEFORE_ADD_REFUSAL" ] && [ "$adds" -lt $((FAKE_ADDS_BEFORE_ADD_REFUSAL + FAKE_ADD_REFUSALS)) ]; } || FAKE_REFUSAL=; refuse "$@"; run=$(printf '%s\\n' "$*" | sed -n 's/.* --run \\([0-9a-f-]*\\).*/\\1/p'); answered '${acoAnswer('added', '@RUN@', 0)}' "$3" "$run"; exit 0 ;;
 esac
 ${NETWORK_DOWN}[ -z "$FAKE_BRIEF_ERROR" ] || printf '%s\\n' "$FAKE_BRIEF_ERROR" >&2
 printf '%s' "$FAKE_BRIEF_OUTPUT"
 [ -z "$FAKE_BRIEF_ERROR" ]
 `
-// aco's `--json` success answer of a begin or an add (its docs/specs/lane-record.spec.md, LANREC-69), as a relay agent that ran aco itself prints it.
-export const acoAnswer = (reason, runId, item = 1) => JSON.stringify({ ok: true, reason, item, branch: null, run: runId, ...(reason.endsWith('added') ? { stored: 1 } : { follows: true }) })
 // The marker lines and the brief between them in a Codex courier prompt.
 export const courierBriefOf = (prompt) => {
   const [, start, brief, end] = prompt.match(/^(BRIEF-START \S+)\n([\s\S]*)\n(BRIEF-END \S+)\n3\. /m)

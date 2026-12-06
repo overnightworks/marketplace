@@ -281,6 +281,12 @@ const compileLane = (body) => new vm.Script(wrapped(body), keepsBundleLength(bod
 // The changed files as the pull request's files listing pages them, 100 to a page.
 const changedFilePages = (files = []) => Array.from({ length: Math.ceil(files.length / 100) }, (_, page) => files.slice(page * 100, page * 100 + 100).map(filename => ({ filename })))
 
+// A tester answer that leaves testedTip out names the tip its brief gave it, as a tester that measured its tree does; an explicit value, an empty one included, stays. A function answer may resolve later.
+const namingItsTip = (label, prompt, answer) => {
+  const named = (given) => given && typeof given === 'object' && !('testedTip' in given) ? { ...given, testedTip: /lane tip ([0-9a-f]{7,40})/.exec(prompt)?.[1] } : given
+  return label.startsWith('e2e-') ? Promise.resolve(answer).then(named) : answer
+}
+
 // answers holds each agent's result by its label; an agent without one ends without a result. Without answers only
 // the sync step answers (an up-to-date lane), so a run gets as far as starting its first review round.
 // options.transform rewrites the bundle source, so a test can break one part of it (partReplaced) or change one constant, and options.printerTransform rewrites the printer's source the same way (withConstants returns both).
@@ -374,10 +380,8 @@ export async function runLane(args, answers = {}, options = {}) {
     const base = baseLabel(label)
     const reread = label.endsWith(REREAD)
     const given = label in answers ? answers[label] : base in answers ? answers[base] : defaultAnswerFor(base)
-    if (typeof given === 'function') return reread ? { printed: given(prompt).printed } : given(prompt)
-    const answer = isRelayed(label) && given ? { ...(base.startsWith('ci-read-') ? ciWorldOf(base) : {}), ...given } : structuredClone(given)
-    // A tester answer that leaves testedTip out names the tip its brief gave it, as a tester that measured its tree does; an explicit value, an empty one included, stays.
-    if (base.startsWith('e2e-') && answer && typeof answer === 'object' && !('testedTip' in answer)) answer.testedTip = /lane tip ([0-9a-f]{7,40})/.exec(prompt)?.[1]
+    if (typeof given === 'function') return reread ? { printed: given(prompt).printed } : namingItsTip(base, prompt, given(prompt))
+    const answer = namingItsTip(base, prompt, isRelayed(label) && given ? { ...(base.startsWith('ci-read-') ? ciWorldOf(base) : {}), ...given } : structuredClone(given))
     if (answer?.tip && label === 'build') newestTip = answer.tip
     if (!isRelayed(label) || !answer) return answer
     const printed = printedBy(prompt, answer, reread, label)

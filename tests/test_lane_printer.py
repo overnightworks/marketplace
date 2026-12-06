@@ -90,6 +90,18 @@ def test_a_pull_request_body_names_the_worktree_only_repository_relative(tmp_pat
     assert body_file.read_text() == (posted if posted is not None else template.format(worktree=worktree))
 
 
+def test_a_pull_request_body_naming_the_worktree_by_the_symlinked_name_it_was_started_from_becomes_repository_relative_even_under_home(tmp_path: Path, body_file: Path) -> None:
+    real = str(tmp_path / "worktree")
+    linked = str(tmp_path / "home" / "link")
+    body_file.write_text(f"Ran {linked}/plugins/x.py and {real}/y.py.")
+    commands = printer.Commands(real, linked)
+
+    outcome = printer.screened_body(str(body_file), commands.worktree_names, str(tmp_path / "temporary"))
+
+    assert (outcome.returncode, outcome.stderr) == (0, "")
+    assert body_file.read_text() == "Ran plugins/x.py and y.py."
+
+
 @pytest.mark.parametrize("prefix", ["", "file://"], ids=["path", "file-url"])
 @pytest.mark.parametrize("directory", ["home", "scratch", "temporary"])
 def test_a_pull_request_body_naming_a_path_under_home_the_scratch_or_the_temporary_directory_is_refused_with_its_line_and_left_unposted(tmp_path: Path, body_file: Path, directory: str, prefix: str) -> None:

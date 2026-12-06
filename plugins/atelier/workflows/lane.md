@@ -493,6 +493,14 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   call, or an `aco check` refusal, ends awaiting-head at stage `open` with the
   command the head runs, and the resume is `tip`, which adopts the pull request
   that exists. A run with `pr` and `tip` opens nothing.
+- The local-path check: before `gh pr create` the printer rewrites an absolute
+  path under the worktree in the body file to its repository-relative form and
+  refuses a body that names another path under HOME, the scratch directory or the
+  temporary directory (read from the printer's own environment and the body
+  file's directory), posting nothing and ending awaiting-head at `open` with the
+  line. A fixer patches the body itself, so every CI read checks the posted body
+  the same way (the worktree's paths included, which only the forge can rewrite)
+  and ends awaiting-head at `ci` naming the line.
 
 ## Result
 

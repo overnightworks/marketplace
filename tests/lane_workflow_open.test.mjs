@@ -1,6 +1,7 @@
 // The lane, not the builder, opens the pull request: after the review approves and before the first CI read.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import os from 'node:os'
 import { runLane, built, builtLane, builtBody, resumeArgs, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, docsFinding, defectWithoutDraft, goOnLine, OPENED_PULL, courierBriefOf, noWait } from './lane_workflow_harness.mjs'
 
 const tipOnly = { ...resumeArgs, pr: undefined }
@@ -126,4 +127,14 @@ test('the opened pull request drops classification and closing lines the proof t
   const proof = 'Work-Item: #1\nCloses #1\nNo-Item: none\nRan the tests; this fixes the bug that item #1 describes.'
   const { pullBody } = await runLane(builtLane, { build: { ...built, body: proof }, ...reviewApproved })
   assert.equal(pullBody.trimEnd(), 'Work-Item: #1\nCloses #1\n\nRan the tests; this fixes the bug that item #1 describes.')
+})
+
+test('a proof text naming a path under the system temporary directory posts no pull request and stops awaiting-head at open naming the line', async () => {
+  const leaking = `Ran the tests.\nThe log is ${os.tmpdir()}/lane-run/out.log`
+  const { result, createdPulls, pullBody } = await runLane(builtLane, { ...builtApproved, build: { ...built, body: leaking } }, noWait)
+  assert.deepEqual([result.status, result.stage, result.pr], ['awaiting-head', 'open', null])
+  assert.match(result.reason, /names a local path.*line \d+: The log is /)
+  assert.doesNotMatch(result.reason, /gh pr create --head/)
+  assert.deepEqual(result.resume, { tip: resumeTip })
+  assert.deepEqual([createdPulls, pullBody], [[], null])
 })

@@ -20,7 +20,8 @@ Licensed under the [MIT License](LICENSE).
   and the lane script share (`RELAY_SHARED`), so a relay call is a launcher call of a few hundred characters
   and no agent types the printer's source.
 - `plugins/atelier/hooks/` holds the Claude Code hooks, registered by
-  `claude-hooks.json`: `contract_change.py` tells a running head the changed
+  `claude-hooks.json`, and `child_process.py`, the shared starter of child processes that
+  the hooks, session restart and the scripts import: `contract_change.py` tells a running head the changed
   lines of the Markdown files of `docs/contract/` at its next prompt or tool batch, and
   `fleet_plans.py` shows it the open fleet-wide plans (`aco fleet-plans`) when
   its prompt names a repository action such as a rename or a publication.

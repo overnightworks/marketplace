@@ -49,10 +49,9 @@ first.
    co-changing pairs across different modules (shotgun surgery). Read the three
    widest recent feature commits to check whether a missing owner or leaked
    contract forced the scatter. Inspect `quality/baseline.toml` (or the
-   repository's ratchet baselines) and count production files in the 700–800
-   line cap zone: a cluster of core files hugging the cap or large grandfathered
-   baselines is evidence that linter limits, not domain owners, are shaping the
-   modules. Hunt adapter/translation tax (modules that translate near-identical
+   repository's ratchet baselines) and list production files from 800 lines:
+   each is a lead (see Large files below), never a finding by itself. Hunt
+   adapter/translation tax (modules that translate near-identical
    record shapes back and forth across layers or sibling packages) and
    patch-on-patch workarounds accumulated across lanes.
 5. **Cross-repository boundaries** (run when the repository consumes or exposes
@@ -85,15 +84,11 @@ before an exposure change (`security.md`), or frontend structure
 - Source of truth: authoritative state owned in one place, not mirrored in
   globals, side files or duplicated stores. Ownership: decisions and writes
   live with the module that owns the concept.
-- Cuts at the size limit: growth answers the code policy's size ratchet
-  (quality's `size` rule) by cutting files at the line (quality#1203). A
-  production file in the last 50 lines below that limit, or one added in the
-  landing window the parent names with code moved out of a file at the limit or
-  with any entry in that rule's baseline, is a lead, never a finding by itself:
-  read whether its cut follows an owner (one concept with its decisions and
-  writes) or only the limit. A cut that follows only the limit is a finding, and
-  a cluster of 3+ core files hugging the 700–800 line zone is a systemic
-  architecture finding; `depth.md`'s deletion test judges a split-off module.
+- Large files: quality has no file-line limit. Every production file from 800
+  lines is a lead, never a finding by itself: read whether it holds one
+  owner's concept (its decisions and writes). A cluster of such core files
+  that follow a size, not an owner, is a systemic architecture finding;
+  `depth.md`'s deletion test judges a split-off module.
 - Dependency direction: imports follow the configured contracts. External
   effects (filesystem, process, network, clock, randomness, services) sit
   behind explicit boundaries.

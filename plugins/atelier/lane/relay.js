@@ -152,6 +152,13 @@ function syncBrief({ facts, branch, hasLedgers, hasGenerated, git }) {
 
 const fixerSubject = (pr, branch) => (pr ? `PR #${pr}` : `branch ${branch}`)
 const acoCheckDuty = (pr) => (pr ? ` Run \`aco check ${pr}\` from the worktree.` : '')
+// What a fixer is told about the pull request body: it never posts it, it returns the amended text and the lane screens and posts it.
+function fixerBodyDuty({ pr, repoFlag, pullBody }) {
+  const bodyReading = pr
+    ? `Read it live first, the lane's own copy may be a pointer: ${pullBodyReading({ pr, repoFlag, pullBody })}; return the whole live text amended.`
+    : `The text now:\n${pullBody}`
+  return `the lane alone posts the pull request body, so you never ${pr ? 'patch or edit it' : 'create it'} yourself: where your fix makes its proof false or a finding is about it, return the whole amended text in body, and the lane screens and ${pr ? 'patches' : 'opens the pull request with'} it; a finding the item body${pr ? ', the pull request body' : ''} or an item comment answers goes in outside under its number in finding, and commit nothing for it. ${bodyReading}\n`
+}
 
 // Builds the briefs of the sync and fix steps and owns the schemas of their reports, runs one printer command through an agent and returns the answer of the agent together with the CRC-checked values of the line it relays; for the fix step it judges the fixer's answer against the findings and fold-ins it answered, and for the ci step it reads those values and splits the failing checks into own and shared.
 async function relayStep(A) {
@@ -245,10 +252,7 @@ async function relayStep(A) {
       `One that the item body, the pull request body or an item comment answers goes in outside under its fold-in's number in foldIn; commit nothing for it. One that does not meet the in-place rule (${IN_PLACE_RULE}) you leave undone and list in declined with the reason, under its fold-in's number in foldIn. When that leaves you nothing to change, change nothing:\n${foldIns}`
       : ''
     const mergeBrief = mergeInstruction(blocking, isCiRound(round))
-    const bodyReading = pr
-      ? `Read it live first, the lane's own copy may be a pointer: ${pullBodyReading({ pr, repoFlag: R, pullBody })}; return the whole live text amended.`
-      : `The text now:\n${pullBody}`
-    const bodyDuty = `the lane alone posts the pull request body, so you never ${pr ? 'patch or edit it' : 'create it'} yourself: where your fix makes its proof false or a finding is about it, return the whole amended text in body, and the lane screens and ${pr ? 'patches' : 'opens the pull request with'} it; a finding the item body${pr ? ', the pull request body' : ''} or an item comment answers goes in outside under its number in finding, and commit nothing for it. ${bodyReading}\n`
+    const bodyDuty = fixerBodyDuty({ pr, repoFlag: R, pullBody })
     const answersBrief = A.answers ? `The head's answers on findings it settled, to read before you answer one of them:\n${A.answers}\n` : ''
     return (
       `${facts}\nYou are a fresh fixer for ${fixerSubject(pr, branch)} (lane tip ${tip}). ${mergeBrief} ${stoppedStepFacts(tip)} Commit each finding as soon as it is green. A blocking finding the lane tip already meets (for example by an earlier fixer's commit) is not redone: list it in resolved with its evidence, under its finding's number. List in noBehaviourChange the number of each blocking finding whose fix changes no behaviour of the code, and only those. Then commit what is green and return what is left in blockedReason with blocked true. ${task}${foldInBrief}\n\n` +

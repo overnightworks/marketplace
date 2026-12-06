@@ -9,13 +9,13 @@
 
 [ccn."tests/lane_workflow_harness.mjs"]
 "answerFor" = 16
-"ghEnv" = 17
+"ghEnv" = 16
 
 [function_lines."plugins/atelier/lane/ci.js"]
 "laneCi" = 93
 
 [function_lines."plugins/atelier/lane/relay.js"]
-"relayStep" = 373
+"relayStep" = 371
 
 [function_lines."plugins/atelier/lane/review.js"]
 "laneReview" = 246

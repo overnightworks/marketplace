@@ -1,8 +1,0 @@
-claim_id = "651045febc1e4c95a4f857d314b644b8"
-agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
-role = "builder"
-base = "67835bcd898158f4b87611064da1470343908d4b"
-branch = "claude/issue-1207-pc-security-scan"
-scope = [".github/workflows/ci.yml", ".github/workflows/codeql.yml", "plugins/atelier/skills/pc-security", "pyproject.toml", "tests/test_pc_security_scan.py"]
-opened_commit = "8d4bc9c68947d17299711573d4b713c437802df6"
-whole_reason = "The value-free wrapper, its CI install of quality at the gate's release and its planted-secret test prove one boundary together."

@@ -52,7 +52,9 @@ lists `requiredHeadActions`.
    (`git worktree add --detach`), builds its environment there with the repository's sync command, and
    removes it after its step. It measures nothing and returns a `refusal` when that tree's
    `git status --porcelain` prints anything or its HEAD is not the tip, and it reports `testedTip`;
-   a refusal, or a `testedTip` other than the tip, ends the run `failed` at `test`. A tester
+   a refusal, or a `testedTip` other than the tip, ends the run `failed` at `test`. A PASS or FAIL
+   without `testedTip` is unusable. The lane itself removes the tester's trees after every tester step, a null
+   answer and the fallback included, and a failed removal stops the run. A tester
    round after a fix is a delta re-check: it gets the fix range and the findings it
    raised, still drives the real flow in full, and marks a new finding as the
    contract's Reviews does, against the lane's whole diff rather than the fix

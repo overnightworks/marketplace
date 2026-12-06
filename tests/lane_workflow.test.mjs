@@ -415,7 +415,7 @@ test('the lane removes the tester trees itself after a tester that ends without 
 
 test('a removal of the tester trees that returns nothing stops the run', async () => {
   const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'untree-0': null, 'ci-0': greenCi(resumeTip) })
-  assert.match(result.reason, /removal of the tester's trees/)
+  assert.match(result.reason, /could not remove its trees/)
 })
 
 test('every e2e tester, the fallback and a later run create a directory of their own instead of sharing a named one', async () => {

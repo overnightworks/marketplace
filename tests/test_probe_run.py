@@ -584,6 +584,7 @@ touch {ready}
 while true; do /bin/sleep 0.05; done
 """
 HUNG_UP_STATUS = 129
+TERMINATED_STATUS = 143
 CAP_EXPIRED_STATUS = 124
 KILLED_STATUS = 137
 # A cap far beyond DEATH_SIGNAL_WINDOW, so that only a death signal can end the stack inside it.
@@ -611,6 +612,21 @@ def test_tears_the_stack_down_on_an_interrupt_or_hangup_and_reports_it(
         end_probe_run(probe)
 
     assert probe.returncode == status
+    assert stack.torn_down.exists()
+
+
+def test_a_term_after_the_start_tears_the_stack_down_and_is_not_reported_as_the_cap(real_machine, tmp_path):
+    stack = Stack(tmp_path, TEARS_DOWN_ON_EXIT_AND_TERM)
+    probe = start_stack_under_probe_run(real_machine, stack)
+
+    try:
+        probe.send_signal(signal.SIGTERM)
+        probe.communicate(timeout=10)
+    finally:
+        end_probe_run(probe)
+
+    assert probe.returncode == TERMINATED_STATUS
+    assert probe.returncode != CAP_EXPIRED_STATUS
     assert stack.torn_down.exists()
 
 

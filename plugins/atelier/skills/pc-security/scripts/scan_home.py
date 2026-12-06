@@ -31,7 +31,7 @@ import subprocess
 import sys
 import time
 from collections import Counter
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -62,9 +62,10 @@ MARK_SLACK_SECONDS = 2
 STATE_VERSION = 1
 STATE_FILE = "state.json"
 PAGE_FILE = "page.md"
+TIDY_PAGE_FILE = "tidy.md"  # the page /pc-tidy keeps in the same directory
 # Named so that no directory of the operator's is mistaken for it: the script empties it at every start.
 SCRATCH_DIRECTORY = ".pc-security-scratch"
-OWN_NAMES = frozenset({STATE_FILE, PAGE_FILE, SCRATCH_DIRECTORY})
+OWN_NAMES = frozenset({STATE_FILE, PAGE_FILE, TIDY_PAGE_FILE, SCRATCH_DIRECTORY})
 
 # Stores whose job is holding a key: listed by name, mode, owner and date, never opened. Relative to the home.
 STORE_PATHS = frozenset({
@@ -181,6 +182,15 @@ class Survey:
         self.recognize_findings_in_place()
         self.explore([(self.home, self.home.lstat())], locating=False)
         self.explore(self.pruned, locating=True)
+        return self
+
+    def walk_entry(self, entry: Path) -> "Survey":
+        """Walks one entry of the home, a file or a tree, under the rules of the whole walk: stores stay unopened."""
+        pending: list[tuple[Path, os.stat_result]] = []
+        for sibling in listing(entry.parent):
+            if sibling.name == entry.name:
+                self.visit(sibling, pending, locating=False)
+        self.explore(pending, locating=False)
         return self
 
     def recognize_findings_in_place(self) -> None:
@@ -357,6 +367,24 @@ def scan_files(paths: Sequence[Path], scratch: Path) -> Rows:
     return read_rows(ask_quality(HANDED_FILES, names, scratch), len(paths))
 
 
+def judge(survey: Survey, scratch: Path) -> dict[Candidate, tuple[Hit, ...] | None]:
+    """Hands the survey's files to quality in batches: findings per file, None for a file quality could not read."""
+    judged: dict[Candidate, tuple[Hit, ...] | None] = {}
+    for batch in batches(survey.handed):
+        rows = scan_files([candidate.path for candidate in batch], scratch)
+        for position, candidate in enumerate(batch, start=1):
+            judged[candidate] = None if position in rows.unchecked else rows.hits.get(position, ())
+    survey.skipped["files quality could not read"] += sum(hits is None for hits in judged.values())
+    return judged
+
+
+def scan_entry(home: Path, entry: Path, state_directory: Path, scratch: Path) -> tuple[tuple[Found, ...], Counter[str]]:
+    """The findings in one entry of the home, as a full scan would judge it, and what was left unopened by reason."""
+    survey = Survey(home, State(), True, state_directory).walk_entry(entry)
+    judged = judge(survey, scratch)
+    return tuple(Found(candidate.path, hits) for candidate, hits in judged.items() if hits), survey.skipped
+
+
 def why_full(previous: State, version: str, now: float, requested: bool) -> str | None:
     if requested:
         return "requested"
@@ -415,18 +443,27 @@ def stamp(moment: float) -> str:
     return datetime.fromtimestamp(moment, UTC).strftime("%Y-%m-%d %H:%M UTC")
 
 
+def shown(home: Path, path: Path) -> str:
+    return escaped(f"~/{path.relative_to(home)}")
+
+
+def finding_text(home: Path, found: Found, hit: Hit) -> str:
+    return f"{shown(home, found.path)}{f':{hit.line}' if hit.line else ''}  {hit.rule}"
+
+
+def skipped_text(skipped: Mapping[str, int]) -> list[str]:
+    return [f"{reason}: {count}" for reason, count in sorted(skipped.items())]
+
+
 def render_page(home: Path, state: State, survey: Survey, kind: str, owner_names: Callable[[int], str],
                 facts: Sequence[Fact] = ()) -> str:
-    def shown(path: Path) -> str:
-        return escaped(f"~/{path.relative_to(home)}")
-
     findings = [
-        f"- {shown(found.path)}{f':{hit.line}' if hit.line else ''}  {hit.rule}"
+        f"- {finding_text(home, found, hit)}"
         for found in sorted(state.found.values(), key=lambda found: str(found.path)) for hit in found.hits
     ]
-    skipped = [f"- {reason}: {count}" for reason, count in sorted(survey.skipped.items())]
+    skipped = [f"- {text}" for text in skipped_text(survey.skipped)]
     stores = [
-        f"- {shown(store.path)}  mode {store.mode:o}  owner {escaped(owner_names(store.owner))}  modified {stamp(store.modified)}"
+        f"- {shown(home, store.path)}  mode {store.mode:o}  owner {escaped(owner_names(store.owner))}  modified {stamp(store.modified)}"
         for store in sorted(survey.stores, key=lambda store: str(store.path))
     ]
     lines = [
@@ -492,12 +529,7 @@ def scan(home: Path, state_directory: Path, requested_full: bool, clock: Callabl
         previous = load_state(state_directory / STATE_FILE)
         reason = why_full(previous, version, started, requested_full)
         survey = Survey(home, previous, reason is not None, state_directory).walk()
-        judged: dict[Candidate, tuple[Hit, ...] | None] = {}
-        for batch in batches(survey.handed):
-            rows = scan_files([candidate.path for candidate in batch], scratch)
-            for position, candidate in enumerate(batch, start=1):
-                judged[candidate] = None if position in rows.unchecked else rows.hits.get(position, ())
-        survey.skipped["files quality could not read"] += sum(hits is None for hits in judged.values())
+        judged = judge(survey, scratch)
         full = reason is not None
         state = State(
             version if full else previous.scanner,

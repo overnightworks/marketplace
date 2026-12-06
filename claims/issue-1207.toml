@@ -1,5 +1,5 @@
 claim_id = "651045febc1e4c95a4f857d314b644b8"
-agent = "Claude 34dbb6f6-c08d-4083-bb49-b45ceb5cd1e4"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
 role = "builder"
 base = "67835bcd898158f4b87611064da1470343908d4b"
 branch = "claude/issue-1207-pc-security-scan"

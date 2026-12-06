@@ -40,6 +40,11 @@ UPGRADE = (
     "install quality v0.30.0 or newer (platform's `mise run bootstrap:hook` installs the gate's release)"
 )
 
+DISAGREEMENT = (
+    "quality's exit and rows disagree, so nothing was judged; quality may have failed to run its scanner "
+    "(for example mise could not locate gitleaks): run `quality secrets --files0-from -` by hand on a small file to see why"
+)
+
 BLOCK_BYTES = 4096
 # quality's bounds (its HANDED-8 and HANDED-21): a larger file is not checked, and a batch holds at most this many bytes of
 # copies, each counted in whole blocks. A killed run leaves at most one batch of copies behind.
@@ -65,14 +70,15 @@ STORE_PATHS = frozenset({
 # A directory holding one of these files is a browser or Electron profile, wherever it lies.
 PROFILE_MARKERS = frozenset({"Local State", "Login Data", "Cookies", "key4.db", "logins.json", "cookies.sqlite"})
 # Directories not opened, by name or by path relative to the home, with the reason the page gives.
+CACHE_OR_TOOLCHAIN = "cache or toolchain"
 PRUNED_DIRECTORIES = {
     ".git": "git history",
     "node_modules": "dependencies",
     ".venv": "dependencies",
-    ".cache": "cache or toolchain",
-    ".npm": "cache or toolchain",
-    ".rustup": "cache or toolchain",
-    ".local/share/mise": "cache or toolchain",
+    ".cache": CACHE_OR_TOOLCHAIN,
+    ".npm": CACHE_OR_TOOLCHAIN,
+    ".rustup": CACHE_OR_TOOLCHAIN,
+    ".local/share/mise": CACHE_OR_TOOLCHAIN,
     ".local/share/Trash": "trash",
 }
 
@@ -284,12 +290,8 @@ def ask_quality(arguments: Sequence[str], names: bytes = b"", scratch: Path | No
         raise ScanFailed("quality did not finish a batch in time") from None
 
 
-def read_rows(completed: subprocess.CompletedProcess[bytes], handed: int) -> Rows:
-    """Quality's rows for `handed` files, or ScanFailed when its output or exit is not what its contract allows."""
-    try:
-        lines = completed.stdout.decode("utf-8").splitlines()
-    except UnicodeDecodeError:
-        raise ScanFailed("quality printed output that is not text") from None
+def parse_rows(lines: Sequence[str], handed: int) -> tuple[dict[int, list[Hit]], set[int], int | None]:
+    """Findings and unchecked files by position, and the file count of the closing row, from quality's output lines."""
     hits: dict[int, list[Hit]] = {}
     unchecked: set[int] = set()
     closed: int | None = None
@@ -312,9 +314,25 @@ def read_rows(completed: subprocess.CompletedProcess[bytes], handed: int) -> Row
             raise ScanFailed("quality printed a row its contract does not name")
         if not 1 <= position <= handed:
             raise ScanFailed("quality named a file that was not handed over")
-    expected = 2 if unchecked else 1 if hits else 0
+    return hits, unchecked, closed
+
+
+def expected_exit(hits: dict[int, list[Hit]], unchecked: set[int]) -> int:
+    if unchecked:
+        return 2
+    return 1 if hits else 0
+
+
+def read_rows(completed: subprocess.CompletedProcess[bytes], handed: int) -> Rows:
+    """Quality's rows for `handed` files, or ScanFailed when its output or exit is not what its contract allows."""
+    try:
+        lines = completed.stdout.decode("utf-8").splitlines()
+    except UnicodeDecodeError:
+        raise ScanFailed("quality printed output that is not text") from None
+    hits, unchecked, closed = parse_rows(lines, handed)
+    expected = expected_exit(hits, unchecked)
     if completed.returncode != expected or (closed is not None) != (expected != 2):
-        raise ScanFailed("quality's exit and rows disagree, so nothing was judged")
+        raise ScanFailed(DISAGREEMENT)
     if closed not in (None, handed):
         raise ScanFailed("quality's closing row counts other files than were handed over, so nothing was judged")
     return Rows({position: tuple(found) for position, found in hits.items()}, frozenset(unchecked))

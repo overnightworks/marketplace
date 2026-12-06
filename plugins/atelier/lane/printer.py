@@ -138,11 +138,13 @@ def stand_in(command: Command, returncode: int, stderr: str) -> subprocess.Compl
     return subprocess.CompletedProcess(command, returncode, "", stderr)
 
 
-def reports_unreachable(stdout: str) -> bool:
+def reason_of(stdout: str) -> str | None:
+    """The `reason` token of an aco `--json` answer, success or refusal; `None` when the output is no such object (a timeout, a missing aco)."""
     try:
-        return json.loads(stdout).get("reason") == "unreachable"
-    except (ValueError, AttributeError):
-        return False
+        reason = json.loads(stdout)["reason"]
+    except (ValueError, LookupError, TypeError):
+        return None
+    return reason if isinstance(reason, str) else None
 
 
 def is_refused(command: Command, process: subprocess.CompletedProcess[str]) -> bool:
@@ -150,7 +152,7 @@ def is_refused(command: Command, process: subprocess.CompletedProcess[str]) -> b
     if RATE_LIMIT_REFUSAL.search(process.stderr):
         return True
     if command[:2] == ("aco", "brief"):
-        return reports_unreachable(process.stdout)
+        return reason_of(process.stdout) == "unreachable"
     return bool(NETWORK_REFUSAL.search(process.stderr))
 
 
@@ -457,15 +459,6 @@ def error_text(name: str, outcome: Outcome) -> str:
     return " ".join(kept)
 
 
-def json_reason(outcome: Outcome) -> str | None:
-    """The `reason` token of an `aco lane-record begin` or `add` `--json` answer, success or refusal; `None` when it printed no such object (a timeout, a missing aco)."""
-    try:
-        reason = json.loads(outcome.stdout)["reason"]
-    except (ValueError, LookupError, TypeError):
-        return None
-    return reason if isinstance(reason, str) else None
-
-
 def command_values(step: str, ran: Ran) -> dict[str, dict[str, Json]]:
     values = {}
     for name, outcome in ran.items():
@@ -473,7 +466,7 @@ def command_values(step: str, ran: Ran) -> dict[str, dict[str, Json]]:
         error = error_text(name, outcome)
         if (error or step != "ci") and (name != "log" or outcome.returncode):
             value["err"] = error
-        if step in LANE_RECORD_WRITES and name == step and (reason := json_reason(outcome)):
+        if step in LANE_RECORD_WRITES and name == step and (reason := reason_of(outcome.stdout)):
             value["reason"] = reason
         if name.startswith("diff"):
             value["size"] = len(outcome.stdout.strip())

@@ -576,9 +576,10 @@ for (const [what, label, argument] of retypedArguments) {
 // The stopped run's entry as aco shows it before the lane begins again: stored, ended at an older tip.
 const stoppedRunStored = { 'begin-resume-show': { stored_runs: [{ ...storedOwnRun(), end_tip: olderTip }] } }
 const anotherEntryRefusal = 'run eb1c372b9f314755a356a0dcfaf8977f of #1 has another entry stored already'
+const entryConflict = { add_error: anotherEntryRefusal, refusal_reason: 'entry_conflict', add_refusals: 1 }
 
 test('run-record: an add refused because the run id holds another entry begins the segment under a new run id and the run goes on', async () => {
-  const { result, laneRecordCalls } = await runLane(resumeArgs, { ...readyAnswers, add: { add_error: anotherEntryRefusal, refusal_reason: 'entry_conflict', add_refusals: 1 }, ...stoppedRunStored })
+  const { result, laneRecordCalls } = await runLane(resumeArgs, { ...readyAnswers, add: entryConflict, ...stoppedRunStored })
   assert.notEqual(result.stage, 'record', result.reason)
   const [refused, stored] = callsOf(laneRecordCalls, 'add')
   const [firstBegin, secondBegin] = callsOf(laneRecordCalls, 'begin')
@@ -613,12 +614,12 @@ test('run-record: a begin refused with the prose of a concurrent write but anoth
 })
 
 const loudEndings = {
-  'the begin under the new run id is refused': { answer: { add: { add_error: anotherEntryRefusal, refusal_reason: 'entry_conflict', add_refusals: 1 }, begin: { later_begin_error: 'aco refused the begin' } }, reason: /beginning the segment again under run .* failed/ },
+  'the begin under the new run id is refused': { answer: { add: entryConflict, begin: { later_begin_error: 'aco refused the begin' } }, reason: /beginning the segment again under run .* failed/ },
   'the add under the new run id is refused for the same sentence': { answer: { add: { add_error: anotherEntryRefusal, refusal_reason: 'entry_conflict', add_refusals: 2 } }, reason: /has another entry stored already/ },
-  'the read of the stored runs after the refusal fails': { answer: { add: { add_error: anotherEntryRefusal, refusal_reason: 'entry_conflict', add_refusals: 1 }, 'begin-resume-show': { show_code: 2, show_error: 'aco: boom' } }, reason: /the read of the stored runs failed: aco lane-record show exited 2/ },
-  'the read of the stored runs ends without a result': { answer: { add: { add_error: anotherEntryRefusal, refusal_reason: 'entry_conflict', add_refusals: 1 }, 'begin-resume-show': null }, reason: /the read of the stored runs ended without a result/ },
-  'the read of the stored runs prints no relay line': { answer: { add: { add_error: anotherEntryRefusal, refusal_reason: 'entry_conflict', add_refusals: 1 }, 'begin-resume-show': () => ({ printed: 'aco shows nothing' }) }, reason: /the read of the stored runs is not a relay line/ },
-  'the newest stored run has no end tip': { answer: { add: { add_error: anotherEntryRefusal, refusal_reason: 'entry_conflict', add_refusals: 1 }, 'begin-resume-show': { stored_runs: [storedOwnRun()] } }, reason: /no end tip/ },
+  'the read of the stored runs after the refusal fails': { answer: { add: entryConflict, 'begin-resume-show': { show_code: 2, show_error: 'aco: boom' } }, reason: /the read of the stored runs failed: aco lane-record show exited 2/ },
+  'the read of the stored runs ends without a result': { answer: { add: entryConflict, 'begin-resume-show': null }, reason: /the read of the stored runs ended without a result/ },
+  'the read of the stored runs prints no relay line': { answer: { add: entryConflict, 'begin-resume-show': () => ({ printed: 'aco shows nothing' }) }, reason: /the read of the stored runs is not a relay line/ },
+  'the newest stored run has no end tip': { answer: { add: entryConflict, 'begin-resume-show': { stored_runs: [storedOwnRun()] } }, reason: /no end tip/ },
 }
 for (const [name, { answer, reason }] of Object.entries(loudEndings)) {
   test(`run-record: a resume whose record differs stops awaiting-head at record when ${name}`, async () => {

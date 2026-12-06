@@ -129,6 +129,4 @@ def test_a_pull_request_body_naming_a_path_under_home_the_scratch_or_the_tempora
     ids=["refusal", "success", "human-line", "no-reason", "reason-not-text", "not-an-object", "no-output"],
 )
 def test_a_lane_record_write_names_its_outcome_by_the_json_reason_token_and_by_nothing_else(stdout: str, reason: str | None) -> None:
-    outcome = printer.Outcome(subprocess.CompletedProcess(("aco",), 0, stdout, ""))
-
-    assert printer.json_reason(outcome) == reason
+    assert printer.reason_of(stdout) == reason

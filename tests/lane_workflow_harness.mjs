@@ -155,7 +155,7 @@ const printerRootOf = (printerTransform) => {
   }
   return printerRoots.get(printer)
 }
-// The relay command line of a lane step as an agent runs it with the plugin's bin directory on its PATH: the real launcher finds the real printer by its blob id and changes into the real worktree, which a test that holds a real repository wants.
+// The relay command line of a lane step as an agent runs it with the plugin's bin directory on its PATH: the real launcher finds the real printer by its blob id and runs its commands in the real worktree, which a test that holds a real repository wants.
 export const realRelayCommandOf = (line) => line.replace('atelier_relay.py', fileURLToPath(LAUNCHER_FILE))
 // The relay command line of a lane step as it runs against the temporary root.
 export const relayCommandOf = (line, printerTransform = (text) => text) => {

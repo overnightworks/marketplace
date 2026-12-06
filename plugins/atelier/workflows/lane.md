@@ -347,8 +347,8 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   file has that id, so the command is a few hundred characters and no agent types a copy of the printer.
   Its last argument is the CRC32 of the arguments the
   script built, the worktree (the first after the blob id) and the step's own arguments
-  included. The printer checks it before its first command and changes into the
-  worktree itself, so an agent that retypes a path, a run id, a sha or the
+  included. The printer checks it before its first command, runs its commands in the
+  worktree and ends before any command on an argument that starts with a dash, so an agent that retypes a path, a run id, a sha or the
   worktree gets none of the printer's commands run with the mistyped value (a step's
   `before` prefix runs ahead of the launcher and is not under the CRC): the printer prints no
   relay line, the reader fails the line, and the one reread follows.

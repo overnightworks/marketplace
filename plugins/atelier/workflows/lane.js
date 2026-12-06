@@ -974,7 +974,7 @@ async function relayStep(A) {
 
   // A value a command prints reaches a decision only through one line the printer wrote (printer.py): the agent runs the launcher on the printer's git blob id and relays the printed line unchanged,
   // and a retyped or edited line fails its CRC32; the lane reads only what the printer decided to print, and a value equal to its declared default is put back once the CRC passed.
-  // The printer takes the worktree first and the CRC32 of every argument before it last, checks it before its first command and changes into the worktree itself, so a retyped argument ends the command before any of the printer's commands ran.
+  // The printer takes the worktree first and the CRC32 of every argument before it last, checks it before its first command and runs its commands in the worktree, so a retyped argument ends the command before any of the printer's commands ran.
   // A step may bring a command that must succeed first (the record step cuts its file from the transcript and compares its CRC32).
   const relayCommand = (...relayArgs) => { const received = [A.worktree, ...relayArgs.map(String)]; return `${before ? before + ' && ' : ''}${RELAY_LAUNCHER} ${PRINTER_BLOB} ${[...received.map((argument) => shellQuoted(argument)), crc32(received.join('\0'))].join(' ')}` }
   const RELAY_ASK = `run this one command line exactly as written with a Bash timeout of ${RELAY_SHARED.RELAY_ASK_TIMEOUT_SECONDS * 1000} ms, without changing it or its directory, and return the line it prints unchanged as printed; when it prints no line, return its error output as printed:`

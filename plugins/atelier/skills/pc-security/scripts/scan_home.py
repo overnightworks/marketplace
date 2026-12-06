@@ -15,6 +15,9 @@ first run, on request, after quality changed and once a month.
 
 Exit 0: no finding stands. Exit 1: a finding stands. Exit 2: the scan failed and
 nothing was kept. Exit 130: interrupted, nothing kept.
+
+The page also holds the facts system_facts collects: ports, updates, disk
+encryption, apps and rights, each under its own heading.
 """
 # ruff: noqa: T201 - this script's job is printing its summary
 import argparse
@@ -32,6 +35,8 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+
+from system_facts import Fact, collect
 
 QUALITY = "quality"
 HANDED_FILES = ("secrets", "--files0-from", "-")
@@ -410,7 +415,8 @@ def stamp(moment: float) -> str:
     return datetime.fromtimestamp(moment, UTC).strftime("%Y-%m-%d %H:%M UTC")
 
 
-def render_page(home: Path, state: State, survey: Survey, kind: str, owner_names: Callable[[int], str]) -> str:
+def render_page(home: Path, state: State, survey: Survey, kind: str, owner_names: Callable[[int], str],
+                facts: Sequence[Fact] = ()) -> str:
     def shown(path: Path) -> str:
         return escaped(f"~/{path.relative_to(home)}")
 
@@ -424,7 +430,7 @@ def render_page(home: Path, state: State, survey: Survey, kind: str, owner_names
         for store in sorted(survey.stores, key=lambda store: str(store.path))
     ]
     lines = [
-        "# pc-security: secrets in the home", "",
+        "# pc-security", "", "## Secrets in the home", "",
         f"- scan: {kind}",
         f"- last full scan: {stamp(state.last_full)}",
         f"- files handed to quality: {len(survey.handed)}; unchanged since the mark and not handed: {survey.unchanged}",
@@ -434,6 +440,7 @@ def render_page(home: Path, state: State, survey: Survey, kind: str, owner_names
         *skipped, "- binary files and archives are not looked into",
         "", "## Stores (listed by name, mode, owner and date; never opened or scanned)", "",
         *(stores or ["- none found"]),
+        *(line for fact in facts for line in ("", f"## {escaped(fact.heading)}", "", *(f"- {escaped(text)}" for text in fact.lines))),
     ]
     return "\n".join(lines) + "\n"
 
@@ -476,7 +483,8 @@ def prepare(state_directory: Path) -> Path:
     return scratch
 
 
-def scan(home: Path, state_directory: Path, requested_full: bool, clock: Callable[[], float]) -> int:
+def scan(home: Path, state_directory: Path, requested_full: bool, clock: Callable[[], float],
+         collect_facts: Callable[[Path], Sequence[Fact]]) -> int:
     started = clock()
     version = probe_quality()
     scratch = prepare(state_directory)
@@ -499,7 +507,7 @@ def scan(home: Path, state_directory: Path, requested_full: bool, clock: Callabl
             frozenset(candidate.key for candidate, hits in judged.items() if hits is None),
         )
         kind = f"full ({reason})" if full else f"changed files since {stamp(previous.mark / 1e9)}"
-        page = render_page(home, state, survey, kind, owner_name)
+        page = render_page(home, state, survey, kind, owner_name, collect_facts(home))
         keep(state_directory, scratch, {PAGE_FILE: page, STATE_FILE: dump_state(state)})
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
@@ -508,7 +516,8 @@ def scan(home: Path, state_directory: Path, requested_full: bool, clock: Callabl
     return 1 if state.found else 0
 
 
-def main(argv: Sequence[str] | None = None, clock: Callable[[], float] = time.time) -> int:
+def main(argv: Sequence[str] | None = None, clock: Callable[[], float] = time.time,
+         collect_facts: Callable[[Path], Sequence[Fact]] = collect) -> int:
     state_home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
     parser = argparse.ArgumentParser(description="Find secrets lying in a home directory and print no value.")
     parser.add_argument("--home", type=Path, default=Path.home(), help="the home directory to scan")
@@ -516,7 +525,7 @@ def main(argv: Sequence[str] | None = None, clock: Callable[[], float] = time.ti
     parser.add_argument("--full", action="store_true", help="scan every file, not only the changed ones")
     arguments = parser.parse_args(argv)
     try:
-        return scan(arguments.home.absolute(), arguments.state.absolute(), arguments.full, clock)
+        return scan(arguments.home.absolute(), arguments.state.absolute(), arguments.full, clock, collect_facts)
     except KeyboardInterrupt:
         print("interrupted: nothing was kept", file=sys.stderr)
         return 130

@@ -1,13 +1,13 @@
 ---
 name: pc-security
-description: Find keys, tokens and passwords lying in the operator's home where they should not, and report them as file, line and rule, never as a value. Use only when the operator types /pc-security.
+description: Find keys, tokens and passwords lying in the operator's home where they should not, and check ports, updates, disk encryption, apps and rights, in one private page; a secret is reported as file, line and rule, never as a value. Use only when the operator types /pc-security.
 disable-model-invocation: true
 ---
 
 # PC security
 
-Scans the files of the operator's home for secrets with quality and ends in one
-private page. The page maps where things lie, so it never goes to a public
+Scans the files of the operator's home for secrets with quality, runs a fixed
+list of read-only commands for the rest and ends in one private page. The page maps where things lie, so it never goes to a public
 repository, an issue, a pull request or claude.ai.
 
 1. Run the script and read only the page it names:
@@ -26,9 +26,15 @@ repository, an issue, a pull request or claude.ai.
    It holds the scan kind, the last full scan, the findings as file, line and
    rule, what was not scanned by reason, and the stores. Stores such as `~/.ssh`
    and browser profiles are listed by name, mode, owner and date and never
-   opened.
-3. Tell the operator the findings and the rights that are too broad on the
-   stores. For a finding the fix is to rotate the key and then remove it from
+   opened. After them come one section each for listening ports, pending
+   updates, disk volumes and encryption, installed apps (apt by hand, snap,
+   flatpak) and files in the home anyone may write. The commands run without a
+   model, a shell or root. A missing tool, a failing one or one that outlasts
+   its timeout reads "not checked" with the reason, and the page names what
+   needs root (Lynis) as not checked.
+3. Tell the operator the findings, the rights that are too broad, the open
+   ports, the pending updates, the disk encryption and the apps; which apps are
+   unneeded is his judgement, so list them and propose. For a finding the fix is to rotate the key and then remove it from
    the file.
 
 Never open a file a finding names, never read the state file, never print or

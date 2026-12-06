@@ -1,0 +1,8 @@
+claim_id = "e0e349be0e044a8da7afc9a4766ba4d9"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "c85c7b40df90bb4c16e593ca20b131514919b7bc"
+branch = "claude/issue-1449-a-lane-s-tester-measures-only-the-commit"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
+opened_commit = "242efe7cfc16b4584f46571b0f059facf4f48f2b"
+whole_reason = "Where one lane step runs and the proof of it: the step code, its harness tests, the lane doc and the generated lane.js."

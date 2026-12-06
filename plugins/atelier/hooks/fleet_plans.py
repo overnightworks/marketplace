@@ -191,5 +191,5 @@ def main() -> None:
         contract_change.write_state(state_file, asdict(state))
 
 
-if __name__ == "__main__": 
+if __name__ == "__main__":
     main()

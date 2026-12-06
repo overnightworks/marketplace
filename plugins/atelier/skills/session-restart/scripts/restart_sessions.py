@@ -375,5 +375,5 @@ def main(argv: list[str] | None = None, host: Host = REAL_HOST) -> int:
     return 1 if failed else 0
 
 
-if __name__ == "__main__": 
+if __name__ == "__main__":
     sys.exit(main())

@@ -13,24 +13,24 @@ from script_under_test import HOOKS_DIRECTORY, REPOSITORY_ROOT, SCRIPTS_DIRECTOR
 RESTART_SCRIPT = REPOSITORY_ROOT / "plugins" / "atelier" / "skills" / "session-restart" / "scripts" / "restart_sessions.py"
 HOOK_EVENT = json.dumps({"agent_id": "helper", "tool_input": {"to": "none", "message": "", "command": "true"}})
 
-ENTRY_POINTS = [
-    pytest.param(SCRIPTS_DIRECTORY / "check_references.py", [], "", 0, id="check-references-reads-this-checkout"),
-    pytest.param(SCRIPTS_DIRECTORY / "check_skills.py", [], "", 0, id="check-skills-reads-this-checkout"),
-    pytest.param(SCRIPTS_DIRECTORY / "sync_agents.py", ["--check"], "", 0, id="sync-agents-finds-no-difference"),
-    pytest.param(SCRIPTS_DIRECTORY / "organisation_graph.py", ["--root", str(REPOSITORY_ROOT)], "", 0, id="organisation-graph-prints-the-graph"),
-    pytest.param(SCRIPTS_DIRECTORY / "install_marketplace.py", ["--help"], "", 0, id="install-marketplace-prints-its-usage"),
-    pytest.param(RESTART_SCRIPT, ["--help"], "", 0, id="restart-sessions-prints-its-usage"),
-    pytest.param(HOOKS_DIRECTORY / "contract_change.py", [], json.dumps({"hook_event_name": "x", "agent_id": "helper"}), 0, id="contract-change-skips-a-helper"),
-    pytest.param(HOOKS_DIRECTORY / "fleet_plans.py", [], HOOK_EVENT, 0, id="fleet-plans-skips-a-helper"),
-    pytest.param(HOOKS_DIRECTORY / "resume_cap.py", [], HOOK_EVENT, 0, id="resume-cap-lets-a-foreign-recipient-pass"),
-    pytest.param(HOOKS_DIRECTORY / "kill_scope.py", [], HOOK_EVENT, 0, id="kill-scope-lets-a-session-without-pid-pass"),
-    pytest.param(HOOKS_DIRECTORY / "oom_first.py", [], "", 0, id="oom-first-reports-a-missing-session"),
+ENTRY_POINTS = [  # program, arguments, standard input, exit status, text its standard output holds
+    pytest.param(SCRIPTS_DIRECTORY / "check_references.py", [], "", 0, "reference check passed", id="check-references-reads-this-checkout"),
+    pytest.param(SCRIPTS_DIRECTORY / "check_skills.py", [], "", 0, "skill check passed", id="check-skills-reads-this-checkout"),
+    pytest.param(SCRIPTS_DIRECTORY / "sync_agents.py", ["--check"], "", 0, "in sync", id="sync-agents-finds-no-difference"),
+    pytest.param(SCRIPTS_DIRECTORY / "organisation_graph.py", ["--root", str(REPOSITORY_ROOT)], "", 0, "", id="organisation-graph-prints-the-graph"),
+    pytest.param(SCRIPTS_DIRECTORY / "install_marketplace.py", ["--help"], "", 0, "usage:", id="install-marketplace-prints-its-usage"),
+    pytest.param(RESTART_SCRIPT, ["--help"], "", 0, "usage:", id="restart-sessions-prints-its-usage"),
+    pytest.param(HOOKS_DIRECTORY / "contract_change.py", [], json.dumps({"hook_event_name": "x", "agent_id": "helper"}), 0, "", id="contract-change-skips-a-helper"),
+    pytest.param(HOOKS_DIRECTORY / "fleet_plans.py", [], HOOK_EVENT, 0, "", id="fleet-plans-skips-a-helper"),
+    pytest.param(HOOKS_DIRECTORY / "resume_cap.py", [], HOOK_EVENT, 0, "", id="resume-cap-lets-a-foreign-recipient-pass"),
+    pytest.param(HOOKS_DIRECTORY / "kill_scope.py", [], HOOK_EVENT, 0, "", id="kill-scope-lets-a-session-without-pid-pass"),
+    pytest.param(HOOKS_DIRECTORY / "oom_first.py", [], "", 0, "", id="oom-first-reports-a-missing-session"),
 ]
 
 
-@pytest.mark.parametrize(("program", "arguments", "standard_input", "exit_status"), ENTRY_POINTS)
+@pytest.mark.parametrize(("program", "arguments", "standard_input", "exit_status", "printed"), ENTRY_POINTS)
 def test_program_run_as_a_file_exits_with_its_status(
-    program: Path, arguments: list[str], standard_input: str, exit_status: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    program: Path, arguments: list[str], standard_input: str, exit_status: int, printed: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("CLAUDE_PID", raising=False)
     monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(tmp_path))
@@ -39,3 +39,4 @@ def test_program_run_as_a_file_exits_with_its_status(
         [sys.executable, str(program), *arguments], input=standard_input, capture_output=True, text=True, check=False
     )
     assert result.returncode == exit_status, result.stderr
+    assert printed in result.stdout

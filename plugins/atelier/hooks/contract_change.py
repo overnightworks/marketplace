@@ -258,5 +258,5 @@ def main() -> None:
     write_state(state_file, asdict(state))
 
 
-if __name__ == "__main__": 
+if __name__ == "__main__":
     main()

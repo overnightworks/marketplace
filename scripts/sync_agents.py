@@ -336,5 +336,5 @@ def relative(path: Path, repo_root: Path | None = None) -> str:
     return str(path.relative_to(root))
 
 
-if __name__ == "__main__": 
+if __name__ == "__main__":
     raise SystemExit(main())

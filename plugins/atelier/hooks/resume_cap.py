@@ -80,5 +80,5 @@ def main() -> None:
     run_pre_tool_use(decide)
 
 
-if __name__ == "__main__": 
+if __name__ == "__main__":
     main()

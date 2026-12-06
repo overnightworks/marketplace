@@ -355,5 +355,5 @@ def read_json_object(root: Path, relative_path: Path) -> dict[str, object]:
         raise Refusal(str(error)) from error
 
 
-if __name__ == "__main__": 
+if __name__ == "__main__":
     raise SystemExit(main(sys.argv[1:]))

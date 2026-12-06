@@ -389,6 +389,7 @@ test('every e2e tester measures a detached tree of its own at the tip, which it 
     assert.match(prompt, /git -C \/w worktree add --detach "\$tree" [0-9a-f]{7,40}/, label)
     assert.match(prompt, /This overrides the lines above[^.]*never to check out a commit or detach HEAD: never measure \/w,/, label)
     assert.match(prompt, /git -C \/w worktree remove --force "\$tree"/, label)
+    assert.match(prompt, /again immediately before you report[^.]*status prints anything[^.]*return verdict failed with refusal/, label)
     assert.doesNotMatch(prompt, /\(from \/w\)/, label)
   }
 })

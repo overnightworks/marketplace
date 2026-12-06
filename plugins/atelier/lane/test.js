@@ -9,7 +9,7 @@ const TESTER_PROBE_BUSY_RULE = `If probe-run exits 75 (it ends without starting 
 const testerTreePrefix = (worktree, tag, n) => `${worktree}-${tag}-e2e-${n}-`
 const testerTreeRule = (worktree, tag, n, tip) => `This overrides the lines above that tell you to run from inside the worktree and never to check out a commit or detach HEAD: never measure ${worktree}, because a fixer may edit it while you run, and the detached tree below is yours to make. Make your own tree first: \`tree=$(mktemp -d ${testerTreePrefix(worktree, tag, n)}XXXXXX) && git -C ${worktree} worktree add --detach "$tree" ${tip}\`, run every command of your drive from $tree, build the repository's environment there with its own sync command, and name every finding's where relative to the repository root. ` +
   `Before anything else run \`git -C "$tree" status --porcelain\` and \`git -C "$tree" rev-parse HEAD\`: when the status prints anything or HEAD is not ${tip}, measure nothing and return verdict failed with refusal naming what you saw. ` +
-  `Return testedTip, the HEAD of $tree when you report. After your step remove the tree with \`git -C ${worktree} worktree remove --force "$tree"\`, also when you stop early.`
+  `Run the same two commands again immediately before you report, after your last command: when the status prints anything (a drive that edited a tracked file, an unreverted mutation included) or HEAD is not ${tip}, return verdict failed with refusal naming what you saw and no findings. Otherwise return testedTip, the HEAD of $tree when you report. After your step remove the tree with \`git -C ${worktree} worktree remove --force "$tree"\`, also when you stop early.`
 const TESTER_FIX_RECHECK_SCOPE_RULE = `Mark a new finding against the lane's whole diff, \`git diff origin/main...HEAD\`, not the fix range.`
 // Runs the explorative end-to-end tester of one pull request tip, with a fallback agent, and returns its answer with the history entry, the follow-ups at the tested tip and the reason an empty verdict is unusable; the lane judges the rest itself.
 export async function laneTest(A) {
@@ -83,7 +83,7 @@ function testerSchema(A) {
       },
       evidencePath: { type: 'string' },
       testedTip: { type: 'string', description: 'the HEAD of your own tree when you report; empty when you refused' },
-      refusal: { type: 'string', description: 'why you measured nothing: your tree was not clean at the tip or not at the tip' },
+      refusal: { type: 'string', description: 'why you measured nothing or cannot vouch for it: your tree was not clean at the tip or not at the tip, at the start or when you report' },
       design: DESIGN_RESULT,
       recording: RECORDING_RESULT,
       lockBusy: { type: 'boolean', description: 'true when probe-run exited 75 without starting the stack because the load stayed above the limit, and the live part could not run' },

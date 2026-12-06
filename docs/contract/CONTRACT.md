@@ -304,10 +304,9 @@ before the work is called done.
   once in its configuration, beside the reason; a comment, or the line by which
   a program's one output owner declares itself, stays only in a form quality's
   rules accept.
-- Function size, complexity and duplication are debt,
-  not a quality seal, held by ratchets over a baseline (quality's `size` and
-  `clone` rules), not by repository-wide allowlists; the baseline shrinks in
-  owned slices.
+- Function size, complexity and duplication are debt, not a quality seal,
+  held by ratchets over a baseline (quality's `size` and `clone` rules), not by
+  repository-wide allowlists; the baseline shrinks in owned slices.
 
 ## Configuration and value ownership
 

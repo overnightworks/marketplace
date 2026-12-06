@@ -13,8 +13,8 @@ export const meta = {
   ],
 }
 
-const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"defaults":{"wait":{"rate":{"code":0,"err":""},"exhausted":[],"slept":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"record":{"check":{"code":0,"err":""}},"begin":{"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},"add":{"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},"recording":{"add":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}}}
-const PRINTER_BLOB = 'eee4503eb2b380a5a1978c03e318013a36e8268e'
+const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"defaults":{"wait":{"rate":{"code":0,"err":""},"exhausted":[],"slept":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"record":{"check":{"code":0,"err":""}},"begin":{"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},"add":{"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}}}
+const PRINTER_BLOB = '17f38e329586328d6d754f9e534733d4a86d5e00'
 // For the agents that may run a drive (the builder and the fixer); the tester already writes under its own scratch directory.
 const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
 
@@ -2129,7 +2129,7 @@ function surfaceFacts() {
 
 // The tester's paragraph, opening with a line break, while the lane changes a surface.
 const surfaceTesterFacts = () => !surfaced() ? '' : `\nThis lane changes a surface. Only after every cell is judged, capture each changed view in a real browser at the two widths the ${DESIGN_SKILL} skill names (the repository's own UI rules may name others) and judge it against that skill. ` +
-  `Bound each capture on its own; a capture never decides a cell or the run's exit. Run it inside your probe-run drive, or in a probe-run of its own when no live drive runs, on an instance you start from ${A.worktree}, never the operator's live stack. ` +
+  `Bound each capture on its own; a capture never decides a cell or the run's exit. Run it inside your probe-run drive, or in a probe-run of its own when no live drive runs, on an instance you start from $tree, never the operator's live stack. ` +
   `Report it in design: capture is captured, test-only (every touched surface path is a test or fixture file) or gap (with a note); each observation is advice for a person, never a blocking finding.`
 
 const DESIGN_RESULT = {
@@ -2179,6 +2179,11 @@ const testerCiTipRule = (repoApi, tip) => `Read a CI test's result only from the
 const testerCiReadRule = (ciRead, pr, repoFlag) => `${ciRead} Never watch or poll a check: list the checks once with \`gh pr checks ${pr}${repoFlag} --json name,bucket,link\`, never with --watch, and read each log you need once.`
 const TESTER_PREPARE_RULE = `Prepare and check everything that needs no server or browser first (build the page, install dependencies, start a throwaway database), because a setup that fails inside probe-run spends your turn; wrap only the drive in \`probe-run\`, which waits for the load limit and ends the stack at the cap, both as \`probe-run\` states them.`
 const TESTER_PROBE_BUSY_RULE = `If probe-run exits 75 (it ends without starting the stack because the load stayed above the limit), return verdict failed with lockBusy true instead of guessing.`
+// A fixer edits the lane worktree while the tester runs, so the tester measures a checkout of its own at the tip and removes it after its step.
+const testerTreePrefix = (worktree, tag, n) => `${worktree}-${tag}-e2e-${n}-`
+const testerTreeRule = (worktree, tag, n, tip) => `This overrides the lines above that tell you to run from inside the worktree and never to check out a commit or detach HEAD: never measure ${worktree}, because a fixer may edit it while you run, and the detached tree below is yours to make. Make your own tree first: \`tree=$(mktemp -d ${testerTreePrefix(worktree, tag, n)}XXXXXX) && git -C ${worktree} worktree add --detach "$tree" ${tip}\`, run every command of your drive from $tree, build the repository's environment there with its own sync command, and name every finding's where relative to the repository root. ` +
+  `Before anything else run \`git -C "$tree" status --porcelain\` and \`git -C "$tree" rev-parse HEAD\`: when the status prints anything or HEAD is not ${tip}, measure nothing and return verdict failed with refusal naming what you saw. ` +
+  `Run the same two commands again immediately before you report, after your last command: when the status prints anything (a drive that edited a tracked file, an unreverted mutation included) or HEAD is not ${tip}, return verdict failed with refusal naming what you saw and no findings. Otherwise return testedTip, the HEAD of $tree when you report. After your step remove the tree with \`git -C ${worktree} worktree remove --force "$tree"\`, also when you stop early.`
 const TESTER_FIX_RECHECK_SCOPE_RULE = `Mark a new finding against the lane's whole diff, \`git diff origin/main...HEAD\`, not the fix range.`
 // Runs the explorative end-to-end tester of one pull request tip, with a fallback agent, and returns its answer with the history entry, the follow-ups at the tested tip and the reason an empty verdict is unusable; the lane judges the rest itself.
 async function laneTest(A) {
@@ -2195,10 +2200,10 @@ async function laneTest(A) {
       `Judge whether the repair holds and opened nothing new, and still drive the real flow in full. ${TESTER_FIX_RECHECK_SCOPE_RULE}\n\n`
     const prompt =
       `${A.laneFacts}\nYou test PR #${pr} at its lane tip ${tip} through the real entry point, like a curious user, before it lands. ` +
-      `Run the lane's code, not the installed tool (from ${A.worktree}). What to drive:\n${A.e2e}\n\nContract:\n${A.contract}\n\n${fixRange || ''}${A.blockingLine}${A.surfaceFacts}${A.surfaced ? recordingTesterFacts(names) : ''}\n` +
+      `Run the lane's code, not the installed tool. ${testerTreeRule(A.worktree, A.tag, A.n, tip)} What to drive:\n${A.e2e}\n\nContract:\n${A.contract}\n\n${fixRange || ''}${A.blockingLine}${A.surfaceFacts}${A.surfaced ? recordingTesterFacts(names) : ''}\n` +
       `For every blocking finding give a scenario name in where, unique within your report, the command that shows it in repro, and — when it can be automated stably — a failing test draft ` +
       `under your scratch path in testDraft (a live or UI case stays a manual proof; leave testDraft empty then). ` +
-      `First create your own directory with \`mktemp -d ${A.scratch}/${A.tag}-e2e-${A.n}-XXXXXX\` and write only there, besides ${A.surfaced ? 'the recording file and ' : ''}the environment the repository's own sync command creates in ${A.worktree}. For any server, browser or E2E run load the atelier:explorative-testing skill and follow its Probe stack section; use a free port above 8790 and keep your pid files in your directory. ` +
+      `First create your own directory with \`mktemp -d ${A.scratch}/${A.tag}-e2e-${A.n}-XXXXXX\` and write only there, besides ${A.surfaced ? 'the recording file and ' : ''}your tree. For any server, browser or E2E run load the atelier:explorative-testing skill and follow its Probe stack section; use a free port above 8790 and keep your pid files in your directory. ` +
       `Never touch another session's server. ` +
       `${TESTER_CI_PROOF_RULE} ${testerCiTipRule(A.repoApi, tip)} ` +
       `${A.ciRead ? testerCiReadRule(A.ciRead, pr, A.repoFlag) + ' ' : ''}` +
@@ -2226,14 +2231,22 @@ async function laneTest(A) {
     }
   }
 
-  return recordedAnswer(await explore())
+  const answer = recordedAnswer(await explore())
+  // The lane removes the tester's trees itself, because a tester that ends without a result never runs its own removal.
+  const removed = await A.removeTesterTrees(testerTreePrefix(A.worktree, A.tag, A.n))
+  const removal = removed?.values?.remove
+  if (!removed || removed.problem || removal?.code !== 0) {
+    const cause = removed?.problem || (removed ? 'exited ' + removal?.code + ': ' + removal?.err : 'returned no result')
+    return { problem: `could not remove its trees: ${cause}` }
+  }
+  return answer
 }
 
 // The schema of the tester's answer.
 function testerSchema(A) {
   return {
     type: 'object',
-    required: ['verdict', 'blocking', 'followups', 'cells'],
+    required: ['verdict', 'blocking', 'followups', 'cells', 'testedTip'],
     properties: {
       verdict: { type: 'string', enum: ['PASS', 'FAIL', 'failed'] },
       blocking: { type: 'array', items: A.finding },
@@ -2243,6 +2256,8 @@ function testerSchema(A) {
         items: { type: 'object', required: ['cell', 'result', 'command', 'exit'], properties: { cell: { type: 'string', description: 'what was driven' }, result: { type: 'string', enum: ['held', 'failed', 'not driven'] }, command: { type: 'string', description: 'the command or action' }, exit: { type: 'string', description: 'its exit code or observed outcome' } } },
       },
       evidencePath: { type: 'string' },
+      testedTip: { type: 'string', description: 'the HEAD of your own tree when you report; empty when you refused' },
+      refusal: { type: 'string', description: 'why you measured nothing or cannot vouch for it: your tree was not clean at the tip or not at the tip, at the start or when you report' },
       design: DESIGN_RESULT,
       recording: RECORDING_RESULT,
       lockBusy: { type: 'boolean', description: 'true when probe-run exited 75 without starting the stack because the load stayed above the limit, and the live part could not run' },
@@ -2279,8 +2294,11 @@ const takePendingTest = () => pendingTest.then(e2e => {
 // Why the tester's answer cannot be used, or '' when it can; the one judge of an answer, for the stage and for an early stop.
 function unusableTesterReason(e2e) {
   if (e2e?.problem) return `the tester ${e2e.problem}`
+  if (e2e?.refusal) return `the tester refused to measure its tree: ${e2e.refusal}`
+  if (e2e?.testedTip && !sameCommit(e2e.testedTip, pendingTestTip)) return `the tester measured ${e2e.testedTip}, not the tip ${pendingTestTip} it was given`
   if (e2e?.verdict === 'failed' && e2e.lockBusy) return 'the load wait kept the tester from running: the load stayed above the limit'
   if (!e2e || e2e.verdict === 'failed') return 'the tester returned no usable result'
+  if (!e2e.testedTip) return 'the tester did not report the tip it measured'
   return e2e.emptyVerdictReason || ''
 }
 // A usable verdict joins the round state, the history and the follow-ups.
@@ -2954,7 +2972,7 @@ if (!pr) {
 
 // ---------------------------- end-to-end test and CI side by side
 // laneTest returns the tester's answer, null when both agents ended without a result, or a problem the lane stops on.
-const explore = (n, fixRange, ciRead) => runPart('lane-test', laneTest, { fixRange, ciRead, repoFlag: R, delegatedLine: DELEGATED_LINE, n, pr, tip, worktree: A.worktree, repoApi: REPO_API, roots: checkoutRoots, scratch: A.scratch, tag: TAG, e2e: A.e2e, contract: A.contract, laneFacts, surfaceFacts: surfaceTesterFacts(), surfaced: surfaced(), blockingLine: BLOCKING_LINE, finding: FINDING, followup: REPORTED_FOLLOWUP, routing: claudeRole('test') })
+const explore = (n, fixRange, ciRead) => runPart('lane-test', laneTest, { fixRange, ciRead, repoFlag: R, delegatedLine: DELEGATED_LINE, n, pr, tip, worktree: A.worktree, repoApi: REPO_API, roots: checkoutRoots, scratch: A.scratch, tag: TAG, e2e: A.e2e, removeTesterTrees: (prefix) => relay(commandRequest({ label: `untree-${n}`, phase: 'Test and CI', step: 'untree', relayArgs: [prefix, 'untree'], nonce: 'untree', facts: laneFacts })), contract: A.contract, laneFacts, surfaceFacts: surfaceTesterFacts(), surfaced: surfaced(), blockingLine: BLOCKING_LINE, finding: FINDING, followup: REPORTED_FOLLOWUP, routing: claudeRole('test') })
 // The paths the watcher's findings name; the printer keeps those among the pull request's changed files.
 const findingPaths = (failing = []) => [...new Set(failing.map(finding => findingPath(finding.where)).filter(Boolean))]
 // Review and tester (when the run declares one) both passed on the tip, so a CI read that stays refused leaves only the check runs for the head to read.

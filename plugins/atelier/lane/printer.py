@@ -66,6 +66,7 @@ SHARED = json.loads("""
     "show": {"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},
     "add": {"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},
     "recording": {"add":{"code":0,"err":"","out":""}},
+    "untree": {"remove":{"code":0,"err":"","out":""}},
     "sync": {"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},
     "fix": {"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},
     "ci": {"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}
@@ -340,6 +341,18 @@ def wait_commands() -> Plan:
     return (("rate", ("gh", "api", "rate_limit")),)
 
 
+REMOVE_TREES_SCRIPT = (
+    'failed=0; git worktree list --porcelain | while read -r key path; do '
+    'case "$key:$path" in "worktree:$1"*) git worktree remove --force "$path" || exit 1;; esac; done || failed=1; '
+    'git worktree prune; exit $failed'
+)
+
+
+def untree_commands(prefix: str) -> Plan:
+    """The tester's trees: every worktree whose path starts with the prefix is removed and the registrations of vanished ones pruned; the prefix reaches the script as an argument, never as shell text."""
+    return (("remove", ("sh", "-c", REMOVE_TREES_SCRIPT, "sh", prefix)),)
+
+
 def record_commands(file: str) -> Plan:
     return (("check", ("aco", "lane-record", "check", file)),)
 
@@ -358,6 +371,7 @@ STEP_COMMANDS = {
     "begin": begin_commands,
     "show": show_commands,
     "recording": recording_commands,
+    "untree": untree_commands,
     "add": add_commands,
     "sync": sync_commands,
     "fix": fix_commands,

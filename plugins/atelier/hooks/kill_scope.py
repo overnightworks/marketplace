@@ -14,10 +14,10 @@ from __future__ import annotations
 import os
 import re
 import shlex
-import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
+import child_process
 from oom_first import PROC_ROOT, session_pid
 from pre_tool_use import run_pre_tool_use
 
@@ -134,12 +134,7 @@ def selections_of(command: str) -> list[list[str]]:
 
 
 def matched_pids(arguments: list[str]) -> list[int]:
-    result = subprocess.run(  # noqa: S603 - pgrep with the command's words as plain arguments and no shell
-        ["pgrep", *arguments],  # noqa: S607 - pgrep is found on PATH like every tool here
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = child_process.run(["pgrep", *arguments])
     return [int(line) for line in result.stdout.split() if line.isdecimal()]
 
 
@@ -188,5 +183,5 @@ def main() -> None:
     run_pre_tool_use(decide)
 
 
-if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own
+if __name__ == "__main__":
     main()

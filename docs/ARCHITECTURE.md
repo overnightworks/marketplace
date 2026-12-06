@@ -78,6 +78,10 @@ flowchart LR
   The Codex and Antigravity agent translations both come from
   `scripts/sync_agents.py`; the other scripts check the sources. The
   [README](../README.md) owns the layout and commands.
+- `plugins/atelier/hooks/child_process.py` is the one owner of starting a child
+  process for every program that imports it: the hooks, session restart and the
+  repository scripts (which import it from the plugin); the launcher and the
+  printer keep their own because each runs standalone.
 
 ## 3. Runtime View
 

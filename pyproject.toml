@@ -33,8 +33,11 @@ fail_under = 100
 # The workflow tests run the lane printer from a temporary copy of the plugin root
 # (tests/lane_workflow_harness.mjs) and write their coverage data beside pytest's;
 # combining maps that copy back to the printer's own path.
+# `patch = ["subprocess"]` measures a program the tests start as its file, entry guard included.
 [tool.coverage.run]
 branch = true
+parallel = true
+patch = ["subprocess"]
 
 [tool.coverage.paths]
 printer = ["plugins/atelier/lane/", "*/lane-printer-*/lane/"]

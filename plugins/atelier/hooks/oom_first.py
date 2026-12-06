@@ -69,5 +69,5 @@ def main(proc_root: Path = PROC_ROOT, start_pid: int | None = None) -> None:
         sys.stdout.flush()
 
 
-if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own
+if __name__ == "__main__":
     main()

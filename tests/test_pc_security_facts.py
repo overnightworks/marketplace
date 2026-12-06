@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from hook_fixtures import install_fake
+from hook_fixtures import install_fake, is_running
 from script_under_test import REPOSITORY_ROOT, load_script
 
 scripts = REPOSITORY_ROOT / "plugins" / "atelier" / "skills" / "pc-security" / "scripts"
@@ -53,17 +53,10 @@ def ss_checks_timing_out_after(timeout: float) -> tuple:
 
 
 def process_is_gone(pid: int, deadline: float = 10.0) -> bool:
-    """True once the process no longer runs: it is absent or an unreaped zombie, which init may take a while to reap."""
     end = time.monotonic() + deadline
-    while time.monotonic() < end:
-        try:
-            state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
-        except FileNotFoundError:
-            return True
-        if state == "Z":
-            return True
+    while is_running(pid) and time.monotonic() < end:
         time.sleep(0.05)
-    return False
+    return not is_running(pid)
 
 
 def facts_by_heading(home: Path, checks=system_facts.CHECKS) -> dict[str, tuple[str, ...]]:

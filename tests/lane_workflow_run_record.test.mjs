@@ -1,7 +1,7 @@
 // Each run stores its record on the claim as segments through aco lane-record begin and add: the first begins right after the run's input checks, each segment is added at a proven point or at the run's end, and the next begins right before its first stage.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, goOnLine, copiedWith, withoutEmpty, partReplaced, resumedLane, built, resumeArgs, resumeTip, tidy, reachesTheEnd, APPROVE, satisfied, unchangedFix, PASS, greenCi, noWait, resumeFix, roundTip, roundRed, reviewedRoundFix, roundReviews, heldTester, defectWithoutDraft, storedLane, builtLane, gateRaises, docsFinding, olderTip, storedOwnRun, resumeFixedTip, driveCi, ciAnswer, check, required, redJob } from './lane_workflow_harness.mjs'
+import { acoAnswer, runLane, goOnLine, copiedWith, withoutEmpty, partReplaced, resumedLane, built, resumeArgs, resumeTip, tidy, reachesTheEnd, APPROVE, satisfied, unchangedFix, PASS, greenCi, noWait, resumeFix, roundTip, roundRed, reviewedRoundFix, roundReviews, heldTester, defectWithoutDraft, storedLane, builtLane, gateRaises, docsFinding, olderTip, storedOwnRun, resumeFixedTip, driveCi, ciAnswer, check, required, redJob } from './lane_workflow_harness.mjs'
 
 const worktreeHead = 'ab'.repeat(20)
 const FULL_SHA = /^[0-9a-f]{40}$/
@@ -154,11 +154,11 @@ for (const [name, args, resume, answers = {}] of [
 
 // aco's answers to a begin that the relay command did not finish (exit 124 after aco began the run) and that a concurrent write refused.
 const timedOut = { begin_error: 'timed out: aco', refusal_code: 124 }
-const concurrentWrite = { begin_error: 'the stored runs of #1 were written since this command read them; run the same command again', refusal_code: 2 }
-const alreadyBegun = { begin_answer: 'ALREADY BEGUN run r of #1' }
+const concurrentWrite = { begin_error: 'the stored runs of #1 were written since this command read them; run the same command again', refusal_code: 2, refusal_reason: 'runs_changed' }
+const alreadyBegun = { begin_answer: acoAnswer('already_begun', 'r') }
 
 for (const [name, first, retry] of [
-  ['a timeout whose retry answers ALREADY BEGUN', timedOut, alreadyBegun],
+  ['a timeout whose retry answers already_begun', timedOut, alreadyBegun],
   ['a concurrent write whose retry begins', concurrentWrite, {}],
 ]) {
   test(`run-record: a begin that met ${name} is retried once in the same run and the run goes on with its stored runs`, async () => {
@@ -231,7 +231,7 @@ test('run-record: a record that aco lane-record check refuses at the first prove
 
 test('run-record: a refused add keeps the status and reason the run would have ended with in the reason, and the run adds once', async () => {
   const refusal = 'the stored runs of #1 were written since this command read them'
-  const { result, laneRecordCalls } = await runLane(resumeArgs, { 'r0-review': { verdict: 'architectural', blocking: [], followups: [] }, add: { add_error: refusal } })
+  const { result, laneRecordCalls } = await runLane(resumeArgs, { 'r0-review': { verdict: 'architectural', blocking: [], followups: [] }, add: { add_error: refusal, refusal_reason: 'runs_changed' } })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
   assert.ok(result.reason.includes(refusal))
   assert.match(result.reason, /escalated.*review.*architectural verdict/)
@@ -288,9 +288,9 @@ test('run-record: a begin whose first copy adds a default-valued key to the stor
 // A relay agent that ran aco itself and printed its answer instead of the relay line.
 const acoSays = (answer) => (prompt) => ({ printed: answer(prompt.match(/'([0-9a-f]{32}(?:-\d+)?)'/)[1]) })
 
-for (const answer of ['BEGAN', 'ALREADY BEGUN']) {
-  test(`run-record: a begin whose relay prints aco's bare ${answer} line reads the stored runs back and goes on`, async () => {
-    const { result, launchedAgents, writtenRecords } = await runLane(resumeArgs, { ...readyAnswers, begin: acoSays(runId => `${answer} run ${runId} of #1`) })
+for (const answer of ['begun', 'already_begun']) {
+  test(`run-record: a begin whose relay prints aco's bare ${answer} answer reads the stored runs back and goes on`, async () => {
+    const { result, launchedAgents, writtenRecords } = await runLane(resumeArgs, { ...readyAnswers, begin: acoSays(runId => acoAnswer(answer, runId)) })
     assert.equal(result.status, 'ready-to-land')
     assert.ok(launchedAgents.includes('r0-review'))
     assert.equal(result.missesGap, undefined)
@@ -304,23 +304,23 @@ for (const [name, scenario] of [
   ['prints no relay line', () => ({ printed: 'aco shows nothing' })],
   ['ends without a result', null],
 ]) {
-  test(`run-record: a bare BEGAN line whose read-back ${name} ends the run awaiting-head at record`, async () => {
-    const { result } = await runLane(resumeArgs, { begin: acoSays(runId => `BEGAN run ${runId} of #1`), 'begin-show': scenario })
+  test(`run-record: a bare begun answer whose read-back ${name} ends the run awaiting-head at record`, async () => {
+    const { result } = await runLane(resumeArgs, { begin: acoSays(runId => acoAnswer('begun', runId)), 'begin-show': scenario })
     assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
   })
 }
 
-for (const answer of ['ADDED', 'ALREADY ADDED']) {
-  test(`run-record: an add whose relay prints aco's bare ${answer} line goes on to the next stage`, async () => {
-    const { result } = await runLane(resumeArgs, { ...readyAnswers, add: acoSays(runId => `${answer} run ${runId} to #1: 1 stored`) })
+for (const answer of ['added', 'already_added']) {
+  test(`run-record: an add whose relay prints aco's bare ${answer} answer goes on to the next stage`, async () => {
+    const { result } = await runLane(resumeArgs, { ...readyAnswers, add: acoSays(runId => acoAnswer(answer, runId)) })
     assert.equal(result.status, 'ready-to-land')
   })
 }
 
 for (const [name, answer] of [
   ['a refusal', () => 'aco: run r was added already; it cannot be begun again'],
-  ['another run id', () => 'BEGAN run 0123456789abcdef0123456789abcdef of #1'],
-  ['another claim', runId => `BEGAN run ${runId} of #2`],
+  ['another run id', () => acoAnswer('begun', '0123456789abcdef0123456789abcdef')],
+  ['another claim', runId => acoAnswer('begun', runId, 2)],
 ]) {
   test(`run-record: a begin whose relay prints ${name} ends the run awaiting-head at record`, async () => {
     const { result } = await runLane(resumeArgs, { begin: acoSays(answer) })
@@ -576,9 +576,10 @@ for (const [what, label, argument] of retypedArguments) {
 // The stopped run's entry as aco shows it before the lane begins again: stored, ended at an older tip.
 const stoppedRunStored = { 'begin-resume-show': { stored_runs: [{ ...storedOwnRun(), end_tip: olderTip }] } }
 const anotherEntryRefusal = 'run eb1c372b9f314755a356a0dcfaf8977f of #1 has another entry stored already'
+const entryConflict = { add_error: anotherEntryRefusal, refusal_reason: 'entry_conflict', add_refusals: 1 }
 
 test('run-record: an add refused because the run id holds another entry begins the segment under a new run id and the run goes on', async () => {
-  const { result, laneRecordCalls } = await runLane(resumeArgs, { ...readyAnswers, add: { add_error: anotherEntryRefusal, add_refusals: 1 }, ...stoppedRunStored })
+  const { result, laneRecordCalls } = await runLane(resumeArgs, { ...readyAnswers, add: entryConflict, ...stoppedRunStored })
   assert.notEqual(result.stage, 'record', result.reason)
   const [refused, stored] = callsOf(laneRecordCalls, 'add')
   const [firstBegin, secondBegin] = callsOf(laneRecordCalls, 'begin')
@@ -588,13 +589,37 @@ test('run-record: an add refused because the run id holds another entry begins t
   assert.deepEqual(optionValues(stored, '--ran'), optionValues(refused, '--ran'))
 })
 
+test('run-record: an add refused with the runs_changed reason ends the run awaiting-head at record and says the run needs a resume', async () => {
+  const { result } = await runLane(resumeArgs, { ...readyAnswers, add: { add_error: 'the stored runs of #1 were written since this command read them', refusal_reason: 'runs_changed' } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.match(result.reason, /needs a resume/)
+})
+
+test('run-record: an add refused with another reason is not a resume, whatever its prose says', async () => {
+  const { result } = await runLane(resumeArgs, { ...readyAnswers, add: { add_error: 'the stored runs of #1 were written since this command read them', refusal_reason: 'unavailable' } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.doesNotMatch(result.reason, /needs a resume/)
+})
+
+test('run-record: an add refused with the prose of an entry conflict but another reason does not begin the segment again', async () => {
+  const { result, laneRecordCalls } = await runLane(resumeArgs, { ...readyAnswers, add: { add_error: anotherEntryRefusal, refusal_reason: 'unavailable' } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.equal(callsOf(laneRecordCalls, 'begin').length, 1)
+})
+
+test('run-record: a begin refused with the prose of a concurrent write but another reason is not run again', async () => {
+  const { result, laneRecordCalls } = await runLane(resumeArgs, { begin: { ...concurrentWrite, refusal_reason: 'unavailable' } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.equal(callsOf(laneRecordCalls, 'begin').length, 1)
+})
+
 const loudEndings = {
-  'the begin under the new run id is refused': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 1 }, begin: { later_begin_error: 'aco refused the begin' } }, reason: /beginning the segment again under run .* failed/ },
-  'the add under the new run id is refused for the same sentence': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 2 } }, reason: /has another entry stored already/ },
-  'the read of the stored runs after the refusal fails': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 1 }, 'begin-resume-show': { show_code: 2, show_error: 'aco: boom' } }, reason: /the read of the stored runs failed: aco lane-record show exited 2/ },
-  'the read of the stored runs ends without a result': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 1 }, 'begin-resume-show': null }, reason: /the read of the stored runs ended without a result/ },
-  'the read of the stored runs prints no relay line': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 1 }, 'begin-resume-show': () => ({ printed: 'aco shows nothing' }) }, reason: /the read of the stored runs is not a relay line/ },
-  'the newest stored run has no end tip': { answer: { add: { add_error: anotherEntryRefusal, add_refusals: 1 }, 'begin-resume-show': { stored_runs: [storedOwnRun()] } }, reason: /no end tip/ },
+  'the begin under the new run id is refused': { answer: { add: entryConflict, begin: { later_begin_error: 'aco refused the begin' } }, reason: /beginning the segment again under run .* failed/ },
+  'the add under the new run id is refused for the same sentence': { answer: { add: { add_error: anotherEntryRefusal, refusal_reason: 'entry_conflict', add_refusals: 2 } }, reason: /has another entry stored already/ },
+  'the read of the stored runs after the refusal fails': { answer: { add: entryConflict, 'begin-resume-show': { show_code: 2, show_error: 'aco: boom' } }, reason: /the read of the stored runs failed: aco lane-record show exited 2/ },
+  'the read of the stored runs ends without a result': { answer: { add: entryConflict, 'begin-resume-show': null }, reason: /the read of the stored runs ended without a result/ },
+  'the read of the stored runs prints no relay line': { answer: { add: entryConflict, 'begin-resume-show': () => ({ printed: 'aco shows nothing' }) }, reason: /the read of the stored runs is not a relay line/ },
+  'the newest stored run has no end tip': { answer: { add: entryConflict, 'begin-resume-show': { stored_runs: [storedOwnRun()] } }, reason: /no end tip/ },
 }
 for (const [name, { answer, reason }] of Object.entries(loudEndings)) {
   test(`run-record: a resume whose record differs stops awaiting-head at record when ${name}`, async () => {

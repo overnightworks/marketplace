@@ -54,8 +54,9 @@ async function addRecord(written) {
   const ran = stagesStarted()
   if (!ran.length) return null
   addAttempted = true
-  const problem = await addUnderRunId(written, ran)
-  if (!problem?.includes(ANOTHER_ENTRY_REFUSAL)) return problem
+  const first = await addUnderRunId(written, ran)
+  const { problem } = first
+  if (first.reason !== ENTRY_CONFLICT) return problem
   const segmentRunIdBefore = segmentRunIdNow()
   resumes++
   const stored = await storedEndTip({ item: A.item, runId: segmentRunIdBefore, facts: laneFacts }, printedLine, relay)
@@ -64,11 +65,15 @@ async function addRecord(written) {
   const begun = await beganRun(claim, printedLine, relay)
   if (begun.problem) return `${problem}; beginning the segment again under run ${claim.runId} failed: ${begun.problem}`
   began = begun.read
-  return await addUnderRunId(written, ran)
+  return (await addUnderRunId(written, ran)).problem
 }
+// A refusal because the stored runs changed since aco read them stands for a run that needs a resume, not for a record aco could not store.
 const addUnderRunId = async (written, ran) => {
   const runId = segmentRunIdNow()
-  return storeProblem('add', await relay(addRequest({ item: A.item, runId, file: written.file, tip, ran, facts: laneFacts })), printedLine, { item: A.item, runId })
+  const relayed = await relay(addRequest({ item: A.item, runId, file: written.file, tip, ran, facts: laneFacts }))
+  const problem = storeProblem('add', relayed, printedLine, { item: A.item, runId })
+  const reason = relayed?.values?.add?.reason
+  return { problem: problem && reason === RUNS_CHANGED ? `the stored runs changed after aco read them, so this run needs a resume: ${problem}` : problem, reason }
 }
 // A proven point adds the open segment, ending at the tip, and the next segment starts from that tip; a segment that started no stage since the last point stores nothing.
 async function storeProvenPoint() {

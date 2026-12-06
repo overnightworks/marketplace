@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { resigned, realRelayCommandOf, rereadAgents, runLane, withoutEmpty, withoutEmptyEntries, noWait, partReplaced, runCommandLine, installFake, FAKE_ACO, resumedLane, resumeArgs, resumeTip, resumeFix, defectWithoutDraft, finding, reachesTheEnd, greenCi, APPROVE, PASS, resumeFixedTip, tidy, unchangedFix, satisfied, builtLane } from './lane_workflow_harness.mjs'
+import { acoAnswer, resigned, realRelayCommandOf, rereadAgents, runLane, withoutEmpty, withoutEmptyEntries, noWait, partReplaced, runCommandLine, installFake, FAKE_ACO, resumedLane, resumeArgs, resumeTip, resumeFix, defectWithoutDraft, finding, reachesTheEnd, greenCi, APPROVE, PASS, resumeFixedTip, tidy, unchangedFix, satisfied, builtLane } from './lane_workflow_harness.mjs'
 
 const BRANCH = 'lane'
 
@@ -477,7 +477,7 @@ for (const [name, briefExtras, told] of surfaceCases) {
 // Every relay step's line holds no falsy leaf, and a copy that tidies null, false, 0, empty lists and texts away, in the first copy and the re-read, lets the lane go on.
 const stepsRun = { ...resumeArgs, foldIn: [tidy] }
 const stepFlow = { ...reachesTheEnd, 'fix-1': { ...unchangedFix, resolved: [satisfied(tidy)] } }
-const bareBegin = (prompt) => ({ printed: `BEGAN run ${prompt.match(/'([0-9a-f]{32}(?:-\d+)?)'/)[1]} of #1` })
+const bareBegin = (prompt) => ({ printed: acoAnswer('begun', prompt.match(/'([0-9a-f]{32}(?:-\d+)?)'/)[1]) })
 const exhaustedRateLimit = { network_error: 'gh: API rate limit exceeded for user ID 1. (HTTP 403)', network_fails: 3, rate_exhausted_calls: 1, rate_reset_in: 1800 }
 const relayStepRuns = {
   branch: (edit) => [stepsRun, { ...stepFlow, branch: { edit } }],

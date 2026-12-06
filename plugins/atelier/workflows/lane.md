@@ -273,8 +273,8 @@ new run's arguments, here the stopped run itself continues.
 A new run is only for when that cannot work.
 
 A resumed run replays its first `aco lane-record begin` from the cache, so it goes on under the stopped run's id. When
-the stopped run had stored an entry under that id and the resumed run's record differs, aco refuses the add with `has
-another entry stored already` (its `docs/specs/lane-record.spec.md` takes an identical entry again as `ALREADY ADDED`).
+the stopped run had stored an entry under that id and the resumed run's record differs, aco refuses the add with the
+`--json` reason `entry_conflict` (its `docs/specs/lane-record.spec.md` takes an identical entry again as `already_added`).
 The lane then begins the segment again under a new run id, the minted one and `-r<n>`, at the end tip of the entry the stopped run stored (read with `aco lane-record show`), so the
 new entry follows it, and adds its record there; the stopped run's entry stays stored.
 
@@ -590,7 +590,7 @@ segment is recorded and added once the same way (one that started no stage store
 claims no stage that did not run). A review or gate approval that follows another reviewer's revision of the same tip is not stored before the fixer
 starts, since aco lands the last stored verdict. Every tip
 aco receives is the 40-digit sha `git rev-parse` resolves in the worktree,
-and a `build` run that ended without a tip passes the worktree's `HEAD`. A begin that timed out (exit 124) or that aco refused as a concurrent write is run once more with the same run id and start tip, and an `ALREADY BEGUN` answer to the retry goes on as begun; two failed begins end the run `awaiting-head` at `record` with a `reason` naming both attempts.
+and a `build` run that ended without a tip passes the worktree's `HEAD`. The lane runs `aco lane-record begin` and `add` with `--json` and decides on the `reason` token, so it needs aco 11.1.0 or later. A begin that timed out (exit 124) or that aco refused with the reason `runs_changed` (a concurrent write) is run once more with the same run id and start tip, and an `already_begun` answer to the retry goes on as begun; an add refused with `runs_changed` ends the run `awaiting-head` at `record` with a reason that says the run needs a resume; two failed begins end the run `awaiting-head` at `record` with a `reason` naming both attempts.
 Any other refused begin or add, or one whose tip git cannot resolve, ends the run `awaiting-head` at `record` the same way; the `reason` holds the refusal and, for an add, the status
 and reason the run would have ended with. Once a run is begun, landing and release go without `--record`, because aco
 computes the record from the stored runs and refuses the flag: the landing is `aco land <pr> --head <tip>` and an abandoned

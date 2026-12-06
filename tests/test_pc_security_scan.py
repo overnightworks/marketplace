@@ -148,7 +148,7 @@ class Scene:
     def run(self, *arguments: str, state: Path | None = None) -> int:
         self.log.write_text("")
         code = scan_home.main(["--home", str(self.home), "--state", str(state or self.state), *arguments],
-                              clock=lambda: time.time() + self.clock_offset)
+                              clock=lambda: time.time() + self.clock_offset, collect_facts=lambda home: ())
         return code
 
     def streams(self) -> str:

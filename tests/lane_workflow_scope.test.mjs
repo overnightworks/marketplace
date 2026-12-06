@@ -323,6 +323,7 @@ const relayFailures = [
   ['a line carrying another nonce', { nonce: `sync-${otherCommit}` }, /carries the nonce sync-e5e5/],
   ['the agent printed no line', { printed: 'fatal: not a git repository' }, /is not a relay line/],
   ['git rev-parse HEAD failed', { head_code: 128 }, /reports a failed git command/, 'readable'],
+  ['git rev-parse HEAD failed while origin/main is ahead', { head_code: 128, main_code: 1 }, /reports a failed git command/, 'readable'],
   ['the main check failed with 128', { main_code: 128 }, /reports a failed git command/, 'readable'],
 ]
 

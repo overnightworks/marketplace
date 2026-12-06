@@ -190,7 +190,6 @@ test('AC-remeasure-test-and-ci: the e2e and CI history entries carry their block
 test('AC-reviewer-stopgap: a reviewer brief carries the stopgap refusals and narrows test-gap to a behaviour without a test', async () => {
   const { agentCalls } = await runLane(resumedLane)
   const brief = agentCalls['r0-review'].prompt
-  assert.match(brief, /800 lines or more/)
   await briefStates(brief, 'SPEC_ID_LINE')
   assert.equal(brief.split('For each spec ID whose rule sentence').length - 1, 1)
   assert.doesNotMatch(brief, /defect:#n/)

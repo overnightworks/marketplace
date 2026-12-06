@@ -61,12 +61,13 @@ case "$1 $2" in
   "pr checks") [ "$FAKE_CHECKS_CODE" = 0 ] || fail "$FAKE_CHECKS_CODE" "$FAKE_CHECKS_ERROR"; printf '%s' "$FAKE_CHECKS" ;;
   "pr list") [ "$FAKE_LIST_CODE" = 0 ] || fail "$FAKE_LIST_CODE" "$FAKE_LIST_ERROR"; printf '%s' "$FAKE_OPEN_PULLS" ;;
   "pr create") [ "$FAKE_CREATE_CODE" = 0 ] || fail "$FAKE_CREATE_CODE" "$FAKE_CREATE_ERROR"; printf '%s\\n' "$*" >> "$0.created"; while [ $# -gt 0 ]; do [ "$1" != --body-file ] || cp "$2" "$0.body"; shift; done; printf 'https://github.com/o/r/pull/%s%s\\n' "$FAKE_CREATED_PULL" "$FAKE_CREATE_SUFFIX" ;;
+  "api --method") printf '%s\\n' "$*" >> "$0.patched"; cp "\${6#body=@}" "$0.patched-body"; printf '%s\\n' "\${4##*/}" ;;
   "api repos/"*) [ "$4" != .body ] || { [ "$FAKE_ITEM_CODE" = 0 ] || fail "$FAKE_ITEM_CODE" "$FAKE_ITEM_ERROR"; printf '%s\\n' "$FAKE_ITEM_BODY"; exit 0; }
     [ "$4" != .title ] || { [ "$FAKE_ITEM_CODE" = 0 ] || fail "$FAKE_ITEM_CODE" "$FAKE_ITEM_ERROR"; printf '%s\\n' "$FAKE_ITEM_TITLE"; exit 0; }
     case "$2" in
     */rules/branches/main) [ "$FAKE_RULES_CODE" = 0 ] || fail "$FAKE_RULES_CODE" "$FAKE_RULES_ERROR"; printf '%s' "$FAKE_RULES" ;;
     */pulls/*/files) [ "$FAKE_CHANGED_CODE" = 0 ] || fail "$FAKE_CHANGED_CODE" "$FAKE_CHANGED_ERROR"; printf '%s' "$FAKE_FILES" ;;
-    */pulls/[0-9]*) [ "$FAKE_VIEW_CODE" = 0 ] || fail "$FAKE_VIEW_CODE" "$FAKE_VIEW_ERROR"; printf '{"baseRefName":"main","baseRepo":"o/n","headRefOid":"%s","body":"%s"}' "$FAKE_PR_HEAD" "$FAKE_PULL_BODY" ;;
+    */pulls/[0-9]*) [ "$FAKE_VIEW_CODE" = 0 ] || fail "$FAKE_VIEW_CODE" "$FAKE_VIEW_ERROR"; printf '{"baseRefName":"main","baseRepo":"o/n","headRefOid":"%s"}' "$FAKE_PR_HEAD" ;;
     */commits/main/check-runs) printf '%s' "$FAKE_BASE_RUNS" ;;
     *) fail 1 "unexpected gh api path $2" ;;
   esac ;;
@@ -292,7 +293,7 @@ export async function runLane(args, answers = {}, options = {}) {
   const LIMIT_PROBE = 'limit-probe-'
   // A rate-limit wait agent answers with the scenario of the relay agent it waits for.
   const baseLabel = (label) => (label.endsWith(REREAD) ? label.slice(0, -REREAD.length) : label).replace(/-wait-\d+$/, '')
-  const isRelayed = (label) => /^(branch|begin|add|recording-|sync|scope-|ci-read-|fix-|checkpoint-|record-|open)/.test(baseLabel(label))
+  const isRelayed = (label) => /^(branch|begin|add|recording-|sync|scope-|ci-read-|fix-|checkpoint-|record-|patch-|open)/.test(baseLabel(label))
   const defaultAnswerFor = (label) => label.startsWith(LIMIT_PROBE) ? 'ok' : isRelayed(label) && !isFixer(label) ? {} : null
   // The branch carries the newest tip a builder, fixer or sync returned. A scope, sync or fixer answer says what the fake
   // git and aco print (scope: push_error, remote_tip, brief_error, claim; sync and fixer: head, parents, head_code,
@@ -313,7 +314,7 @@ export async function runLane(args, answers = {}, options = {}) {
   // The gh side of a ci-read answer: pr_head, view_code/view_error, checks (the listing), checks_code/checks_error, required
   // (the contexts of the rules), rules_code/rules_error and base_runs (the base tip's check runs, one page each).
   const ghEnv = (scenario) => ({
-    FAKE_PR_HEAD: scenario.pr_head ?? newestTip, FAKE_PULL_BODY: scenario.pull_body ?? '', FAKE_VIEW_CODE: scenario.view_code ?? 0, FAKE_VIEW_ERROR: scenario.view_error ?? '',
+    FAKE_PR_HEAD: scenario.pr_head ?? newestTip, FAKE_VIEW_CODE: scenario.view_code ?? 0, FAKE_VIEW_ERROR: scenario.view_error ?? '',
     FAKE_CHECKS: JSON.stringify(scenario.checks ?? []), FAKE_CHECKS_CODE: scenario.checks_code ?? 0, FAKE_CHECKS_ERROR: scenario.checks_error ?? '',
     FAKE_RULES: JSON.stringify([{ type: 'deletion' }, { type: 'required_status_checks', parameters: { required_status_checks: (scenario.required ?? []).map(context => ({ context })) } }]),
     FAKE_RULES_CODE: scenario.rules_code ?? 0, FAKE_RULES_ERROR: scenario.rules_error ?? '',
@@ -361,7 +362,7 @@ export async function runLane(args, answers = {}, options = {}) {
     if ('printed' in scenario) return scenario.printed
     const line = prompt.split('\n').at(-1)
     const env = printerEnvironment(scenario, line)
-    if (label.startsWith('record-') || label === 'open') return editedBy(scenario, recordPrinted(prompt, line, env, scenario))
+    if (label.startsWith('record-') || label.startsWith('patch-') || label === 'open') return editedBy(scenario, recordPrinted(prompt, line, env, scenario))
     const typed = typedLine(scenario, reread, line)
     const asked = scenario.printerMode ? resigned(typed.replace(/ 'scope' .* ('[^']*') [0-9a-f]{8}$/, ` '${scenario.printerMode}' $1 0`)) : typed
     const printed = runCommandLine(relayCommandOf(scenario.nonce ? resigned(asked.replace(/'[^']*' [0-9a-f]{8}$/, `'${scenario.nonce}' 0`)) : asked, options.printerTransform), { cwd: os.tmpdir(), env })
@@ -379,7 +380,7 @@ export async function runLane(args, answers = {}, options = {}) {
     const printed = printedBy(prompt, answer, reread, label)
     if (/-wait-\d+$/.test(label)) rateLimitSleeps.push(JSON.parse(printed).v.slept)
     if (answer.head && !base.startsWith('scope-')) newestTip = answer.head
-    const { item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, open_pulls: _openPulls, list_code: _listCode, list_error: _listError, create_code: _createCode, create_error: _createError, created_pull: _createdPull, create_suffix: _createSuffix, check_error: _checkError, pr_head: _prHead, pull_body: _pullBody, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, claim: _claim, rate_exhausted_calls: _rateExhaustedCalls, rate_exhausted_again_at: _rateExhaustedAgainAt, rate_reset_in: _rateResetIn, rate_error: _rateError, printed: _printed, ...report } = answer
+    const { item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, open_pulls: _openPulls, list_code: _listCode, list_error: _listError, create_code: _createCode, create_error: _createError, created_pull: _createdPull, create_suffix: _createSuffix, check_error: _checkError, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, claim: _claim, rate_exhausted_calls: _rateExhaustedCalls, rate_exhausted_again_at: _rateExhaustedAgainAt, rate_reset_in: _rateResetIn, rate_error: _rateError, printed: _printed, ...report } = answer
     return reread ? { printed } : { ...report, printed }
   }
   // The worktree check and the begin of the run come before every lane's work and the add and the record courier after every lane that leaves one, so the launch lists hold only the agents between them; agentCalls keeps both.
@@ -393,7 +394,7 @@ export async function runLane(args, answers = {}, options = {}) {
   const ignore = () => {}
   try {
     const result = await Promise.race([compileLane(source)(args, agent, parallel, async () => [], ignore, ignore), runEnded]).then(async ended => { await assertNamesHowToGoOn(source, args, ended, newestTip); return ended })
-    return { killed, result: structuredClone(result), createdPulls: loggedLines(fakeBin, 'gh.created'), checkedPulls: loggedLines(fakeBin, 'aco.checked'), pullBody: fakeBin && fs.existsSync(path.join(fakeBin, 'gh.body')) ? fs.readFileSync(path.join(fakeBin, 'gh.body'), 'utf8') : null, laneRecordCalls: loggedLines(fakeBin, 'aco.lane-record').map(line => line.split(' ')), recordingCalls: loggedLines(fakeBin, 'aco.recording'), pushed: Boolean(fakeBin) && fs.existsSync(path.join(fakeBin, 'git.pushed')), calls: callsOf(fakeBin), launchedAgents, launchedPrompts, agentCalls, writtenRecords, rateLimitSleeps }
+    return { killed, result: structuredClone(result), createdPulls: loggedLines(fakeBin, 'gh.created'), checkedPulls: loggedLines(fakeBin, 'aco.checked'), pullBody: fakeBin && fs.existsSync(path.join(fakeBin, 'gh.body')) ? fs.readFileSync(path.join(fakeBin, 'gh.body'), 'utf8') : null, patchedPulls: loggedLines(fakeBin, 'gh.patched'), patchedBody: fakeBin && fs.existsSync(path.join(fakeBin, 'gh.patched-body')) ? fs.readFileSync(path.join(fakeBin, 'gh.patched-body'), 'utf8') : null, laneRecordCalls: loggedLines(fakeBin, 'aco.lane-record').map(line => line.split(' ')), recordingCalls: loggedLines(fakeBin, 'aco.recording'), pushed: Boolean(fakeBin) && fs.existsSync(path.join(fakeBin, 'git.pushed')), calls: callsOf(fakeBin), launchedAgents, launchedPrompts, agentCalls, writtenRecords, rateLimitSleeps }
   } finally {
     if (fakeBin) fs.rmSync(fakeBin, { recursive: true })
     recordDirectories.forEach(directory => fs.rmSync(directory, { recursive: true, force: true }))

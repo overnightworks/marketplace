@@ -593,6 +593,16 @@ async function openPullRequest() {
   log(`opened PR #${pr} at ${tip}`)
   return null
 }
+// A fixer's amended body goes onto the existing pull request by the lane, through the printer's screen: a worktree path is rewritten, any other local path stops the run before anything is posted.
+async function patchPullRequestBody() {
+  const file = `${A.scratch}/${TAG}-pr-body-${spent.total}.md`
+  const nonce = `patch-${spent.total}-${tip}`
+  const { brief, before } = textCourier({ text: pullRequestBody(), subject: 'the pull request body of one lane', file, scratch: A.scratch, label: `pr-body-${spent.total}` })
+  const relayed = await relay({ label: `patch-${spent.total}`, phase: 'Fix', step: 'patch', relayArgs: [pr, A.repo || '', file, nonce], nonce, brief, before })
+  const problem = patchProblem(relayed)
+  if (!problem) return null
+  return await openResult('awaiting-head', 'fix', { reason: `the fixer's amended pull request body was not posted: ${problem}${printedLine(relayed)}. Its commits are pushed; post the text at ${file} once it names no local path (REST PATCH with --input), then start a new run with ${runForm()}.` })
+}
 if (!pr) {
   const openStop = await openPullRequest()
   if (openStop) return openStop
@@ -622,12 +632,11 @@ async function watchCi(n, rerun) {
   if (!watched || watched.problem) return watched
   const nonce = `ci-${n}-${tip}`
   const sentPaths = findingPaths(watched.failing)
-  const read = await relay(commandRequest({ label: `ci-read-${n}`, phase: 'Test and CI', step: 'ci', relayArgs: [pr, A.repo || '', pathsArgument(sentPaths), A.scratch, nonce], sentPaths, nonce, facts: laneFacts, watched, rerun: Boolean(rerun) }))
+  const read = await relay(commandRequest({ label: `ci-read-${n}`, phase: 'Test and CI', step: 'ci', relayArgs: [pr, A.repo || '', pathsArgument(sentPaths), nonce], sentPaths, nonce, facts: laneFacts, watched, rerun: Boolean(rerun) }))
   if (!read) return { problem: 'ended without reading the CI values' }
   if (read.problem) return { problem: `read the CI values, but their relay line ${read.problem}${printedLine(read)}` }
   if (read.unreachable) return { unreachable: read.unreachable }
-  const { view, body } = read.values
-  if (body.code !== 0) return { localPath: body.err }
+  const { view } = read.values
   if (view.code !== 0) return { problem: `could not read the pull request: gh api pulls exited ${view.code}: ${view.err ?? ''}` }
   return { ...watched, ...read.ci }
 }
@@ -681,9 +690,8 @@ while (true) {
   const ci = await watchCi(n, rerunBatch?.red)
   rerunRed = undefined
   n++
-  if (!ci || ci.problem || ci.unreachable || ci.localPath) {
+  if (!ci || ci.problem || ci.unreachable) {
     const stop = pendingTest && await settleTest(ci)
-    if (ci?.localPath) return stop || await openResult('awaiting-head', 'ci', { reason: `the pull request body names a local path (${ci.localPath}), which the public forge now shows: rewrite the body without it (REST PATCH with --input), then start a new run with ${runForm()}.` })
     if (ci?.unreachable) return stop || await openResult('awaiting-head', 'ci', { reason: `${ci.unreachable} Start a new run with ${runForm()} once it answers.`, ...(provenOnTip() && { requiredHeadActions: [restCheckAction()] }) })
     return stop || await openResult('failed', 'ci', { reason: ci ? `the CI watcher ${ci.problem}` : 'the CI watcher returned no result' })
   }

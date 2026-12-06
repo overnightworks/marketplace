@@ -60,3 +60,64 @@ def test_an_existing_worktree_lets_the_printer_run_the_step_s_commands_and_print
 
     assert recorded_commands.read_text() == "api rate_limit\n"
     assert '"step":"wait"' in capsys.readouterr().out
+
+
+@pytest.fixture
+def body_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A pull request body file in a scratch directory beside a worktree, with HOME and the temporary directory apart from both."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    (tmp_path / "scratch").mkdir()
+    return tmp_path / "scratch" / "body.md"
+
+
+@pytest.mark.parametrize(
+    ("template", "posted"),
+    [
+        ("Ran {worktree}/plugins/atelier/lane/main.js (in {worktree}).", "Ran plugins/atelier/lane/main.js (in .)."),
+        ("The worktree {worktree}/ and {worktree}/ end a sentence.", "The worktree . and . end a sentence."),
+        ("See file://{worktree}/x.py.", "See x.py."),
+        ("A sibling {worktree}-two is not the worktree, and https://example.org//x stays.", None),
+    ],
+    ids=["worktree-path-becomes-repository-relative", "a-trailing-slash-keeps-the-dot", "a-file-url-loses-its-scheme", "a-name-that-only-starts-like-the-worktree-stays"],
+)
+def test_a_pull_request_body_names_the_worktree_only_repository_relative(tmp_path: Path, body_file: Path, template: str, posted: str | None) -> None:
+    worktree = str(tmp_path / "worktree")
+    body_file.write_text(template.format(worktree=worktree))
+
+    outcome = printer.screened_body(str(body_file), [worktree], str(tmp_path / "temporary"))
+
+    assert (outcome.returncode, outcome.stderr) == (0, "")
+    assert body_file.read_text() == (posted if posted is not None else template.format(worktree=worktree))
+
+
+def test_a_pull_request_body_naming_the_worktree_by_the_symlinked_name_it_was_started_from_becomes_repository_relative_even_under_home(tmp_path: Path, body_file: Path) -> None:
+    real = str(tmp_path / "worktree")
+    linked = str(tmp_path / "home" / "link")
+    body_file.write_text(f"Ran {linked}/plugins/x.py and {real}/y.py.")
+    commands = printer.Commands(real, linked)
+
+    outcome = printer.screened_body(str(body_file), commands.worktree_names, str(tmp_path / "temporary"))
+
+    assert (outcome.returncode, outcome.stderr) == (0, "")
+    assert body_file.read_text() == "Ran plugins/x.py and y.py."
+
+
+@pytest.mark.parametrize("prefix", ["", "file://"], ids=["path", "file-url"])
+@pytest.mark.parametrize("directory", ["home", "scratch", "temporary"])
+def test_a_pull_request_body_naming_a_path_under_home_the_scratch_or_the_temporary_directory_is_refused_with_its_line_and_left_unposted(tmp_path: Path, body_file: Path, directory: str, prefix: str) -> None:
+    text = f"Ran the tests.\nThe log is {prefix}{tmp_path / directory}/out.log\nDone."
+    body_file.write_text(text)
+
+    outcome = printer.screened_body(str(body_file), [str(tmp_path / "worktree")], str(tmp_path / "temporary"))
+
+    assert (outcome.returncode, outcome.stderr) == (1, f"line 2: The log is {prefix}{tmp_path / directory}/out.log")
+    assert body_file.read_text() == text
+
+
+def test_a_posted_pull_request_body_naming_the_worktree_is_refused_because_only_the_forge_can_rewrite_it(tmp_path: Path, body_file: Path) -> None:
+    worktree = str(tmp_path / "worktree")
+    ran = {"view": printer.Outcome(printer.subprocess.CompletedProcess(("gh",), 0, f'{{"body":"Ran {worktree}/x"}}', ""))}
+
+    values = printer.posted_body_values(ran, worktree, str(body_file.parent), str(body_file.parent.parent / "temporary"))
+
+    assert values == {"body": {"code": 1, "err": f"line 1: Ran {worktree}/x"}}

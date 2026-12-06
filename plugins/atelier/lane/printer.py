@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.parse
 import uuid
@@ -56,7 +57,7 @@ SHARED = json.loads("""
   "RELAY_ASK_TIMEOUT_SECONDS": 300,
   "defaults": {
     "wait": {"rate":{"code":0,"err":""},"exhausted":[],"slept":0},
-    "open": {"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},
+    "open": {"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},
     "branch": {"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},
     "scope": {"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},
     "record": {"check":{"code":0,"err":""}},
@@ -66,7 +67,7 @@ SHARED = json.loads("""
     "recording": {"add":{"code":0,"err":"","out":""}},
     "sync": {"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},
     "fix": {"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},
-    "ci": {"view":{"code":0},"runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}
+    "ci": {"body":{"code":0,"err":""},"view":{"code":0},"runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}
   }
 }
 """)
@@ -89,9 +90,9 @@ RATE_LIMIT_REFUSAL = re.compile("API rate limit already exceeded|API rate limit 
 PLAIN_ARGUMENT = r"(?!-)[\s\S]*"
 ANSI_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 # A command whose failure ends the commands after it: the commands that follow read what these produced.
-GATE_COMMANDS = ("view", "start", "end", "begin", "list", "create")
+GATE_COMMANDS = ("body", "view", "start", "end", "begin", "list", "create")
 # The commands whose output is not printed: their exit code and error text say what a decision needs.
-UNPRINTED_OUTPUT = frozenset(("brief", "view", "check", "checks", "rules", "runs", "log", "door", "changed", "headruns", "lane", "rate", "conflict", "merged", "item", "list", "descends", "behind"))
+UNPRINTED_OUTPUT = frozenset(("brief", "view", "check", "checks", "rules", "runs", "log", "door", "changed", "headruns", "lane", "rate", "conflict", "merged", "item", "list", "descends", "behind", "body"))
 # The pairs of quotation marks an operator's word may stand between in an item body.
 QUOTATION_MARKS = (('"', '"'), ("„", "“"), ("“", "”"))
 
@@ -153,8 +154,9 @@ def is_refused(command: Command, process: subprocess.CompletedProcess[str]) -> b
 class Commands:
     """Runs the step's commands inside the printer's time bound, retrying a refused call a bounded number of times."""
 
-    def __init__(self, directory: str) -> None:
+    def __init__(self, directory: str, named: str | None = None) -> None:
         self.directory = directory
+        self.worktree_names = list(dict.fromkeys([directory, named or directory]))
         self.started = time.monotonic()
         self.retries = 0
 
@@ -220,9 +222,14 @@ def titled(ran: Ran) -> bool:
     return ran["item"].returncode == 0 and bool(ran["item"].stdout.strip())
 
 
+def posts_body(ran: Ran) -> bool:
+    """Whether the open step creates a pull request, and so posts its body file."""
+    return not opened(ran) and titled(ran)
+
+
 def open_commands(item: str, branch: str, repository: str, file: str) -> Plan:
     def create(ran: Ran) -> Command:
-        if opened(ran) or not titled(ran):
+        if not posts_body(ran):
             return ("true",)
         return ("gh", "pr", "create", "--head", branch, "--title", ran["item"].stdout.strip(), "--body-file", file, *target(repository))
 
@@ -311,10 +318,10 @@ def fix_commands(start: str, paths: str, branch: str) -> Plan:
     )
 
 
-def ci_commands(pull: str, repository: str, _paths: str) -> Plan:
+def ci_commands(pull: str, repository: str, _paths: str, _scratch: str) -> Plan:
     pulls = api(repository) + "/pulls/" + pull
     return (
-        ("view", ("gh", "api", pulls, "--jq", "{headRefOid:.head.sha,baseRefName:.base.ref,baseRepo:.base.repo.full_name}")),
+        ("view", ("gh", "api", pulls, "--jq", "{headRefOid:.head.sha,baseRefName:.base.ref,baseRepo:.base.repo.full_name,body:.body}")),
         ("changed", ("gh", "api", pulls + "/files", "--paginate", "--slurp")),
         ("headruns", lambda ran: ("gh", "run", "list", "--commit", viewed(ran, "headRefOid"), "--json", "status,name", "--limit", "100", *target(repository))),
         ("checks", ("gh", "pr", "checks", pull, "--json", "name,bucket,link", *target(repository))),
@@ -362,13 +369,63 @@ def command_argument(argument: str) -> str:
     return argument
 
 
+def local_path_pattern(root: str) -> re.Pattern[str]:
+    """The root as a whole path prefix: it starts a path (or a file:// URL) and ends at a separator or the end of a name."""
+    return re.compile(r"(?:(?<![\w./-])|(?<=file://))" + re.escape(root.rstrip("/")) + r"(?![\w-]|\.\w)")
+
+
+def local_path_roots(scratch: str, temporary: str) -> list[str]:
+    """The directories a public text never names: the operator's home, the lane's scratch and the system temporary directory."""
+    held = {os.path.expanduser("~"), scratch, temporary, os.path.realpath(temporary)}
+    return sorted(root for root in held if root.rstrip("/"))
+
+
+def first_local_path_line(text: str, roots: list[str]) -> str | None:
+    patterns = [local_path_pattern(root) for root in roots]
+    return next((f"line {number}: {line.strip()}" for number, line in enumerate(text.splitlines(), 1) if any(pattern.search(line) for pattern in patterns)), None)
+
+
+def repository_relative(text: str, worktrees: list[str]) -> str:
+    for worktree in worktrees:
+        root = "(?:file://)?" + local_path_pattern(worktree).pattern
+        text = re.sub(root + "/?", ".", re.sub(root + "/(?=[\\w.-])", "", text))
+    return text
+
+
+def screened_body(file: str, worktrees: list[str], temporary: str) -> Outcome:
+    """The check before the lane posts a pull request body: a worktree path becomes repository-relative in the file, and any other local path refuses the body, naming its line."""
+    with open(file, encoding="utf-8") as body:
+        text = body.read()
+    relative = repository_relative(text, worktrees)
+    leak = first_local_path_line(relative, local_path_roots(os.path.dirname(os.path.abspath(file)), temporary))
+    if leak:
+        return Outcome(stand_in(("screen", file), 1, leak))
+    if relative != text:
+        with open(file, "w", encoding="utf-8") as body:
+            body.write(relative)
+    return Outcome(stand_in(("screen", file), 0, ""))
+
+
+def posted_body_values(ran: Ran, worktree: str, scratch: str, temporary: str) -> dict[str, Json]:
+    """The check after a fixer may have patched the pull request body, which only the forge can rewrite: any local path, the worktree's included, is refused."""
+    view = parsed(ran, "view")
+    leak = first_local_path_line((view or {}).get("body") or "", [worktree, *local_path_roots(scratch, temporary)])
+    return {"body": {"code": 1, "err": leak}} if leak else {}
+
+
+def failed_gate(ran: Ran) -> bool:
+    return any(ran[gate].returncode for gate in GATE_COMMANDS if gate in ran)
+
+
 def run_step_commands(step: str, rest: list[str], commands: Commands) -> Ran:
     """Runs the step's commands in order, each after the ones it reads from; a failed gate command ends the run."""
     ran: Ran = {}
     if step == "branch":
         ran["run"] = Outcome(subprocess.CompletedProcess(("uuid",), 0, uuid.uuid4().hex, ""))
     for name, command in STEP_COMMANDS[step](*rest):
-        if any(ran[gate].returncode for gate in GATE_COMMANDS if gate in ran):
+        if step == "open" and name == "create" and not failed_gate(ran) and posts_body(ran):
+            ran["body"] = screened_body(rest[3], commands.worktree_names, tempfile.gettempdir())
+        if failed_gate(ran):
             continue
         ran[name] = commands.run(*(command(ran) if callable(command) else command))
     return ran
@@ -589,6 +646,8 @@ def printed_values(step: str, rest: list[str], word: str | None, nonce: str, com
         values.update(wait_values(ran, commands))
     if step == "open":
         values["number"] = number(ran)
+    if step == "ci":
+        values.update(posted_body_values(ran, commands.directory, rest[3], tempfile.gettempdir()))
     values.update(pull_values(ran, values, decoded_paths(rest[2]) if step == "ci" else []))
     if "lane" in ran and ran["lane"].returncode == 0:
         values["lane"] = {**values["lane"], **stored_runs_view(ran["lane"].stdout, rest[1])}
@@ -654,7 +713,7 @@ def main(arguments: list[str]) -> None:
     # A branch step's quoted word is only searched for in the item body and reaches no command.
     word = urllib.parse.unquote(rest[2]) if step == "branch" and len(rest) > 2 else None
     command_arguments = [command_argument(argument) for argument in (rest[:2] if step == "branch" else rest)]
-    values = cut_errors(printed_values(step, command_arguments, word, nonce, Commands(existing_directory(worktree))))
+    values = cut_errors(printed_values(step, command_arguments, word, nonce, Commands(existing_directory(worktree), worktree)))
     print(relay_line(without_defaults(values, SHARED["defaults"][step])))
 
 

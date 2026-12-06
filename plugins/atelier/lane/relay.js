@@ -12,7 +12,8 @@ const checkpointMet = (fixed, blocking) => Boolean(fixed.briefMet) && blocking.l
 function openProblem(relayed) {
   if (!relayed || relayed.problem) return `the open step ${relayed ? relayed.problem : 'returned no result'}`
   if (relayed.unreachable) return relayed.unreachable
-  const { list, item, create, check, number } = relayed.values
+  const { body, list, item, create, check, number } = relayed.values
+  if (body.code !== 0) return `the body names a local path, so nothing was posted (${body.err})`
   if (list.code !== 0) return `listing the pull requests of the branch exited ${list.code}: ${list.err}`
   if (!Number.isInteger(number)) {
     if (item.code !== 0) return `reading the item title exited ${item.code}: ${item.err}`

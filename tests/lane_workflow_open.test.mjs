@@ -1,6 +1,9 @@
 // The lane, not the builder, opens the pull request: after the review approves and before the first CI read.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { runLane, built, builtLane, builtBody, resumeArgs, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, docsFinding, defectWithoutDraft, goOnLine, OPENED_PULL, courierBriefOf, noWait } from './lane_workflow_harness.mjs'
 
 const tipOnly = { ...resumeArgs, pr: undefined }
@@ -71,6 +74,11 @@ test('an open pull request of the branch is adopted, not duplicated, and checked
   assert.deepEqual([createdPulls, checkedPulls], [[], ['check 5']])
 })
 
+test('a proof text naming a temporary path does not stop the adoption of an open pull request, since no body is posted', async () => {
+  const { result, createdPulls } = await runLane(builtLane, { ...builtApproved, build: { ...built, body: `The log is ${os.tmpdir()}/lane-run/out.log` }, open: { open_pulls: [5] } }, noWait)
+  assert.deepEqual([result.pr, createdPulls], [5, []])
+})
+
 for (const [name, scenario, reason] of [
   ['a refused gh pr create', { create_code: 1, create_error: 'HTTP 502' }, /gh pr create exited 1: HTTP 502/],
   ['an unreadable item title', { item_code: 1, item_error: 'HTTP 404: Not Found' }, /reading the item title exited 1/],
@@ -126,4 +134,36 @@ test('the opened pull request drops classification and closing lines the proof t
   const proof = 'Work-Item: #1\nCloses #1\nNo-Item: none\nRan the tests; this fixes the bug that item #1 describes.'
   const { pullBody } = await runLane(builtLane, { build: { ...built, body: proof }, ...reviewApproved })
   assert.equal(pullBody.trimEnd(), 'Work-Item: #1\nCloses #1\n\nRan the tests; this fixes the bug that item #1 describes.')
+})
+
+// The launcher finds its transcript under the home directory, so the home the printer screens against is set in its source; the temporary directory is the one the harness's own files live in.
+const homeProbe = '/home/lane-home-probe'
+const leakingPaths = [
+  ['the system temporary directory', `${os.tmpdir()}/lane-run/out.log`, noWait],
+  ['the home directory', `${homeProbe}/out.log`, { ...noWait, printerTransform: printer => noWait.printerTransform(printer).replace('os.path.expanduser("~")', `"${homeProbe}"`) }],
+]
+
+for (const [place, leakingPath, options] of leakingPaths) {
+  test(`a proof text naming a path under ${place} posts no pull request and stops awaiting-head at open naming the line`, async () => {
+    const leaking = `Ran the tests.\nThe log is ${leakingPath}`
+    const { result, createdPulls, pullBody } = await runLane(builtLane, { ...builtApproved, build: { ...built, body: leaking } }, options)
+    assert.deepEqual([result.status, result.stage, result.pr], ['awaiting-head', 'open', null])
+    assert.match(result.reason, /names a local path.*line \d+: The log is /)
+    assert.doesNotMatch(result.reason, /gh pr create --head/)
+    assert.deepEqual(result.resume, { tip: resumeTip })
+    assert.deepEqual([createdPulls, pullBody], [[], null])
+  })
+}
+
+test('a proof text naming the worktree by its absolute path opens the pull request with the repository-relative path', async () => {
+  const worktree = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-worktree-'))
+  const withWorktree = { ...noWait, printerTransform: printer => noWait.printerTransform(printer).replace("Commands('.', worktree)", 'Commands(worktree, worktree)') }
+  try {
+    const { result, pullBody } = await runLane({ ...builtLane, worktree }, { ...builtApproved, build: { ...built, body: `Ran ${worktree}/plugins/atelier/lane/printer.py.` } }, withWorktree)
+    assert.notEqual(result.stage, 'open')
+    assert.match(pullBody, /Ran plugins\/atelier\/lane\/printer\.py\./)
+    assert.ok(!pullBody.includes(worktree))
+  } finally {
+    fs.rmSync(worktree, { recursive: true, force: true })
+  }
 })

@@ -86,6 +86,7 @@ REMOTE_PREFIX = "origin/"
 MAIN_REF = REMOTE_PREFIX + "main"
 NETWORK_REFUSAL = re.compile("Could not resolve host|Failed to connect to|check your internet connection or https://githubstatus.com")
 RATE_LIMIT_REFUSAL = re.compile("API rate limit already exceeded|API rate limit exceeded|secondary rate limit|rate limit is reached")
+PLAIN_ARGUMENT = r"(?!-)[\s\S]*"
 ANSI_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 # A command whose failure ends the commands after it: the commands that follow read what these produced.
 GATE_COMMANDS = ("view", "start", "end", "begin", "list", "create")
@@ -152,7 +153,8 @@ def is_refused(command: Command, process: subprocess.CompletedProcess[str]) -> b
 class Commands:
     """Runs the step's commands inside the printer's time bound, retrying a refused call a bounded number of times."""
 
-    def __init__(self) -> None:
+    def __init__(self, directory: str) -> None:
+        self.directory = directory
         self.started = time.monotonic()
         self.retries = 0
 
@@ -169,6 +171,7 @@ class Commands:
                     text=True,
                     check=False,
                     env={**os.environ, "LC_ALL": "C"},
+                    cwd=self.directory,
                     timeout=max(CALL_TIMEOUT_FLOOR_SECONDS, min(CALL_TIMEOUT_SECONDS, budget)),
                 )
             except subprocess.TimeoutExpired:
@@ -352,12 +355,21 @@ def decoded_paths(argument: str) -> list[str]:
     return [urllib.parse.unquote(path) for path in argument.split(",") if path]
 
 
+def command_argument(argument: str) -> str:
+    """The argument unchanged when it is a plain word; a command reads one that starts with a dash as its own option, so the printer ends before one runs."""
+    if not re.fullmatch(PLAIN_ARGUMENT, argument):
+        sys.exit(f"an argument starts with a dash: {argument}")
+    return argument
+
+
 def run_step_commands(step: str, rest: list[str], commands: Commands) -> Ran:
     """Runs the step's commands in order, each after the ones it reads from; a failed gate command ends the run."""
     ran: Ran = {}
     if step == "branch":
         ran["run"] = Outcome(subprocess.CompletedProcess(("uuid",), 0, uuid.uuid4().hex, ""))
-    for name, command in STEP_COMMANDS[step](*rest):
+    # A branch step's quoted word is only searched for in the item body and reaches no command.
+    arguments = rest[:2] if step == "branch" else rest
+    for name, command in STEP_COMMANDS[step](*map(command_argument, arguments)):
         if any(ran[gate].returncode for gate in GATE_COMMANDS if gate in ran):
             continue
         ran[name] = commands.run(*(command(ran) if callable(command) else command))
@@ -540,7 +552,7 @@ def stored_runs_view(listing: str, run: str) -> dict[str, Json]:
 def log_values(ran: Ran, values: dict[str, Json]) -> dict[str, Json]:
     """Whether a red verdict names only a pull request's own undeclared loosenings, and whether it accepts only declared ones."""
     lines = [re.sub(r"^[^\t]*\t[^\t]*\t\S+ ", "", plain(line)) for line in ran["log"].stdout.splitlines()]
-    pull_only = any(re.search(r"^! red .*\d (undeclared loosenings?|declarations? unmatched)\b", line) for line in lines)
+    pull_only = any(line.startswith("! red ") and re.search(r"\d (undeclared loosenings?|declarations? unmatched)\b", line) for line in lines)
     loosenings = any(re.search(r"^! red\b", line) and "only declared loosenings" in line for line in lines)
     return {"log": {**values["log"], "pull_only": pull_only, "loosenings": loosenings}}
 
@@ -641,8 +653,7 @@ def main(arguments: list[str]) -> None:
         sys.exit("the arguments are not those the lane built")
     if step not in STEP_COMMANDS:
         sys.exit(f"no such step: {step}")
-    os.chdir(existing_directory(worktree))
-    values = cut_errors(printed_values(step, rest, nonce, Commands()))
+    values = cut_errors(printed_values(step, rest, nonce, Commands(existing_directory(worktree))))
     print(relay_line(without_defaults(values, SHARED["defaults"][step])))
 
 

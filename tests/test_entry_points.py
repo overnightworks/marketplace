@@ -17,14 +17,14 @@ ENTRY_POINTS = [  # program, arguments, standard input, exit status, text its st
     pytest.param(SCRIPTS_DIRECTORY / "check_references.py", [], "", 0, "reference check passed", id="check-references-reads-this-checkout"),
     pytest.param(SCRIPTS_DIRECTORY / "check_skills.py", [], "", 0, "skill check passed", id="check-skills-reads-this-checkout"),
     pytest.param(SCRIPTS_DIRECTORY / "sync_agents.py", ["--check"], "", 0, "in sync", id="sync-agents-finds-no-difference"),
-    pytest.param(SCRIPTS_DIRECTORY / "organisation_graph.py", ["--root", str(REPOSITORY_ROOT)], "", 0, "", id="organisation-graph-prints-the-graph"),
+    pytest.param(SCRIPTS_DIRECTORY / "organisation_graph.py", ["--root", str(REPOSITORY_ROOT)], "", 0, "\"roles\"", id="organisation-graph-prints-the-graph"),
     pytest.param(SCRIPTS_DIRECTORY / "install_marketplace.py", ["--help"], "", 0, "usage:", id="install-marketplace-prints-its-usage"),
     pytest.param(RESTART_SCRIPT, ["--help"], "", 0, "usage:", id="restart-sessions-prints-its-usage"),
     pytest.param(HOOKS_DIRECTORY / "contract_change.py", [], json.dumps({"hook_event_name": "x", "agent_id": "helper"}), 0, "", id="contract-change-skips-a-helper"),
     pytest.param(HOOKS_DIRECTORY / "fleet_plans.py", [], HOOK_EVENT, 0, "", id="fleet-plans-skips-a-helper"),
     pytest.param(HOOKS_DIRECTORY / "resume_cap.py", [], HOOK_EVENT, 0, "", id="resume-cap-lets-a-foreign-recipient-pass"),
     pytest.param(HOOKS_DIRECTORY / "kill_scope.py", [], HOOK_EVENT, 0, "", id="kill-scope-lets-a-session-without-pid-pass"),
-    pytest.param(HOOKS_DIRECTORY / "oom_first.py", [], "", 0, "", id="oom-first-reports-a-missing-session"),
+    pytest.param(HOOKS_DIRECTORY / "oom_first.py", [], "", 0, "no session process found", id="oom-first-reports-a-missing-session"),
 ]
 
 

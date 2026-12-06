@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -45,6 +46,24 @@ def machine(tmp_path, monkeypatch) -> Path:
     home = tmp_path / "home"
     home.mkdir()
     return home
+
+
+def ss_checks_timing_out_after(timeout: float) -> tuple:
+    return tuple(system_facts.Check(check.heading, check.argv, timeout, check.summarise) for check in system_facts.CHECKS if check.argv[0] == "ss")
+
+
+def process_is_gone(pid: int, deadline: float = 10.0) -> bool:
+    """True once the process no longer runs: it is absent or an unreaped zombie, which init may take a while to reap."""
+    end = time.monotonic() + deadline
+    while time.monotonic() < end:
+        try:
+            state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+        except FileNotFoundError:
+            return True
+        if state == "Z":
+            return True
+        time.sleep(0.05)
+    return False
 
 
 def facts_by_heading(home: Path, checks=system_facts.CHECKS) -> dict[str, tuple[str, ...]]:
@@ -92,9 +111,7 @@ def test_a_missing_tool_reads_not_checked_and_the_other_checks_still_run(machine
 )
 def test_a_failing_or_hanging_tool_reads_not_checked_with_its_reason_and_shows_none_of_its_output(machine, monkeypatch, mode, timeout, reason):
     monkeypatch.setenv("FAKE_MODE", mode)
-    short = tuple(
-        system_facts.Check(check.heading, check.argv, timeout, check.summarise) for check in system_facts.CHECKS if check.argv[0] == "ss"
-    )
+    short = ss_checks_timing_out_after(timeout)
     facts = facts_by_heading(machine, short)
     assert facts["Listening ports"] == (reason,)
     assert "boom" not in str(facts)
@@ -109,12 +126,8 @@ def test_a_hanging_tool_leaves_no_process_of_its_own_behind(machine, tmp_path):
         f"open({str(marker)!r}, 'w').write(str(child.pid))\n"
         "time.sleep(300)\n",
     )
-    short = tuple(
-        system_facts.Check(check.heading, check.argv, 2.0, check.summarise) for check in system_facts.CHECKS if check.argv[0] == "ss"
-    )
-    facts_by_heading(machine, short)
-    with pytest.raises(ProcessLookupError):
-        os.kill(int(marker.read_text()), 0)
+    facts_by_heading(machine, ss_checks_timing_out_after(5.0))
+    assert process_is_gone(int(marker.read_text()))
 
 
 def test_a_long_list_is_cut_and_says_how_many_lines_are_left(machine, monkeypatch, tmp_path):
@@ -157,3 +170,15 @@ def test_a_hostile_file_name_is_escaped_on_the_page(machine, tmp_path, monkeypat
     assert "Files and folders in the home that anyone may write" in text
     assert "\x1b" not in text
     assert "\u202e" not in text
+
+
+def test_a_file_name_that_is_not_valid_utf8_does_not_fail_the_run_and_is_still_listed(machine, tmp_path, monkeypatch):
+    odd = os.fsencode(machine) + b"/caf\xe9.txt"
+    with open(odd, "w") as handle:
+        handle.write("x")
+    os.chmod(odd, 0o666)
+    code, page = drive_scan_with_quality(machine, tmp_path, monkeypatch)
+    text = page.read_text()
+    assert code == 0
+    assert "Files and folders in the home that anyone may write" in text
+    assert "caf" in text.split("Files and folders in the home that anyone may write", 1)[1]

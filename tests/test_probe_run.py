@@ -443,6 +443,75 @@ def test_fails_loud_on_a_malformed_poll_or_wait_value(machine, name, value):
     assert result.stdout == ""
 
 
+def count_polls(machine: dict[str, str], tmp_path: Path) -> Path:
+    """Makes the fake sleep record each poll, so a test reads how long probe-run waited."""
+    polls = tmp_path / "polls"
+    install_fake(Path(machine["PATH"].split(":")[0]), "sleep", f"#!/bin/sh\necho \"$1\" >> {polls}\n")
+    return polls
+
+
+@pytest.mark.parametrize("mode", [(), ("--wait-only",)], ids=["with-a-command", "wait-only"])
+def test_a_wait_bound_ends_the_wait_with_the_load_timeout_status_and_its_reason(machine, tmp_path, mode):
+    set_load(machine, LOAD_LIMIT)
+    polls = count_polls(machine, tmp_path)
+    environment = {**machine, "PROBE_RUN_POLL_SECONDS": "5"}
+    arguments = ("-w", "20", *mode) if mode else ("-w", "20", "my-stack")
+
+    result = probe_run(environment, *arguments)
+
+    assert result.returncode == LOAD_TIMEOUT_STATUS
+    assert "for 20s" in result.stderr
+    assert len(polls.read_text().split()) == 4
+
+
+def test_a_wait_bound_lets_a_command_start_once_the_load_falls_within_it(machine):
+    set_load(machine, LOAD_LIMIT + 5)
+    bin_directory = Path(machine["PATH"].split(":")[0])
+    install_fake(bin_directory, "sleep", f"#!/bin/sh\necho '0.10 0 0 1/1 1' > {machine['PROBE_RUN_LOADAVG_FILE']}\n")
+
+    result = probe_run(machine, "-w", "30", "-k", "30", "1800", "my-stack")
+
+    assert result.returncode == 0
+    assert result.stdout.split()[-1] == "my-stack"
+
+
+def test_the_wait_bound_is_at_most_an_hour(machine):
+    set_load(machine, 0.0)
+
+    assert probe_run(machine, "-w", "3600", "my-stack").returncode == 0
+    result = probe_run(machine, "-w", "3601", "my-stack")
+
+    assert result.returncode == BAD_INPUT_STATUS
+    assert "-w must be" in result.stderr
+    assert result.stdout == ""
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "x", "", "1.5"])
+def test_fails_loud_on_a_malformed_wait_bound(machine, value):
+    set_load(machine, 0.0)
+
+    result = probe_run(machine, "-w", value, "my-stack")
+
+    assert result.returncode == BAD_INPUT_STATUS
+    assert "-w must be" in result.stderr
+
+
+def test_fails_loud_on_a_wait_bound_without_a_value(machine):
+    result = probe_run(machine, "-w")
+
+    assert result.returncode == BAD_INPUT_STATUS
+    assert "-w needs WAIT" in result.stderr
+
+
+def test_the_injected_wait_never_exceeds_an_hour(machine):
+    set_load(machine, 0.0)
+
+    result = probe_run({**machine, "PROBE_RUN_WAIT_SECONDS": "3601"}, "my-stack")
+
+    assert result.returncode == BAD_INPUT_STATUS
+    assert "PROBE_RUN_WAIT_SECONDS" in result.stderr
+
+
 @pytest.mark.parametrize("flag", ["-h", "--help"])
 def test_prints_its_own_usage_for_help_without_waiting_or_starting(machine, flag):
     set_load(machine, LOAD_LIMIT + 5)

@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # Run a probe stack's drive once the machine has room, capped and tied to this process.
 #
-# usage: probe-run [-k K CAP] [-p PORT]... [--] COMMAND [ARGUMENT...]
-#        probe-run --wait-only
+# usage: probe-run [-w WAIT] [-k K CAP] [-p PORT]... [--] COMMAND [ARGUMENT...]
+#        probe-run [-w WAIT] --wait-only
 #        probe-run -h | --help
 #
-# Waits (up to an hour) until the 1-minute load average is below 1.5 x cores, then runs
+# Waits (up to WAIT seconds, default and at most 3600) until the 1-minute load average is below 1.5 x cores, then runs
 # timeout -k K CAP COMMAND... as its child, inside a network and pid namespace of its own, and
 # waits for it. The command sees its own pid space and /proc, so a process id it prints or writes
 # names nothing outside; stop it through probe-run, never by an id it reported.
 # --wait-only takes no command: it runs the same wait alone and exits 0 once the load has room.
+# -w WAIT (1 to 3600) shortens the wait, so a caller that runs probe-run under a cap of its own
+# gets exit 75 with the reason before that cap ends it with 124; it never lengthens the wait.
 # K is the seconds a stack gets to tear down after TERM (default 30), CAP the seconds
 # it may run (default 1800); CAP + K stays within 1830.
 # -p PORT (repeatable, 1 to 65535) forwards TCP connections to 127.0.0.1:PORT on the host to
@@ -56,15 +58,15 @@
 # only after K. timeout itself would KILL the command at once on a received INT or HUP.
 #
 # Exit status: 0 with --wait-only once the load has room, 2 bad arguments (a PORT included) or an
-# unreadable load, 75 the load stayed at or above the limit for the whole wait (no command was
-# started), 4 the starting process died before the command started, 69 pasta, pgrep or an unshare
+# unreadable load, 75 the load stayed at or above the limit for the whole wait, WAIT
+# seconds (no command was started), 4 the starting process died before the command started, 69 pasta, pgrep or an unshare
 # with --map-user is missing (no command was started), 130 interrupted during the wait (no command
 # was started). After the start the status is the command's, except 130 after a SIGINT, 129 after a
 # SIGHUP and 143 after a SIGTERM to probe-run, so 124 always means the cap expired.
 #
 # The tests inject PROBE_RUN_LOADAVG_FILE (the load source, default /proc/loadavg),
-# PROBE_RUN_POLL_SECONDS (default 5) and PROBE_RUN_WAIT_SECONDS (default 3600); both
-# durations are positive integers of at most 4 digits.
+# PROBE_RUN_POLL_SECONDS (default 5) and PROBE_RUN_WAIT_SECONDS (the wait -w sets, default
+# 3600); both durations are positive integers of at most 4 digits, the wait at most 3600.
 
 set -euo pipefail
 
@@ -73,6 +75,7 @@ readonly MAXIMUM_TOTAL_SECONDS=1830
 readonly MAXIMUM_PORT=65535
 readonly EXIT_BAD_INPUT=2
 readonly EXIT_LOAD_TIMEOUT=75
+readonly MAXIMUM_WAIT_SECONDS=3600
 readonly EXIT_PARENT_GONE=4
 readonly EXIT_INTERRUPTED=130
 readonly EXIT_HANGUP=129
@@ -259,33 +262,41 @@ fi
 readonly WAIT_ONLY_FLAG=--wait-only
 wait_only=""
 no_stack_note="; no probe stack was started"
-if [[ ${1:-} == "$WAIT_ONLY_FLAG" ]]; then
-  [[ $# -eq 1 ]] || fail "$WAIT_ONLY_FLAG takes no command and no other argument"
-  wait_only=1
-  no_stack_note=""
-else
-  while (($#)); do
-    case $1 in
-      -k)
-        [[ $# -ge 3 ]] || fail "-k needs K and CAP"
-        kill_after=$2
-        cap=$3
-        shift 3
-        ;;
-      -p)
-        [[ $# -ge 2 ]] || fail "-p needs PORT"
-        is_port "$2" || fail "PORT must be a number from 1 to $MAXIMUM_PORT, got '$2'"
-        # pasta refuses a port listed twice.
-        [[ ,$forwarded_ports, == *,"$2",* ]] || forwarded_ports=${forwarded_ports:+$forwarded_ports,}$2
-        shift 2
-        ;;
-      *) break ;;
-    esac
-  done
-fi
+wait_seconds=${PROBE_RUN_WAIT_SECONDS-$MAXIMUM_WAIT_SECONDS}
+wait_source=PROBE_RUN_WAIT_SECONDS
+while (($#)); do
+  case $1 in
+    -w)
+      [[ $# -ge 2 ]] || fail "-w needs WAIT"
+      wait_seconds=$2
+      wait_source=-w
+      shift 2
+      ;;
+    "$WAIT_ONLY_FLAG")
+      wait_only=1
+      no_stack_note=""
+      shift
+      ;;
+    -k)
+      [[ $# -ge 3 ]] || fail "-k needs K and CAP"
+      kill_after=$2
+      cap=$3
+      shift 3
+      ;;
+    -p)
+      [[ $# -ge 2 ]] || fail "-p needs PORT"
+      is_port "$2" || fail "PORT must be a number from 1 to $MAXIMUM_PORT, got '$2'"
+      # pasta refuses a port listed twice.
+      [[ ,$forwarded_ports, == *,"$2",* ]] || forwarded_ports=${forwarded_ports:+$forwarded_ports,}$2
+      shift 2
+      ;;
+    *) break ;;
+  esac
+done
+[[ -z $wait_only || $# -eq 0 ]] || fail "$WAIT_ONLY_FLAG takes no command and no other argument but -w"
 if [[ -z $wait_only ]]; then
   [[ ${1:-} != -- ]] || shift
-  [[ $# -ge 1 ]] || fail "no command given; usage: probe-run [-k K CAP] [-p PORT]... [--] COMMAND [ARGUMENT...] | --wait-only"
+  [[ $# -ge 1 ]] || fail "no command given; usage: probe-run [-w WAIT] [-k K CAP] [-p PORT]... [--] COMMAND [ARGUMENT...] | [-w WAIT] --wait-only"
   is_positive_integer "$kill_after" || fail "K must be a positive integer of at most 4 digits, got '$kill_after'"
   is_positive_integer "$cap" || fail "CAP must be a positive integer of at most 4 digits, got '$cap'"
   ((cap + kill_after <= MAXIMUM_TOTAL_SECONDS)) ||
@@ -301,9 +312,9 @@ fi
 
 loadavg_file=${PROBE_RUN_LOADAVG_FILE:-/proc/loadavg}
 poll_seconds=${PROBE_RUN_POLL_SECONDS-5}
-wait_seconds=${PROBE_RUN_WAIT_SECONDS-3600}
 is_positive_integer "$poll_seconds" || fail "PROBE_RUN_POLL_SECONDS must be a positive integer of at most 4 digits, got '$poll_seconds'"
-is_positive_integer "$wait_seconds" || fail "PROBE_RUN_WAIT_SECONDS must be a positive integer of at most 4 digits, got '$wait_seconds'"
+is_positive_integer "$wait_seconds" && ((wait_seconds <= MAXIMUM_WAIT_SECONDS)) ||
+  fail "$wait_source must be a positive integer of at most $MAXIMUM_WAIT_SECONDS, got '$wait_seconds'"
 cores=$(nproc)
 
 limit_text="$((LOAD_HALVES_PER_CORE / 2)).$((LOAD_HALVES_PER_CORE % 2 * 5))"

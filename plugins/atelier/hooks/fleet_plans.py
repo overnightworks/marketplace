@@ -15,6 +15,7 @@ import sys
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
+import child_process
 import contract_change
 from contract_change import UNREADABLE_CONTRACT_ROLE, ContractFailure, Role
 
@@ -108,9 +109,7 @@ def parse_answer(stdout: str) -> tuple[tuple[Plan, ...], int]:
 
 def read_fleet_plans() -> tuple[tuple[Plan, ...], int]:
     try:
-        completed = subprocess.run(  # noqa: S603 - a fixed command; the operator's PATH decides which aco runs
-            ACO_COMMAND, capture_output=True, text=True, check=False, timeout=READ_SECONDS
-        )
+        completed = child_process.run(ACO_COMMAND, timeout=READ_SECONDS)
     except OSError as error:
         raise ReadFailure("not-started", f"aco could not be started ({error.strerror}); is it on the path?") from None
     except subprocess.TimeoutExpired:
@@ -192,5 +191,5 @@ def main() -> None:
         contract_change.write_state(state_file, asdict(state))
 
 
-if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own
+if __name__ == "__main__": 
     main()

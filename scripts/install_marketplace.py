@@ -23,6 +23,10 @@ from typing import NamedTuple
 import sync_agents
 from agent_line import Refusal
 
+# The plugin's hooks directory owns how a child process starts; the antigravity tree stages it too.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins" / "atelier" / "hooks"))
+import child_process
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ATELIER_PLUGIN = REPO_ROOT / "plugins" / "atelier"
@@ -455,9 +459,10 @@ def stage_antigravity_plugin(target_dir: Path) -> None:
         target_dir / "skills",
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
     )
-    # The session-restart skill imports this hook module from the sibling hooks directory.
+    # The session-restart skill imports these hook modules from the sibling hooks directory.
     (target_dir / "hooks").mkdir()
-    shutil.copy2(ATELIER_PLUGIN / "hooks" / "contract_change.py", target_dir / "hooks" / "contract_change.py")
+    for module in ("contract_change.py", "child_process.py"):
+        shutil.copy2(ATELIER_PLUGIN / "hooks" / module, target_dir / "hooks" / module)
     agents_dir = target_dir / "agents"
     agents_dir.mkdir()
     for filename, content in agents.items():
@@ -514,7 +519,7 @@ def install_claude(*, from_checkout: bool) -> None:
 def run(command: list[str], *, show_output: bool = True) -> subprocess.CompletedProcess[str]:
     if show_output:
         print("+ " + " ".join(command))
-    result = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603 - argv is fixed words
+    result = child_process.run(command)
     if show_output:
         sys.stdout.write(result.stdout)
     sys.stderr.write(result.stderr)
@@ -527,5 +532,5 @@ def run_json(command: list[str]) -> dict | list:
     return json.loads(run(command, show_output=False).stdout)
 
 
-if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own
+if __name__ == "__main__": 
     raise SystemExit(main())

@@ -20,7 +20,6 @@ import json
 import math
 import os
 import shlex
-import shutil
 import signal
 import subprocess
 import sys
@@ -32,7 +31,8 @@ from pathlib import Path
 
 # The plugin lays its skills and hooks side by side; the hook owns who is a helper.
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "hooks"))
-import contract_change  # noqa: E402 - needs the hooks directory on the path first
+import child_process
+import contract_change
 
 # A head waiting on the operator can stay silent for hours, so a repository counts as
 # running at the shutdown when its last session wrote within a day of the last write.
@@ -241,25 +241,21 @@ def close(host: Host, sessions: tuple[LiveSession, ...]) -> None:
         host.sleep(POLL_SECONDS)
 
 
-def run_tool(argv: list[str], **options: bool) -> subprocess.CompletedProcess[str]:
-    resolved = [shutil.which(argv[0]) or argv[0], *argv[1:]]
-    return subprocess.run(resolved, **options)  # noqa: S603 - the program is resolved from the operator's PATH and the arguments are fixed
-
-
 def open_tab(cwd: Path, message: str) -> None:
     command = f"claude {shlex.quote(message)}; exec bash"
-    run_tool(
+    child_process.run(
         ["gnome-terminal", "--tab", f"--title={cwd.name}", f"--working-directory={cwd}", "--", "bash", "-c", command],
+        capture=False,
         check=True,
     )
 
 
 def open_board() -> None:
-    address = run_tool(["aco", "board", "--url"], capture_output=True, text=True)
+    address = child_process.run(["aco", "board", "--url"])
     if address.returncode != 0:
         print(f"board not opened: {address.stderr.strip()}")
         return
-    run_tool(["xdg-open", address.stdout.strip()], check=False)
+    child_process.run(["xdg-open", address.stdout.strip()], capture=False)
     print("opened the aco board in the browser")
 
 
@@ -379,5 +375,5 @@ def main(argv: list[str] | None = None, host: Host = REAL_HOST) -> int:
     return 1 if failed else 0
 
 
-if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own
+if __name__ == "__main__": 
     sys.exit(main())

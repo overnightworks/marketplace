@@ -14,7 +14,7 @@ export const meta = {
 }
 
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"defaults":{"wait":{"rate":{"code":0,"err":""},"exhausted":[],"slept":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"record":{"check":{"code":0,"err":""}},"begin":{"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},"add":{"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},"recording":{"add":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}}}
-const PRINTER_BLOB = 'eee4503eb2b380a5a1978c03e318013a36e8268e'
+const PRINTER_BLOB = 'e7d0624ba1362a5e2dfe1ed4a6d71222fb8ccd9d'
 // For the agents that may run a drive (the builder and the fixer); the tester already writes under its own scratch directory.
 const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
 
@@ -666,15 +666,21 @@ const beginRequest = ({ item, runId, startTip, facts }, label = 'begin') => comm
 // The read-back of the stored runs after a begin whose relay line carried none: the same read the begin step makes, as a step of its own.
 const showRequest = ({ item, runId, facts }, label = 'begin-show') => commandRequest({ label, phase: 'Record', step: 'show', relayArgs: [item, runId, 'show'], nonce: 'show', facts })
 const addRequest = ({ item, runId, file, tip, ran, facts }) => commandRequest({ label: 'add', phase: 'Record', step: 'add', relayArgs: [item, file, runId, tip ?? 'HEAD', ...ran, 'add'], nonce: 'add', facts })
-// aco's own success answers (its docs/specs/lane-record.spec.md owns them): a relay agent that ran aco itself and printed its answer instead of the relay line still proves the run began or was added.
-// A begin answered ALREADY BEGUN and an add answered ALREADY ADDED are retries that changed nothing.
-const acoSuccessAnswer = (verb, item, runId) => verb === 'begin'
-  ? new RegExp(`^(BEGAN|ALREADY BEGUN) run ${runId} of #${item}$`)
-  : new RegExp(String.raw`^(ALREADY )?ADDED run ${runId} to #${item}: \d+ stored$`)
+// aco's own `--json` success answers (its docs/specs/lane-record.spec.md owns them): a relay agent that ran aco itself and printed its answer instead of the relay line still proves the run began or was added.
+// A begin answered `already_begun` and an add answered `already_added` are retries that changed nothing.
+const SUCCESS_REASONS = { begin: ['begun', 'already_begun'], add: ['added', 'already_added'] }
+function isAcoSuccessAnswer(verb, item, runId, printed) {
+  try {
+    const answer = JSON.parse(printed)
+    return answer.ok === true && SUCCESS_REASONS[verb].includes(answer.reason) && answer.run === runId && String(answer.item) === String(item)
+  } catch {
+    return false
+  }
+}
 // The problem with a begin or an add through its relay line (the command exited non-zero, its tip did not resolve, or the line was unreadable), or null.
 function storeProblem(verb, relayed, printedLine, { item, runId }) {
   if (!relayed) return `the ${verb} step ended without a result`
-  if (relayed.problem && acoSuccessAnswer(verb, item, runId).test(String(relayed.printed).trim())) return null
+  if (relayed.problem && isAcoSuccessAnswer(verb, item, runId, String(relayed.printed).trim())) return null
   if (relayed.problem) return `the ${verb} step ${relayed.problem}${printedLine(relayed)}`
   const resolved = relayed.values[verb === 'begin' ? 'start' : 'end']
   if (resolved && resolved.code !== 0) return `git could not resolve the tip: rev-parse exited ${resolved.code}: ${resolved.err}`
@@ -689,11 +695,13 @@ function storedRunsRead(values) {
   if (typeof follows !== 'boolean' || !Array.isArray(approved) || typeof gateRan !== 'boolean' || typeof lost !== 'boolean' || ![null, 'approve', 'revise'].includes(lastGate) || typeof (ended ?? '') !== 'string') return { gap: 'aco lane-record show printed stored runs the lane cannot read' }
   return { follows, approved, gateRan, lastGate, lost, ended: ended ?? null }
 }
+// aco's `--json` refusal tokens (its docs/specs/lane-record.spec.md, LANREC-115): a second, different entry under an added run id, and stored runs written since the command read them.
+const ENTRY_CONFLICT = 'entry_conflict'
+const RUNS_CHANGED = 'runs_changed'
 // A begin is run once more when its relay command timed out (exit 124, which may have begun the run) or aco refused it as a concurrent write; any other refusal stands.
-const BEGIN_RETRY_REFUSAL = 'were written since this command read them'
 const retriesBegin = (relayed) => {
-  const { code, err } = relayed?.values?.begin ?? {}
-  return code === RELAY_TIMEOUT_EXIT_CODE || String(err).includes(BEGIN_RETRY_REFUSAL)
+  const { code, reason } = relayed?.values?.begin ?? {}
+  return code === RELAY_TIMEOUT_EXIT_CODE || reason === RUNS_CHANGED
 }
 // The outcome of a begin: the problem that ends the run, or what the run read of the stored runs. A begin answered bare (aco's own line, no relay line) carries no stored runs, so a read-back through the relay supplies them,
 // and a read-back that fails or cannot be read ends the run like a refused begin.
@@ -721,8 +729,6 @@ async function storedEndTip(claim, printedLine, relay) {
   if (read.gap) return { problem: `the read of the stored runs failed: ${read.gap}` }
   return read.ended ? { endTip: read.ended } : { problem: 'the newest stored run has no end tip' }
 }
-// aco refuses a second, different entry under an added run id (its docs/specs/lane-record.spec.md owns the sentence); a resumed run reaches it when the stopped run stored its own entry under the cached id.
-const ANOTHER_ENTRY_REFUSAL = 'has another entry stored already'
 const refusedAddReason = (problem, wouldHaveEnded) => `aco did not store this run's record on the claim: ${problem}. The run would have ended ${wouldHaveEnded}`
 
 // The result shows what the read of the stored runs found (this run's follows and the earlier runs' approving shas), or names the failed read next to the record whose misses it left out.
@@ -2075,8 +2081,9 @@ async function addRecord(written) {
   const ran = stagesStarted()
   if (!ran.length) return null
   addAttempted = true
-  const problem = await addUnderRunId(written, ran)
-  if (!problem?.includes(ANOTHER_ENTRY_REFUSAL)) return problem
+  const first = await addUnderRunId(written, ran)
+  const { problem } = first
+  if (first.reason !== ENTRY_CONFLICT) return problem
   const segmentRunIdBefore = segmentRunIdNow()
   resumes++
   const stored = await storedEndTip({ item: A.item, runId: segmentRunIdBefore, facts: laneFacts }, printedLine, relay)
@@ -2085,11 +2092,15 @@ async function addRecord(written) {
   const begun = await beganRun(claim, printedLine, relay)
   if (begun.problem) return `${problem}; beginning the segment again under run ${claim.runId} failed: ${begun.problem}`
   began = begun.read
-  return await addUnderRunId(written, ran)
+  return (await addUnderRunId(written, ran)).problem
 }
+// A refusal because the stored runs changed since aco read them stands for a run that needs a resume, not for a record aco could not store.
 const addUnderRunId = async (written, ran) => {
   const runId = segmentRunIdNow()
-  return storeProblem('add', await relay(addRequest({ item: A.item, runId, file: written.file, tip, ran, facts: laneFacts })), printedLine, { item: A.item, runId })
+  const relayed = await relay(addRequest({ item: A.item, runId, file: written.file, tip, ran, facts: laneFacts }))
+  const problem = storeProblem('add', relayed, printedLine, { item: A.item, runId })
+  const reason = relayed?.values?.add?.reason
+  return { problem: problem && reason === RUNS_CHANGED ? `the stored runs changed after aco read them, so this run needs a resume: ${problem}` : problem, reason }
 }
 // A proven point adds the open segment, ending at the tip, and the next segment starts from that tip; a segment that started no stage since the last point stores nothing.
 async function storeProvenPoint() {

@@ -190,15 +190,21 @@ const beginRequest = ({ item, runId, startTip, facts }, label = 'begin') => comm
 // The read-back of the stored runs after a begin whose relay line carried none: the same read the begin step makes, as a step of its own.
 const showRequest = ({ item, runId, facts }, label = 'begin-show') => commandRequest({ label, phase: 'Record', step: 'show', relayArgs: [item, runId, 'show'], nonce: 'show', facts })
 const addRequest = ({ item, runId, file, tip, ran, facts }) => commandRequest({ label: 'add', phase: 'Record', step: 'add', relayArgs: [item, file, runId, tip ?? 'HEAD', ...ran, 'add'], nonce: 'add', facts })
-// aco's own success answers (its docs/specs/lane-record.spec.md owns them): a relay agent that ran aco itself and printed its answer instead of the relay line still proves the run began or was added.
-// A begin answered ALREADY BEGUN and an add answered ALREADY ADDED are retries that changed nothing.
-const acoSuccessAnswer = (verb, item, runId) => verb === 'begin'
-  ? new RegExp(`^(BEGAN|ALREADY BEGUN) run ${runId} of #${item}$`)
-  : new RegExp(String.raw`^(ALREADY )?ADDED run ${runId} to #${item}: \d+ stored$`)
+// aco's own `--json` success answers (its docs/specs/lane-record.spec.md owns them): a relay agent that ran aco itself and printed its answer instead of the relay line still proves the run began or was added.
+// A begin answered `already_begun` and an add answered `already_added` are retries that changed nothing.
+const SUCCESS_REASONS = { begin: ['begun', 'already_begun'], add: ['added', 'already_added'] }
+function isAcoSuccessAnswer(verb, item, runId, printed) {
+  try {
+    const answer = JSON.parse(printed)
+    return answer.ok === true && SUCCESS_REASONS[verb].includes(answer.reason) && answer.run === runId && String(answer.item) === String(item)
+  } catch {
+    return false
+  }
+}
 // The problem with a begin or an add through its relay line (the command exited non-zero, its tip did not resolve, or the line was unreadable), or null.
 function storeProblem(verb, relayed, printedLine, { item, runId }) {
   if (!relayed) return `the ${verb} step ended without a result`
-  if (relayed.problem && acoSuccessAnswer(verb, item, runId).test(String(relayed.printed).trim())) return null
+  if (relayed.problem && isAcoSuccessAnswer(verb, item, runId, String(relayed.printed).trim())) return null
   if (relayed.problem) return `the ${verb} step ${relayed.problem}${printedLine(relayed)}`
   const resolved = relayed.values[verb === 'begin' ? 'start' : 'end']
   if (resolved && resolved.code !== 0) return `git could not resolve the tip: rev-parse exited ${resolved.code}: ${resolved.err}`
@@ -213,11 +219,13 @@ function storedRunsRead(values) {
   if (typeof follows !== 'boolean' || !Array.isArray(approved) || typeof gateRan !== 'boolean' || typeof lost !== 'boolean' || ![null, 'approve', 'revise'].includes(lastGate) || typeof (ended ?? '') !== 'string') return { gap: 'aco lane-record show printed stored runs the lane cannot read' }
   return { follows, approved, gateRan, lastGate, lost, ended: ended ?? null }
 }
+// aco's `--json` refusal tokens (its docs/specs/lane-record.spec.md, LANREC-115): a second, different entry under an added run id, and stored runs written since the command read them.
+const ENTRY_CONFLICT = 'entry_conflict'
+const RUNS_CHANGED = 'runs_changed'
 // A begin is run once more when its relay command timed out (exit 124, which may have begun the run) or aco refused it as a concurrent write; any other refusal stands.
-const BEGIN_RETRY_REFUSAL = 'were written since this command read them'
 const retriesBegin = (relayed) => {
-  const { code, err } = relayed?.values?.begin ?? {}
-  return code === RELAY_TIMEOUT_EXIT_CODE || String(err).includes(BEGIN_RETRY_REFUSAL)
+  const { code, reason } = relayed?.values?.begin ?? {}
+  return code === RELAY_TIMEOUT_EXIT_CODE || reason === RUNS_CHANGED
 }
 // The outcome of a begin: the problem that ends the run, or what the run read of the stored runs. A begin answered bare (aco's own line, no relay line) carries no stored runs, so a read-back through the relay supplies them,
 // and a read-back that fails or cannot be read ends the run like a refused begin.
@@ -245,8 +253,6 @@ async function storedEndTip(claim, printedLine, relay) {
   if (read.gap) return { problem: `the read of the stored runs failed: ${read.gap}` }
   return read.ended ? { endTip: read.ended } : { problem: 'the newest stored run has no end tip' }
 }
-// aco refuses a second, different entry under an added run id (its docs/specs/lane-record.spec.md owns the sentence); a resumed run reaches it when the stopped run stored its own entry under the cached id.
-const ANOTHER_ENTRY_REFUSAL = 'has another entry stored already'
 const refusedAddReason = (problem, wouldHaveEnded) => `aco did not store this run's record on the claim: ${problem}. The run would have ended ${wouldHaveEnded}`
 
 // The result shows what the read of the stored runs found (this run's follows and the earlier runs' approving shas), or names the failed read next to the record whose misses it left out.

@@ -66,8 +66,8 @@
 # SIGHUP and 143 after a SIGTERM to probe-run, so 124 always means the cap expired.
 #
 # The tests inject PROBE_RUN_LOADAVG_FILE (the load source, default /proc/loadavg),
-# PROBE_RUN_POLL_SECONDS (default 5) and PROBE_RUN_WAIT_SECONDS (the wait -w sets, default
-# 3600); both durations are positive integers of at most 4 digits, the wait at most 3600.
+# PROBE_RUN_POLL_SECONDS (default 5) and PROBE_RUN_WAIT_SECONDS (the wait, default 3600, which -w
+# overrides); both durations are positive integers of at most 4 digits, the wait at most 3600.
 
 set -euo pipefail
 

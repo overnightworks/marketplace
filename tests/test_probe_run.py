@@ -511,7 +511,16 @@ def test_the_wait_bound_is_at_most_an_hour(machine):
     assert result.stdout == ""
 
 
-@pytest.mark.parametrize("value", ["0", "-1", "x", "", "1.5"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("0", id="zero"),
+        pytest.param("-1", id="negative"),
+        pytest.param("x", id="not-a-number"),
+        pytest.param("", id="empty"),
+        pytest.param("1.5", id="fraction"),
+    ],
+)
 def test_fails_loud_on_a_malformed_wait_bound(machine, value):
     set_load(machine, 0.0)
 

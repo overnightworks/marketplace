@@ -364,13 +364,13 @@ def command_argument(argument: str) -> str:
 
 
 def local_path_pattern(root: str) -> re.Pattern[str]:
-    """The root as a whole path prefix: it starts a path and ends at a separator or the end of a name."""
-    return re.compile(r"(?<![\w./-])" + re.escape(root.rstrip("/")) + r"(?![\w-]|\.\w)")
+    """The root as a whole path prefix: it starts a path (or a file:// URL) and ends at a separator or the end of a name."""
+    return re.compile(r"(?:(?<![\w./-])|(?<=file://))" + re.escape(root.rstrip("/")) + r"(?![\w-]|\.\w)")
 
 
-def local_path_roots(scratch: str) -> list[str]:
-    """The directories a public text never names: the operator's home, the lane's scratch and the system temporary directory, as this process holds them."""
-    held = {os.path.expanduser("~"), scratch, tempfile.gettempdir(), os.path.realpath(tempfile.gettempdir())}
+def local_path_roots(scratch: str, temporary: str) -> list[str]:
+    """The directories a public text never names: the operator's home, the lane's scratch and the system temporary directory."""
+    held = {os.path.expanduser("~"), scratch, temporary, os.path.realpath(temporary)}
     return sorted(root for root in held if root.rstrip("/"))
 
 
@@ -380,16 +380,16 @@ def first_local_path_line(text: str, roots: list[str]) -> str | None:
 
 
 def repository_relative(text: str, worktree: str) -> str:
-    pattern = local_path_pattern(worktree)
-    return pattern.sub(".", re.sub(pattern.pattern + "/", "", text))
+    root = local_path_pattern(worktree).pattern
+    return re.sub(root + "/?", ".", re.sub(root + "/(?=[\\w.-])", "", text))
 
 
-def screened_body(file: str, worktree: str) -> Outcome:
+def screened_body(file: str, worktree: str, temporary: str) -> Outcome:
     """The check before the lane posts a pull request body: a worktree path becomes repository-relative in the file, and any other local path refuses the body, naming its line."""
     with open(file, encoding="utf-8") as body:
         text = body.read()
     relative = repository_relative(text, worktree)
-    leak = first_local_path_line(relative, local_path_roots(os.path.dirname(os.path.abspath(file))))
+    leak = first_local_path_line(relative, local_path_roots(os.path.dirname(os.path.abspath(file)), temporary))
     if leak:
         return Outcome(stand_in(("screen", file), 1, leak))
     if relative != text:
@@ -398,11 +398,15 @@ def screened_body(file: str, worktree: str) -> Outcome:
     return Outcome(stand_in(("screen", file), 0, ""))
 
 
-def posted_body_values(ran: Ran, worktree: str, scratch: str) -> dict[str, Json]:
+def posted_body_values(ran: Ran, worktree: str, scratch: str, temporary: str) -> dict[str, Json]:
     """The check after a fixer may have patched the pull request body, which only the forge can rewrite: any local path, the worktree's included, is refused."""
     view = parsed(ran, "view")
-    leak = first_local_path_line((view or {}).get("body") or "", [worktree, *local_path_roots(scratch)])
+    leak = first_local_path_line((view or {}).get("body") or "", [worktree, *local_path_roots(scratch, temporary)])
     return {"body": {"code": 1, "err": leak}} if leak else {}
+
+
+def failed_gate(ran: Ran) -> bool:
+    return any(ran[gate].returncode for gate in GATE_COMMANDS if gate in ran)
 
 
 def run_step_commands(step: str, rest: list[str], commands: Commands) -> Ran:
@@ -410,10 +414,10 @@ def run_step_commands(step: str, rest: list[str], commands: Commands) -> Ran:
     ran: Ran = {}
     if step == "branch":
         ran["run"] = Outcome(subprocess.CompletedProcess(("uuid",), 0, uuid.uuid4().hex, ""))
-    if step == "open":
-        ran["body"] = screened_body(rest[3], commands.directory)
     for name, command in STEP_COMMANDS[step](*rest):
-        if any(ran[gate].returncode for gate in GATE_COMMANDS if gate in ran):
+        if step == "open" and name == "create" and not failed_gate(ran) and not opened(ran) and titled(ran):
+            ran["body"] = screened_body(rest[3], commands.directory, tempfile.gettempdir())
+        if failed_gate(ran):
             continue
         ran[name] = commands.run(*(command(ran) if callable(command) else command))
     return ran
@@ -635,7 +639,7 @@ def printed_values(step: str, rest: list[str], word: str | None, nonce: str, com
     if step == "open":
         values["number"] = number(ran)
     if step == "ci":
-        values.update(posted_body_values(ran, commands.directory, rest[3]))
+        values.update(posted_body_values(ran, commands.directory, rest[3], tempfile.gettempdir()))
     values.update(pull_values(ran, values, decoded_paths(rest[2]) if step == "ci" else []))
     if "lane" in ran and ran["lane"].returncode == 0:
         values["lane"] = {**values["lane"], **stored_runs_view(ran["lane"].stdout, rest[1])}

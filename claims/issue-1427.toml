@@ -1,0 +1,8 @@
+claim_id = "fb764c412ce84d0da33e226187d4cdf6"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "46373e42d87ea804ea0ba1c30e0da09b629d6d56"
+branch = "claude/issue-1427-the-lane-posts-no-pull-request-body-that"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
+opened_commit = "b4ac7c3f3d65a0689b3519210319cfa44f793c3d"
+whole_reason = "One check at the lane's two posting sites, its harness tests and the generated lane.js."

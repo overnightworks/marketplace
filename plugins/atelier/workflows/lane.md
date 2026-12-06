@@ -501,8 +501,10 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   line. The lane is the one poster of the body: a fixer returns the whole amended
   `body` and never patches it, and once the pull request exists the lane's patch
   step (`gh api --method PATCH`) runs the same check on it and ends awaiting-head
-  at `fix` naming the line, posting nothing. A body edited by hand outside the
-  lane is not read back.
+  at `fix` naming the line, posting nothing. A fixer on an existing pull request
+  reads the live body and returns the whole amended live text, so a body edited
+  by hand is its base. The lane adopts the amended `body` after the scope push,
+  so a stop of the scope step drops it.
 
 ## Result
 

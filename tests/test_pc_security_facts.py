@@ -173,10 +173,9 @@ def test_a_hostile_file_name_is_escaped_on_the_page(machine, tmp_path, monkeypat
 
 
 def test_a_file_name_that_is_not_valid_utf8_does_not_fail_the_run_and_is_still_listed(machine, tmp_path, monkeypatch):
-    odd = os.fsencode(machine) + b"/caf\xe9.txt"
-    with open(odd, "w") as handle:
-        handle.write("x")
-    os.chmod(odd, 0o666)
+    odd = Path(os.fsdecode(os.fsencode(machine) + b"/caf\xe9.txt"))
+    odd.write_text("x")
+    odd.chmod(0o666)
     code, page = drive_scan_with_quality(machine, tmp_path, monkeypatch)
     text = page.read_text()
     assert code == 0

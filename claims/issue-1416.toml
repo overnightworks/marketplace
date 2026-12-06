@@ -1,8 +1,0 @@
-claim_id = "25c005a4c4df48bc8fcc3ad90e65752c"
-agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
-role = "builder"
-base = "909e0b8c3f4702b1ff83562a9909d14b8edbb30a"
-branch = "claude/issue-1416-the-lane-s-sync-merges-trunk-again-when"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "b0f53dc411a8565225b4df7b8ac51518bc47e49c"
-whole_reason = "The sync step, its regenerated script, its documentation and its harness test change together."

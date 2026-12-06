@@ -21,6 +21,7 @@ repository kind, and a link to the owner's standard document.
 - **Naming**, every non-fork repository of the organisation; owner overnightworks/quality: [naming](https://github.com/overnightworks/quality/blob/main/docs/naming.md); checked by overnightworks/quality: [`naming` and SONAR-59](https://github.com/overnightworks/quality/blob/main/docs/rules.md).
 - **Proof and CI time**, every repository that has tests; owner overnightworks/quality: [proof and CI time](https://github.com/overnightworks/quality/blob/main/docs/proof.md).
 - **Page shell**, every fleet app that serves a SvelteKit static build from its own server; owner overnightworks/webauth: [the page shell](https://github.com/overnightworks/webauth/blob/main/docs/host-contract.md#the-page-shell).
+- **Web host auth paths**, every fleet web app that signs people in through webauth; owner overnightworks/webauth: [web host auth paths](https://github.com/overnightworks/webauth/blob/main/docs/host-contract.md#web-host-auth-paths).
 
 ## How a standard works
 

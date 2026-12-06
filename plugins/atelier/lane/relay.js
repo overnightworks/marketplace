@@ -87,7 +87,11 @@ async function waitForRateLimitReset(A, spentBefore, callsBefore) {
 // so the printer never prints them and the reader puts them back once the CRC passed.
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 // The workflow runtime's context may lack structuredClone, so a value of JSON is copied by hand.
-const copiedJson = (value) => Array.isArray(value) ? value.map(copiedJson) : isPlainObject(value) ? Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, copiedJson(entry)])) : value
+const copiedJson = (value) => {
+  if (Array.isArray(value)) return value.map(copiedJson)
+  if (isPlainObject(value)) return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, copiedJson(entry)]))
+  return value
+}
 const relayDefaults = (step) => copiedJson(RELAY_SHARED.defaults[step])
 const sameValue = (a, b) => isPlainObject(a) && isPlainObject(b) ? Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => key in b && sameValue(a[key], b[key])) : JSON.stringify(a) === JSON.stringify(b)
 // The values as the printer prints them: every entry equal to its declared default is left off, an entry that has defaults of its own key by key; a copier writes such entries back.

@@ -367,9 +367,7 @@ def run_step_commands(step: str, rest: list[str], commands: Commands) -> Ran:
     ran: Ran = {}
     if step == "branch":
         ran["run"] = Outcome(subprocess.CompletedProcess(("uuid",), 0, uuid.uuid4().hex, ""))
-    # A branch step's quoted word is only searched for in the item body and reaches no command.
-    arguments = rest[:2] if step == "branch" else rest
-    for name, command in STEP_COMMANDS[step](*map(command_argument, arguments)):
+    for name, command in STEP_COMMANDS[step](*rest):
         if any(ran[gate].returncode for gate in GATE_COMMANDS if gate in ran):
             continue
         ran[name] = commands.run(*(command(ran) if callable(command) else command))
@@ -582,7 +580,7 @@ def refusal_values(ran: Ran, step: str, nonce: str) -> dict[str, Json]:
     return found
 
 
-def printed_values(step: str, rest: list[str], nonce: str, commands: Commands) -> dict[str, Json]:
+def printed_values(step: str, rest: list[str], word: str | None, nonce: str, commands: Commands) -> dict[str, Json]:
     ran = run_step_commands(step, rest, commands)
     run_verdict_reads(ran, rest, commands)
     values = command_values(step, ran)
@@ -597,8 +595,8 @@ def printed_values(step: str, rest: list[str], nonce: str, commands: Commands) -
     if "log" in ran:
         values.update(log_values(ran, values))
     values.update(refusal_values(ran, step, nonce))
-    if step == "branch" and len(rest) > 2 and "item" in ran:
-        values.update(quoted_values(ran, urllib.parse.unquote(rest[2])))
+    if word is not None and "item" in ran:
+        values.update(quoted_values(ran, word))
     return values
 
 
@@ -653,7 +651,10 @@ def main(arguments: list[str]) -> None:
         sys.exit("the arguments are not those the lane built")
     if step not in STEP_COMMANDS:
         sys.exit(f"no such step: {step}")
-    values = cut_errors(printed_values(step, rest, nonce, Commands(existing_directory(worktree))))
+    # A branch step's quoted word is only searched for in the item body and reaches no command.
+    word = urllib.parse.unquote(rest[2]) if step == "branch" and len(rest) > 2 else None
+    command_arguments = [command_argument(argument) for argument in (rest[:2] if step == "branch" else rest)]
+    values = cut_errors(printed_values(step, command_arguments, word, nonce, Commands(existing_directory(worktree))))
     print(relay_line(without_defaults(values, SHARED["defaults"][step])))
 
 

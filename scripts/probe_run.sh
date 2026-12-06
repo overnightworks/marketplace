@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run a probe stack's drive once the machine has room, capped and tied to this process.
 #
-# usage: probe-run [-k K CAP] [--] COMMAND [ARGUMENT...]
+# usage: probe-run [-k K CAP] [-p PORT]... [--] COMMAND [ARGUMENT...]
 #        probe-run --wait-only
 #        probe-run -h | --help
 #
@@ -12,6 +12,13 @@
 # --wait-only takes no command: it runs the same wait alone and exits 0 once the load has room.
 # K is the seconds a stack gets to tear down after TERM (default 30), CAP the seconds
 # it may run (default 1800); CAP + K stays within 1830.
+# -p PORT (repeatable, 1 to 65535) forwards TCP connections to 127.0.0.1:PORT on the host to
+# 127.0.0.1:PORT in the command's namespace, where they arrive from 127.0.0.1: a server the
+# command binds there is reached by a client on the host, as the operator's browser. PORT is chosen
+# before the start, so a caller that picks a free port gives probe-run that one. probe-run forwards
+# no other inbound TCP or UDP port and binds nothing on the host beyond 127.0.0.1, so a server that
+# listens on every address in the namespace is not reached from the local network or from the
+# host's own address.
 # A memory cap, a systemd-run --user --scope unit, wraps probe-run and never runs inside it: the
 # drive's own user and network namespace cannot reach the systemd user bus.
 #
@@ -27,12 +34,12 @@
 # changes other sessions' containers cause never reach it, so Chromium reports no
 # net::ERR_NETWORK_CHANGED. The command keeps the starter's uid and gid there, through a user
 # namespace nested in pasta's. A host listener on ::1 alone and a container that calls back to a
-# server in the namespace are not reached. IPv6 stays off because pasta would accept a client
-# that tries ::1 first (curl, Playwright) and reset it when the host listens on IPv4 only; with
-# IPv4 only the client is refused at once and falls back to 127.0.0.1. timeout runs inside the
-# namespace. pasta ends at once on TERM, leaves its child running and clears the death signal on
-# its exec, so a relay between the supervisor and pasta keeps the death signal and passes the
-# TERM to timeout, which keeps the teardown within K.
+# server in the namespace are not reached, nor is a server in the namespace that no -p names. IPv6
+# stays off because pasta would accept a client that tries ::1 first (curl, Playwright) and reset it
+# when the host listens on IPv4 only; with IPv4 only the client is refused at once and falls back to
+# 127.0.0.1. timeout runs inside the namespace. pasta ends at once on TERM, leaves its child running
+# and clears the death signal on its exec, so a relay between the supervisor and pasta keeps the
+# death signal and passes the TERM to timeout, which keeps the teardown within K.
 # A race in pasta's SIGCHLD handler can reap the command without its status, and pasta then never
 # exits. So the status travels past pasta: the namespace's first process runs the command, writes
 # its status into a FIFO the relay created and reads, and exits with it. A pasta that still runs
@@ -48,12 +55,12 @@
 # group) reach the command as one TERM through timeout, so its teardown runs and KILL follows
 # only after K. timeout itself would KILL the command at once on a received INT or HUP.
 #
-# Exit status: 0 with --wait-only once the load has room, 2 bad arguments or an unreadable
-# load, 75 the load stayed at or above the limit for the whole wait (no command was started),
-# 4 the starting process died before the command started, 69 pasta, pgrep or an unshare with
-# --map-user is missing (no command was started), 130 interrupted during the wait (no command
-# was started). After the start the status is the command's, except 130 after a SIGINT and 129
-# after a SIGHUP to probe-run.
+# Exit status: 0 with --wait-only once the load has room, 2 bad arguments (a PORT included) or an
+# unreadable load, 75 the load stayed at or above the limit for the whole wait (no command was
+# started), 4 the starting process died before the command started, 69 pasta, pgrep or an unshare
+# with --map-user is missing (no command was started), 130 interrupted during the wait (no command
+# was started). After the start the status is the command's, except 130 after a SIGINT and 129 after
+# a SIGHUP to probe-run.
 #
 # The tests inject PROBE_RUN_LOADAVG_FILE (the load source, default /proc/loadavg),
 # PROBE_RUN_POLL_SECONDS (default 5) and PROBE_RUN_WAIT_SECONDS (default 3600); both
@@ -63,6 +70,7 @@ set -euo pipefail
 
 readonly LOAD_HALVES_PER_CORE=3
 readonly MAXIMUM_TOTAL_SECONDS=1830
+readonly MAXIMUM_PORT=65535
 readonly EXIT_BAD_INPUT=2
 readonly EXIT_LOAD_TIMEOUT=75
 readonly EXIT_PARENT_GONE=4
@@ -71,6 +79,7 @@ readonly EXIT_HANGUP=129
 readonly PASTA_GRACE_SECONDS=2
 kill_after=30
 cap=1800
+forwarded_ports=""
 readonly SUPERVISE_MARKER=--supervise
 readonly RELAY_MARKER=--relay
 readonly EXIT_NO_NAMESPACE_TOOL=69
@@ -91,6 +100,11 @@ print_usage() {
 is_positive_integer() {
   local candidate=$1
   [[ $candidate =~ ^[1-9][0-9]{0,3}$ ]]
+}
+
+is_port() {
+  local candidate=$1
+  [[ $candidate =~ ^[1-9][0-9]{0,4}$ ]] && ((candidate <= MAXIMUM_PORT))
 }
 
 # The signal survives the exec into the guard and on into the supervisor or timeout. A process
@@ -144,7 +158,7 @@ stop_stack() {
 # group would otherwise end it with; the command inside the namespace gets them back.
 launch_relay() {
   exec setpriv --pdeathsig TERM env --default-signal=INT,QUIT bash -c "$PARENT_GUARD" probe-run \
-    "$$" "$EXIT_PARENT_GONE" "$guard_refused_message" "${BASH_SOURCE[0]}" "$RELAY_MARKER" "$@"
+    "$$" "$EXIT_PARENT_GONE" "$guard_refused_message" "${BASH_SOURCE[0]}" "$RELAY_MARKER" "$forwarded_ports" "$@"
 }
 # pasta maps the starter to uid 0; a nested user namespace gives the command the starter's uid and
 # gid again. unshare does not fork without --fork, so pasta's child stays the one timeout process.
@@ -153,9 +167,15 @@ env --default-signal=INT,HUP,QUIT unshare --user --map-user="$uid" --map-group="
 status=$?
 echo "$status" >"$fifo"
 exit "$status"'
+# pasta forwards inbound by default every port the namespace binds, from every address of the host,
+# and UDP ports follow the TCP ports named. So both lists are named: no port, or the ports given
+# on the host's loopback address, which --host-lo-to-ns-lo delivers to the namespace's own loopback
+# address. The outbound lists stay at their default.
 launch_in_namespace() {
+  local inbound=(-t none -u none)
+  [[ -z $forwarded_ports ]] || inbound=(--host-lo-to-ns-lo -t "127.0.0.1/$forwarded_ports" -u none)
   exec env --default-signal=QUIT --ignore-signal=INT,HUP \
-    pasta --ipv4-only --config-net -- /bin/bash -c "$IN_NAMESPACE_START" probe-run \
+    pasta --ipv4-only --config-net "${inbound[@]}" -- /bin/bash -c "$IN_NAMESPACE_START" probe-run \
     "$status_fifo" "$(id -u)" "$(id -g)" "$@"
 }
 
@@ -219,12 +239,14 @@ supervise() {
 # The first argument marks the supervisor that probe-run executes itself as once the load has room,
 # or the relay it starts under it.
 if [[ ${1:-} == "$SUPERVISE_MARKER" ]]; then
-  shift
+  forwarded_ports=$2
+  shift 2
   launch=launch_relay
   supervise "$@"
 fi
 if [[ ${1:-} == "$RELAY_MARKER" ]]; then
-  shift
+  forwarded_ports=$2
+  shift 2
   launch=launch_in_namespace
   relay_through_pasta=1
   supervise "$@"
@@ -240,15 +262,29 @@ if [[ ${1:-} == "$WAIT_ONLY_FLAG" ]]; then
   [[ $# -eq 1 ]] || fail "$WAIT_ONLY_FLAG takes no command and no other argument"
   wait_only=1
   no_stack_note=""
-elif [[ ${1:-} == -k ]]; then
-  [[ $# -ge 3 ]] || fail "-k needs K and CAP"
-  kill_after=$2
-  cap=$3
-  shift 3
+else
+  while (($#)); do
+    case $1 in
+      -k)
+        [[ $# -ge 3 ]] || fail "-k needs K and CAP"
+        kill_after=$2
+        cap=$3
+        shift 3
+        ;;
+      -p)
+        [[ $# -ge 2 ]] || fail "-p needs PORT"
+        is_port "$2" || fail "PORT must be a number from 1 to $MAXIMUM_PORT, got '$2'"
+        # pasta refuses a port listed twice.
+        [[ ,$forwarded_ports, == *,"$2",* ]] || forwarded_ports=${forwarded_ports:+$forwarded_ports,}$2
+        shift 2
+        ;;
+      *) break ;;
+    esac
+  done
 fi
 if [[ -z $wait_only ]]; then
   [[ ${1:-} != -- ]] || shift
-  [[ $# -ge 1 ]] || fail "no command given; usage: probe-run [-k K CAP] [--] COMMAND [ARGUMENT...] | --wait-only"
+  [[ $# -ge 1 ]] || fail "no command given; usage: probe-run [-k K CAP] [-p PORT]... [--] COMMAND [ARGUMENT...] | --wait-only"
   is_positive_integer "$kill_after" || fail "K must be a positive integer of at most 4 digits, got '$kill_after'"
   is_positive_integer "$cap" || fail "CAP must be a positive integer of at most 4 digits, got '$cap'"
   ((cap + kill_after <= MAXIMUM_TOTAL_SECONDS)) ||
@@ -320,4 +356,4 @@ done
 [[ -z $wait_only ]] || exit 0
 
 exec setpriv --pdeathsig TERM bash -c "$PARENT_GUARD" probe-run \
-  "$starter" "$EXIT_PARENT_GONE" "$guard_refused_message" "${BASH_SOURCE[0]}" "$SUPERVISE_MARKER" "$kill_after" "$cap" "$@"
+  "$starter" "$EXIT_PARENT_GONE" "$guard_refused_message" "${BASH_SOURCE[0]}" "$SUPERVISE_MARKER" "$forwarded_ports" "$kill_after" "$cap" "$@"

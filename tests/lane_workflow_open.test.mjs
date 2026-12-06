@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { runLane, built, builtLane, builtBody, resumeArgs, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, docsFinding, defectWithoutDraft, goOnLine, OPENED_PULL, courierBriefOf, noWait } from './lane_workflow_harness.mjs'
+import { runLane, built, builtLane, builtBody, resumeArgs, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, docsFinding, defectWithoutDraft, goOnLine, OPENED_PULL, courierBriefOf, noWait, homeProbe, withHome, withWorktree } from './lane_workflow_harness.mjs'
 
 const tipOnly = { ...resumeArgs, pr: undefined }
 const reviewApproved = { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
@@ -137,10 +137,9 @@ test('the opened pull request drops classification and closing lines the proof t
 })
 
 // The launcher finds its transcript under the home directory, so the home the printer screens against is set in its source; the temporary directory is the one the harness's own files live in.
-const homeProbe = '/home/lane-home-probe'
 const leakingPaths = [
   ['the system temporary directory', `${os.tmpdir()}/lane-run/out.log`, noWait],
-  ['the home directory', `${homeProbe}/out.log`, { ...noWait, printerTransform: printer => noWait.printerTransform(printer).replace('os.path.expanduser("~")', `"${homeProbe}"`) }],
+  ['the home directory', `${homeProbe}/out.log`, withHome],
 ]
 
 for (const [place, leakingPath, options] of leakingPaths) {
@@ -157,7 +156,6 @@ for (const [place, leakingPath, options] of leakingPaths) {
 
 test('a proof text naming the worktree by its absolute path opens the pull request with the repository-relative path', async () => {
   const worktree = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-worktree-'))
-  const withWorktree = { ...noWait, printerTransform: printer => noWait.printerTransform(printer).replace("Commands('.', worktree)", 'Commands(worktree, worktree)') }
   try {
     const { result, pullBody } = await runLane({ ...builtLane, worktree }, { ...builtApproved, build: { ...built, body: `Ran ${worktree}/plugins/atelier/lane/printer.py.` } }, withWorktree)
     assert.notEqual(result.stage, 'open')

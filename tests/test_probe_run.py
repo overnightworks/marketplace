@@ -14,17 +14,31 @@ from pathlib import Path
 import pytest
 
 from hook_fixtures import install_fake
+from probe_run_fixtures import (
+    PROBE_RUN,
+    SHORT_CAP,
+    SHORT_KILL_AFTER,
+    Stack,
+    end_probe_run,
+    free_port,
+    live_session_members,
+    start_stack_under_probe_run,
+    wait_for,
+)
 
-PROBE_RUN = Path(__file__).resolve().parents[1] / "scripts" / "probe_run.sh"
 CORES = int(subprocess.run(["nproc"], capture_output=True, text=True, check=True).stdout)
 LOAD_LIMIT = 1.5 * CORES
 ARGUMENT_ECHO = '#!/bin/sh\nprintf "%s\\n" "$@"\n'
-# Drops its own options and runs the rest in place; its help names the option probe-run checks for.
+# Drops its own options, the port lists of pasta's -t and -u included, and runs the rest in place; its
+# help names the option probe-run checks for.
 RUNS_ITS_COMMAND_IN_PLACE = """#!/bin/sh
 if [ "$1" = --help ]; then echo --map-user; exit 0; fi
 while [ "${1#-}" != "$1" ]; do
-  if [ "$1" = -- ]; then shift; break; fi
-  shift
+  case "$1" in
+    --) shift; break ;;
+    -t|-u) shift 2 ;;
+    *) shift ;;
+  esac
 done
 exec "$@"
 """
@@ -32,18 +46,6 @@ MAXIMUM_TOTAL_SECONDS = 1830
 BAD_INPUT_STATUS = 2
 LOAD_TIMEOUT_STATUS = 75
 ENVIRONMENT_ERROR_STATUS = 69
-
-
-@pytest.fixture
-def real_machine(tmp_path: Path) -> dict[str, str]:
-    """An environment with the system setpriv and timeout and a load that leaves room."""
-    (tmp_path / "loadavg").write_text("0.00 0.00 0.00 1/100 1\n")
-    return {
-        "PATH": os.environ["PATH"],
-        "PROBE_RUN_LOADAVG_FILE": str(tmp_path / "loadavg"),
-        "PROBE_RUN_POLL_SECONDS": "1",
-        "PROBE_RUN_WAIT_SECONDS": "1",
-    }
 
 
 @pytest.fixture
@@ -161,13 +163,17 @@ sys.exit(1)
 """
 
 
-def test_a_client_that_tries_ipv6_localhost_first_exchanges_data_with_a_host_ipv4_listener(real_machine):
+@pytest.mark.parametrize("forwards_a_port", [False, True], ids=["no-port-forwarded", "a-port-forwarded"])
+def test_a_client_that_tries_ipv6_localhost_first_exchanges_data_with_a_host_ipv4_listener(
+    real_machine, forwards_a_port
+):
     with socket.create_server(("127.0.0.1", 0)) as listener:
         port = listener.getsockname()[1]
         answerer = threading.Thread(target=answer_one_connection, args=(listener,))
         answerer.start()
+        forwarding = ("-p", str(free_port())) if forwards_a_port else ()
 
-        result = probe_run(real_machine, "python3", "-c", IPV6_FIRST_CLIENT, str(port))
+        result = probe_run(real_machine, *forwarding, "python3", "-c", IPV6_FIRST_CLIENT, str(port))
 
         answerer.join(timeout=10)
 
@@ -324,6 +330,12 @@ def test_fails_loud_without_starting_when_the_load_reading_is_not_a_number(machi
         pytest.param(("-k", "31", "1800", "my-stack"), "CAP + K must be at most 1830", id="total-over-the-maximum"),
         pytest.param(("-k", "30", "9223372036854775808", "my-stack"), "CAP must be a positive integer", id="cap-overflows"),
         pytest.param(("-k", "9223372036854775808", "1800", "my-stack"), "K must be a positive integer", id="kill-after-overflows"),
+        pytest.param(("-p",), "-p needs PORT", id="port-missing"),
+        pytest.param(("-p", "0", "my-stack"), "PORT must be a number from 1 to 65535", id="port-zero"),
+        pytest.param(("-p", "65536", "my-stack"), "PORT must be a number from 1 to 65535", id="port-above-the-range"),
+        pytest.param(("-p", "web", "my-stack"), "PORT must be a number from 1 to 65535", id="port-not-a-number"),
+        pytest.param(("-p", "080", "my-stack"), "PORT must be a number from 1 to 65535", id="port-with-a-leading-zero"),
+        pytest.param(("-p", "8080"), "no command", id="port-without-command"),
     ],
 )
 def test_fails_loud_on_malformed_arguments_without_starting_anything(machine, arguments, complaint):
@@ -574,57 +586,9 @@ while true; do /bin/sleep 0.05; done
 HUNG_UP_STATUS = 129
 CAP_EXPIRED_STATUS = 124
 KILLED_STATUS = 137
-SHORT_KILL_AFTER, SHORT_CAP = "2", "20"
 # A cap far beyond DEATH_SIGNAL_WINDOW, so that only a death signal can end the stack inside it.
 LONG_CAP = "120"
 DEATH_SIGNAL_WINDOW = 10
-
-
-class Stack:
-    """A command under the system timeout that announces itself and may tear down."""
-
-    def __init__(self, tmp_path: Path, script: str) -> None:
-        self.ready, self.torn_down = tmp_path / "ready", tmp_path / "torn-down"
-        self.terms = tmp_path / "terms"
-        self.script = tmp_path / "stack.sh"
-        self.script.write_text(script.format(ready=self.ready, torn_down=self.torn_down, terms=self.terms))
-        self.script.chmod(0o755)
-
-    def wait_until_ready(self) -> None:
-        wait_for(self.ready.exists)
-
-
-def wait_for(condition, seconds: float = 20) -> None:
-    deadline = time.monotonic() + seconds
-    while not condition() and time.monotonic() < deadline:
-        time.sleep(0.05)
-
-
-def start_stack_under_probe_run(real_machine: dict[str, str], stack: Stack, *times: str) -> subprocess.Popen[str]:
-    """Starts probe-run as the leader of its own session, so that ending it ends every process it owns."""
-    probe = subprocess.Popen(
-        [str(PROBE_RUN), "-k", *(times or (SHORT_KILL_AFTER, SHORT_CAP)), "--", str(stack.script)],
-        env=real_machine, text=True, stderr=subprocess.PIPE, start_new_session=True,
-    )
-    try:
-        stack.wait_until_ready()
-    except BaseException:
-        end_probe_run(probe)
-        raise
-    return probe
-
-
-def end_probe_run(probe: subprocess.Popen[str]) -> None:
-    """Kills every process of probe-run's session and reaps it.
-
-    timeout and the stack run in a process group of their own, so only the session reaches them.
-    """
-    with contextlib.suppress(ProcessLookupError):
-        os.killpg(probe.pid, signal.SIGKILL)
-    for member in live_session_members(probe.pid):
-        with contextlib.suppress(ProcessLookupError):
-            os.kill(member, signal.SIGKILL)
-    probe.communicate(timeout=30)
 
 
 @pytest.mark.parametrize(
@@ -774,11 +738,3 @@ def is_running(pid: int) -> bool:
         return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
     except FileNotFoundError:
         return False
-
-
-def live_session_members(session: int) -> list[int]:
-    listing = subprocess.run(
-        ["ps", "-s", str(session), "-o", "pid=,stat="], capture_output=True, text=True, check=False
-    )
-    members = (line.split() for line in listing.stdout.splitlines())
-    return [int(pid) for pid, status in members if not status.startswith("Z")]

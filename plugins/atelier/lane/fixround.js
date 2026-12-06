@@ -91,9 +91,12 @@ function fixRoundNext({ blocking, foldIn, origin }, answered) {
   return { deltaFrom: origin.deltaFrom, answers: `${earlier}${answeredText(blocking, foldIn, answered)}` }
 }
 
-// While no pull request exists, a fixer's amended proof text replaces the one the lane will open it with.
-function adoptAmendedBody(answered) {
-  if (!pr && answered.body?.trim()) setProofBody(answered.body.trim())
+// A fixer's amended proof text replaces the lane's own; once the pull request exists the lane is its one poster and patches it through the printer's screen. Returns the stop of a refused patch, else null.
+async function adoptAmendedBody(answered) {
+  const amended = answered.body?.trim()
+  if (!amended) return null
+  setProofBody(amended)
+  return pr ? await patchPullRequestBody() : null
 }
 
 async function fixRound(blocking, source, round, budgetKey, carried, stage = budgetKey) {
@@ -120,10 +123,11 @@ async function fixRound(blocking, source, round, budgetKey, carried, stage = bud
   const accepted = await acceptFix(answered, blocking, foldIn)
   if (accepted.stop) return unaccepted(answered, accepted.stop)
   history.push(...fixProofEntries(answered, blocking, spent.total))
-  adoptAmendedBody(answered)
   const { deltaFrom } = batch.origin
   const scopeStop = await pushAndCheckScope(`scope-${spent.total}`, fixRoundNext(batch, answered))
   if (scopeStop) return unaccepted(answered, scopeStop.stop)
+  const bodyStop = await adoptAmendedBody(answered)
+  if (bodyStop) return unaccepted(answered, bodyStop)
   // A clean merge of main alone carries no lane change, so it cannot carry a fold-in either; an unchanged tip carries
   // them only when the fixer proved each already satisfied. A stop of the scope step folds nothing in.
   if (accepted.range || answered.settled) recordFoldIns(foldIn, answered)

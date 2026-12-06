@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from hook_fixtures import install_fake
+from hook_fixtures import install_fake, is_running
 from probe_run_fixtures import (
     PROBE_RUN,
     SHORT_CAP,
@@ -731,10 +731,3 @@ def test_a_killed_probe_run_tears_the_stack_down_and_leaves_nothing_of_its_own_r
 
     assert stack.torn_down.exists()
     assert remaining == []
-
-
-def is_running(pid: int) -> bool:
-    try:
-        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
-    except FileNotFoundError:
-        return False

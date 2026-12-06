@@ -49,6 +49,7 @@ test('a refused gh api PATCH stops awaiting-head at fix naming the exit and the 
   const { result, patchedPulls } = await runLane(withFoldIn, { ...fixerReturns(amendedProof), 'patch-1': { patch_code: 1, patch_error: 'HTTP 502' } }, noWait)
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
   assert.match(result.reason, /gh api PATCH exited 1: HTTP 502/)
+  assert.match(result.reason, /commits are pushed/)
   assert.deepEqual(patchedPulls, [])
 })
 

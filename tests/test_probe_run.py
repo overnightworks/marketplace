@@ -19,12 +19,16 @@ PROBE_RUN = Path(__file__).resolve().parents[1] / "scripts" / "probe_run.sh"
 CORES = int(subprocess.run(["nproc"], capture_output=True, text=True, check=True).stdout)
 LOAD_LIMIT = 1.5 * CORES
 ARGUMENT_ECHO = '#!/bin/sh\nprintf "%s\\n" "$@"\n'
-# Drops its own options and runs the rest in place; its help names the option probe-run checks for.
+# Drops its own options, the port lists of pasta's -t and -u included, and runs the rest in place; its
+# help names the option probe-run checks for.
 RUNS_ITS_COMMAND_IN_PLACE = """#!/bin/sh
 if [ "$1" = --help ]; then echo --map-user; exit 0; fi
 while [ "${1#-}" != "$1" ]; do
-  if [ "$1" = -- ]; then shift; break; fi
-  shift
+  case "$1" in
+    --) shift; break ;;
+    -t|-u) shift 2 ;;
+    *) shift ;;
+  esac
 done
 exec "$@"
 """
@@ -78,6 +82,11 @@ def answer_one_connection(listener: socket.socket) -> None:
         with connection:
             connection.recv(4)
             connection.sendall(b"ok")
+
+
+def free_port() -> int:
+    with socket.create_server(("127.0.0.1", 0)) as holder:
+        return holder.getsockname()[1]
 
 
 def probe_run(
@@ -161,13 +170,17 @@ sys.exit(1)
 """
 
 
-def test_a_client_that_tries_ipv6_localhost_first_exchanges_data_with_a_host_ipv4_listener(real_machine):
+@pytest.mark.parametrize("forwards_a_port", [False, True], ids=["no-port-forwarded", "a-port-forwarded"])
+def test_a_client_that_tries_ipv6_localhost_first_exchanges_data_with_a_host_ipv4_listener(
+    real_machine, forwards_a_port
+):
     with socket.create_server(("127.0.0.1", 0)) as listener:
         port = listener.getsockname()[1]
         answerer = threading.Thread(target=answer_one_connection, args=(listener,))
         answerer.start()
+        forwarding = ("-p", str(free_port())) if forwards_a_port else ()
 
-        result = probe_run(real_machine, "python3", "-c", IPV6_FIRST_CLIENT, str(port))
+        result = probe_run(real_machine, *forwarding, "python3", "-c", IPV6_FIRST_CLIENT, str(port))
 
         answerer.join(timeout=10)
 
@@ -324,6 +337,12 @@ def test_fails_loud_without_starting_when_the_load_reading_is_not_a_number(machi
         pytest.param(("-k", "31", "1800", "my-stack"), "CAP + K must be at most 1830", id="total-over-the-maximum"),
         pytest.param(("-k", "30", "9223372036854775808", "my-stack"), "CAP must be a positive integer", id="cap-overflows"),
         pytest.param(("-k", "9223372036854775808", "1800", "my-stack"), "K must be a positive integer", id="kill-after-overflows"),
+        pytest.param(("-p",), "-p needs PORT", id="port-missing"),
+        pytest.param(("-p", "0", "my-stack"), "PORT must be a number from 1 to 65535", id="port-zero"),
+        pytest.param(("-p", "65536", "my-stack"), "PORT must be a number from 1 to 65535", id="port-above-the-range"),
+        pytest.param(("-p", "web", "my-stack"), "PORT must be a number from 1 to 65535", id="port-not-a-number"),
+        pytest.param(("-p", "080", "my-stack"), "PORT must be a number from 1 to 65535", id="port-with-a-leading-zero"),
+        pytest.param(("-p", "8080"), "no command", id="port-without-command"),
     ],
 )
 def test_fails_loud_on_malformed_arguments_without_starting_anything(machine, arguments, complaint):
@@ -600,10 +619,13 @@ def wait_for(condition, seconds: float = 20) -> None:
         time.sleep(0.05)
 
 
-def start_stack_under_probe_run(real_machine: dict[str, str], stack: Stack, *times: str) -> subprocess.Popen[str]:
+def start_stack_under_probe_run(
+    real_machine: dict[str, str], stack: Stack, *times: str, forwarded_ports: tuple[int, ...] = ()
+) -> subprocess.Popen[str]:
     """Starts probe-run as the leader of its own session, so that ending it ends every process it owns."""
+    forwarding = [argument for port in forwarded_ports for argument in ("-p", str(port))]
     probe = subprocess.Popen(
-        [str(PROBE_RUN), "-k", *(times or (SHORT_KILL_AFTER, SHORT_CAP)), "--", str(stack.script)],
+        [str(PROBE_RUN), "-k", *(times or (SHORT_KILL_AFTER, SHORT_CAP)), *forwarding, "--", str(stack.script)],
         env=real_machine, text=True, stderr=subprocess.PIPE, start_new_session=True,
     )
     try:
@@ -782,3 +804,79 @@ def live_session_members(session: int) -> list[int]:
     )
     members = (line.split() for line in listing.stdout.splitlines())
     return [int(pid) for pid, status in members if not status.startswith("Z")]
+
+
+# A server on a loopback address and one on every address, each answering with the address its client
+# came from, as the stack of a probe does.
+SERVES_ON_LOOPBACK_AND_ON_EVERY_ADDRESS = """
+import selectors, socket, sys
+from pathlib import Path
+
+ready, loopback_port, wildcard_port = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
+selector = selectors.DefaultSelector()
+for address, port in (("127.0.0.1", loopback_port), ("0.0.0.0", wildcard_port)):
+    listener = socket.create_server((address, port))
+    selector.register(listener, selectors.EVENT_READ)
+ready.touch()
+while True:
+    for key, _ in selector.select():
+        connection, (client, _) = key.fileobj.accept()
+        with connection:
+            connection.recv(4)
+            connection.sendall(b"ok from " + client.encode())
+"""
+
+
+def host_address_beyond_loopback() -> str:
+    """The address the host's route to the outside uses; a connected UDP socket sends nothing."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.connect(("192.0.2.1", 9))
+        except OSError:
+            pytest.skip("the host has no address beyond loopback")
+        return probe.getsockname()[0]
+
+
+def ask(address: str, port: int) -> str | None:
+    """What a host client gets from the server at address:port, or None when it is not reached."""
+    try:
+        with socket.create_connection((address, port), timeout=5) as connection:
+            connection.sendall(b"ping")
+            return connection.recv(64).decode()
+    except OSError:
+        return None
+
+
+@pytest.fixture
+def serving_stack(real_machine, tmp_path):
+    """A stack that serves on a loopback port and a wildcard port, with probe-run's -p naming the first only."""
+    loopback_port, wildcard_port = free_port(), free_port()
+    server = tmp_path / "server.py"
+    server.write_text(SERVES_ON_LOOPBACK_AND_ON_EVERY_ADDRESS)
+    stack = Stack(tmp_path, f"#!/bin/sh\nexec python3 {server} {{ready}} {loopback_port} {wildcard_port}\n")
+    probe = start_stack_under_probe_run(real_machine, stack, forwarded_ports=(loopback_port,))
+    try:
+        yield loopback_port, wildcard_port
+    finally:
+        end_probe_run(probe)
+
+
+def test_a_named_loopback_listener_answers_a_host_loopback_client_that_it_sees_as_loopback(serving_stack):
+    loopback_port, _ = serving_stack
+
+    assert ask("127.0.0.1", loopback_port) == "ok from 127.0.0.1"
+
+
+def test_a_named_loopback_listener_is_refused_on_the_hosts_other_address(serving_stack):
+    loopback_port, _ = serving_stack
+
+    assert ask(host_address_beyond_loopback(), loopback_port) is None
+
+
+@pytest.mark.parametrize("address", ["loopback", "beyond-loopback"])
+def test_a_wildcard_listener_on_a_port_no_option_names_is_not_reached_from_the_host(serving_stack, address):
+    loopback_port, wildcard_port = serving_stack
+    host_address = "127.0.0.1" if address == "loopback" else host_address_beyond_loopback()
+    assert ask("127.0.0.1", loopback_port) is not None, "the stack answers on its named port"
+
+    assert ask(host_address, wildcard_port) is None

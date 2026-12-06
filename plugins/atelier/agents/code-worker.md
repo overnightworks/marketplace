@@ -31,6 +31,7 @@ Procedure:
 - Before adding a function, module, test helper or fixture, search for code that does the job — the parent's brief names the owner, or grep for the concept — and say which you found; extend or refactor it so every caller shares it. A new one is allowed only when none fits; say so in the report. A new test case joins the parametrized family or fixture that already owns the arrangement.
 - Implement the named behavior with the cleanest design (contract, Cleanest solution): refactor so callers share one owner and fix causes; of two equally clean designs, take the smaller.
 - Keep architecture boundaries, tooling, and tests intact.
+- A line coverage reports that no real input reaches: delete it, or change the type so it cannot exist. When the type lies outside your scope, narrow loudly through the repository's one narrowing helper and name each new call in the report; never a test that fabricates the state, a `cast`, or a fallback value.
 - Run the smallest useful verification for the assigned change.
 - Before reporting a tip, run the static-check command the repository's AGENTS.md names and report its exit status, or report that it names none; the quality gate and the end-to-end tests run in CI.
 - Before a run that starts a server, a container, a browser or an E2E stack, load the explorative-testing skill and follow its Probe stack section.

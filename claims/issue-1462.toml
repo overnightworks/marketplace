@@ -1,0 +1,7 @@
+claim_id = "2c824b71cfe34580998e7f3bd6ebf354"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "909e0b8c3f4702b1ff83562a9909d14b8edbb30a"
+branch = "claude/issue-1462-a-caller-can-bound-probe-run-s-load-wait"
+scope = ["plugins/atelier/skills/explorative-testing/SKILL.md", "scripts/probe_run.sh", "tests/test_probe_run.py"]
+opened_commit = "bec855a8671ec8c756344e455fc63296a254df61"

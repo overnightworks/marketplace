@@ -279,10 +279,12 @@ def test_the_page_says_when_a_size_is_not_measured_to_the_end(scene):
 
 
 def test_an_unreadable_directory_makes_its_size_incomplete(scene):
+    scene.plant("README.md", README_TABLE)
     scene.plant("closed/a.txt")
     (scene.home / "closed").chmod(0)
     try:
-        assert not tidy_home.measure(scene.home / "closed", scene.home, time.time).complete
+        scene.run()
+        assert "or more (not measured to the end);" in scene.entry("~/closed")
     finally:
         (scene.home / "closed").chmod(0o700)
 

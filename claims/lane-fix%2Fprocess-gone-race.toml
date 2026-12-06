@@ -1,7 +1,0 @@
-claim_id = "d01084c7755544b689cb924e12c85bdc"
-agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
-role = "builder"
-base = "21ea98ac6ae46101f862c156c1ad1da5b4af3df9"
-branch = "fix/process-gone-race"
-scope = ["tests/hook_fixtures.py", "tests/test_pc_security_facts.py", "tests/test_probe_run.py"]
-opened_commit = "821faa4f55e08f8ce43ad462a2d0c76419367ee7"

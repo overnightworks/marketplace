@@ -649,7 +649,7 @@ async function watchCi(n, rerun) {
 let n = 0
 let testCalls = 0
 let needTest = !E2E_NONE
-let uncoveredPaths = ''  // the paths aco check named outside the claim at the last CI read
+let uncoveredPaths = ''  // the paths aco check named outside the claim at the last CI read, or null when that read failed
 let doorOpened = false  // the last CI read was a verdict red that quality's merge door accepted
 let lockRetried = false
 let rerunRed  // the red jobs a flake dispute hands to the next watch for one re-run
@@ -772,6 +772,7 @@ return resultInOrder({
     ...(gateRefused || (MATERIAL && isGateStandIn('gate', ROUTING.gate.model, ROUTING.gate.effort)) ? [`name the Opus 5.5 stand-in as the final gate in the body of pull request #${pr}: ${gateRefused ? 'Codex refused the gate model' : 'the lane ran no Codex gate'}`] : []),
     ...(gateUnseen ? [`name ${gateUnseen.seenTip}..${tip} in the body of pull request #${pr}: the final gate, at its usage limit, did not see that range`] : []),
     ...(gateMissedRange() ? [`name ${gateMissedRange()} in the body of pull request #${pr}: the final gate did not see that range, so confirm it holds only mechanical or test-only changes before landing, or start a run with pr and tip so the gate judges it`] : []),
+    ...(uncoveredPaths === null ? [`the ci step's aco check read failed, so paths outside the claim of item #${A.item} are unknown: run \`aco check ${pr}\` before landing and revert each path that does not belong to the item`] : []),
     ...(uncoveredPaths ? [`aco check names paths outside the claim of item #${A.item}: ${uncoveredPaths}. Revert each path that does not belong to the item and land the rest, which aco notes; the claim needs no rescope`] : []),
     ...(raisedBeforeTip(stillOpen).length ? ['re-check the follow-ups in raisedBeforeTip against the returned tip before routing them'] : []),
     ...(stillOpen.length ? [`route ${stillOpen.length} follow-up(s) to their owning items before landing`] : []),

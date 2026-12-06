@@ -21,3 +21,11 @@ test('uncovered paths: a final tip aco check names none for has no such action',
   assert.equal(result.status, 'ready-to-land', result.reason)
   assert.equal(result.requiredHeadActions.filter(action => /outside the claim/.test(action)).length, 0)
 })
+
+test('uncovered paths: a failed aco check read is ready-to-land and asks the head to run aco check before landing', async () => {
+  const result = (await runLane(resumeArgs, { ...ciOf(''), 'ci-read-0': { check_error: 'aco unavailable' } })).result
+  assert.equal(result.status, 'ready-to-land', result.reason)
+  const named = result.requiredHeadActions.filter(action => /aco check read failed/.test(action))
+  assert.equal(named.length, 1, result.requiredHeadActions.join('\n'))
+  assert.match(named[0], new RegExp(`aco check ${result.pr}`))
+})

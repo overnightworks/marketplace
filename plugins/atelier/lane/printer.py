@@ -567,9 +567,11 @@ def failed_on_base(ran: Ran) -> set[str]:
     return {name for name, check_run in latest.items() if check_run["conclusion"] == "failure"}
 
 
-def uncovered_paths(ran: Ran) -> str:
-    """The paths aco check names as outside the claim, as it prints them after `uncovered: `, or an empty text when it names none."""
-    lines = (plain(line) for line in ran["check"].stdout.splitlines()) if "check" in ran and ran["check"].returncode == 0 else ()
+def uncovered_paths(ran: Ran) -> str | None:
+    """The paths aco check names as outside the claim, as it prints them after `uncovered: `, an empty text when it names none, or None when the read failed or did not run."""
+    if "check" not in ran or ran["check"].returncode != 0:
+        return None
+    lines = (plain(line) for line in ran["check"].stdout.splitlines())
     return next((line.removeprefix("uncovered: ") for line in lines if line.startswith("uncovered: ")), "")
 
 

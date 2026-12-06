@@ -85,8 +85,8 @@ for (const [what, mishandling] of [['an edited line', { edit: (line) => line.rep
 test('ci-relay-line: with repo set the printer is told the repository, without it the worktree repository', async () => {
   const withRepo = await driveCi(ciAnswer([check(required, 'pass')]), { ...lane, repo: 'o/n' })
   const without = await driveCi(ciAnswer([check(required, 'pass')]))
-  assert.match(withRepo.agentCalls['ci-read-0'].prompt, / 'ci' '1' 'o\/n' '' '\/s' 'ci-0-/)
-  assert.match(without.agentCalls['ci-read-0'].prompt, / 'ci' '1' '' '' '\/s' 'ci-0-/)
+  assert.match(withRepo.agentCalls['ci-read-0'].prompt, / 'ci' '1' 'o\/n' '' 'ci-0-/)
+  assert.match(without.agentCalls['ci-read-0'].prompt, / 'ci' '1' '' '' 'ci-0-/)
 })
 
 const proven = [
@@ -543,11 +543,4 @@ test('a CI read that answers nothing fails the lane at ci naming the missing rea
   const { result } = await driveCi(greenCi(tip), lane, undefined, { 'ci-read-0': null })
   assert.deepEqual([result.status, result.stage], ['failed', 'ci'])
   assert.match(result.reason, /ended without reading the CI values/)
-})
-
-test('a pull request body that names a local path after a fixer patched it stops awaiting-head at ci naming the path and runs no fixer', async () => {
-  const { result, launchedAgents } = await driveCi(ciAnswer([check(required, 'pass')]), lane, { pull_body: `Proof kept in ${os.homedir()}/notes.md` })
-  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
-  assert.match(result.reason, /pull request body names a local path \(line 1: Proof kept in /)
-  assert.ok(!launchedAgents.includes('fix-2'))
 })

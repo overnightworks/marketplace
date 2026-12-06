@@ -58,6 +58,7 @@ SHARED = json.loads("""
   "defaults": {
     "wait": {"rate":{"code":0,"err":""},"exhausted":[],"slept":0},
     "open": {"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},
+    "patch": {"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},
     "branch": {"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},
     "scope": {"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},
     "record": {"check":{"code":0,"err":""}},
@@ -67,7 +68,7 @@ SHARED = json.loads("""
     "recording": {"add":{"code":0,"err":"","out":""}},
     "sync": {"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},
     "fix": {"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},
-    "ci": {"body":{"code":0,"err":""},"view":{"code":0},"runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}
+    "ci": {"view":{"code":0},"runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}
   }
 }
 """)
@@ -227,6 +228,10 @@ def posts_body(ran: Ran) -> bool:
     return not opened(ran) and titled(ran)
 
 
+def patch_commands(pull: str, repository: str, file: str) -> Plan:
+    return (("patch", ("gh", "api", "--method", "PATCH", f"{api(repository)}/pulls/{pull}", "--field", f"body=@{file}", "--jq", ".number")),)
+
+
 def open_commands(item: str, branch: str, repository: str, file: str) -> Plan:
     def create(ran: Ran) -> Command:
         if not posts_body(ran):
@@ -318,10 +323,10 @@ def fix_commands(start: str, paths: str, branch: str) -> Plan:
     )
 
 
-def ci_commands(pull: str, repository: str, _paths: str, _scratch: str) -> Plan:
+def ci_commands(pull: str, repository: str, _paths: str) -> Plan:
     pulls = api(repository) + "/pulls/" + pull
     return (
-        ("view", ("gh", "api", pulls, "--jq", "{headRefOid:.head.sha,baseRefName:.base.ref,baseRepo:.base.repo.full_name,body:.body}")),
+        ("view", ("gh", "api", pulls, "--jq", "{headRefOid:.head.sha,baseRefName:.base.ref,baseRepo:.base.repo.full_name}")),
         ("changed", ("gh", "api", pulls + "/files", "--paginate", "--slurp")),
         ("headruns", lambda ran: ("gh", "run", "list", "--commit", viewed(ran, "headRefOid"), "--json", "status,name", "--limit", "100", *target(repository))),
         ("checks", ("gh", "pr", "checks", pull, "--json", "name,bucket,link", *target(repository))),
@@ -345,6 +350,7 @@ def recording_commands(file: str) -> Plan:
 STEP_COMMANDS = {
     "wait": wait_commands,
     "open": open_commands,
+    "patch": patch_commands,
     "branch": branch_commands,
     "scope": scope_commands,
     "record": record_commands,
@@ -406,15 +412,19 @@ def screened_body(file: str, worktrees: list[str], temporary: str) -> Outcome:
     return Outcome(stand_in(("screen", file), 0, ""))
 
 
-def posted_body_values(ran: Ran, worktree: str, scratch: str, temporary: str) -> dict[str, Json]:
-    """The check after a fixer may have patched the pull request body, which only the forge can rewrite: any local path, the worktree's included, is refused."""
-    view = parsed(ran, "view")
-    leak = first_local_path_line((view or {}).get("body") or "", [worktree, *local_path_roots(scratch, temporary)])
-    return {"body": {"code": 1, "err": leak}} if leak else {}
-
-
 def failed_gate(ran: Ran) -> bool:
     return any(ran[gate].returncode for gate in GATE_COMMANDS if gate in ran)
+
+
+# The steps that post a pull request body, each with the position of its body file among its arguments; the lane is the one poster, and both screen the file first.
+BODY_FILE_ARGUMENT = {"open": 3, "patch": 2}
+
+
+def posts_screened_body(step: str, name: str, ran: Ran) -> bool:
+    """Whether the command about to run posts the pull request body file, which the screen must have passed."""
+    if failed_gate(ran):
+        return False
+    return (step == "open" and name == "create" and posts_body(ran)) or (step == "patch" and name == "patch")
 
 
 def run_step_commands(step: str, rest: list[str], commands: Commands) -> Ran:
@@ -423,8 +433,8 @@ def run_step_commands(step: str, rest: list[str], commands: Commands) -> Ran:
     if step == "branch":
         ran["run"] = Outcome(subprocess.CompletedProcess(("uuid",), 0, uuid.uuid4().hex, ""))
     for name, command in STEP_COMMANDS[step](*rest):
-        if step == "open" and name == "create" and not failed_gate(ran) and posts_body(ran):
-            ran["body"] = screened_body(rest[3], commands.worktree_names, tempfile.gettempdir())
+        if posts_screened_body(step, name, ran):
+            ran["body"] = screened_body(rest[BODY_FILE_ARGUMENT[step]], commands.worktree_names, tempfile.gettempdir())
         if failed_gate(ran):
             continue
         ran[name] = commands.run(*(command(ran) if callable(command) else command))
@@ -646,8 +656,6 @@ def printed_values(step: str, rest: list[str], word: str | None, nonce: str, com
         values.update(wait_values(ran, commands))
     if step == "open":
         values["number"] = number(ran)
-    if step == "ci":
-        values.update(posted_body_values(ran, commands.directory, rest[3], tempfile.gettempdir()))
     values.update(pull_values(ran, values, decoded_paths(rest[2]) if step == "ci" else []))
     if "lane" in ran and ran["lane"].returncode == 0:
         values["lane"] = {**values["lane"], **stored_runs_view(ran["lane"].stdout, rest[1])}

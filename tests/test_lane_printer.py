@@ -112,12 +112,3 @@ def test_a_pull_request_body_naming_a_path_under_home_the_scratch_or_the_tempora
 
     assert (outcome.returncode, outcome.stderr) == (1, f"line 2: The log is {prefix}{tmp_path / directory}/out.log")
     assert body_file.read_text() == text
-
-
-def test_a_posted_pull_request_body_naming_the_worktree_is_refused_because_only_the_forge_can_rewrite_it(tmp_path: Path, body_file: Path) -> None:
-    worktree = str(tmp_path / "worktree")
-    ran = {"view": printer.Outcome(printer.subprocess.CompletedProcess(("gh",), 0, f'{{"body":"Ran {worktree}/x"}}', ""))}
-
-    values = printer.posted_body_values(ran, worktree, str(body_file.parent), str(body_file.parent.parent / "temporary"))
-
-    assert values == {"body": {"code": 1, "err": f"line 1: Ran {worktree}/x"}}

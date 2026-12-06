@@ -15,7 +15,7 @@ lists `requiredHeadActions`.
    no pull request, though a repository's build RULES say to: the lane opens it
    after the review approves (the open step, below). Until then the lane quotes `body` to every
    reviewer, the Codex courier's brief and the fixer in place of the pull request
-   body, and a fixer whose fix changes the proof returns an amended `body`; a
+   body, and a fixer whose fix changes the proof returns an amended `body`, which the lane posts; a
    run with no builder `body` quotes a pointer to the lane record. An answer
    without a `tip` ends like a builder without a result (checkpoint, below).
 2. Review: a fresh Claude reviewer (model and effort from `DEFAULT_ROUTING`). A
@@ -493,14 +493,18 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   call, or an `aco check` refusal, ends awaiting-head at stage `open` with the
   command the head runs, and the resume is `tip`, which adopts the pull request
   that exists. A run with `pr` and `tip` opens nothing.
-- The local-path check: before `gh pr create` the printer rewrites an absolute
+- The local-path check: before `gh pr create` and before a patch the printer rewrites an absolute
   path under the worktree in the body file to its repository-relative form and
   refuses a body that names another path under HOME, the scratch directory or the
   temporary directory (read from the printer's own environment and the body
   file's directory), posting nothing and ending awaiting-head at `open` with the
-  line. A fixer patches the body itself, so every CI read checks the posted body
-  the same way (the worktree's paths included, which only the forge can rewrite)
-  and ends awaiting-head at `ci` naming the line.
+  line. The lane is the one poster of the body: a fixer returns the whole amended
+  `body` and never patches it, and once the pull request exists the lane's patch
+  step (`gh api --method PATCH`) runs the same check on it and ends awaiting-head
+  at `fix` naming the line, posting nothing. A fixer on an existing pull request
+  reads the live body and returns the whole amended live text, so a body edited
+  by hand is its base. The lane adopts the amended `body` after the scope push,
+  so a stop of the scope step drops it.
 
 ## Result
 

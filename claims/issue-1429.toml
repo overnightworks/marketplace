@@ -1,8 +1,0 @@
-claim_id = "0866a5671c0e449f83af2ba3caed0612"
-agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
-role = "builder"
-base = "c2b124dcbb470620c65cf28af71f182985b110c7"
-branch = "claude/issue-1429-the-lane-reads-aco-s-lane-record-refusal"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "477c013e4ff74ee43a3642ccf851586edf221810"
-whole_reason = "The record step's relay request and its two readers, their harness tests and the generated lane.js."

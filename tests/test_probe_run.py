@@ -289,6 +289,21 @@ def test_wait_only_fails_loud_on_an_unreadable_load(machine):
     assert result.returncode == BAD_INPUT_STATUS
 
 
+@pytest.mark.parametrize(
+    "arguments",
+    [("--wait-only", "-k", "30", "100"), ("-k", "1", "2", "--wait-only"), ("--wait-only", "-p", "8080")],
+    ids=["kill-after-after", "kill-after-before", "port"],
+)
+def test_wait_only_with_a_stack_option_is_a_usage_error(machine, arguments):
+    set_load(machine, 0.0)
+
+    result = probe_run(machine, *arguments)
+
+    assert result.returncode == BAD_INPUT_STATUS
+    assert "--wait-only" in result.stderr
+    assert result.stdout == ""
+
+
 def test_wait_only_with_a_command_is_a_usage_error(machine):
     set_load(machine, 0.0)
 
@@ -462,6 +477,16 @@ def test_a_wait_bound_ends_the_wait_with_the_load_timeout_status_and_its_reason(
     assert result.returncode == LOAD_TIMEOUT_STATUS
     assert "for 20s" in result.stderr
     assert len(polls.read_text().split()) == 4
+
+
+def test_a_wait_bound_that_is_no_multiple_of_the_poll_ends_the_wait_on_the_bound(machine, tmp_path):
+    set_load(machine, LOAD_LIMIT)
+    polls = count_polls(machine, tmp_path)
+
+    result = probe_run({**machine, "PROBE_RUN_POLL_SECONDS": "5"}, "-w", "7", "my-stack")
+
+    assert result.returncode == LOAD_TIMEOUT_STATUS
+    assert polls.read_text().split() == ["5", "2"]
 
 
 def test_a_wait_bound_lets_a_command_start_once_the_load_falls_within_it(machine):

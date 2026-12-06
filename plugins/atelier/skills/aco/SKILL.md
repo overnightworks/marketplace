@@ -262,6 +262,7 @@ The lane writes its record file (`record` in the result, `<scratch>/lane-record.
 grammar belongs to aco's `docs/specs/lane-record.spec.md` (LANREC-*), which is not copied here.
 The head writes it before the landing, because a landing agent does not know the routing.
 The fix and gate slots each hold one value, the last model that ran; an earlier fixer or gate stays out.
+A hand-written lane record or routing line names each stage's model by the lane's routing name (a key of `MODEL_PROVIDER` in `plugins/atelier/lane/main.js`), never by a model id; aco's check accepts either, so the slip shows only in its stats.
 Identical blocking entries print in the counted form the grammar names. On a line too long to hold every entry,
 the lane keeps every count and drops the locations, and the full list stays in the lane result.
 

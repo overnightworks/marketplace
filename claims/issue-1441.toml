@@ -1,0 +1,8 @@
+claim_id = "10543a8d966942ef804cce077fdab25c"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "5e715b8c274a01b2bd41f51620bea3f976113a9d"
+branch = "claude/issue-1441-pc-security-system-facts-collected-witho"
+scope = ["plugins/atelier/skills/pc-security", "tests/test_pc_security_facts.py"]
+opened_commit = "4258d64eee60faea21e163851df07c3d3f0ac97e"
+whole_reason = "The collector, its page sections and the skill's sentence about them are one change to one skill."

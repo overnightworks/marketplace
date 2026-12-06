@@ -1,4 +1,4 @@
-"""Arrangement the hook tests and the fake-command tests share: a contract, the delegated line, a hook driver and fake executables."""
+"""Arrangement the hook tests and the fake-command tests share: a contract, the delegated line, a hook driver, fake executables and a check whether a process still runs."""
 
 from __future__ import annotations
 

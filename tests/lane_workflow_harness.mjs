@@ -141,12 +141,15 @@ const seamed = (printer) => PRINTER_SEAMS.reduce((text, [from, to]) => {
   if (!text.includes(from)) throw new Error(`printer.py no longer holds ${from}, so the harness cannot skip it`)
   return text.replace(from, to)
 }, printer)
+// The launcher also searches its root's sibling directories for a printer, so the roots of one test process share a parent of their own: no root another process left behind is ever a sibling.
 const printerRoots = new Map()
-process.on('exit', () => printerRoots.forEach(({ directory }) => fs.rmSync(directory, { recursive: true, force: true })))
+let printerRootsParent
+process.on('exit', () => printerRootsParent && fs.rmSync(printerRootsParent, { recursive: true, force: true }))
 const printerRootOf = (printerTransform) => {
   const printer = printerTransform(seamed(fs.readFileSync(PRINTER_FILE, 'utf8')))
   if (!printerRoots.has(printer)) {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-printer-'))
+    printerRootsParent ??= fs.mkdtempSync(path.join(os.tmpdir(), 'lane-printers-'))
+    const directory = fs.mkdtempSync(path.join(printerRootsParent, 'lane-printer-'))
     fs.mkdirSync(path.join(directory, 'bin'))
     fs.mkdirSync(path.join(directory, 'lane'))
     fs.copyFileSync(LAUNCHER_FILE, path.join(directory, 'bin', 'atelier_relay.py'))

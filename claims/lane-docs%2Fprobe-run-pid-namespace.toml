@@ -1,0 +1,7 @@
+claim_id = "665fe8dbd6ca4dc59a882b3614b0fd43"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "fa1ecff53c7d0759773c227ef69bf128d1c71b44"
+branch = "docs/probe-run-pid-namespace"
+scope = ["scripts/probe_run.sh"]
+opened_commit = "5e58b298290b340fc1b7fad6576d959115a587ad"

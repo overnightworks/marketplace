@@ -132,10 +132,11 @@ def test_the_page_holds_the_facts_beside_the_secrets_sections_and_stays_private(
 
 
 def test_a_hostile_file_name_is_escaped_on_the_page(machine, tmp_path, monkeypatch):
-    hostile = machine / "k\x1b‮.txt"
+    hostile = machine / "k\x1b\u202e.txt"
     hostile.write_text("x")
     hostile.chmod(0o666)
     _, page = drive_scan_with_quality(machine, tmp_path, monkeypatch)
     text = page.read_text()
     assert "Files and folders in the home that anyone may write" in text
-    assert "\x1b" not in text and "‮" not in text
+    assert "\x1b" not in text
+    assert "\u202e" not in text

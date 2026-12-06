@@ -404,6 +404,21 @@ def test_a_finding_leaves_when_its_file_is_gone_although_directories_stay_unopen
     assert "key.txt" not in scene.page
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads every directory")
+def test_a_finding_stands_while_the_locating_pass_meets_an_unreadable_directory_under_a_pruned_one(scene):
+    scene.plant(".cache/locked/other.txt")
+    scene.plant("work/key.txt", f"token = {FAKE_KEY}\n")
+    assert scene.run() == 1
+    (scene.home / "work" / "key.txt").unlink()
+    (scene.home / ".cache" / "locked").chmod(0)
+    try:
+        assert scene.run() == 1
+        assert "- directories not readable: 1" in scene.page
+        assert "~/work/key.txt:1  aws-access-token" in scene.page
+    finally:
+        (scene.home / ".cache" / "locked").chmod(0o700)
+
+
 def test_a_file_the_scanner_could_not_read_is_counted_and_handed_again_on_the_next_run(scene):
     scene.plant("vanishing.txt")
     scene.plant("kept.txt")

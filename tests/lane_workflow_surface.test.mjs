@@ -51,3 +51,9 @@ for (const [behaviour, design, capture] of [
     assert.equal(result.history.find(entry => entry.by === 'e2e-0').design.capture, capture)
   })
 }
+
+test('a surface lane tells the tester to capture from its own tree and never from the lane worktree', async () => {
+  const { agentCalls } = await runLane(resumeArgs, { 'scope-resume': surfaceLane, 'r0-review': APPROVE, 'e2e-0': passing({ capture: 'captured' }), 'ci-0': greenCi(resumeArgs.tip) })
+  assert.match(agentCalls['e2e-0'].prompt, /instance you start from \$tree/)
+  assert.doesNotMatch(agentCalls['e2e-0'].prompt, /start from \/w/)
+})

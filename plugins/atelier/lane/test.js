@@ -6,7 +6,8 @@ const testerCiReadRule = (ciRead, pr, repoFlag) => `${ciRead} Never watch or pol
 const TESTER_PREPARE_RULE = `Prepare and check everything that needs no server or browser first (build the page, install dependencies, start a throwaway database), because a setup that fails inside probe-run spends your turn; wrap only the drive in \`probe-run\`, which waits for the load limit and ends the stack at the cap, both as \`probe-run\` states them.`
 const TESTER_PROBE_BUSY_RULE = `If probe-run exits 75 (it ends without starting the stack because the load stayed above the limit), return verdict failed with lockBusy true instead of guessing.`
 // A fixer edits the lane worktree while the tester runs, so the tester measures a checkout of its own at the tip and removes it after its step.
-const testerTreeRule = (worktree, tag, n, tip) => `Never measure ${worktree}: a fixer may edit it while you run. Make your own tree first: \`tree=$(mktemp -d ${worktree}-${tag}-e2e-${n}-XXXXXX) && git -C ${worktree} worktree add --detach "$tree" ${tip}\`, run every command of your drive from $tree, build the repository's environment there with its own sync command, and name every finding's where relative to the repository root. ` +
+const testerTreePrefix = (worktree, tag, n) => `${worktree}-${tag}-e2e-${n}-`
+const testerTreeRule = (worktree, tag, n, tip) => `Never measure ${worktree}: a fixer may edit it while you run. Make your own tree first: \`tree=$(mktemp -d ${testerTreePrefix(worktree, tag, n)}XXXXXX) && git -C ${worktree} worktree add --detach "$tree" ${tip}\`, run every command of your drive from $tree, build the repository's environment there with its own sync command, and name every finding's where relative to the repository root. ` +
   `Before anything else run \`git -C "$tree" status --porcelain\` and \`git -C "$tree" rev-parse HEAD\`: when the status prints anything or HEAD is not ${tip}, measure nothing and return verdict failed with refusal naming what you saw. ` +
   `Return testedTip, the HEAD of $tree when you report. After your step remove the tree with \`git -C ${worktree} worktree remove --force "$tree"\`, also when you stop early.`
 const TESTER_FIX_RECHECK_SCOPE_RULE = `Mark a new finding against the lane's whole diff, \`git diff origin/main...HEAD\`, not the fix range.`
@@ -56,7 +57,12 @@ export async function laneTest(A) {
     }
   }
 
-  return recordedAnswer(await explore())
+  const answer = recordedAnswer(await explore())
+  // The lane removes the tester's trees itself, because a tester that ends without a result never runs its own removal.
+  const removed = await A.removeTesterTrees(testerTreePrefix(A.worktree, A.tag, A.n))
+  const removal = removed?.values?.remove
+  if (!removed || removed.problem || removal?.code !== 0) return { problem: `the removal of the tester's trees ${removed?.problem || (removed ? `exited ${removal?.code}: ${removal?.err}` : 'returned no result')}` }
+  return answer
 }
 
 // The schema of the tester's answer.
@@ -115,6 +121,7 @@ function unusableTesterReason(e2e) {
   if (e2e?.testedTip && !sameCommit(e2e.testedTip, pendingTestTip)) return `the tester measured ${e2e.testedTip}, not the tip ${pendingTestTip} it was given`
   if (e2e?.verdict === 'failed' && e2e.lockBusy) return 'the load wait kept the tester from running: the load stayed above the limit'
   if (!e2e || e2e.verdict === 'failed') return 'the tester returned no usable result'
+  if (!e2e.testedTip) return 'the tester did not report the tip it measured'
   return e2e.emptyVerdictReason || ''
 }
 // A usable verdict joins the round state, the history and the follow-ups.

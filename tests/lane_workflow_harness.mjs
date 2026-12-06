@@ -294,7 +294,7 @@ export async function runLane(args, answers = {}, options = {}) {
   const LIMIT_PROBE = 'limit-probe-'
   // A rate-limit wait agent answers with the scenario of the relay agent it waits for.
   const baseLabel = (label) => (label.endsWith(REREAD) ? label.slice(0, -REREAD.length) : label).replace(/-wait-\d+$/, '')
-  const isRelayed = (label) => /^(branch|begin|add|recording-|sync|scope-|ci-read-|fix-|checkpoint-|record-|patch-|open)/.test(baseLabel(label))
+  const isRelayed = (label) => /^(branch|begin|add|recording-|untree-|sync|scope-|ci-read-|fix-|checkpoint-|record-|patch-|open)/.test(baseLabel(label))
   const defaultAnswerFor = (label) => label.startsWith(LIMIT_PROBE) ? 'ok' : isRelayed(label) && !isFixer(label) ? {} : null
   // The branch carries the newest tip a builder, fixer or sync returned. A scope, sync or fixer answer says what the fake
   // git and aco print (scope: push_error, remote_tip, brief_error, claim; sync and fixer: head, parents, head_code,
@@ -376,6 +376,8 @@ export async function runLane(args, answers = {}, options = {}) {
     const given = label in answers ? answers[label] : base in answers ? answers[base] : defaultAnswerFor(base)
     if (typeof given === 'function') return reread ? { printed: given(prompt).printed } : given(prompt)
     const answer = isRelayed(label) && given ? { ...(base.startsWith('ci-read-') ? ciWorldOf(base) : {}), ...given } : structuredClone(given)
+    // A tester answer that leaves testedTip out names the tip its brief gave it, as a tester that measured its tree does; an explicit value, an empty one included, stays.
+    if (base.startsWith('e2e-') && answer && typeof answer === 'object' && !('testedTip' in answer)) answer.testedTip = /lane tip ([0-9a-f]{7,40})/.exec(prompt)?.[1]
     if (answer?.tip && label === 'build') newestTip = answer.tip
     if (!isRelayed(label) || !answer) return answer
     const printed = printedBy(prompt, answer, reread, label)
@@ -389,7 +391,7 @@ export async function runLane(args, answers = {}, options = {}) {
   let killed = false
   let endRun
   const runEnded = new Promise(resolve => { endRun = resolve })
-  const agent = async (prompt, agentOptions = {}) => { if (killed || agentOptions.label === options.killAt) { killed = true; endRun(); return new Promise(() => {}) } if (![WORKTREE_CHECK, 'begin', 'begin-retry', 'begin-show', 'begin-resume-show', 'add'].includes(agentOptions.label) && !agentOptions.label.startsWith('record-') && !agentOptions.label.startsWith('recording-') && !agentOptions.label.startsWith(LIMIT_PROBE)) { launchedAgents.push(agentOptions.label); launchedPrompts.push(prompt) } agentCalls[agentOptions.label] = { prompt, options: structuredClone(agentOptions) }; return answerFor(agentOptions.label, prompt) }
+  const agent = async (prompt, agentOptions = {}) => { if (killed || agentOptions.label === options.killAt) { killed = true; endRun(); return new Promise(() => {}) } if (![WORKTREE_CHECK, 'begin', 'begin-retry', 'begin-show', 'begin-resume-show', 'add'].includes(agentOptions.label) && !agentOptions.label.startsWith('record-') && !agentOptions.label.startsWith('recording-') && !agentOptions.label.startsWith('untree-') && !agentOptions.label.startsWith(LIMIT_PROBE)) { launchedAgents.push(agentOptions.label); launchedPrompts.push(prompt) } agentCalls[agentOptions.label] = { prompt, options: structuredClone(agentOptions) }; return answerFor(agentOptions.label, prompt) }
   // A thunk that throws resolves to null, as in the Workflow runtime.
   const parallel = async thunks => Promise.all(thunks.map(thunk => thunk().catch(() => null)))
   const ignore = () => {}

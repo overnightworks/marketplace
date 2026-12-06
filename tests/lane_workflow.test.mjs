@@ -393,22 +393,29 @@ test('every e2e tester measures a detached tree of its own at the tip, which it 
   }
 })
 
-test('a tester whose tree is not clean at the tip returns a refusal and the run reports it instead of findings', async () => {
-  const refusal = { verdict: 'failed', blocking: [], followups: [], cells: [], refusal: 'git status --porcelain printed M src/a.py' }
-  const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': refusal, 'ci-0': greenCi(resumeTip) })
-  assert.deepEqual([result.status, result.stage], ['failed', 'test'])
-  assert.match(result.reason, /refused to measure its tree: git status --porcelain printed M src\/a\.py/)
+const REFUSAL = { verdict: 'failed', blocking: [], followups: [], cells: [], refusal: 'git status --porcelain printed M src/a.py' }
+const otherTip = '1234567890abcdef1234567890abcdef12345678'
+for (const [name, answer, outcome] of [
+  ['a tester whose tree is not clean at the tip returns a refusal and the run reports it instead of findings', REFUSAL, [['failed', 'test'], /refused to measure its tree: git status --porcelain printed M src\/a\.py/]],
+  ['a tester that reports another commit than the tip it was given is unusable', { ...PASS, testedTip: otherTip }, [['failed', 'test'], /measured 1234567890abcdef.*not the tip/]],
+  ['a tester that reports no tip is unusable', { ...PASS, testedTip: '' }, [['failed', 'test'], /did not report the tip it measured/]],
+  ['a tester that reports the tip it was given passes', { ...PASS, testedTip: resumeTip }, [['ready-to-land', undefined]]],
+]) {
+  test(name, async () => {
+    const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': answer, 'ci-0': greenCi(resumeTip) })
+    assert.deepEqual([result.status, result.stage], outcome[0], result.reason)
+    if (outcome[1]) assert.match(result.reason, outcome[1])
+  })
+}
+
+test('the lane removes the tester trees itself after a tester that ends without a result and after the fallback', async () => {
+  const { agentCalls } = await runLane(agentProvidersReplay.args, { ...agentProvidersReplay.answers, 'e2e-0': null, 'e2e-0-fallback': null })
+  assert.match(agentCalls['untree-0'].prompt, /-e2e-0-/)
 })
 
-test('a tester that reports another commit than the tip it was given is unusable', async () => {
-  const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': { ...PASS, testedTip: '1234567890abcdef1234567890abcdef12345678' }, 'ci-0': greenCi(resumeTip) })
-  assert.deepEqual([result.status, result.stage], ['failed', 'test'])
-  assert.match(result.reason, /measured 1234567890abcdef.*not the tip/)
-})
-
-test('a tester that reports the tip it was given passes', async () => {
-  const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': { ...PASS, testedTip: resumeTip }, 'ci-0': greenCi(resumeTip) })
-  assert.equal(result.status, 'ready-to-land', result.reason)
+test('a removal of the tester trees that returns nothing stops the run', async () => {
+  const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'untree-0': null, 'ci-0': greenCi(resumeTip) })
+  assert.match(result.reason, /removal of the tester's trees/)
 })
 
 test('every e2e tester, the fallback and a later run create a directory of their own instead of sharing a named one', async () => {

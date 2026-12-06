@@ -13,7 +13,7 @@ function surfaceFacts() {
 
 // The tester's paragraph, opening with a line break, while the lane changes a surface.
 const surfaceTesterFacts = () => !surfaced() ? '' : `\nThis lane changes a surface. Only after every cell is judged, capture each changed view in a real browser at the two widths the ${DESIGN_SKILL} skill names (the repository's own UI rules may name others) and judge it against that skill. ` +
-  `Bound each capture on its own; a capture never decides a cell or the run's exit. Run it inside your probe-run drive, or in a probe-run of its own when no live drive runs, on an instance you start from ${A.worktree}, never the operator's live stack. ` +
+  `Bound each capture on its own; a capture never decides a cell or the run's exit. Run it inside your probe-run drive, or in a probe-run of its own when no live drive runs, on an instance you start from $tree, never the operator's live stack. ` +
   `Report it in design: capture is captured, test-only (every touched surface path is a test or fixture file) or gap (with a note); each observation is advice for a person, never a blocking finding.`
 
 const DESIGN_RESULT = {

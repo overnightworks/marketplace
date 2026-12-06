@@ -128,5 +128,5 @@ def test_a_pull_request_body_naming_a_path_under_home_the_scratch_or_the_tempora
     ],
     ids=["refusal", "success", "human-line", "no-reason", "reason-not-text", "not-an-object", "no-output"],
 )
-def test_a_lane_record_write_names_its_outcome_by_the_json_reason_token_and_by_nothing_else(stdout: str, reason: str | None) -> None:
+def test_the_reason_reader_returns_the_json_reason_token_and_nothing_else(stdout: str, reason: str | None) -> None:
     assert printer.reason_of(stdout) == reason

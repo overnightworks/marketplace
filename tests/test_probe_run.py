@@ -584,6 +584,7 @@ touch {ready}
 while true; do /bin/sleep 0.05; done
 """
 HUNG_UP_STATUS = 129
+TERMINATED_STATUS = 143
 CAP_EXPIRED_STATUS = 124
 KILLED_STATUS = 137
 # A cap far beyond DEATH_SIGNAL_WINDOW, so that only a death signal can end the stack inside it.
@@ -591,11 +592,18 @@ LONG_CAP = "120"
 DEATH_SIGNAL_WINDOW = 10
 
 
+# A TERM to the whole process group is left out: it hangs probe-run.
 @pytest.mark.parametrize(
-    ("signal_number", "status"), [(signal.SIGINT, INTERRUPTED_STATUS), (signal.SIGHUP, HUNG_UP_STATUS)]
+    ("signal_number", "status", "to_process_group"),
+    [
+        pytest.param(signal.SIGINT, INTERRUPTED_STATUS, False, id="interrupt-to-the-pid"),
+        pytest.param(signal.SIGINT, INTERRUPTED_STATUS, True, id="interrupt-to-the-process-group"),
+        pytest.param(signal.SIGHUP, HUNG_UP_STATUS, False, id="hangup-to-the-pid"),
+        pytest.param(signal.SIGHUP, HUNG_UP_STATUS, True, id="hangup-to-the-process-group"),
+        pytest.param(signal.SIGTERM, TERMINATED_STATUS, False, id="term-to-the-pid-is-not-the-cap"),
+    ],
 )
-@pytest.mark.parametrize("to_process_group", [False, True], ids=["to-the-pid", "to-the-process-group"])
-def test_tears_the_stack_down_on_an_interrupt_or_hangup_and_reports_it(
+def test_tears_the_stack_down_on_a_signal_and_reports_it(
     real_machine, tmp_path, signal_number, status, to_process_group
 ):
     stack = Stack(tmp_path, TEARS_DOWN_ON_EXIT_AND_TERM)

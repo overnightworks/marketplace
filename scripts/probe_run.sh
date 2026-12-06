@@ -59,8 +59,8 @@
 # unreadable load, 75 the load stayed at or above the limit for the whole wait (no command was
 # started), 4 the starting process died before the command started, 69 pasta, pgrep or an unshare
 # with --map-user is missing (no command was started), 130 interrupted during the wait (no command
-# was started). After the start the status is the command's, except 130 after a SIGINT and 129 after
-# a SIGHUP to probe-run.
+# was started). After the start the status is the command's, except 130 after a SIGINT, 129 after a
+# SIGHUP and 143 after a SIGTERM to probe-run, so 124 always means the cap expired.
 #
 # The tests inject PROBE_RUN_LOADAVG_FILE (the load source, default /proc/loadavg),
 # PROBE_RUN_POLL_SECONDS (default 5) and PROBE_RUN_WAIT_SECONDS (default 3600); both
@@ -76,6 +76,7 @@ readonly EXIT_LOAD_TIMEOUT=75
 readonly EXIT_PARENT_GONE=4
 readonly EXIT_INTERRUPTED=130
 readonly EXIT_HANGUP=129
+readonly EXIT_TERMINATED=143
 readonly PASTA_GRACE_SECONDS=2
 kill_after=30
 cap=1800
@@ -226,7 +227,7 @@ await_command_status() {
 supervise() {
   trap 'stop_stack "$EXIT_INTERRUPTED"' INT
   trap 'stop_stack "$EXIT_HANGUP"' HUP
-  trap stop_stack TERM
+  trap 'stop_stack "$EXIT_TERMINATED"' TERM
   [[ -z $relay_through_pasta ]] || start_status_reader
   "$launch" "$@" <&0 &
   child=$!

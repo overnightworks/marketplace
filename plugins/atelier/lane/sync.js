@@ -1,3 +1,8 @@
+const SYNC_TRIES = 3  // merges of origin/main the sync makes while each one is clean and trunk has moved on again
+
+// A clean sync that leaves the tip without origin/main: no problem, no note, no conflict in git's merge of the two. Trunk moved while the sync merged, so merging again is the cure.
+const trunkMovedDuringSync = (synced) => Boolean(synced) && !synced.problem && !synced.commandFailed && !synced.note && synced.values.main.code === 1 && synced.values.conflict?.code === 0
+
 // A merge conflict the sync could not resolve by its own rules (ledgers, generated files) becomes a finding for a fresh fixer, the way CI's conflict finding does.
 const SYNC_CONFLICT_RULE = 'the lane contains origin/main before its review'
 const isSyncConflictFinding = (f) => f.where === MERGEABLE_WHERE && f.rule === SYNC_CONFLICT_RULE

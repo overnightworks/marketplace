@@ -77,7 +77,7 @@ test('run-record: a short tip reaches aco as the 40 digits git resolves', async 
 
 for (const [name, answers] of [
   ['the sync relay line is unreadable', { sync: { printed: 'not a relay line' } }],
-  ['the sync finds the tip without origin/main', { sync: { main_code: 1 } }],
+  ['the sync finds the tip without origin/main', { sync: { main_code: 1, merge_tree_code: 2 } }],
   ['the sync git command fails', { sync: { head_code: 128 } }],
 ]) {
   test(`run-record: a run that ends at sync because ${name} is never begun and keeps the record in the abandon release`, async () => {

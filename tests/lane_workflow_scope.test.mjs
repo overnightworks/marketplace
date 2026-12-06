@@ -293,6 +293,24 @@ test('AC-scope-relay: a scope step after a review fixer that returns no result f
   assert.equal(result.deltaFrom, undefined)
 })
 
+test('AC-sync-trunk-moved: a clean sync overtaken by a moving origin/main merges again and goes on', async () => {
+  const { result, launchedAgents } = await runLane(resumeArgs, { sync: { main_code: 1 }, 'sync-2': { main_code: 1 }, 'sync-3': {} })
+  assert.deepEqual(launchedAgents.slice(0, 3), ['sync', 'sync-2', 'sync-3'])
+  assert.notEqual(result.stage, 'sync')
+})
+
+test('AC-sync-trunk-moved: trunk still ahead after the last try escalates at sync saying origin/main kept moving', async () => {
+  const { result, launchedAgents } = await runLane(resumeArgs, { sync: { main_code: 1 }, 'sync-2': { main_code: 1 }, 'sync-3': { main_code: 1 } })
+  assert.deepEqual([result.status, result.stage], ['escalated', 'sync'])
+  assert.match(result.reason, /origin\/main kept moving/)
+  assert.deepEqual(launchedAgents, ['sync', 'sync-2', 'sync-3'])
+})
+
+test('AC-sync-trunk-moved: a sync with a note is not run again', async () => {
+  const { launchedAgents } = await runLane(resumeArgs, { sync: { main_code: 1, note: 'push rejected' } })
+  assert.deepEqual(launchedAgents, ['sync'])
+})
+
 test('AC-sync-tip-relayed: an up-to-date lane keeps its tip and writes no history', async () => {
   const { result } = await runLane(resumeArgs, reachesTheEndAt(resumeTip))
   assert.equal(result.tip, resumeTip)
@@ -305,6 +323,7 @@ const relayFailures = [
   ['a line carrying another nonce', { nonce: `sync-${otherCommit}` }, /carries the nonce sync-e5e5/],
   ['the agent printed no line', { printed: 'fatal: not a git repository' }, /is not a relay line/],
   ['git rev-parse HEAD failed', { head_code: 128 }, /reports a failed git command/, 'readable'],
+  ['git rev-parse HEAD failed while origin/main is ahead', { head_code: 128, main_code: 1 }, /reports a failed git command/, 'readable'],
   ['the main check failed with 128', { main_code: 128 }, /reports a failed git command/, 'readable'],
 ]
 
@@ -328,7 +347,7 @@ test('AC-sync-relay-failures: a failure quotes the line the agent printed', asyn
 
 for (const [what, note, reason] of [['with a note', 'conflict in board.py', 'conflict in board.py'], ['without a note', undefined, `the lane tip ${resumeTip} does not contain origin/main, and the sync named no cause`]]) {
   test(`AC-sync-conflict-relayed: a sync whose lane does not contain origin/main escalates at sync ${what}`, async () => {
-    const { result, launchedAgents } = await runLane(resumeArgs, { sync: { main_code: 1, note } })
+    const { result, launchedAgents } = await runLane(resumeArgs, { sync: { main_code: 1, merge_tree_code: 2, note } })
     assert.deepEqual([result.status, result.stage, result.reason], ['escalated', 'sync', reason])
     assert.deepEqual(launchedAgents, ['sync'])
   })

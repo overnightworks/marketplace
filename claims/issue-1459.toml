@@ -1,0 +1,7 @@
+claim_id = "ce7428afb38d4095a03738e37daeb7fb"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "8c31cc36629164f3453696c9af689edc41ac0504"
+branch = "claude/issue-1459-a-term-to-probe-run-ends-with-143-so-a-s"
+scope = ["plugins/atelier/skills/explorative-testing/SKILL.md", "scripts/probe_run.sh", "tests/test_probe_run.py"]
+opened_commit = "11f9dbd1bd38c969c12465f236d5b8a799cf7fa1"

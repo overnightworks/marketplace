@@ -13,8 +13,8 @@ export const meta = {
   ],
 }
 
-const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"defaults":{"wait":{"rate":{"code":0,"err":""},"exhausted":[],"slept":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"record":{"check":{"code":0,"err":""}},"begin":{"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},"add":{"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},"recording":{"add":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"ci":{"view":{"code":0},"runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}}}
-const PRINTER_BLOB = '269f44816f57102b1ce6f3759c056ead4220e901'
+const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"defaults":{"wait":{"rate":{"code":0,"err":""},"exhausted":[],"slept":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"record":{"check":{"code":0,"err":""}},"begin":{"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},"add":{"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},"recording":{"add":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}}}
+const PRINTER_BLOB = 'eee4503eb2b380a5a1978c03e318013a36e8268e'
 // For the agents that may run a drive (the builder and the fixer); the tester already writes under its own scratch directory.
 const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
 
@@ -1280,8 +1280,8 @@ async function relayStep(A) {
     logError,
   ].find(Boolean)
 
-  // What the lane reads from the ci step: the head, the red shared with main, the red a fixer may not remove, why the listing does not prove green, and the watcher's verdict corrected by the printed listing.
-  function readCi({ checks, rules, headruns, changed, head, shared: sharedByName, files, log: jobLog, door }) {
+  // What the lane reads from the ci step: the head, the paths aco check names outside the claim, the red shared with main, the red a fixer may not remove, why the listing does not prove green, and the watcher's verdict corrected by the printed listing.
+  function readCi({ checks, rules, headruns, changed, head, uncovered, shared: sharedByName, files, log: jobLog, door }) {
     // The verdict collects many causes under one name: a pull-request-only cause in its closing line is the lane's own, whatever main's red.
     const sharedGate = sharedByName?.includes(VERDICT_CHECK)
     const shared = sharedGate && jobLog?.pull_only ? sharedByName.filter(name => name !== VERDICT_CHECK) : sharedByName
@@ -1310,7 +1310,7 @@ async function relayStep(A) {
     const pending = settled ? null : pendingReason([...open.filter(c => c.bucket === 'pending').map(c => c.name), ...(headruns.open || []), ...missingRequired], noCheckDelivered(checks, headruns))
     const readError = ciReadError({ runsError, changedError, rulesError, verdictLogError: sharedGate ? verdictLogError(jobLog, door) : null })
     return withDoor({
-      head, shared, withheld, failing, ownRed, green, unproven, readError, pending, proven,
+      head, uncovered, shared, withheld, failing, ownRed, green, unproven, readError, pending, proven,
       verdict: ciVerdict(proven, pending),
       sharedOnly: shared.length + withheld.length > 0 && ownRed.length === 0,
       state,
@@ -2990,6 +2990,7 @@ async function watchCi(n, rerun) {
 let n = 0
 let testCalls = 0
 let needTest = !E2E_NONE
+let uncoveredPaths = ''  // the paths aco check named outside the claim at the last CI read, or null when that read failed
 let doorOpened = false  // the last CI read was a verdict red that quality's merge door accepted
 let lockRetried = false
 let rerunRed  // the red jobs a flake dispute hands to the next watch for one re-run
@@ -3041,6 +3042,7 @@ while (true) {
   }
   if (!sameCommit(ci.head, tip)) return await openResult('failed', 'ci', { reason: `the pull request head ${ci.head} is not the lane tip ${tip}` })
   const { shared, withheld = [], unproven, ownRed, sharedOnly } = ci
+  uncoveredPaths = ci.uncovered
   // A door that opens leaves no red for a fixer, as a green read does.
   const clear = ci.green || Boolean(ci.doorOpens)
   doorOpened = Boolean(ci.doorOpens)
@@ -3111,6 +3113,8 @@ return resultInOrder({
     ...(gateRefused || (MATERIAL && isGateStandIn('gate', ROUTING.gate.model, ROUTING.gate.effort)) ? [`name the Opus 5.5 stand-in as the final gate in the body of pull request #${pr}: ${gateRefused ? 'Codex refused the gate model' : 'the lane ran no Codex gate'}`] : []),
     ...(gateUnseen ? [`name ${gateUnseen.seenTip}..${tip} in the body of pull request #${pr}: the final gate, at its usage limit, did not see that range`] : []),
     ...(gateMissedRange() ? [`name ${gateMissedRange()} in the body of pull request #${pr}: the final gate did not see that range, so confirm it holds only mechanical or test-only changes before landing, or start a run with pr and tip so the gate judges it`] : []),
+    ...(uncoveredPaths === null ? [`the ci step's aco check read failed, so paths outside the claim of item #${A.item} are unknown: run \`aco check ${pr}\` before landing and revert each path that does not belong to the item`] : []),
+    ...(uncoveredPaths ? [`aco check names paths outside the claim of item #${A.item}: ${uncoveredPaths}. Revert each path that does not belong to the item and land the rest, which aco notes; the claim needs no rescope`] : []),
     ...(raisedBeforeTip(stillOpen).length ? ['re-check the follow-ups in raisedBeforeTip against the returned tip before routing them'] : []),
     ...(stillOpen.length ? [`route ${stillOpen.length} follow-up(s) to their owning items before landing`] : []),
     `update the body of item #${A.item}'s parent and name what the landing freed`,

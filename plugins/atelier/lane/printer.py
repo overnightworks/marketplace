@@ -68,7 +68,7 @@ SHARED = json.loads("""
     "recording": {"add":{"code":0,"err":"","out":""}},
     "sync": {"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},
     "fix": {"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},
-    "ci": {"view":{"code":0},"runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}
+    "ci": {"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}
   }
 }
 """)
@@ -330,6 +330,7 @@ def ci_commands(pull: str, repository: str, _paths: str) -> Plan:
         ("changed", ("gh", "api", pulls + "/files", "--paginate", "--slurp")),
         ("headruns", lambda ran: ("gh", "run", "list", "--commit", viewed(ran, "headRefOid"), "--json", "status,name", "--limit", "100", *target(repository))),
         ("checks", ("gh", "pr", "checks", pull, "--json", "name,bucket,link", *target(repository))),
+        ("check", ("aco", "check", pull)),
         ("rules", lambda ran: ("gh", "api", api(repository) + "/rules/branches/" + viewed(ran, "baseRefName"))),
         ("runs", lambda ran: ("gh", "api", api(repository) + "/commits/" + viewed(ran, "baseRefName") + "/check-runs", "--paginate", "--slurp")),
     )
@@ -566,6 +567,14 @@ def failed_on_base(ran: Ran) -> set[str]:
     return {name for name, check_run in latest.items() if check_run["conclusion"] == "failure"}
 
 
+def uncovered_paths(ran: Ran) -> str | None:
+    """The paths aco check names as outside the claim, as it prints them after `uncovered: `, an empty text when it names none, or None when the read failed or did not run."""
+    if "check" not in ran or ran["check"].returncode != 0:
+        return None
+    lines = (plain(line) for line in ran["check"].stdout.splitlines())
+    return next((line.removeprefix("uncovered: ") for line in lines if line.startswith("uncovered: ")), "")
+
+
 def pull_values(ran: Ran, values: dict[str, Json], paths: list[str]) -> dict[str, Json]:
     listing = sorted_checks(ran)
     found: dict[str, Json] = check_values(ran, values, listing)
@@ -656,6 +665,8 @@ def printed_values(step: str, rest: list[str], word: str | None, nonce: str, com
         values.update(wait_values(ran, commands))
     if step == "open":
         values["number"] = number(ran)
+    if step == "ci":
+        values["uncovered"] = uncovered_paths(ran)
     values.update(pull_values(ran, values, decoded_paths(rest[2]) if step == "ci" else []))
     if "lane" in ran and ran["lane"].returncode == 0:
         values["lane"] = {**values["lane"], **stored_runs_view(ran["lane"].stdout, rest[1])}

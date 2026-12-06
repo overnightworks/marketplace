@@ -54,7 +54,7 @@ for (const [form, args, answers] of runFormsWithoutPull) {
     assert.equal(result.pr, OPENED_PULL)
     assert.equal(createdPulls.length, 1)
     assert.match(createdPulls[0], /^pr create --head b --title The item title --body-file \S+pr-body\.md$/)
-    assert.deepEqual(checkedPulls, [`check ${OPENED_PULL}`])
+    assert.deepEqual(checkedPulls, Array(2).fill(`check ${OPENED_PULL}`))
     assert.ok(pullBody.startsWith('Work-Item: #1\nCloses #1\n'))
     assert.ok(launchedAgents.indexOf('r0-review') < launchedAgents.indexOf('open'))
     assert.ok(launchedAgents.indexOf('open') < launchedAgents.indexOf('ci-0'))
@@ -71,7 +71,7 @@ test('a run started with pr and tip opens nothing', async () => {
 test('an open pull request of the branch is adopted, not duplicated, and checked', async () => {
   const { result, createdPulls, checkedPulls } = await runLane(tipOnly, { ...reviewApproved, open: { open_pulls: [5] } })
   assert.equal(result.pr, 5)
-  assert.deepEqual([createdPulls, checkedPulls], [[], ['check 5']])
+  assert.deepEqual([createdPulls, checkedPulls], [[], ['check 5', 'check 5']])
 })
 
 test('a proof text naming a temporary path does not stop the adoption of an open pull request, since no body is posted', async () => {
@@ -119,7 +119,7 @@ for (const [name, repo, suffix] of [['plain', undefined, ''], ['on another repos
   test(`the number of a created pull request whose URL is printed ${name} is read and checked`, async () => {
     const { result, checkedPulls } = await runLane({ ...tipOnly, repo }, { ...reviewApproved, open: { created_pull: 100, create_suffix: suffix } })
     assert.equal(result.pr, 100, result.reason)
-    assert.deepEqual(checkedPulls, ['check 100'])
+    assert.deepEqual(checkedPulls, ['check 100', 'check 100'])
   })
 }
 

@@ -454,8 +454,8 @@ async function relayStep(A) {
     logError,
   ].find(Boolean)
 
-  // What the lane reads from the ci step: the head, the red shared with main, the red a fixer may not remove, why the listing does not prove green, and the watcher's verdict corrected by the printed listing.
-  function readCi({ checks, rules, headruns, changed, head, shared: sharedByName, files, log: jobLog, door }) {
+  // What the lane reads from the ci step: the head, the paths aco check names outside the claim, the red shared with main, the red a fixer may not remove, why the listing does not prove green, and the watcher's verdict corrected by the printed listing.
+  function readCi({ checks, rules, headruns, changed, head, uncovered, shared: sharedByName, files, log: jobLog, door }) {
     // The verdict collects many causes under one name: a pull-request-only cause in its closing line is the lane's own, whatever main's red.
     const sharedGate = sharedByName?.includes(VERDICT_CHECK)
     const shared = sharedGate && jobLog?.pull_only ? sharedByName.filter(name => name !== VERDICT_CHECK) : sharedByName
@@ -484,7 +484,7 @@ async function relayStep(A) {
     const pending = settled ? null : pendingReason([...open.filter(c => c.bucket === 'pending').map(c => c.name), ...(headruns.open || []), ...missingRequired], noCheckDelivered(checks, headruns))
     const readError = ciReadError({ runsError, changedError, rulesError, verdictLogError: sharedGate ? verdictLogError(jobLog, door) : null })
     return withDoor({
-      head, shared, withheld, failing, ownRed, green, unproven, readError, pending, proven,
+      head, uncovered, shared, withheld, failing, ownRed, green, unproven, readError, pending, proven,
       verdict: ciVerdict(proven, pending),
       sharedOnly: shared.length + withheld.length > 0 && ownRed.length === 0,
       state,

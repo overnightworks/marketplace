@@ -55,6 +55,12 @@ The code policy owns the rules; each line is what this audit adds.
   spec, e2e/acceptance tests declare the requirement ids they prove and
   orphans fail in both directions; e2e tests with no spec scheme get a
   recommendation as a finding. Unit tests stay exempt.
+- Joined coverage (quality's `docs/proof.md`, Joined coverage; coverage.py
+  only): where no check reads a rule or clause of that section (a check's
+  named gaps included), judge it: whether a measured child process is killed
+  before its data is saved, whether two runs of unchanged code report the same
+  joined total (a `COVERAGE_DEBUG=dataio` pair shows where they part), and
+  whether the joining job's named inputs cover every test layer.
 - Failure clarity: assertion messages, test names and fixtures make the broken
   behavior easy to identify.
 
@@ -77,6 +83,13 @@ One owner for judging whether tests are too large:
   reference is never cut for length alone; it may merge into a table-driven
   test that proves the same. Judge lines per proven behaviour, not in total: a
   cut that deletes a behaviour's only proof is a loss, not a saving.
+- Growth amplification and shared testkits: measure 30-day net test vs
+  production growth; above 5x without a matching coverage-floor catch-up is a
+  finding naming the driver (overlapping layers where joined coverage does not
+  yet span JS/TS, transitional dual-path branches, or mirrored unit+flow
+  tests). Flag test harnesses, log parsers or fake clients repeated across
+  sibling repositories so they move into a thin `*-testing` package beside the
+  upstream library that owns the contract.
 
 Severity: `HIGH` missing behavior coverage, live dependencies in pure tests,
 known flakiness; `MEDIUM` brittle coupling, unsafe parallelism, unclear

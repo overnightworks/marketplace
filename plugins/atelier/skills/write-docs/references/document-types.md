@@ -210,9 +210,9 @@ every repository carries. It covers every repository and is due at a
 repository's first landing after it that changes a tracked Markdown file. hal
 is exempt until it is archived; the exemption ends if its cutover is abandoned
 or hal is unfrozen. The rule form is due instead at the pull request that moves
-the repository's quality gate pin to the first quality release whose rule holds
-the list; that pull request converts its documents and test citations and
-records its list.
+the repository's quality gate pin to the first quality release whose
+`spec-citation` rule is always on, which converts the repository's documents and
+test citations so every live spec ID is cited by a test.
 
 | File | Type | Reader's question | Length | Picture | Carried |
 |---|---|---|---|---|---|
@@ -224,7 +224,9 @@ records its list.
 | `docs/runbooks/<task>.md` | Runbook | Which command when, and how do I see it worked? | one task, one screen | flow chart for diagnosis | always for infrastructure, elsewhere where a reader operates something |
 | `docs/mockups/<surface>.html` | Mockup | What does the decided surface look like? | one file per surface | it is the picture | from the decision that freezes it (`HEAD.md`, Pictures) until the landing that finishes its surface |
 
-Rule form: a rule is a Markdown list item that opens with its ID and a colon, as `- CALL-26: ...`. An ID is capital letters and digits in hyphen-joined parts that end in a number (`CALL-26`, `REQ-AUTH-3`), unique in its repository and never reused. A table whose header row's first cell is exactly `ID` defines its rows' first-cell IDs wherever it stands. Every other table defines only under a rule's list item: the rule's continuation lines, nested lists and tables belong to it, and a row of such a table whose first cell is an ID defines that ID; prose between rules defines nothing. A retired rule stays as `- CALL-26 (retired).` and needs no test. A test cites a rule at the head of its docstring, after an optional `Spec:`, or at the head of its name (`it("CALL-26: ...")`). The rules of a contract others implement are cited by the implementers' tests.
+Rule form: a rule is a Markdown list item that opens with its ID and a colon, as `- CALL-26: ...`. An ID is capital letters and digits in hyphen-joined parts that end in a number (`CALL-26`, `REQ-AUTH-3`), unique in its repository and never reused. A table whose header row's first cell is exactly `ID` defines its rows' first-cell IDs wherever it stands. Every other table defines only under a rule's list item: the rule's continuation lines, nested lists and tables belong to it, and a row of such a table whose first cell is an ID defines that ID; prose between rules defines nothing. A retired rule stays as `- CALL-26 (retired).` and needs no test. A test cites a rule at the head of its docstring, after an optional `Spec:`, or at the head of its name (`it("CALL-26: ...")`), or, where a test has neither
+(a shell or OpenTofu test, a CI job's `run:` script), in the form quality's
+`spec-citation` reads. The rules of a contract others implement are cited by the implementers' tests.
 
 A word budget counts every word of the file, split at white space, fenced code and diagrams included.
 
@@ -264,10 +266,14 @@ keeps the words it was spoken in.
 The set's paths are exact; a file under another name or case is renamed to it.
 No sentence carries its provenance (a date, a ruling marker, an item number),
 except the Stand date of a legal page; a spec ID its tests cite names a rule,
-not its origin. A section of ruled sentences names in its first line who decided
-them: the repository's product owner (`AGENTS.md`, Owners) or the owner of a
-contract others implement. The product owner is the operator unless the
-repository's `AGENTS.md`, Owners grants that decision to its head. The landing
+not its origin. A section of ruled sentences opens, in the form quality's
+`spec-citation` reads, with who decided them: the operator, a head, or the owner
+of a contract others implement. The head's line covers only sentences a head decides under
+`HEAD.md`, Role, never one an expectation list would hold for his spoken
+ruling. A subsection's own line wins over its parent's. A sentence the operator
+ruled stands only under his line; a section that mixes both carries his until it
+is split. The product owner who confirms a printed wording is the operator
+unless the repository's `AGENTS.md`, Owners grants that to its head. The landing
 that removes a behaviour removes its ruled sentences and their tests.
 
 A reference holds the sentences its section's authority decided, before the code

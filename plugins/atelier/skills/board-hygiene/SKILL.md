@@ -1,6 +1,6 @@
 ---
 name: board-hygiene
-description: Check an open aco/GitHub work board against reality and give every open item a verdict (keep with a reason, close with a reopen trigger, merge, re-cut, body stale, label idea, idea) with evidence, judging every open item against a named current goal. Finds landed-but-open items, twins (also across repositories), items overtaken by a later ruling or landing, bodies whose sentences are no longer true, and dangling pointers. Use when the operator or the head asks for a board check, or before pulling work on a board that changed.
+description: Check an open aco/GitHub work board against reality and give every open item a verdict (keep with a reason, close with a reopen trigger, merge, re-cut, body stale, type the caller, label idea, idea) with evidence, judging every open item against a named current goal. Finds landed-but-open items, twins (also across repositories), items overtaken by a later ruling or landing, bodies whose sentences are no longer true, and dangling pointers. Use when the operator or the head asks for a board check, or before pulling work on a board that changed.
 ---
 
 # Board Hygiene
@@ -76,6 +76,8 @@ rest and say so in the report.
   the reason names how; a keep without a reason is not a verdict. `close`: the
   item is done, overtaken, or its long-term gain is not worth its lifetime cost
   now; when it is not done, add one sentence "reopen when <trigger>".
+- Caller: an open item whose block names no `[caller]`, under an installed aco
+  that knows the field (`aco item new --help` lists `--caller`): `type the caller`.
 - Point: does the problem the item names still exist? If not, `close`.
 - Landed, its only rest a live check only the operator can give: `close` with
   "reopen when <the live fact fails>", clear; the head gives the check its step
@@ -123,7 +125,7 @@ finding, with the starting entry from the audit skill. A never-flag item gets
 bracketed field.
 
 ```text
-<owner>/<repo>#<n> keep <reason>|close|merge into #m|re-cut|body stale|label idea|idea — clear|unclear — <evidence> [— recommendation; default: <verdict>]
+<owner>/<repo>#<n> keep <reason>|close|merge into #m|re-cut|body stale|type the caller|label idea|idea — clear|unclear — <evidence> [— recommendation; default: <verdict>]
 ```
 
 - A waiting step's verdict is appended to its item's one line as a segment:

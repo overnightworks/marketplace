@@ -1,16 +1,16 @@
 // Drives the atelier lane workflow script through the fold-in rules of a fixer: what a fold-in asks, when it counts as satisfied and what the delta re-check reads, with a stub agent runner.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, APPROVE, PASS, greenCi, finding, followup, webauthTips, webauthReplay, agentProvidersReplay, replays, answersWith, outOfRange, mainMovedTip, mergedOnlyTip, resumeTip, olderTip, resumeFixedTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, testGap, built, secondFix, docsFinding, gateRaises } from './lane_workflow_harness.mjs'
+import { runLane, APPROVE, PASS, greenCi, finding, followup, webauthTips, webauthReplay, agentProvidersReplay, replays, answersWith, outOfRange, mainMovedTip, mergedOnlyTip, resumeTip, olderTip, resumeFixedTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, testGap, built, secondFix, docsFinding, gateRaises, briefStates } from './lane_workflow_harness.mjs'
 
 const proofsByKind = [
   ['a resumed run whose findings carry no kind stops at the fix as before', { kind: undefined, testDraft: true, mutation: true }, false],
   ['a defect with a test draft whose test did not fail before stops at the fix', { kind: 'defect', testDraft: true, mutation: true }, false],
   ['a test-gap whose only proof is numbered for a neighbouring finding stops at the fix', { kind: 'test-gap', mutation: true, proofNumber: 2 }, false],
-  ['a test-gap whose test failed on the pre-fix code needs no named mutation and moves past the fix', { kind: 'test-gap', mutation: false, failedBefore: true }, true],
+  ['a test-gap whose test failed on the pre-fix code needs no named mutation and moves past the fix', { kind: 'test-gap', mutation: false, before: 'failed' }, true],
   ['a test-gap with no mutation field and no test text stops at the fix', { kind: 'test-gap', mutation: false, emptyTest: true }, false],
   ['a test-gap with no mutation field but test text moves past the fix to the raiser', { kind: 'test-gap', mutation: false }, true],
-  ['a test-gap whose test does not pass after the fix stops at the fix', { kind: 'test-gap', mutation: true, passesAfter: false }, false],
+  ['a test-gap whose test does not pass after the fix stops at the fix', { kind: 'test-gap', mutation: true, after: 'failed' }, false],
   ['a test-gap without any proof stops at the fix', { kind: 'test-gap', proof: 'omitted' }, false],
   ['a test-gap whose proof is numbered one past the list stops at the fix', { kind: 'test-gap', mutation: true, proofNumber: outOfRange }, false],
   ['a test-gap proven by a named mutation moves past the fix', { kind: 'test-gap', mutation: true }, true],
@@ -64,7 +64,7 @@ test('a fix that only merged main with a fold-in ends awaiting-head, folds nothi
   const foldIn = followup('x.py:1', 'tidy', 'distributor', true)
   const conflicting = { where: 'mergeable', kind: 'defect', text: 'the pull request conflicts with main', rule: 'r', evidence: 'CONFLICTING' }
   const { result } = await runLane({ ...webauthReplay.args, build: 'b' }, {
-    build: { pr: 2, tip: built, blocked: false },
+    build: { tip: built, body: 'proof', blocked: false },
     'r0-review': APPROVE,
     'r0-gate': { ...APPROVE, codexExit: 0 },
     'e2e-0': { ...PASS, followups: [foldIn] },
@@ -122,7 +122,7 @@ test('a resume gives the fixer every foldIn the head names, whatever its owner o
 
 test('a fixer given only fold-ins is told there are no blocking findings', async () => {
   const { agentCalls } = await runLane({ ...resumeArgs, foldIn: [tidy] }, { 'fix-1': resumeFix })
-  assert.match(agentCalls['fix-1'].prompt, /There are no blocking findings; your whole task is the follow-ups below/)
+  await briefStates(agentCalls['fix-1'].prompt, 'FOLLOWUPS_ONLY_TASK')
   assert.doesNotMatch(agentCalls['fix-1'].prompt, /and nothing else/)
 })
 
@@ -138,7 +138,7 @@ for (const [what, foldIn, resolved] of satisfiedFoldIns) {
   test(`${what} the fixer proves already satisfied at an unchanged tip are folded with its evidence and the lane goes on`, async () => {
     const { result, launchedAgents } = await runLane({ ...resumeArgs, foldIn }, { 'fix-1': { ...unchangedFix, resolved }, ...reachesTheEnd })
     assert.equal(result.status, 'ready-to-land', result.reason)
-    assert.deepEqual(result.folded, foldIn.map((f, i) => ({ ...f, tip: resumeTip, evidence: resolved[i].evidence })))
+    assert.deepEqual(result.folded, foldIn.map((f, i) => ({ ...f, resolved: true, tip: resumeTip, evidence: resolved[i].evidence })))
     assert.deepEqual(result.followups, [])
     assert.ok(launchedAgents.includes('r1-review') && launchedAgents.includes('e2e-0'))
   })
@@ -240,7 +240,7 @@ test('a batch with one fold-in committed and one already satisfied folds both, t
   const resolved = [satisfied(alsoTidy, undefined, undefined, 2)]
   const { result } = await runLane({ ...resumeArgs, foldIn: [tidy, alsoTidy] }, { 'fix-1': { ...resumeFix, resolved }, 'r1-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeFixedTip) })
   assert.equal(result.status, 'ready-to-land')
-  assert.deepEqual(result.folded, [{ ...tidy, tip: resumeFixedTip }, { ...alsoTidy, tip: resumeFixedTip, evidence: resolved[0].evidence }])
+  assert.deepEqual(result.folded, [{ ...tidy, resolved: true, tip: resumeFixedTip }, { ...alsoTidy, resolved: true, tip: resumeFixedTip, evidence: resolved[0].evidence }])
 })
 
 test('the fixer is told to list every fold-in already done with its evidence, and the schema requires it', async () => {
@@ -265,7 +265,7 @@ for (const [behaviour, followups, namesFoldIn] of deltaRangesByFoldIns) {
   test(`the re-checking reviewer's delta range ${behaviour}`, async () => {
     const { agentCalls } = await runLane(resumeArgs, reviewReviseAnswers(followups))
     const recheckPrompt = agentCalls['r1-review'].prompt
-    assert.match(recheckPrompt, /only this delta, the fixer's own commits: git log -p --first-parent --remerge-diff/)
+    await briefStates(recheckPrompt, 'FIX_DELTA_LEAD')
     assert.equal(/tidy the import order/.test(recheckPrompt), namesFoldIn)
     assert.equal(/these follow-ups to fold in/.test(recheckPrompt), namesFoldIn)
   })

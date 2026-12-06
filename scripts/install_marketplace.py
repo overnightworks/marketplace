@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shlex
 import shutil
 import stat
@@ -19,12 +20,24 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
+import sync_agents
+from agent_line import Refusal
+
+# The plugin's hooks directory owns how a child process starts; the antigravity tree stages it too.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins" / "atelier" / "hooks"))
+import child_process
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+ATELIER_PLUGIN = REPO_ROOT / "plugins" / "atelier"
 CONTRACT = REPO_ROOT / "docs" / "contract" / "CONTRACT.md"
 GITHUB_URL = "git@github.com:overnightworks/marketplace.git"
 MARKETPLACE = "atelier"
 PLUGIN = "atelier@atelier"
+
+ANTIGRAVITY_RULES_DIR = Path(".gemini") / "config" / "rules"
+ANTIGRAVITY_CONTRACT_PREFIX = "atelier-contract-"
+ANTIGRAVITY_RULE_BYTE_LIMIT = 24_000
 
 PROBE_RUN = REPO_ROOT / "scripts" / "probe_run.sh"
 
@@ -83,7 +96,7 @@ LINKS = (
     SharedLink(LOCAL_BIN / "probe-run", PROBE_RUN, False),
 )
 
-RELOAD_STEP = "Reload: run /reload-plugins in Claude Code, and start a new Codex thread."
+RELOAD_STEP = "Reload: run /reload-plugins in Claude Code, start a new Codex thread, and start a new Antigravity session."
 CODEX_PROCESS_NAME = "codex"
 CODEX_DAEMON_ARGUMENT = "app-server"
 CODEX_POLL_SECONDS = 30
@@ -97,12 +110,14 @@ def main(argv: list[str] | None = None) -> int:
         user_file = home / USER_SETTINGS
         user_settings = read_json_object(user_file) if user_file.exists() else None
         link_shared_files(home)
+        sync_antigravity_contract(home)
         warn_when_probe_run_is_off_path(home)
         install_managed_settings(home)
         if user_settings is not None:
             strip_owned_settings_from_user_file(user_file, user_settings, linked=is_link_to(MANAGED_DROP_IN, home / MANAGED_SETTINGS_COPY))
-        for provider in (install_claude, install_codex):
-            provider(from_checkout=args.from_checkout)
+        install_claude(from_checkout=args.from_checkout)
+        install_antigravity()
+        install_codex(from_checkout=args.from_checkout)
     except InstallError as error:
         print(f"install_marketplace.py: {error}", file=sys.stderr)
         return error.exit_status
@@ -369,6 +384,123 @@ def pause(seconds: float) -> None:
     time.sleep(seconds)
 
 
+def sync_antigravity_contract(home: Path) -> None:
+    """Split CONTRACT.md into Antigravity always_on rules under ~/.gemini/config/rules/ within the 24 KB cap."""
+    rendered = render_antigravity_contract_files(CONTRACT.read_text(encoding="utf-8"))
+    rules_dir = home / ANTIGRAVITY_RULES_DIR
+    if rules_dir.is_symlink() or (rules_dir.exists() and not rules_dir.is_dir()):
+        raise InstallError(f"{rules_dir} exists and is not a directory; leaving it unchanged")
+    existing = sorted(rules_dir.glob(f"{ANTIGRAVITY_CONTRACT_PREFIX}*.md")) if rules_dir.exists() else []
+    for path in sorted({rules_dir / name for name in rendered} | set(existing)):
+        if path.is_symlink() or path.is_dir():
+            raise InstallError(f"{path} is a symlink or directory; leaving {rules_dir} unchanged")
+    rules_dir.mkdir(parents=True, exist_ok=True)
+    for name, content in rendered.items():
+        write_atomically(rules_dir / name, content)
+    for stale in existing:
+        if stale.name not in rendered:
+            stale.unlink()
+    print(f"synced {len(rendered)} Antigravity contract rule(s) in {rules_dir}")
+
+
+def render_antigravity_contract_files(text: str) -> dict[str, str]:
+    """Split Markdown on top-level `# ` headings and wrap each chunk in Antigravity always_on frontmatter."""
+    chunks = [part.strip() for part in re.split(r"(?m)^(?=# )", text) if part.strip()]
+    if not chunks:
+        raise InstallError("Antigravity contract source is empty")
+    files: dict[str, str] = {}
+    for index, chunk in enumerate(chunks, start=1):
+        first_line = chunk.splitlines()[0]
+        heading = first_line[2:].strip() if first_line.startswith("# ") else None
+        description = f"Atelier global contract ({heading})" if heading else "Atelier global contract"
+        rendered = f"---\ntrigger: always_on\ndescription: {json.dumps(description, ensure_ascii=False)}\n---\n\n{chunk}\n"
+        size = len(rendered.encode("utf-8"))
+        if size > ANTIGRAVITY_RULE_BYTE_LIMIT:
+            raise InstallError(
+                f"Antigravity rule {ANTIGRAVITY_CONTRACT_PREFIX}{index}.md is {size} UTF-8 bytes, "
+                f"over the {ANTIGRAVITY_RULE_BYTE_LIMIT}-byte limit"
+            )
+        files[f"{ANTIGRAVITY_CONTRACT_PREFIX}{index}.md"] = rendered
+    return files
+
+
+def install_antigravity() -> None:
+    agy = shutil.which("agy")
+    if agy is None:
+        print("agy: not on PATH, skipped")
+        return
+    with tempfile.TemporaryDirectory(prefix="atelier-agy-plugin-") as staging_root:
+        staged_dir = Path(staging_root) / MARKETPLACE
+        stage_antigravity_plugin(staged_dir)
+        run([agy, "plugin", "install", str(staged_dir)])
+    print(f"agy: {MARKETPLACE} installed or updated")
+
+
+def stage_antigravity_plugin(target_dir: Path) -> None:
+    """Build a clean native Antigravity plugin tree in target_dir from the single repository sources."""
+    manifest = build_antigravity_manifest(ATELIER_PLUGIN / ".claude-plugin" / "plugin.json")
+    mcp_config = build_antigravity_mcp_config(ATELIER_PLUGIN / ".mcp.json")
+    try:
+        agents = sync_agents.build_antigravity_agents(
+            source_dir=ATELIER_PLUGIN / "agents", repo_root=ATELIER_PLUGIN
+        )
+    except Refusal as refusal:
+        raise InstallError(str(refusal)) from refusal
+
+    target_dir.mkdir(parents=True, exist_ok=True)
+    (target_dir / "plugin.json").write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    (target_dir / "mcp_config.json").write_text(
+        json.dumps(mcp_config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    shutil.copytree(
+        ATELIER_PLUGIN / "skills",
+        target_dir / "skills",
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+    )
+    # The session-restart skill imports these hook modules from the sibling hooks directory.
+    (target_dir / "hooks").mkdir()
+    for module in ("contract_change.py", "child_process.py"):
+        shutil.copy2(ATELIER_PLUGIN / "hooks" / module, target_dir / "hooks" / module)
+    agents_dir = target_dir / "agents"
+    agents_dir.mkdir()
+    for filename, content in agents.items():
+        (agents_dir / filename).write_text(content, encoding="utf-8")
+
+
+def build_antigravity_manifest(source: Path) -> dict[str, object]:
+    raw = read_json_object(source)
+    if "version" in raw:
+        raise InstallError(f"{source} must not declare a version")
+    manifest: dict[str, object] = {}
+    for key in ("name", "displayName", "description"):
+        value = raw.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise InstallError(f"{source} field `{key}` must be a non-empty string")
+        manifest[key] = value
+    author = raw.get("author")
+    valid_author = (isinstance(author, str) and bool(author.strip())) or (
+        isinstance(author, dict) and bool(author)
+    )
+    if not valid_author:
+        raise InstallError(f"{source} field `author` must be a non-empty string or object")
+    manifest["author"] = author
+    return manifest
+
+
+def build_antigravity_mcp_config(source: Path) -> dict[str, object]:
+    raw = read_json_object(source)
+    servers = raw.get("mcpServers")
+    if not isinstance(servers, dict) or not all(isinstance(config, dict) for config in servers.values()):
+        raise InstallError(f"{source} field `mcpServers` must be an object of server objects")
+    cleaned = {
+        name: {key: value for key, value in config.items() if not (key == "type" and value == "stdio")}
+        for name, config in servers.items()
+    }
+    return {"mcpServers": cleaned}
+
+
 def install_claude(*, from_checkout: bool) -> None:
     claude = shutil.which("claude")
     if claude is None:
@@ -387,7 +519,7 @@ def install_claude(*, from_checkout: bool) -> None:
 def run(command: list[str], *, show_output: bool = True) -> subprocess.CompletedProcess[str]:
     if show_output:
         print("+ " + " ".join(command))
-    result = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603 - argv is fixed words
+    result = child_process.run(command)
     if show_output:
         sys.stdout.write(result.stdout)
     sys.stderr.write(result.stderr)
@@ -400,5 +532,5 @@ def run_json(command: list[str]) -> dict | list:
     return json.loads(run(command, show_output=False).stdout)
 
 
-if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own
+if __name__ == "__main__":
     raise SystemExit(main())

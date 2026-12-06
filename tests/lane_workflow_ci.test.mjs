@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, FAKE_GH, resumeTip, resumeFixedTip, partReplaced, runCommandLine, installFake, resumeArgs, resumeFix, roundTip, roundRed, roundFix, reviewedRoundFix, roundReviews, heldTester, PASS, APPROVE, greenCi, tidy, redOnHead, run, redJob, tip, lane, reachesCi, required, check, ciAnswer, driveCi, tolerates, mergedOnlyTip, mainMovedTip, judgingAgent } from './lane_workflow_harness.mjs'
+import { testerLabels, runLane, resumeTip, resumeFixedTip, partReplaced, resumeArgs, resumeFix, roundTip, roundRed, roundFix, reviewedRoundFix, roundReviews, heldTester, PASS, APPROVE, greenCi, tidy, redOnHead, run, redJob, tip, lane, reachesCi, required, check, ciAnswer, driveCi, tolerates, briefStates } from './lane_workflow_harness.mjs'
 
 const unproven = [
   ['a pending check', [check(required, 'pass'), check('Python: tests', 'pending')], /Python: tests/],
@@ -85,8 +85,8 @@ for (const [what, mishandling] of [['an edited line', { edit: (line) => line.rep
 test('ci-relay-line: with repo set the printer is told the repository, without it the worktree repository', async () => {
   const withRepo = await driveCi(ciAnswer([check(required, 'pass')]), { ...lane, repo: 'o/n' })
   const without = await driveCi(ciAnswer([check(required, 'pass')]))
-  assert.match(withRepo.agentCalls['ci-read-0'].prompt, / ci 1 'o\/n' '' 'ci-0-/)
-  assert.match(without.agentCalls['ci-read-0'].prompt, / ci 1 '' '' 'ci-0-/)
+  assert.match(withRepo.agentCalls['ci-read-0'].prompt, / 'ci' '1' 'o\/n' '' '\/s' 'ci-0-/)
+  assert.match(without.agentCalls['ci-read-0'].prompt, / 'ci' '1' '' '' '\/s' 'ci-0-/)
 })
 
 const proven = [
@@ -254,27 +254,45 @@ for (const [what, args] of [['without repo', lane], ['with repo', { ...lane, rep
     if (!args.repo) assert.ok(brief.slice(0, at).endsWith("`cd '/w' && "), 'the loop runs in the worktree')
     assert.ok(at > brief.indexOf('CONFLICTING'), 'the wait follows the conflicting-PR sentence')
     assert.ok(at < brief.indexOf('--watch'), 'the wait precedes the watch')
-    assert.match(brief, /no CI checks ran on the head commit/)
+    assert.match(brief, /at most 4 commands in all \(about 20 minutes after the push\)/)
+    assert.doesNotMatch(brief, /no CI checks ran on the head commit/)
   })
 }
 
-const runRegistrationLoop = (neverRegisters, scratch) => {
+const runRegistrationLoop = (neverRegisters, scratch, mergeable = 'MERGEABLE') => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'registration-loop-'))
   const counter = path.join(dir, 'calls')
-  fs.writeFileSync(path.join(dir, 'gh'), `#!/bin/sh\necho x >> '${counter}'\n${neverRegisters ? 'echo 0' : `[ "$(wc -l < '${counter}')" -ge 3 ] && echo 2 || exit 1`}\n`, { mode: 0o755 })
+  const checksCount = neverRegisters ? 'echo 0' : `[ "$(wc -l < '${counter}')" -ge 3 ] && echo 2 || exit 1`
+  fs.writeFileSync(path.join(dir, 'gh'), `#!/bin/sh\n[ "$2" = view ] && { echo ${mergeable}; exit 0; }\necho x >> '${counter}'\n${checksCount}\n`, { mode: 0o755 })
   fs.writeFileSync(path.join(dir, 'sleep'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
   const result = spawnSync('bash', ['-c', scratch], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}` }, encoding: 'utf8' })
-  return { status: result.status, tries: fs.readFileSync(counter, 'utf8').split('\n').filter(Boolean).length }
+  const tries = fs.existsSync(counter) ? fs.readFileSync(counter, 'utf8').split('\n').filter(Boolean).length : 0
+  return { status: result.status, tries, printed: result.stdout.trim() }
 }
 
 test('ci-registration-wait: the loop ends at the first positive check count', async () => {
   const { agentCalls } = await driveCi(ciAnswer([check(required, 'pass')]))
-  assert.deepEqual(runRegistrationLoop(false, registrationLoopOf(agentCalls['ci-0'].prompt)), { status: 0, tries: 3 })
+  assert.deepEqual(runRegistrationLoop(false, registrationLoopOf(agentCalls['ci-0'].prompt)), { status: 0, tries: 3, printed: '' })
 })
 
 test('ci-registration-wait: the loop stops after 5 tries with status 0 when no check ever registers', async () => {
   const { agentCalls } = await driveCi(ciAnswer([check(required, 'pass')]))
-  assert.deepEqual(runRegistrationLoop(true, registrationLoopOf(agentCalls['ci-0'].prompt)), { status: 0, tries: 5 })
+  assert.deepEqual(runRegistrationLoop(true, registrationLoopOf(agentCalls['ci-0'].prompt)), { status: 0, tries: 5, printed: '' })
+})
+
+for (const [mergeable, behaviour, expected] of [
+  ['CONFLICTING', 'ends the wait at the first poll with CONFLICTING printed', { status: 0, tries: 0, printed: 'CONFLICTING' }],
+  ['UNKNOWN', 'keeps the wait going for all 5 tries', { status: 0, tries: 5, printed: '' }],
+]) {
+  test(`ci-registration-wait: a ${mergeable} pull request ${behaviour}`, async () => {
+    const { agentCalls } = await driveCi(ciAnswer([check(required, 'pass')]))
+    assert.deepEqual(runRegistrationLoop(true, registrationLoopOf(agentCalls['ci-0'].prompt), mergeable), expected)
+  })
+}
+
+test('ci-registration-wait: the watcher is told to return the mergeable entry when the wait prints CONFLICTING', async () => {
+  const { agentCalls } = await driveCi(ciAnswer([check(required, 'pass')]))
+  assert.match(agentCalls['ci-0'].prompt, /When it prints CONFLICTING.*return the conflict entry above/)
 })
 
 const lockBusy = { verdict: 'failed', lockBusy: true, blocking: [], followups: [] }
@@ -315,131 +333,7 @@ test('the cells of a tester PASS reach the result history, held, failed and not 
   assert.deepEqual(result.history.find(entry => entry.by === 'e2e-0').cells, cells)
 })
 
-// A lane whose only red is the verdict of declared loosenings: the printer reads that job log through a fake gh.
-const verdictLink = 'https://github.com/o/n/actions/runs/11/job/22'
-const loosenLine = (text) => `verdict\tUNKNOWN STEP\t2026-11-08T04:00:00.0000000Z \u001b[31m${text}\u001b[0m`
-const loosened = [loosenLine('! red · only declared loosenings · only the operator merges it · 3s'), loosenLine('next: quality merge o/n#905')]
-const door = /merge door[\s\S]*quality merge o\/n#905/
-const harnessGhWithRunLog = (t, { logLines, logCode = 0 }) => {
-  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-ci-gh-'))
-  t.after(() => fs.rmSync(bin, { recursive: true }))
-  fs.writeFileSync(path.join(bin, 'log'), logLines.join('\n'))
-  installFake(bin, 'gh', FAKE_GH)
-  return { bin, calls: path.join(bin, 'gh.run-view'), logCode }
-}
-// The printer's other gh reads (rules, changed files, runs) answer an empty list.
-const emptyGhReads = { FAKE_RULES: '[]', FAKE_RULES_CODE: 0, FAKE_FILES: '[]', FAKE_CHANGED_CODE: 0, FAKE_RUNLIST: '[]', FAKE_RUNLIST_CODE: 0, FAKE_BASE_RUNS: '[]' }
-const printingWith = ({ bin, logCode = 0 }, checks, head = tip, baseRuns = []) => (prompt) => ({
-  printed: runCommandLine(prompt.split('\n').at(-1).replace(/^cd '[^']*' && /, ''), { cwd: os.tmpdir(), env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, FAKE_PR_HEAD: head, FAKE_VIEW_CODE: 0, FAKE_CHECKS: JSON.stringify(checks), FAKE_CHECKS_CODE: 0, ...emptyGhReads, FAKE_BASE_RUNS: JSON.stringify(baseRuns.map(baseRun => ({ check_runs: [baseRun] }))), FAKE_RUN_LOG: path.join(bin, 'log'), FAKE_RUN_VIEW_CODE: logCode } }),
-})
-const redVerdict = [{ name: required, bucket: 'fail', link: verdictLink }, { name: 'Python: tests', bucket: 'pass', link: 'https://github.com/o/n/actions/runs/11/job/23' }]
-const verdictFailing = [{ where: required, kind: 'defect', text: 'red', rule: 'CI check quality / verdict', evidence: 'red' }]
-const verdictRedCi = ciAnswer([], { green: false, failing: verdictFailing })
-
-test('ci-operator-door: a verdict red by declared loosenings alone ends the lane awaiting-head at ci with the quality merge command and no fixer', async (t) => {
-  const gh = harnessGhWithRunLog(t, { logLines: loosened })
-  const { result, launchedAgents } = await driveCi(verdictRedCi, lane, printingWith(gh, redVerdict))
-  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
-  assert.match(result.reason, door)
-  assert.ok(!launchedAgents.includes('fix-2'))
-  assert.match(fs.readFileSync(gh.calls, 'utf8'), /run view --job 22 .*--log/)
-})
-
-for (const [what, closing] of [
-  ['the closing line that says only the operator merges it', '! red · only declared loosenings · only the operator merges it · 3s'],
-  ['the closing line that says only the door merges it', '! red · only declared loosenings · only the door merges it · 3s'],
-]) {
-  test(`ci-operator-door: ${what} ends awaiting-head at ci with the quality merge command and no fixer`, async (t) => {
-    const gh = harnessGhWithRunLog(t, { logLines: [loosenLine(closing), loosened[1]] })
-    const { result, launchedAgents } = await driveCi(verdictRedCi, lane, printingWith(gh, redVerdict))
-    assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
-    assert.match(result.reason, door)
-    assert.ok(!launchedAgents.includes('fix-2'))
-  })
-}
-
-test('ci-operator-door: a syncOnly run ends awaiting-head at ci with the quality merge command and starts no review, gate or tester agent', async (t) => {
-  const gh = harnessGhWithRunLog(t, { logLines: loosened })
-  const { result, launchedAgents } = await runLane({ ...lane, syncOnly: true, risk: 'material' }, { sync: { head: mergedOnlyTip, parents: [tip, mainMovedTip] }, 'ci-0': { ...verdictRedCi, head: mergedOnlyTip }, 'ci-read-0': printingWith(gh, redVerdict, mergedOnlyTip) })
-  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
-  assert.match(result.reason, door)
-  assert.deepEqual(launchedAgents.filter(judgingAgent), [])
-})
-
-test('ci-operator-door: the two log lines in the other order, with the next line first, end the same way', async (t) => {
-  const gh = harnessGhWithRunLog(t, { logLines: [...loosened].reverse() })
-  const { result } = await driveCi(verdictRedCi, lane, printingWith(gh, redVerdict))
-  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
-  assert.match(result.reason, door)
-})
-
-test('ci-operator-door: the relay line carries neither log text nor escape bytes', async (t) => {
-  const gh = harnessGhWithRunLog(t, { logLines: loosened })
-  const { agentCalls } = await driveCi(verdictRedCi, lane, printingWith(gh, redVerdict))
-  const line = printingWith(gh, redVerdict)(agentCalls['ci-read-0'].prompt).printed
-  assert.doesNotMatch(line, /UNKNOWN STEP|u001b|declared/)
-})
-
-const notTheDoor = [
-  ['a verdict log without the loosenings line', { logLines: [loosenLine('! red · 2 findings · 3s')] }, redVerdict],
-  ['a verdict log whose read failed', { logLines: [], logCode: 1 }, redVerdict],
-  ['a mixed red closing line with a separate reason line holding only declared loosenings', { logLines: [loosenLine('reason: only declared loosenings'), loosenLine('! red · 1 undeclared loosening · 2 declared loosenings · 3s'), loosened[1]] }, redVerdict],
-  ['a loosenings log without a merge command', { logLines: [loosened[0]] }, redVerdict],
-  ['another red check next to the verdict', { logLines: loosened }, [...redVerdict, { name: 'Python: tests', bucket: 'fail', link: 'https://github.com/o/n/actions/runs/11/job/24' }]],
-  ['a merge line whose owner is shell text, not a command shape', { logLines: [loosened[0], loosenLine('next: quality merge o/r$(id);`x`#9')] }, redVerdict],
-  ['a verdict that is red without a job link', { logLines: loosened }, [{ name: required, bucket: 'fail', link: '' }]],
-]
-for (const [what, log, checks] of notTheDoor) {
-  test(`ci-operator-door: ${what} still goes to a fixer`, async (t) => {
-    const gh = harnessGhWithRunLog(t, log)
-    const { launchedAgents } = await driveCi(verdictRedCi, lane, printingWith(gh, checks))
-    assert.ok(launchedAgents.includes('fix-2'))
-  })
-}
-
-test('ci-operator-door: a log that names the loosenings of another check than the verdict is never read', async (t) => {
-  const gh = harnessGhWithRunLog(t, { logLines: loosened })
-  const checks = [{ name: required, bucket: 'pass', link: verdictLink }, { name: 'Python: tests', bucket: 'fail', link: 'https://github.com/o/n/actions/runs/11/job/23' }]
-  const { launchedAgents } = await driveCi(ciAnswer([], { green: false, failing: verdictFailing }), lane, printingWith(gh, checks))
-  assert.ok(launchedAgents.includes('fix-2'))
-  assert.ok(!fs.existsSync(gh.calls) || !/run view/.test(fs.readFileSync(gh.calls, 'utf8')))
-})
-
-test('ci-operator-door: a blocking end-to-end finding sends the lane to the fixer even when the only red is the operator door', async (t) => {
-  const gh = harnessGhWithRunLog(t, { logLines: loosened })
-  const blocked = { verdict: 'FAIL', blocking: [{ where: 'x', text: 't', rule: 'r', evidence: 'e', kind: 'defect' }], followups: [], cells: [{ cell: 'c', result: 'failed', command: 'run', exit: '1' }] }
-  const { launchedAgents } = await runLane({ ...lane, foldIn: [tidy] }, { ...reachesCi, 'e2e-0': blocked, 'ci-0': verdictRedCi, 'ci-read-0': printingWith(gh, redVerdict) })
-  assert.ok(launchedAgents.includes('fix-2'))
-})
-
-// The verdict is red on the base tip too: only its closing line tells whether the lane's own diff adds a cause that exists on a pull request alone.
-const verdictRedOnBase = [run(required, 'failure')]
-const closingLine = (text) => loosenLine(`! red · ${text} · 3s`)
-test('ci-shared-gate: a verdict red on main too whose closing line counts an undeclared loosening goes to a fixer naming the finding', async (t) => {
-  const gh = harnessGhWithRunLog(t, { logLines: [closingLine('1 of 3 mandatory jobs failed · 1 undeclared loosening')] })
-  const failing = [{ where: required, kind: 'defect', text: 'job limit baseline removed', rule: 'CI check quality / verdict', evidence: 'job limit baseline removed' }]
-  const { agentCalls } = await driveCi(ciAnswer([], { green: false, failing }), lane, printingWith(gh, redVerdict, tip, verdictRedOnBase))
-  assert.match(agentCalls['fix-2'].prompt, /job limit baseline removed/)
-})
-
-test('ci-shared-gate: a verdict red on main too with no pull-request-only count ends awaiting-head as shared and launches no fixer', async (t) => {
-  const gh = harnessGhWithRunLog(t, { logLines: [closingLine('1 of 3 mandatory jobs failed')] })
-  const { result, launchedAgents } = await driveCi(verdictRedCi, lane, printingWith(gh, redVerdict, tip, verdictRedOnBase))
-  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
-  assert.match(result.reason, /quality \/ verdict/)
-  assert.ok(!launchedAgents.includes('fix-2'))
-})
-
-test('ci-shared-gate: a verdict red on main too whose job log cannot be read fails the lane at ci naming the log read', async (t) => {
-  const gh = harnessGhWithRunLog(t, { logLines: [], logCode: 1 })
-  const { result, launchedAgents } = await driveCi(verdictRedCi, lane, printingWith(gh, redVerdict, tip, verdictRedOnBase))
-  assert.deepEqual([result.status, result.stage], ['failed', 'ci'])
-  assert.match(result.reason, /job log could not be read/)
-  assert.ok(!launchedAgents.includes('fix-2'))
-})
-
 // The fixer starts at once when CI is red; the tester is awaited only when CI has nothing of its own to fix.
-const testerLabels = (launchedAgents) => launchedAgents.filter(label => /^e2e-\d+$/.test(label))
 const ciWatches = (launchedAgents) => launchedAgents.filter(label => /^ci-\d+$/.test(label))
 
 test('ci-fixer-at-once: CI red for several rounds starts a fixer each round and issues exactly one tester call', tolerates, async () => {
@@ -462,7 +356,7 @@ test('ci-fixer-at-once: a tester answering with blocking findings after two CI-o
   const answers = {
     'r0-review': APPROVE, 'e2e-0': tester.answer, 'e2e-1': PASS,
     'ci-0': roundRed(0), 'ci-1': roundRed(1), 'ci-2': roundRed(2, () => tester.resolve({ verdict: 'FAIL', blocking: [late], followups: [] })), 'ci-3': greenCi(roundTip(3)),
-    'fix-1': roundFix(1), 'fix-2': roundFix(2), 'fix-3': { ...resumeFix, head: roundTip(3), parents: [roundTip(2)], files: ['tests/flow.py'], regression: [{ finding: 1, test: 't.py::t', failedBefore: true, passesAfter: true }] },
+    'fix-1': roundFix(1), 'fix-2': roundFix(2), 'fix-3': { ...resumeFix, head: roundTip(3), parents: [roundTip(2)], files: ['tests/flow.py'], regression: [{ finding: 1, test: 't.py::t', before: 'failed', after: 'passed' }] },
     'r1-review': APPROVE, 'r2-review': APPROVE, 'r3-review': APPROVE, 'ci-4': greenCi(roundTip(3)),
   }
   const { agentCalls, launchedAgents, result } = await runLane(resumeArgs, answers)
@@ -474,7 +368,7 @@ test('ci-fixer-at-once: a tester answering with blocking findings after two CI-o
 })
 
 const lateFinding = { where: 'flow.py:9', kind: 'defect', text: 'the flow loses data', rule: 'no data loss', evidence: 'repro' }
-const lateFix = { ...resumeFix, head: roundTip(3), parents: [roundTip(2)], files: ['tests/flow.py'], regression: [{ finding: 1, test: 't.py::t', failedBefore: true, passesAfter: true }] }
+const lateFix = { ...resumeFix, head: roundTip(3), parents: [roundTip(2)], files: ['tests/flow.py'], regression: [{ finding: 1, test: 't.py::t', before: 'failed', after: 'passed' }] }
 
 test('ci-budget-key: a fix round with red CI that carries a tester finding charges the ci budget', tolerates, async () => {
   const tester = heldTester()
@@ -505,7 +399,7 @@ test('ci-budget-key: a fix round with red CI but no failing entry and no tester 
   const answers = {
     ...roundReviews,
     'r0-review': APPROVE, 'e2e-0': PASS,
-    'ci-0': { head: resumeArgs.tip, green: false, failing: [] }, 'fix-1': reviewedRoundFix(1), 'r1-review': APPROVE, 'ci-1': greenCi(roundTip(1)),
+    'ci-0': ciAnswer([check('lint', 'fail')], { head: resumeArgs.tip, green: false }), 'fix-1': reviewedRoundFix(1), 'r1-review': APPROVE, 'ci-1': greenCi(roundTip(1)),
   }
   const { result } = await runLane(resumeArgs, answers)
   assert.equal(result.status, 'ready-to-land', result.reason)
@@ -557,7 +451,7 @@ for (const [what, answers, expected] of testerRounds) {
     const { agentCalls, result } = await runLane(resumeArgs, { 'r0-review': APPROVE, ...answers() })
     assert.equal(result.status, 'ready-to-land', result.reason)
     for (const text of expected) assert.ok(agentCalls['e2e-1'].prompt.includes(text), `the second tester prompt lacks ${text}`)
-    assert.match(agentCalls['e2e-1'].prompt, /Mark a new finding against the lane's whole diff, `git diff origin\/main\.\.\.HEAD`/)
+    await briefStates(agentCalls['e2e-1'].prompt, 'TESTER_FIX_RECHECK_SCOPE_RULE')
   })
 }
 
@@ -620,45 +514,40 @@ test('ci-fixer-at-once: a follow-up of a tester that settles after a fix moved t
   assert.deepEqual(result.raisedBeforeTip.map(f => f.where), ['late.py:1'])
 })
 
-test('ci-operator-door: a tester PASS on an older production tip does not open the door before a tester ran on the current tip', tolerates, async (t) => {
-  const gh = harnessGhWithRunLog(t, { logLines: loosened })
-  const tester = heldTester()
-  const doorCi = (round) => ({ head: roundTip(round), green: false, failing: verdictFailing, checks: redVerdict })
-  const answers = {
-    'r0-review': APPROVE, 'e2e-0': tester.answer, 'e2e-1': PASS,
-    'ci-0': roundRed(0), 'ci-1': () => { tester.resolve(PASS); return doorCi(1) }, 'ci-2': doorCi(1),
-    'ci-read-1': printingWith(gh, redVerdict, roundTip(1)), 'ci-read-2': printingWith(gh, redVerdict, roundTip(1)),
-    'fix-1': { ...resumeFix, head: roundTip(1), files: ['src/x.py'], regression: [] }, 'r1-review': APPROVE,
-  }
-  const { result, launchedAgents } = await runLane(resumeArgs, answers)
-  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
-  assert.match(result.reason, door)
-  assert.deepEqual(testerLabels(launchedAgents), ['e2e-0', 'e2e-1'])
-})
-
 test('ci-rate-limit-wait: the watcher brief tells the watcher to wait and repeat a gh command the rate limit refused', async () => {
   const { agentCalls } = await driveCi(ciAnswer([check(required, 'pass')]), lane)
-  assert.match(agentCalls['ci-0'].prompt, /refused with "API rate limit"[^`]*wait[^`]*repeat[^`]*instead of reporting a red or missing check/)
+  await briefStates(agentCalls['ci-0'].prompt, 'RATE_LIMIT_RETRY_RULE')
 })
 
 const orphanedEntry = { where: 'quality/baseline.toml', kind: 'defect', text: 'orphaned clone entry for src/personas/ownership.py', rule: 'quality clone', evidence: 'orphaned baseline entry' }
-const baselineRemoval = (touched_paths) => ({ ...resumeFix, regression: [{ finding: 1, test: 'quality/baseline.toml', failedBefore: false, passesAfter: true, resolution: 'removed' }], touched_paths })
+const baselineRemoval = (touched_paths) => ({ ...resumeFix, regression: [{ finding: 1, test: 'quality/baseline.toml', before: 'passed', after: 'passed', resolution: 'removed' }], touched_paths })
 const driveOrphanedEntry = (touched_paths) => runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': { head: resumeTip, green: false, failing: [orphanedEntry] }, 'r1-review': APPROVE, 'fix-1': baselineRemoval(touched_paths), 'ci-1': greenCi(resumeFixedTip) })
 
 test('ci-orphaned-entry: the watcher brief puts an orphaned baseline or allowlist entry under the baseline file and the code path in the text', async () => {
   const { agentCalls } = await driveCi(ciAnswer([check(required, 'pass')]))
-  assert.match(agentCalls['ci-0'].prompt, /orphaned or stale entry of a baseline or allowlist file[^.]*where = that file and names the code path[^.]*in text/)
+  await briefStates(agentCalls['ci-0'].prompt, 'STALE_BASELINE_ENTRY_RULE')
 })
 
 test('ci-quality-red-lines: the watcher brief takes a quality check\'s blocking findings only from ! or ✗ lines under an area its summary does not call clean', async () => {
   const { agentCalls } = await driveCi(ciAnswer([check(required, 'pass')]))
   const brief = agentCalls['ci-0'].prompt
-  assert.match(brief, /only from lines marked `!` or `✗` under an area its summary does not call clean/)
-  assert.match(brief, /never from a `·`, `open` or `allowed` entry or from any line under an area marked `✓ \.\.\. clean`/)
-  assert.match(brief, /`! debt 1 finding` beside `✓ code clean` listing `· src\/y\.py:122 \.\.\. open`[^.]*exactly one finding/)
+  await briefStates(brief, 'QUALITY_LOG_AREA_RULE')
 })
 
 test('ci-orphaned-entry: a fixer that removes the entry of a baseline-file finding and answers removed passes the removal check', async () => {
   const { result } = await driveOrphanedEntry(['quality/baseline.toml'])
   assert.equal(result.status, 'ready-to-land', result.reason)
+})
+
+test('a CI read that answers nothing fails the lane at ci naming the missing read', async () => {
+  const { result } = await driveCi(greenCi(tip), lane, undefined, { 'ci-read-0': null })
+  assert.deepEqual([result.status, result.stage], ['failed', 'ci'])
+  assert.match(result.reason, /ended without reading the CI values/)
+})
+
+test('a pull request body that names a local path after a fixer patched it stops awaiting-head at ci naming the path and runs no fixer', async () => {
+  const { result, launchedAgents } = await driveCi(ciAnswer([check(required, 'pass')]), lane, { pull_body: `Proof kept in ${os.homedir()}/notes.md` })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
+  assert.match(result.reason, /pull request body names a local path \(line 1: Proof kept in /)
+  assert.ok(!launchedAgents.includes('fix-2'))
 })

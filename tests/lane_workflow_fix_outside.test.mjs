@@ -1,7 +1,7 @@
 // Drives the atelier lane workflow script through a fixer's answers given outside the tree, its unchanged tips and its unanswered batches with a stub agent runner.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, APPROVE, finding, resumeTip, olderTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, greenCi, resumeFixedTip, docsFinding, proofOf } from './lane_workflow_harness.mjs'
+import { runLane, APPROVE, finding, resumeTip, olderTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, greenCi, resumeFixedTip, docsFinding, proofOf, briefStates } from './lane_workflow_harness.mjs'
 
 const answeredOutsideTheTree = [
   ['a pull request body edit', 'PR body, section Verification'],
@@ -12,6 +12,7 @@ const settledByTheHead = 'the head settled this in the item body and the pull re
 const outsideEntries = [
   ['without deltaFrom', {}],
   ['with deltaFrom equal to the tip', { deltaFrom: resumeTip, answers: settledByTheHead }],
+  ['with deltaFrom equal to the tip and no answers of the head', { deltaFrom: resumeTip }],
 ]
 
 const settledRun = (extraArgs, outsideAnswers = [{ finding: 1, where: 'PR body' }]) => runLane({ ...resumeArgs, ...extraArgs, fixFirst: [docsFinding] }, { 'fix-1': { ...unchangedFix, outside: outsideAnswers }, ...reachesTheEnd })
@@ -56,7 +57,7 @@ test('a body-settled finding at an unchanged tip is re-checked with the answers 
   const prompt = agentCalls['r1-review'].prompt
   assert.ok(prompt.includes(settledByTheHead))
   assert.ok(prompt.includes(docsFinding.text) && prompt.includes(docsFinding.evidence))
-  assert.match(prompt, /item body[^.]*pull request body[^.]*live|live[^.]*item body[^.]*pull request body/)
+  await briefStates(prompt, 'READ_BODIES_LIVE_RULE')
   assert.match(prompt, /the unchanged tip does more or less than the changed body asks/)
   assert.doesNotMatch(prompt, new RegExp(`git (diff|log -p --first-parent --remerge-diff) ${resumeTip}\\.\\.HEAD`))
 })
@@ -87,14 +88,38 @@ test('a body-settled finding at an unchanged tip ends with an approving review a
   assert.equal(result.history.at(-1).verdict, 'GREEN')
 })
 
-test('a blocked fixer ends escalated with the resume of the carried batch, and a new run with it plus a tip is accepted', async () => {
+test('a blocked fixer ends escalated with the resume of the carried batch and the current head as tip in the continue line before the abandon line, and a new run with it plus a tip is accepted', async () => {
   const batch = [docsFinding]
   const { result } = await runLane({ ...resumeArgs, fixFirst: batch }, { 'fix-1': { ...resumeFix, printed: '', blocked: true, blockedReason: 'the body must change' } })
   assert.deepEqual([result.status, result.stage], ['escalated', 'fix'])
-  assert.deepEqual(result.resume, { pr: resumeArgs.pr, deltaFrom: resumeTip, fixFirst: batch })
-  assert.match(result.reason, /the branch's current head as tip/)
+  assert.deepEqual(result.resume, { pr: resumeArgs.pr, fixFirst: batch })
+  assert.match(result.requiredHeadActions.at(-2), /^to go on, .*branch's current head as tip/)
+  assert.match(result.requiredHeadActions.at(-1), /^to abandon the lane instead/)
+  assert.doesNotMatch(result.reason, /current head as tip/)
   const again = await runLane({ ...resumeArgs, ...result.resume, tip: resumeTip }, { 'fix-1': { ...unchangedFix, outside: [{ finding: 1, where: 'PR body' }] }, ...reachesTheEnd })
   assert.equal(again.result.status, 'ready-to-land')
+})
+
+for (const [what, args, resume] of [
+  ['without a deltaFrom', { ...resumeArgs, fixFirst: [docsFinding] }, { pr: resumeArgs.pr, fixFirst: [docsFinding] }],
+  ['with the head\'s deltaFrom and answers', { ...resumeArgs, fixFirst: [docsFinding], deltaFrom: olderTip, answers: 'earlier findings' }, { pr: resumeArgs.pr, fixFirst: [docsFinding], deltaFrom: olderTip, answers: 'earlier findings' }],
+]) {
+  test(`a blocked fixer on a carried batch ${what} resumes at the head's own delta, never the tip before the fix, and a refused add keeps that resume`, async () => {
+    const blocked = { 'fix-1': { ...resumeFix, printed: '', blocked: true, blockedReason: 'the body must change' } }
+    const { result } = await runLane(args, blocked)
+    assert.deepEqual(result.resume, resume)
+    const refused = await runLane(args, { ...blocked, add: { add_error: 'the stored runs were written since this command read them' } })
+    assert.deepEqual([refused.result.status, refused.result.stage], ['awaiting-head', 'record'])
+    assert.deepEqual(refused.result.resume, resume)
+    assert.equal(refused.result.noResume, undefined)
+    assert.ok(refused.result.requiredHeadActions.some(action => /^to go on, .*branch's current head as tip/.test(action)), refused.result.requiredHeadActions.join('\n'))
+  })
+}
+
+test('a fix checkpoint whose push fails and whose add is refused names one way to go on, not two', async () => {
+  const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': null, 'checkpoint-fix': { work: true, head: resumeFixedTip }, 'scope-checkpoint-fix-1': { push_error: pushError, remote_tip: resumeTip }, add: { add_error: 'the stored runs were written since this command read them' } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.deepEqual([result.resume, result.noResume], [{ pr: resumeArgs.pr, tip: resumeFixedTip, fixFirst: [defectWithoutDraft] }, undefined])
 })
 
 test('with repo set the re-check reads the body and the comment from that repository', async () => {
@@ -170,8 +195,35 @@ for (const [what, push, reason] of failedPushes) {
     assert.match(result.reason, reason)
     assert.equal(result.tip, resumeFixedTip)
     assert.doesNotMatch(result.reason, /changed nothing/)
+    const { answers, ...rest } = result.resume
+    assert.deepEqual(rest, { pr: resumeArgs.pr, tip: resumeFixedTip })
+    assert.ok(answers.includes(defectWithoutDraft.text), answers)
   })
 }
+
+const aheadOfLocal = 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'
+for (const [state, retried, named] of [
+  ['on another branch', { branch: 'other', remote_tip: resumeTip }, /branch other is checked out/],
+  ['detached away from the lane branch', { branch: '', descends_code: 1, remote_tip: resumeTip }, /HEAD is detached at .* does not descend from the local/],
+  ['with the lane branch behind origin', { behind_code: 0, remote_tip: aheadOfLocal, push_error: pushError }, /is behind origin\/b at e5e5/],
+]) {
+  test(`a fixer commit left in a worktree ${state} ends failed at scope naming the state, never a push that exited 0`, async () => {
+    const { result, pushed } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': unpushedFix, 'scope-push-1': retried })
+    assert.deepEqual([result.status, result.stage], ['failed', 'scope'])
+    assert.match(result.reason, named)
+    assert.doesNotMatch(result.reason, /git push exited/)
+    assert.equal(pushed, false)
+    assert.equal(result.tip, resumeFixedTip)
+  })
+}
+
+test('a fixer commit of a fold-in batch whose push fails twice resumes at the fixer\'s tip with the fold-ins in answers', async () => {
+  const { result } = await runLane({ ...resumeArgs, foldIn: [tidy] }, { 'fix-1': unpushedFix, 'scope-push-1': { push_error: pushError, remote_tip: resumeTip } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
+  const { answers, ...rest } = result.resume
+  assert.deepEqual(rest, { pr: resumeArgs.pr, tip: resumeFixedTip })
+  assert.ok(answers.includes(tidy.text), answers)
+})
 
 test('a fixer commit whose retried push answers a garbled relay line ends failed at fix naming the retried push', async () => {
   const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': unpushedFix, 'scope-push-1': { printed: 'garbage' } })
@@ -183,4 +235,10 @@ test('a fixer that really changed nothing still reads as no change', async () =>
   const { result } = await runLane({ ...resumeArgs, fixFirst: [docsFinding] }, { 'fix-1': unchangedFix })
   assert.deepEqual([result.status, result.stage], ['failed', 'fix'])
   assert.match(result.reason, /changed nothing/)
+})
+
+test('a fixer that reports a path outside the worktree ends failed at fix naming the path', async () => {
+  const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': { ...resumeFix, files: ['/elsewhere/x.py'] } })
+  assert.deepEqual([result.status, result.stage], ['failed', 'fix'])
+  assert.match(result.reason, /outside the worktree: \/elsewhere\/x\.py/)
 })

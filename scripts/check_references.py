@@ -26,11 +26,13 @@ tracked text files to scan.
 from __future__ import annotations
 
 import re
-import subprocess
 import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins" / "atelier" / "hooks"))
+import child_process
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 CONTRACT_DIRECTORY = "docs/contract"
@@ -146,13 +148,7 @@ def load_sections(paths: Iterable[Path]) -> dict[str, Section]:
 
 
 def git_output(directory: Path, *arguments: str) -> str:
-    return subprocess.run(  # noqa: S603 - argv is fixed words
-        ["git", *arguments],  # noqa: S607 - git is found on PATH
-        cwd=directory,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
+    return child_process.run(["git", *arguments], cwd=directory, check=True).stdout
 
 
 def repository_root(directory: Path) -> Path:
@@ -192,5 +188,5 @@ def main(arguments: list[str]) -> int:
     return 0
 
 
-if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own
+if __name__ == "__main__":
     raise SystemExit(main(sys.argv[1:]))

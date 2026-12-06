@@ -8,7 +8,7 @@ const surfaceLane = { touched_surfaces: ['frontend/src/app.tsx'] }
 const lanes = [
   ['a lane with touched surfaces', surfaceLane, true],
   ['a lane with an empty touched_surfaces', { touched_surfaces: [] }, false],
-  ['a lane whose aco prints no touched_surfaces', {}, false],
+  ['a lane whose aco prints no touched_surfaces', { touched_surfaces: undefined }, false],
 ]
 const reviseOnce = { verdict: 'REVISE', blocking: [{ ...defectWithoutDraft, kind: 'docs' }], followups: [] }
 const aFix = { ...resumeFix, regression: [] }

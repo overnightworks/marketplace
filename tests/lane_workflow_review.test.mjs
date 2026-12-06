@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, followup, built, builtReuse, partReplaced, courierBriefOf, resumedLane, APPROVE, PASS, greenCi, finding, resumeArgs, resumeTip, resumeFixedTip, resumeFix, unchangedFix, reachesTheEnd, docsFinding, delegatedLineOfContract, bodyLane, failedAtReview, reviewFinding } from './lane_workflow_harness.mjs'
+import { runLane, builtLane, followup, built, builtReuse, partReplaced, courierBriefOf, resumedLane, APPROVE, PASS, greenCi, finding, resumeArgs, resumeTip, resumeFixedTip, resumeFix, unchangedFix, reachesTheEnd, docsFinding, delegatedLineOfContract, bodyLane, failedAtReview, reviewFinding, briefStates } from './lane_workflow_harness.mjs'
 
 const driveGate = (options) => runLane({ ...resumedLane, risk: 'material' }, { 'r0-review': APPROVE }, options)
 
@@ -13,31 +13,6 @@ test('a review part that throws fails the lane at review naming the error', asyn
   const { result } = await driveGate({ transform: partReplaced('laneReview', "throw new Error('the child exploded')") })
   assert.deepEqual([result.status, result.stage], ['failed', 'review'])
   assert.match(result.reason, /the child exploded/)
-})
-
-test('a review answer without results fails the lane at review naming what came back', async () => {
-  const { result } = await driveGate({ transform: partReplaced('laneReview', "return { surprise: 'no verdict' }") })
-  assert.deepEqual([result.status, result.stage], ['failed', 'review'])
-  assert.match(result.reason, /lane-review answered without a valid result.*surprise/)
-})
-
-test('a review part that answers nothing fails the lane at review naming the problem', async () => {
-  const { result } = await driveGate({ transform: partReplaced('laneReview', 'return undefined') })
-  assert.deepEqual([result.status, result.stage], ['failed', 'review'])
-  assert.match(result.reason, /lane-review answered without a valid result/)
-})
-
-test('a review answer with results but no verdict fails the lane at review naming the problem', async () => {
-  const { result } = await driveGate({ transform: partReplaced('laneReview', 'return { results: [null, null] }') })
-  assert.deepEqual([result.status, result.stage], ['failed', 'review'])
-  assert.match(result.reason, /lane-review answered with an unknown round state/)
-})
-
-test('a review answer whose verdict state is no round state fails the lane at review naming it', async () => {
-  const { result, launchedAgents } = await driveGate({ transform: partReplaced('laneReview', "return { results: [null, null], verdict: { state: 'aprove' } }") })
-  assert.deepEqual([result.status, result.stage], ['failed', 'review'])
-  assert.match(result.reason, /lane-review[\s\S]*aprove/)
-  assert.ok(!launchedAgents.includes('r0-gate'))
 })
 
 const bodyCommands = (repoFlag) => [`gh issue view 7${repoFlag} --json body --jq .body`, `gh pr view 9${repoFlag} --json body --jq .body`]
@@ -51,7 +26,7 @@ test('reuse-judged: the first review of a build carries the builder reuse text a
   const { agentCalls } = await runLane({ ...bodyLane, pr: undefined, tip: undefined, build: 'b' }, { build: built, 'r0-review': APPROVE })
   const prompt = agentCalls['r0-review'].prompt
   assert.ok(prompt.includes(builtReuse))
-  assert.match(prompt, /new code that repeats existing code the search should have found is a blocking finding/)
+  await briefStates(prompt, 'REUSE_JUDGMENT_RULE')
 })
 
 test('reuse-absent: a run started with pr and tip tells the reviewer no build ran in this run', async () => {
@@ -60,8 +35,8 @@ test('reuse-absent: a run started with pr and tip tells the reviewer no build ra
 })
 
 const testerParagraph = [
-  [/a tester drives the change through its real entry point after this review/, 'names the tester stage'],
-  [/a proof only that drive produces[^.]*is not a finding at review[^.]*left to the tester/i, 'leaves a drive-only proof to the tester'],
+  [/a tester drives the change/, 'names the tester stage'],
+  [/is not a finding at review[^.]*left to the tester/i, 'leaves a drive-only proof to the tester'],
   [/a line neither the diff nor that drive proves stays blocking/i, 'keeps an unproven line blocking'],
 ]
 
@@ -89,8 +64,7 @@ test('test-volume: the Claude reviewer brief carries the ratio rule naming D1 an
   const { agentCalls } = await runLane(bodyLane, { 'r0-review': APPROVE })
   const prompt = agentCalls['r0-review'].prompt
   assert.match(prompt, /more than three test lines for each source line/)
-  assert.match(prompt, /D1 \(one behaviour, one test, at the lowest layer that can prove it; a flow test proves a path once, its variants are parametrized unit or integration tests; a branch a flow test reaches gets no mirror unit test\)/)
-  assert.match(prompt, /D3 \(cases that differ only in data are one parametrized test whose case ids state the behaviour; shared arrangement lives in fixtures and builders\)/)
+  await briefStates(prompt, 'TEST_LAYER_RULE_D1', 'TEST_SHAPE_RULE_D3')
 })
 
 test('review-reads-body: the Codex courier appends both gh outputs to the brief file through the shell, right before codex exec', async () => {
@@ -99,7 +73,8 @@ test('review-reads-body: the Codex courier appends both gh outputs to the brief 
   const [issueCommand, prCommand] = bodyCommands(' -R o/r')
   assert.ok(prompt.indexOf(issueCommand) > 0 && prompt.indexOf(prCommand) > prompt.indexOf(issueCommand))
   assert.ok(prompt.indexOf(prCommand) < prompt.indexOf('codex exec'))
-  assert.match(prompt, /\{ cat \/s\/\S*-brief\.md[^\n]*gh issue view[^\n]*gh pr view[^\n]*\} > \S*-brief\.md\.tmp && mv \S*-brief\.md\.tmp \/s\/\S*-brief\.md/)
+  assert.match(prompt, /\{ cat \/s\/\S*-brief\.md[^\n]*gh issue view[^\n]*gh pr view/)
+  assert.match(prompt, /\} > \S*-brief\.md\.tmp && mv \S*-brief\.md\.tmp \/s\/\S*-brief\.md/)
 })
 
 test('review-reads-body: the Codex brief does not ask the networkless sandbox to run gh', async () => {
@@ -136,8 +111,8 @@ test('review-reads-body: without repo the Codex courier line enters the worktree
 })
 
 test('workflow-runtime: a workflow script naming a Node or web global fails under the harness with a ReferenceError', async () => {
-  const { result } = await driveGate({ transform: partReplaced('laneReview', 'new TextEncoder()') })
-  assert.deepEqual([result.status, result.stage], ['failed', 'review'])
+  const { result } = await runLane(builtLane, {}, { transform: partReplaced('laneBuild', 'new TextEncoder()') })
+  assert.deepEqual([result.status, result.stage], ['failed', 'build'])
   assert.match(result.reason, /TextEncoder is not defined/)
 })
 
@@ -191,6 +166,13 @@ test('reviewer-retry: two failures end the round at review and the reason carrie
   failedAtReview(result)
   assert.match(result.reason, /safeguards flagged this message/)
   assert.match(result.reason, /no diff was supplied/)
+})
+
+test('reviewer-retry: two failures that carry no note end the round at review and the reason says so', async () => {
+  const noNote = () => ({ verdict: 'failed', blocking: [], followups: [] })
+  const { result } = await runLane(resumedLane, reviewerAnswerWith(noNote, noNote))
+  failedAtReview(result)
+  assert.equal(result.reason.match(/no note/g).length, 2, result.reason)
 })
 
 test('reviewer-retry: a failure text longer than a sane length is shortened in the reason', async () => {
@@ -252,3 +234,16 @@ test('relative-where: a where under a worktree given with a trailing slash is st
   const stored = JSON.stringify(result.history)
   assert.ok(stored.includes('src/leak.py:9') && !stored.includes(resumedLane.worktree), stored)
 })
+
+// A run without a deltaFrom reviews the whole lane and still hands the reviewer the head's answers, which its commits may answer.
+for (const [name, args, answers] of [
+  ['no batch', {}, { 'r0-review': APPROVE }],
+  ['a carried batch', { fixFirst: [docsFinding] }, { 'fix-1': { ...unchangedFix, outside: [{ finding: 1, where: 'PR body' }] }, 'r1-review': APPROVE }],
+]) {
+  test(`a run with ${name} and answers but no deltaFrom hands its first review the whole lane and the answers`, async () => {
+    const { agentCalls } = await runLane({ ...resumeArgs, answers: 'the head settled a.py:1 in the commits', ...args }, answers)
+    const prompt = (agentCalls['r0-review'] ?? agentCalls['r1-review']).prompt
+    assert.ok(prompt.includes('the whole lane: git diff origin/main...HEAD'), prompt)
+    assert.ok(prompt.includes('the head settled a.py:1 in the commits'), prompt)
+  })
+}

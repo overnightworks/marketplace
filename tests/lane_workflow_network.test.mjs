@@ -1,7 +1,7 @@
 // A network failure of a relayed printer call is retried; a call that stays unreachable ends the lane awaiting-head, any other error still ends it failed.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, resumeArgs, resumeTip, APPROVE, PASS, greenCi, defectWithoutDraft, mergeOnlyFix, mergedOnlyTip, noWait, NO_WAIT, withConstants, bundleConstant } from './lane_workflow_harness.mjs'
+import { runLane, resumeArgs, resumeTip, resumeFix, unchangedFix, resumeFixedTip, defectWithoutDraft, APPROVE, PASS, greenCi, mergeOnlyFix, mergedOnlyTip, noWait, NO_WAIT, withConstants, bundleConstant } from './lane_workflow_harness.mjs'
 
 const acoMarker = 'error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com'
 const acoDown = { network_stdout: JSON.stringify({ reason: 'unreachable' }), network_error: 'aco: forge unreachable' }
@@ -24,8 +24,31 @@ test('AC-network-retry: a scope call that fails every time ends the lane awaitin
   const { result, calls, launchedAgents } = await runLane(resumeArgs, { 'scope-resume': { ...acoDown, network_fails: 'always' } }, noWait)
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
   assert.match(result.reason, /GitHub is unreachable: brief[\s\S]*new run with pr and tip once/)
+  assert.deepEqual(result.resume, { pr: resumeArgs.pr, tip: resumeArgs.tip })
   assert.equal(calls.aco, 3)
   assert.ok(!launchedAgents.some(label => label.includes('review')))
+})
+
+const forgeDown = { ...acoDown, network_fails: 'always' }
+
+const reviseOnce = { verdict: 'REVISE', blocking: [{ ...defectWithoutDraft, kind: 'docs' }], followups: [] }
+const unreachableAfterFix = [
+  ['a fix that commits resumes with the tip before the fix as deltaFrom', { ...resumeFix, regression: [] }, resumeFixedTip, resumeTip],
+  ['a fix that commits nothing resumes with no deltaFrom at the unchanged tip', { ...unchangedFix, outside: [{ finding: 1, where: 'PR body' }] }, resumeTip, undefined],
+]
+for (const [behaviour, fix, expectedTip, expectedDeltaFrom] of unreachableAfterFix) {
+  test(`AC-network-retry: a scope call that stays unreachable after a review fix: ${behaviour}`, async () => {
+    const { result } = await runLane(resumeArgs, { 'r0-review': reviseOnce, 'fix-1': fix, 'scope-1': forgeDown }, noWait)
+    assert.deepEqual([result.status, result.stage, result.tip], ['awaiting-head', 'scope', expectedTip])
+    assert.equal(result.resume.deltaFrom, expectedDeltaFrom)
+    assert.equal(result.reason.includes(' and deltaFrom '), expectedDeltaFrom !== undefined, result.reason)
+  })
+}
+
+test('AC-network-retry: a scope call that stays unreachable after a checkpoint resumes with the checkpoint\'s fixFirst', async () => {
+  const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': null, 'checkpoint-fix': { work: true, head: resumeFixedTip }, 'scope-checkpoint-fix-1': forgeDown }, noWait)
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
+  assert.deepEqual(result.resume.fixFirst.map(entry => entry.where), [defectWithoutDraft.where])
 })
 
 test('AC-network-retry: a ci read whose first gh call fails with a network error is retried and the lane goes on', async () => {

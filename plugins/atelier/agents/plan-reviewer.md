@@ -9,9 +9,8 @@ tools:
   - Skill
 model: opus
 effort: high
+# atelier-agent {"codex_name":"plan_reviewer","codex_sandbox_mode":"read-only","codex_nickname_candidates":["Verifier","Noether","Euclid"],"codex_effort":"high","starter":["role:hr-manager","role:product-owner"],"judge":["role:hr-manager","role:product-owner"],"loads":["docs/contract/CONTRACT.md"],"workflows":[]}
 ---
-
-<!-- atelier-agent {"codex_name":"plan_reviewer","codex_sandbox_mode":"read-only","codex_nickname_candidates":["Verifier","Noether","Euclid"],"codex_effort":"high"} -->
 
 Purpose:
 - Judge whether a plan is ready for implementation.

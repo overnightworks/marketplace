@@ -1,7 +1,7 @@
 // A failing finding that sits in a file the lane changed reaches the fixer; one that sits in a file it did not change stays shared with a base that is red too.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { run, redJob, lane, required, check, ciAnswer, driveCi } from './lane_workflow_harness.mjs'
+import { run, redJob, advisoryFinding, lane, required, check, ciAnswer, driveCi } from './lane_workflow_harness.mjs'
 
 const sonarFinding = { where: 'src/a.py:4', kind: 'defect', text: 'duplicated lines', rule: 'python:S1192', evidence: 'sonar src/a.py:4' }
 const sonarRed = (changedFiles, failing = [sonarFinding], place = (finding) => finding) => {
@@ -40,12 +40,12 @@ test('ci-own-finding: a differing copy of a shared finding in a changed file rea
   assert.ok(launchedAgents.includes('fix-2'))
 })
 
-test('ci-path-digest: a printer run that received the finding paths the lane sent is trusted without a reread', async () => {
+test('ci-relay-crc: a printer command whose arguments pass the CRC check is not refused and not reread', async () => {
   const { launchedAgents } = await driveCi(sonarRed(['src/a.py']))
   assert.ok(!launchedAgents.includes('ci-read-0-reread'))
 })
 
-test('ci-path-digest: a printer run whose command lost a finding path is reread, and the reread keeps the own finding for the fixer', async () => {
+test('ci-relay-crc: a printer run whose command lost a finding path refuses on its CRC and is reread once, and the reread keeps the own finding for the fixer', async () => {
   const { launchedAgents, agentCalls } = await driveCi(sonarRed(['src/a.py']), lane, { typedCommand: (line) => line.replace("'src/a.py'", "''") })
   assert.ok(launchedAgents.includes('ci-read-0-reread'))
   assert.match(agentCalls['fix-2'].prompt, /src\/a\.py:4/)
@@ -78,4 +78,45 @@ test('ci-own-finding: the relayed line does not grow with the number of changed 
     await driveCi(sonarRedIn(files[2], files), lane, measured)
   }
   assert.equal(lineLengths[1], lineLengths[0])
+})
+
+const advisory = advisoryFinding()
+const coverage = { where: 'src/a.py:9', kind: 'defect', text: 'coverage below the floor', rule: 'coverage-floor', evidence: 'coverage src/a.py:9' }
+const advisoryRed = (failing, changedFiles) => ciAnswer([check(required, 'pass'), check('quality / check', 'fail')], { green: false, failing, red: [{ ...redJob('quality / check', 'Run check'), findings: failing }], baseChecks: [run('quality / check', 'success')], changedFiles })
+
+test('ci-advisory: two advisory findings on one lockfile name the path once with both rules', async () => {
+  const { result } = await driveCi(advisoryRed([advisory, advisoryFinding('GHSA-b')], ['src/a.py']))
+  assert.match(result.reason, /pnpm-lock\.yaml" \(GHSA-ghv9-86vm-4v8m, GHSA-b\)/)
+  assert.equal(result.reason.split('pnpm-lock.yaml').length, 2)
+})
+
+test('ci-advisory: an advisory finding without a rule names its path without parentheses', async () => {
+  const { result } = await driveCi(advisoryRed([advisoryFinding('')], ['src/a.py']))
+  assert.match(result.reason, /"pnpm-lock\.yaml" name a path/)
+})
+
+test('ci-advisory: an advisory finding in a lockfile the lane did not change ends awaiting-head with the red-on-main reason and launches no fixer', async () => {
+  const { result, launchedAgents } = await driveCi(advisoryRed([advisory], ['src/a.py']))
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
+  assert.match(result.reason, /red on main too/)
+  assert.match(result.reason, /pnpm-lock\.yaml" \(GHSA-ghv9-86vm-4v8m\)/)
+  assert.match(result.reason, /fixFirst/)
+  assert.ok(!launchedAgents.includes('fix-2'))
+})
+
+test('ci-advisory: an advisory finding in a lockfile the lane changed goes to the fixer', async () => {
+  const { agentCalls } = await driveCi(advisoryRed([advisory], ['pnpm-lock.yaml']))
+  assert.match(agentCalls['fix-2'].prompt, /GHSA-ghv9-86vm-4v8m/)
+})
+
+test('ci-advisory: an own coverage red beside a withheld advisory sends only the coverage finding to the fixer', async () => {
+  const { agentCalls } = await driveCi(advisoryRed([advisory, coverage], ['src/a.py']))
+  assert.match(agentCalls['fix-2'].prompt, /coverage-floor/)
+  assert.doesNotMatch(agentCalls['fix-2'].prompt, /GHSA-ghv9-86vm-4v8m/)
+  assert.match(agentCalls['fix-2'].prompt, /not yours to fix: change no dependency, override or lockfile/)
+})
+
+test('ci-advisory: an advisory finding that names no path goes to the fixer', async () => {
+  const { agentCalls } = await driveCi(advisoryRed([{ ...advisory, where: 'quality / audit' }], ['src/a.py']))
+  assert.match(agentCalls['fix-2'].prompt, /GHSA-ghv9-86vm-4v8m/)
 })

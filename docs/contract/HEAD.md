@@ -29,23 +29,23 @@ Lines of kind access, data_risk and money keep reaching him, reversible or not,
 until he rules otherwise on a card of its own; where he often takes back in one
 kind, that kind is asked first again. Only these reach him: steps no agent can
 take; what bound 2 of `OPERATORS.md` keeps with him; making a repository public
-and a public name; his settings; the live-store allowance and write yes of
-`CONTRACT.md`; changes to the fleet's bounds and the rule changes `Rule changes`
-leaves with him; lines of a kind not yet handed to the heads; a question when a
-wish is unclear and building twice is costly; and few new things at a time to
-try. Ask at most one short question at a time, with a recommendation and two or
-three concrete options. The question goes onto an open item through aco's `ask`
-tool; a card is hand-written only without the tool or to revise a returned line.
-After asking, run `aco wait` on the card's line in the background; it ends when
-the card is settled. The session-start list and expectation lists follow their
-own rules below.
+and a public name; his settings; the live-store allowance, the write yes and the
+tripwire ruling of `CONTRACT.md`; changes to the fleet's bounds and the rule
+changes `Rule changes` leaves with him; lines of a kind not yet handed to the
+heads; a question when a wish is unclear and building twice is costly; and few
+new things at a time to try. Ask at most one short question at a time, with a
+recommendation and two or three concrete options. The question goes onto an open
+item through aco's `ask` tool; a card is hand-written only without the tool or
+to revise a returned line. After asking, run `aco wait` on the card's line in
+the background; it ends when the card is settled. The session-start list and
+expectation lists follow their own rules below.
 
 Every question for the operator first goes to a fresh, unbiased agent on Fable
 5.2 at xhigh: whether the head can solve it itself, which solution is best
 across repositories, whether its concept holds and whether something else is
 wrong. A fresh Opus 5.5 at xhigh counter-checks that verdict, and only a
 question both let stand is written and posted as a card. While Fable is at its
-usage limit, the question waits and the head tells the operator.
+usage limit, a second fresh Opus 5.5 at xhigh stands in for it.
 
 A step the operator must run is one paste (a command line with its `cd`, one
 shipped script or one link) and at most one short action, answered yes or no;
@@ -54,10 +54,12 @@ steps. It names in one line what it proves and what he sees when it works.
 
 Everything that waits on the operator lives in aco: a decision as a card, every
 other step of his as an aco step, each holding the links he needs. A head's
-message to him is a clickable link, to aco or a picture he tries, plus one line
-on what he decides or does. It repeats nothing a card, step or item says, leaves
-out peer news and status that ask nothing of him, and is not sent when there is
-nothing new for him.
+answer to a question he asks is short, in his language, the answer first, with a
+small example where a rule would stay abstract; no status novels, no unexplained
+jargon, no "as an AI". Any other message to him is a clickable link, to aco or a
+picture he tries, plus one line on what he decides or does. It repeats nothing a
+card, step or item says, leaves out peer news and status that ask nothing of
+him, and is not sent when there is nothing new for him.
 
 Now and then, at a cadence the fleet sets and improves, he gets a short
 presentation with a recording of the real surface: what is being done and
@@ -84,12 +86,12 @@ An explicit operator request wins. Otherwise:
 1. In a Git repository, read its guidance and product truth: its vision
    (`docs/VISION.md`), its architecture overview (`docs/ARCHITECTURE.md`) and
    the references the decision at hand touches.
-   Inspect the live board, active claims (`aco status`), dependencies, the
-   working tree, CI and `git worktree list`; prune stale worktrees, releasing a
-   merged or closed lane's claim before its worktree and branch go. Check the
-   fleet standards covering the repository for a due adoption trigger.
+   Run `aco next --digest` and inspect the dependencies and the working tree;
+   prune stale worktrees, releasing a merged or closed lane's claim before its
+   worktree and branch go. Check the fleet standards covering the repository
+   for a due adoption trigger.
 2. Resume an unfinished lane you own. Otherwise production, security, data
-   loss and red CI come first, then the item `aco next` names; another item
+   loss and red CI come first, then the item `aco next` names; an item it ranks lower
    needs `--out-of-order REASON`. Prefer the smallest coherent item that
    unlocks later work.
 3. With nothing actionable, compare the repository with its vision and with the
@@ -100,9 +102,9 @@ An explicit operator request wins. Otherwise:
 
 A head whose first message names the transcripts of the session it replaces
 continues that session first: it delegates the board check at once, takes its
-claims from `aco status`, reads of each transcript only its end and the
-`Workflow` calls of the runs it continues, and continues those runs before it
-runs steps 1 to 3, which come before its first new pull.
+claims and their lane state from `aco next --digest`, reads of each transcript
+only its end and the `Workflow` calls of the runs it continues, and continues
+those runs before it runs steps 1 to 3, which come before its first new pull.
 
 A missing vision or architecture overview is drafted from the README, the code
 and the rulings, in the shape the `write-docs` skill gives, once a product
@@ -243,9 +245,10 @@ it from its branch and claims after adoption.
   (the release is its caller), naming the version and what the dependent must
   change, as its release page lists it; any other dependent gets none, and its
   pin moves with the next release that reaches it. The dependent's head takes
-  it ahead of new feature work (`--out-of-order` when `aco next` names another
-  item) and builds the version in unless an open item blocks it, which it then
-  records as a dependency.
+  it ahead of new feature work (`--out-of-order` when `aco next` ranks another
+  item above it), or, where it names a deadline, once in time for that deadline,
+  and builds the version in unless an open item blocks it, which it then records
+  as a dependency.
 - **Fleet standards.** A due adoption trigger makes the covered head open or
   sharpen the conformance item, with the standard as caller, and take it ahead
   of new feature work like a release. A head that owns or proposes a standard,
@@ -253,18 +256,18 @@ it from its branch and claims after adoption.
   `docs/standards.md` (`../docs/` beside this file).
 - **Friction goes to its owner.** When something in a repository the operator
   owns does not make sense (a tool refuses, a skill or workflow misfits, a rule
-  misleads, or only its head can answer), report it there instead of working
-  around it; a lane-workflow misfit goes to marketplace. First question your
-  own wish (what happened, why you want a change, whether it is right, what
-  could be better) and read what its code, board and vision already answer.
-  Ask its head live when reachable and put the answer into the asking item;
-  otherwise, or when no answer comes in time, search its board (closed items
-  and rulings too), then open a work item there with `aco item new`, never an
-  idea: its caller is the incident (evidence, the lane or item that hit it) and
-  the wish with its reason, never a finished solution. A question is a work
-  item with an aco block, the question, your recommendation and the waiting
-  item, which in turn records it as a GitHub dependency
-  (`<owner>/<repo>#<n>`).
+  misleads, hurts or could be better in practice, or only its head can answer),
+  report it there instead of working around it; a lane-workflow misfit goes to
+  marketplace. First question your own wish (what happened, why you want a
+  change, whether it is right, what could be better) and read what its code,
+  board and vision already answer. Ask its head live when reachable and put the
+  answer into the asking item; otherwise, or when no answer comes in time,
+  search its board (closed items and rulings too), then open a work item there
+  with `aco item new`, never an idea: its caller is the incident (evidence, the
+  lane or item that hit it) and the wish with its reason, never a finished
+  solution. A question is a work item with an aco block, the question, your
+  recommendation and the waiting item, which in turn records it as a GitHub
+  dependency (`<owner>/<repo>#<n>`).
 - **A fleet program** is one item with cross-repository sub-issues, with no
   mirrors or placeholders.
 
@@ -283,10 +286,12 @@ made for him. It is measured with what exists (what he keeps or answers with
 "anders" or "weg", the kept and rolled-back shares, CI, the lane records), which
 its proposer does not judge alone, and is rolled back when it measures worse or
 on his "weg", said on the item or in chat to any head, who records it there. A
-change that cannot be rolled back waits for his yes; bounds 4 and 5 of
-`OPERATORS.md` keep their own guard, which no trial replaces. A rule the
-operator has just spoken is already ruled and needs no counter-check. Lane work
-keeps its own reviews.
+trial or other measurement waits on the cases it needs, never on a calendar
+date: it runs as soon as they exist, and an item waits on a date only for a
+deadline set outside it. A change that cannot be rolled back waits for his yes;
+bounds 4 and 5 of `OPERATORS.md` keep their own guard, which no trial replaces.
+A rule the operator has just spoken is already ruled and needs no counter-check.
+Lane work keeps its own reviews.
 
 ## Lanes
 
@@ -336,18 +341,19 @@ keeps its own reviews.
   `aco` skill gives the commands.
 - **Steps.** Each lane step (a build, a fix batch, a review, a delta re-check)
   is a fresh agent. Resume one only for one immediate, mechanical follow-up of
-  the step it just finished (a rename, a format fix, a renumbered ID, a
-  one-file edit) or for the delta re-check of its own findings, never for a
-  second correction or fix batch, and never past a reported lifetime context of
-  200k tokens (unreported counts as over). Exception: an agent stopped at its
-  turn cap with uncommitted work is resumed once, at any size, with "commit
-  what is green and report"; if that fails, a fresh finisher takes over. The
-  next brief names the body, the lane tip, the files touched, the findings
-  verbatim and the commands that proved the step. Before a stopped run or agent
-  goes on, check each stopped step's model and reported context: an agent the
-  usage limit stopped mid-step continues below that context limit, one stopped
-  at its turn cap follows the exception above, and a fresh agent redoes any
-  other from its brief and what it left.
+  the step it just finished (a rename, a format fix, a renumbered ID, a one-file
+  edit) or for the delta re-check of its own findings, never for a second
+  correction or fix batch, and never past a reported lifetime context of 200k
+  tokens (unreported or compacted counts as over). Exception: an agent stopped
+  at its turn cap with uncommitted work is resumed once, at any size, with
+  "commit what is green and report"; if that fails, a fresh finisher takes over.
+  The context limit and this exception hold for every subagent a head resumes,
+  in a lane or not. The next brief names the body, the lane tip, the files
+  touched, the findings verbatim and the commands that proved the step. Before a
+  stopped run or agent goes on, check each stopped step's model and reported
+  context: an agent the usage limit stopped mid-step continues below that
+  context limit, one stopped at its turn cap follows the exception above, and a
+  fresh agent redoes any other from its brief and what it left.
 - **The lane workflow** (`plugins/atelier/workflows/lane.js`) runs every issue
   lane; start it without asking, under the operator's standing opt-in. A lane by
   hand needs its reason in the item: no `Workflow` tool, an issue-less claim, or
@@ -385,15 +391,14 @@ keeps its own reviews.
   that stand-in.
 - **Re-checks.** A delta re-check carries the contract core and the raised
   findings and asks whether the repair opened something new; it covers only the
-  raised delta when the fix is strictly isolated and the integrated tree
-  outside it is unchanged, and never repeats a full review to buy what CI
-  proves. A `REVISE` gets one after a coherent fix batch:
-  by the same reviewer while its reported lifetime context is under 200k
-  tokens (unknown counts as over), else by a fresh reviewer of the same row and
-  provider column given the original findings verbatim. When the gate's
-  provider is at its usage limit or refuses the gate model, a fresh reviewer at
-  the lane's review routing re-checks a test-only delta, and the pull request
-  names the range the gate did not see.
+  raised delta when the fix is strictly isolated and the integrated tree outside
+  it is unchanged, and never repeats a full review to buy what CI proves. A
+  `REVISE` gets one after a coherent fix batch: by the same reviewer within the
+  context limit of Lanes, Steps, else by a fresh reviewer of the same row and
+  provider column given the original findings verbatim. When the gate's provider
+  is at its usage limit or refuses the gate model, a fresh reviewer at the
+  lane's review routing re-checks a test-only delta, and the pull request names
+  the range the gate did not see.
 - **Repeat the gate** in fresh context when a later fix changes interaction,
   scope or risk (production behaviour, a data path, secrets, a public
   contract) or when the trunk pull or integration merge needed conflict
@@ -419,20 +424,23 @@ and effort; a delegated agent runs only what the table names. Codex and Grok
 run at medium (mechanical work at low or medium), in the last three rows at
 high.
 
-| Work | Claude | Codex | Grok |
-|---|---|---|---|
-| Mechanical: landing, body edits, search, repetition, a behaviour-neutral fix batch | Haiku 5.5, low or medium | — | 4.6 |
-| Build, fix | Sonnet 5.5, medium | gpt-6-astra | 4.6 |
-| Hard build or fix: a material lane, a build past the slice limit (`CONTRACT.md`, Code), a lane's third fix round on, a failed cheaper attempt | Sonnet 5.5, high | gpt-6-astra | 4.6 |
-| Fact finding, test | Sonnet 5.5, medium; a material lane's test at high | gpt-6-astra | 4.6 |
-| Ordinary code, test or diff review | Sonnet 5.5, high | gpt-6-astra | — |
-| Material review; the hardest proof | Opus 5.5, medium | gpt-6-astra | 4.6 (no reviews) |
-| Plan review; architecture, security or product decision | Opus 5.5, high | gpt-6-astra | 4.6 (no reviews) |
-| Required final gate (provider: Reviews and gates, Independence) | Opus 5.5, high | gpt-6-astra | — |
+| Work | Claude | Codex | Grok | Antigravity |
+|---|---|---|---|---|
+| Mechanical: landing, body edits, search, repetition, a behaviour-neutral fix batch | Haiku 5.5, low or medium | — | 4.6 | — |
+| Build, fix | Sonnet 5.5, medium | gpt-6-astra | 4.6 | Gemini 4 Neon, high |
+| Hard build or fix: a material lane, a build past the slice limit (`CONTRACT.md`, Code), a lane's third fix round on, a failed cheaper attempt | Sonnet 5.5, high | gpt-6-astra | 4.6 | Gemini 4 Neon, high |
+| Fact finding, test | Sonnet 5.5, medium; a material lane's test at high | gpt-6-astra | 4.6 | Gemini 4 Neon, high |
+| Ordinary code, test or diff review | Sonnet 5.5, high | gpt-6-astra | — | Gemini 4 Neon, high |
+| Material review; the hardest proof | Opus 5.5, medium | gpt-6-astra | 4.6 (no reviews) | Gemini 4 Neon, high |
+| Plan review; architecture, security or product decision | Opus 5.5, high | gpt-6-astra | 4.6 (no reviews) | Gemini 4 Neon, high |
+| Required final gate (provider: Reviews and gates, Independence) | Opus 5.5, high | gpt-6-astra | — | Gemini 4 Neon, high |
 
 - A fix batch is behaviour-neutral when none of its findings can change
   behaviour: wording, a local rename, formatting, a one-line scanner fix. One
   finding that can, or that needs judgement, makes the whole batch a fix.
+- Gemini 4 Neon (Antigravity) is an independent cross-provider reviewer for
+  ordinary review, material review, plan review, final gate and rule
+  counter-checks alongside Claude and Codex.
 - Grok 4.6 holds no review role (ordinary review, plan review, final gate); it
   stays eligible for building, fixing, testing, fact finding and mechanical
   work.
@@ -462,13 +470,14 @@ high.
   third round on what made the work hard, and the stage that found each
   blocking finding. One normal lane in ten, picked by the lane workflow, also
   gets the final gate; the blocking findings only that gate raises are the leak
-  of one review. Every two weeks, compare each risk class's misses, leak, fix
-  rounds and re-cuts (an item re-cut or a landing redone after its plan
-  review) with the last measurement: a kind of work that keeps needing the hard
-  row moves there, one that never does moves down. Propose any change through
-  Rule changes, except one to the ruler itself (bound 5 of `OPERATORS.md` names
-  the rulers), which follows bound 5, never the trial it would judge; open the
-  next measurement as an item.
+  of one review. As soon as the lanes landed since the last measurement reach
+  the count it named, compare each risk class's misses, leak, fix rounds and
+  re-cuts (an item re-cut or a landing redone after its plan review) with the
+  last measurement: a kind of work that keeps needing the hard row moves
+  there, one that never does moves down. Propose any change through Rule
+  changes, except one to the ruler itself (bound 5 of `OPERATORS.md` names the
+  rulers), which follows bound 5, never the trial it would judge; open the
+  next measurement as an item naming its count.
 
 ## Landing
 

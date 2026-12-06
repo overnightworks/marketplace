@@ -3,41 +3,93 @@
 // parses fine still cannot start. This walks each meta object token by token
 // and accepts only strings, numbers, true/false/null, keys and punctuation.
 import fs from 'node:fs'
+import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const META_DECLARATION = 'export const meta = {'
 // Each kind of token a pure literal may contain, named so the alternation
 // below stays readable; a single regex literal for all of them is unreadable.
+// A string holds no control character and only the escapes JSON has, plus \',
+// and a key is a name or number followed by a colon, so every token converts to JSON.
 const LITERAL_TOKEN_KINDS = {
   whitespace: /\s+/,
   lineComment: /\/\/[^\n]*/,
-  singleQuotedString: /'(?:[^'\\\n]|\\.)*'/,
-  doubleQuotedString: /"(?:[^"\\\n]|\\.)*"/,
+  singleQuotedString: /'(?:[^'\\\u0000-\u001f]|\\(?:["'\\/bfnrt]|u[0-9a-fA-F]{4}))*'/,
+  doubleQuotedString: /"(?:[^"\\\u0000-\u001f]|\\(?:["'\\/bfnrt]|u[0-9a-fA-F]{4}))*"/,
+  nameKey: /(?<![\w$])[A-Za-z_$][\w$]*(?=\s*:)/,
+  numberKey: /(?<![\w$])(?:0|[1-9]\d*)(?:\.\d+)?(?=\s*:)/,
   number: /-?\d+(?:\.\d+)?/,
-  constant: /true|false|null/,
-  key: /[A-Za-z_$][\w$]*/,
+  constant: /(?:true|false|null)(?![\w$])/,
   punctuation: /[{}[\],:]/,
 }
 const LITERAL_TOKEN = new RegExp(
   Object.entries(LITERAL_TOKEN_KINDS).map(([kind, pattern]) => `(?<${kind}>${pattern.source})`).join('|'),
   'y',
 )
-// A bare name is a literal only as a key, so a colon must follow it.
-const COLON_AFTER_KEY = /\s*:/y
 const NESTING = { '{': 1, '[': 1, '}': -1, ']': -1 }
 const SAME_LINE_TRIVIA = /(?:[^\S\n]|\/\/[^\n]*)*/y
 const ANY_TRIVIA = /(?:\s|\/\/[^\n]*)*/y
 // A binary operator spelled as a word would still extend the initializer.
 const STATEMENT_START = /^(?!(?:in|instanceof)\b)[A-Za-z_$]/
 
+/** The script's meta object, read as JSON, or why it is not a pure literal. */
+function metaLiteral(source) {
+  const declaration = source.indexOf(META_DECLARATION)
+  if (declaration < 0) return { problem: `no ${META_DECLARATION} ... }` }
+  const objectStart = declaration + META_DECLARATION.length - 1
+  const objectEnd = endOfLiteralObject(source, objectStart)
+  if (objectEnd.problemAt !== undefined) return { problem: notPureLiteralNear(source, objectEnd.problemAt) }
+  if (!endsDeclaration(source, objectEnd.at)) return { problem: notPureLiteralNear(source, objectEnd.at) }
+  try {
+    return { value: literalValue(source.slice(objectStart, objectEnd.at)) }
+  } catch {
+    return { problem: 'meta is not a pure literal: it is not a valid object literal' }
+  }
+}
+
+// The text holds only literal tokens, so it converts to JSON token by token and
+// parses without running anything; the bundle, which holds top-level returns, stays unimported.
+function literalValue(text) {
+  const token = new RegExp(LITERAL_TOKEN)
+  const json = []
+  for (let match = token.exec(text); match; match = token.exec(text)) {
+    const { whitespace, lineComment } = match.groups
+    if (whitespace !== undefined || lineComment !== undefined) continue
+    json.push(jsonToken(match))
+  }
+  // JavaScript allows a comma before a closing bracket; JSON does not.
+  return JSON.parse(json.filter((piece, index) => !(piece === ',' && ['}', ']'].includes(json[index + 1]))).join(''))
+}
+
+function jsonToken(match) {
+  const { nameKey, numberKey, singleQuotedString, doubleQuotedString } = match.groups
+  if (nameKey !== undefined || numberKey !== undefined) return JSON.stringify(nameKey ?? numberKey)
+  if (singleQuotedString !== undefined || doubleQuotedString !== undefined) return jsonString(match[0])
+  return match[0]
+}
+
+function jsonString(quoted) {
+  return `"${quoted.slice(1, -1).replace(/\\(.)|"/g, jsonStringPiece)}"`
+}
+
+// JSON has no \' escape, and a bare double quote needs one.
+function jsonStringPiece(piece, escaped) {
+  if (escaped === "'") return "'"
+  if (piece === '"') return String.raw`\"`
+  return piece
+}
+
 /** Returns why the script's meta is not a pure literal, or null when it is. */
 export function metaLiteralProblem(source) {
-  const declaration = source.indexOf(META_DECLARATION)
-  if (declaration < 0) return `no ${META_DECLARATION} ... }`
-  const objectEnd = endOfLiteralObject(source, declaration + META_DECLARATION.length - 1)
-  if (objectEnd.problemAt !== undefined) return notPureLiteralNear(source, objectEnd.problemAt)
-  if (!endsDeclaration(source, objectEnd.at)) return notPureLiteralNear(source, objectEnd.at)
-  return null
+  return metaLiteral(source).problem ?? null
+}
+
+/** Returns why the script's `meta.name` is not its file stem, or null when it is or when the literal check reports the meta. */
+export function metaNameProblem(source, stem) {
+  const { value } = metaLiteral(source)
+  if (value === undefined) return null
+  const { name } = value
+  return name === stem ? null : `meta.name ${JSON.stringify(name)} differs from the file stem ${JSON.stringify(stem)}`
 }
 
 function endOfLiteralObject(source, openingBrace) {
@@ -48,7 +100,6 @@ function endOfLiteralObject(source, openingBrace) {
     const at = token.lastIndex
     const match = token.exec(source)
     if (!match) return { problemAt: at }
-    if (match.groups.key !== undefined && stickyMatchEnd(COLON_AFTER_KEY, source, token.lastIndex) < 0) return { problemAt: at }
     depth += NESTING[match[0]] ?? 0
   } while (depth > 0)
   return { at: token.lastIndex }
@@ -64,11 +115,12 @@ function endsDeclaration(source, objectEnd) {
   return statement === source.length || STATEMENT_START.test(source.slice(statement))
 }
 
-/** Where the sticky pattern's match starting at `from` ends, or -1 when it does not match there. */
+/** Where the match of a sticky pattern that may match nothing, starting at `from`, ends. */
 function stickyMatchEnd(pattern, source, from) {
   const sticky = new RegExp(pattern)
   sticky.lastIndex = from
-  return sticky.exec(source) ? sticky.lastIndex : -1
+  sticky.exec(source)
+  return sticky.lastIndex
 }
 
 function notPureLiteralNear(source, at) {
@@ -78,8 +130,9 @@ function notPureLiteralNear(source, at) {
 function main(files) {
   let failed = false
   for (const file of files) {
-    const problem = metaLiteralProblem(fs.readFileSync(file, 'utf8'))
-    if (problem) { console.error(`${file}: ${problem}`); failed = true }
+    const source = fs.readFileSync(file, 'utf8')
+    const problems = [metaLiteralProblem(source), metaNameProblem(source, path.basename(file, '.js'))]
+    for (const problem of problems.filter(Boolean)) { console.error(`${file}: ${problem}`); failed = true }
   }
   return failed ? 1 : 0
 }

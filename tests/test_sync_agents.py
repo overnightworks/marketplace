@@ -10,6 +10,7 @@ from script_under_test import load_script
 
 
 sync_agents = load_script("sync_agents")
+AGENT_LINE_PREFIX = load_script("agent_line").AGENT_LINE_PREFIX
 
 
 DEFAULT_FRONTMATTER_LINES = [
@@ -44,6 +45,7 @@ def agent_markdown(
     tools: list[str] | str | None = None,
     metadata: dict[str, object] | None = None,
     metadata_raw: str | None = None,
+    body_metadata_raw: str | None = None,
     instructions: str | None = DEFAULT_INSTRUCTIONS,
 ) -> str:
     lines = ["---", *(DEFAULT_FRONTMATTER_LINES if frontmatter_lines is None else frontmatter_lines)]
@@ -57,13 +59,15 @@ def agent_markdown(
         lines.extend(f"  - {tool}" for tool in resolved_tools)
     else:
         lines.append(f"tools: {resolved_tools}")
+    if metadata_raw is None:
+        resolved_metadata = DEFAULT_METADATA if metadata is None else metadata
+        metadata_raw = f"{AGENT_LINE_PREFIX}{json.dumps(resolved_metadata)}"
+    if metadata_raw:
+        lines.append(metadata_raw)
     lines.append("---")
     lines.append("")
-    if metadata_raw is not None:
-        lines.append(metadata_raw)
-    else:
-        resolved_metadata = DEFAULT_METADATA if metadata is None else metadata
-        lines.append(f"{sync_agents.METADATA_PREFIX}{json.dumps(resolved_metadata)}{sync_agents.METADATA_SUFFIX}")
+    if body_metadata_raw is not None:
+        lines.append(body_metadata_raw)
     if instructions is not None:
         lines.append("")
         lines.append(instructions)
@@ -83,12 +87,12 @@ MALFORMED_AGENT_CASES = [
     ),
     (
         "orphan_list_item",
-        "---\nname: demo-agent\n  - orphan\n---\n\nbody",
+        f'---\nname: demo-agent\n  - orphan\n{AGENT_LINE_PREFIX}{{"codex": false}}\n---\n\nbody',
         "has a list item without a key",
     ),
     (
         "line_without_colon",
-        "---\nname: demo-agent\nno colon here\n---\n",
+        f'---\nname: demo-agent\nno colon here\n{AGENT_LINE_PREFIX}{{"codex": false}}\n---\n\nbody',
         "has unsupported frontmatter line",
     ),
     (
@@ -100,6 +104,16 @@ MALFORMED_AGENT_CASES = [
         "missing_description",
         agent_markdown(frontmatter_lines=["name: demo-agent"]),
         "frontmatter `description` must be a non-empty string",
+    ),
+    (
+        "single_quoted_frontmatter_value",
+        agent_markdown(frontmatter_lines=["name: demo-agent", "description: 'Demo agent for tests.'"]),
+        "has an invalid frontmatter value",
+    ),
+    (
+        "broken_json_frontmatter_value",
+        agent_markdown(frontmatter_lines=["name: demo-agent", 'description: "Demo agent']),
+        "has an invalid frontmatter value",
     ),
     (
         "invalid_name_case",
@@ -120,29 +134,39 @@ MALFORMED_AGENT_CASES = [
         "field `tools` must be a list of strings",
     ),
     (
-        "missing_metadata_prefix",
+        "missing_agent_line",
         agent_markdown(metadata_raw=""),
-        f"must include an `{sync_agents.METADATA_PREFIX.strip()}` metadata comment",
+        f"must include an `{AGENT_LINE_PREFIX.strip()}` comment line in its frontmatter",
     ),
     (
-        "unterminated_metadata",
-        agent_markdown(
-            metadata_raw=f'{sync_agents.METADATA_PREFIX}{{"codex_name": "demo_agent"}}',
-            instructions=None,
-        ),
-        "has an unterminated metadata comment",
+        "agent_line_left_in_body",
+        agent_markdown(metadata_raw="", body_metadata_raw='<!-- atelier-agent {"codex_name": "demo_agent"} -->'),
+        "has its `atelier-agent` line in the body",
+    ),
+    (
+        "agent_line_in_frontmatter_and_body",
+        agent_markdown(body_metadata_raw='<!-- atelier-agent {"codex_name": "demo_agent"} -->'),
+        "in the frontmatter and in the body",
+    ),
+    (
+        "agent_line_twice_in_frontmatter",
+        agent_markdown(metadata_raw=f'{AGENT_LINE_PREFIX}{{"codex": false}}\n{AGENT_LINE_PREFIX}{{"codex": false}}'),
+        "has more than one `atelier-agent` line",
     ),
     (
         "invalid_metadata_json",
-        agent_markdown(metadata_raw=f"{sync_agents.METADATA_PREFIX}{{not json}}{sync_agents.METADATA_SUFFIX}"),
-        "has invalid agent metadata JSON",
+        agent_markdown(metadata_raw=f"{AGENT_LINE_PREFIX}{{not json}}"),
+        "has invalid line JSON",
     ),
     (
         "metadata_not_object",
-        agent_markdown(
-            metadata_raw=f'{sync_agents.METADATA_PREFIX}["a", "list"]{sync_agents.METADATA_SUFFIX}'
-        ),
-        "metadata must be a JSON object",
+        agent_markdown(metadata_raw=f'{AGENT_LINE_PREFIX}["a", "list"]'),
+        "line must be a JSON object",
+    ),
+    (
+        "unknown_metadata_key",
+        agent_markdown(metadata=metadata_overrides(codex_color="red")),
+        "line has unknown keys: codex_color",
     ),
     (
         "missing_instructions",
@@ -194,11 +218,6 @@ MALFORMED_AGENT_CASES = [
         agent_markdown(tools=list(sync_agents.WRITE_TOOLS)),
         "do not match sandbox mode",
     ),
-    (
-        "unsupported_sandbox_mode",
-        agent_markdown(metadata=metadata_overrides(codex_sandbox_mode="sandboxed")),
-        "Unsupported codex_sandbox_mode",
-    ),
 ]
 
 
@@ -240,6 +259,21 @@ def test_main_rejects_malformed_agent_source(
         run_main(monkeypatch)
 
     assert expected_fragment in str(excinfo.value)
+    assert "agents/demo-agent.md" in str(excinfo.value)
+
+
+def test_main_rejects_unsupported_sandbox_mode(
+    agent_tree: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source_dir, _ = agent_tree
+    write_source_agent(
+        source_dir, agent_markdown(metadata=metadata_overrides(codex_sandbox_mode="sandboxed"))
+    )
+
+    with pytest.raises(SystemExit) as excinfo:
+        run_main(monkeypatch)
+
+    assert "Unsupported codex_sandbox_mode" in str(excinfo.value)
 
 
 def test_main_rejects_empty_source_directory(
@@ -374,6 +408,63 @@ def test_claude_only_agent_has_no_codex_mirror_and_check_stays_green(
     assert sorted(path.name for path in target_dir.glob("*.toml")) == ["demo-agent.toml"]
 
 
+SESSION_ROLE_LINE = {
+    "codex": False,
+    "session": True,
+    "starter": ["customer"],
+    "judge": ["customer"],
+    "loads": ["docs/contract/CONTRACT.md"],
+    "workflows": ["workflow:lane"],
+    "mandate": "docs/contract/HEAD.md",
+}
+
+
+def test_session_role_without_effort_tools_or_body_loads_and_has_no_codex_mirror(
+    agent_tree: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source_dir, target_dir = agent_tree
+    write_source_agent(source_dir, agent_markdown())
+    write_source_agent(
+        source_dir,
+        "\n".join(
+            [
+                "---",
+                "name: demo-session",
+                'description: "A session role."',
+                "model: inherit",
+                f"{AGENT_LINE_PREFIX}{json.dumps(SESSION_ROLE_LINE)}",
+                "---",
+                "",
+            ]
+        ),
+        filename="demo-session.md",
+    )
+
+    generation_exit_code = run_main(monkeypatch)
+    check_exit_code = run_main(monkeypatch, "--check")
+    capsys.readouterr()
+
+    assert (generation_exit_code, check_exit_code) == (0, 0)
+    assert sorted(path.name for path in target_dir.glob("*.toml")) == ["demo-agent.toml"]
+
+
+def test_agent_line_accepts_the_organisation_keys(
+    agent_tree: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source_dir, target_dir = agent_tree
+    write_source_agent(
+        source_dir,
+        agent_markdown(
+            metadata=metadata_overrides(starter=["customer"], session=False, mandate="docs/contract/HEAD.md")
+        ),
+    )
+
+    exit_code = run_main(monkeypatch)
+
+    assert exit_code == 0
+    assert (target_dir / "demo-agent.toml").exists()
+
+
 def test_check_mode_detects_drift_without_writing(
     agent_tree: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -471,3 +562,123 @@ def test_stale_detection_skips_unreadable_entries(
     assert exit_code == 0
     assert output.strip() == "Generated Codex agents are in sync."
     assert dangling_symlink.is_symlink()
+
+
+@pytest.mark.parametrize(
+    ("markdown_text", "expected_fragment"),
+    [
+        pytest.param(None, "No source agents found in", id="empty-source-dir"),
+        pytest.param(
+            agent_markdown(frontmatter_lines=["name: Bad_Name", 'description: "Bad."']),
+            "must be lower hyphen-case",
+            id="invalid-name",
+        ),
+        pytest.param(
+            agent_markdown(metadata=metadata_overrides(codex_sandbox_mode="sandboxed")),
+            "Unsupported codex_sandbox_mode",
+            id="unsupported-sandbox-mode",
+        ),
+        pytest.param(
+            agent_markdown(tools=list(sync_agents.WRITE_TOOLS)),
+            "do not match sandbox mode",
+            id="tools-sandbox-mismatch",
+        ),
+    ],
+)
+def test_library_functions_raise_refusal_instead_of_system_exit(
+    agent_tree: tuple[Path, Path], markdown_text: str | None, expected_fragment: str
+) -> None:
+    source_dir, _ = agent_tree
+    if markdown_text is not None:
+        write_source_agent(source_dir, markdown_text)
+
+    with pytest.raises(sync_agents.Refusal, match=expected_fragment):
+        sync_agents.load_reusable_agents(source_dir=source_dir, repo_root=source_dir.parent)
+
+
+@pytest.mark.parametrize(
+    ("name", "codex_name", "description", "expected_description", "claude_tools", "sandbox_mode", "antigravity_tools"),
+    [
+        pytest.param(
+            "demo-reader",
+            "demo_reader",
+            r'Reads \"carefully\".',
+            r'"Reads \"carefully\"."',
+            list(sync_agents.READ_TOOLS),
+            "read-only",
+            ["read_file", "run_command", "manage_task"],
+            id="read-only-helper",
+        ),
+        pytest.param(
+            "demo-writer",
+            "demo_writer",
+            "Writes files.",
+            '"Writes files."',
+            list(sync_agents.WRITE_TOOLS),
+            "workspace-write",
+            ["read_file", "edit_file", "write_file", "run_command", "manage_task"],
+            id="workspace-write-helper",
+        ),
+    ],
+)
+def test_build_antigravity_agents_renders_helper_for_sandbox_mode(
+    agent_tree: tuple[Path, Path],
+    name: str,
+    codex_name: str,
+    description: str,
+    expected_description: str,
+    claude_tools: list[str],
+    sandbox_mode: str,
+    antigravity_tools: list[str],
+) -> None:
+    source_dir, _ = agent_tree
+    write_source_agent(
+        source_dir,
+        agent_markdown(
+            frontmatter_lines=[f"name: {name}", f'description: "{description}"'],
+            tools=claude_tools,
+            instructions="Helper instructions.",
+            metadata=metadata_overrides(codex_name=codex_name, codex_sandbox_mode=sandbox_mode),
+        ),
+        filename=f"{name}.md",
+    )
+    write_source_agent(
+        source_dir,
+        agent_markdown(
+            frontmatter_lines=["name: demo-relay", 'description: "Claude-only."'],
+            tools=["Bash"],
+            metadata={"codex": False},
+        ),
+        filename="demo-relay.md",
+    )
+
+    rendered = sync_agents.build_antigravity_agents(source_dir=source_dir, repo_root=source_dir.parent)
+
+    assert list(rendered) == [f"{name}.md"]
+    assert rendered[f"{name}.md"] == "\n".join(
+        [
+            "---",
+            f"name: {name}",
+            f"description: {expected_description}",
+            "model: inherit",
+            "mainAgent: false",
+            "subagent: true",
+            "commandExecutionPolicy: sandbox",
+            "tools:",
+            *(f"  - {tool}" for tool in antigravity_tools),
+            "inheritMcp: false",
+            "---",
+            "",
+            "Helper instructions.",
+            "",
+        ]
+    )
+
+
+def test_build_antigravity_agents_builds_all_shipped_helpers() -> None:
+    expected = {f"{path.stem}.md" for path in sync_agents.CODEX_TARGET_DIR.glob("*.toml")}
+    rendered = sync_agents.build_antigravity_agents()
+
+    assert expected
+    assert set(rendered) == expected
+    assert all("inheritMcp: false" in content for content in rendered.values())

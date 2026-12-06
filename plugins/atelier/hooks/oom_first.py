@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 OOM_SCORE_ADJUST = "1000"
@@ -39,30 +40,34 @@ def is_ancestor(proc_root: Path, candidate: int, start_pid: int) -> bool:
     return False
 
 
-def find_session_pid(proc_root: Path, start_pid: int, claude_pid: str | None) -> int | None:
-    if claude_pid is None or not claude_pid.isdecimal():
-        return None
-    return int(claude_pid) if is_ancestor(proc_root, int(claude_pid), start_pid) else None
+def session_pid(environment: Mapping[str, str]) -> int | None:
+    """Return the `CLAUDE_PID` of an environment, or None when it holds none or a malformed one."""
+    claude_pid = environment.get("CLAUDE_PID")
+    return int(claude_pid) if claude_pid is not None and claude_pid.isdecimal() else None
 
 
-def raise_score(proc_root: Path, start_pid: int, claude_pid: str | None) -> str | None:
+def find_session_pid(proc_root: Path, start_pid: int, claude_pid: int | None) -> int | None:
+    return claude_pid if claude_pid is not None and is_ancestor(proc_root, claude_pid, start_pid) else None
+
+
+def raise_score(proc_root: Path, start_pid: int, claude_pid: int | None) -> str | None:
     """Write the score to the session's process and return what failed, or None."""
-    session_pid = find_session_pid(proc_root, start_pid, claude_pid)
-    if session_pid is None:
+    target_pid = find_session_pid(proc_root, start_pid, claude_pid)
+    if target_pid is None:
         return "no session process found: CLAUDE_PID is missing or not an ancestor of the hook"
     try:
-        (proc_root / str(session_pid) / "oom_score_adj").write_text(OOM_SCORE_ADJUST)
+        (proc_root / str(target_pid) / "oom_score_adj").write_text(OOM_SCORE_ADJUST)
     except OSError as error:
-        return f"writing oom_score_adj of process {session_pid} failed: {error}"
+        return f"writing oom_score_adj of process {target_pid} failed: {error}"
     return None
 
 
 def main(proc_root: Path = PROC_ROOT, start_pid: int | None = None) -> None:
-    failure = raise_score(proc_root, os.getppid() if start_pid is None else start_pid, os.environ.get("CLAUDE_PID"))
+    failure = raise_score(proc_root, os.getppid() if start_pid is None else start_pid, session_pid(os.environ))
     if failure:
         sys.stdout.write(json.dumps({"systemMessage": f"OOM hook: this session keeps its default out-of-memory rank; {failure}"}))
         sys.stdout.flush()
 
 
-if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own
+if __name__ == "__main__":
     main()

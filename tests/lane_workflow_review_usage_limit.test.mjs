@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, resumedLane, APPROVE, finding, resumeArgs, resumeTip, olderTip, resumeFix, limitLine, limited, materialLane, failedAtReview, reviewFinding, gateFinding } from './lane_workflow_harness.mjs'
+import { runLane, resumedLane, APPROVE, finding, resumeArgs, resumeTip, olderTip, resumeFix, limitLine, limited, materialLane, failedAtReview, reviewFinding, gateFinding, failedCourier } from './lane_workflow_harness.mjs'
 
 // ---- a Codex reviewer or gate that hits its usage limit makes the lane wait
 const limitedGate = { 'r0-review': APPROVE, 'r0-gate': limited() }
@@ -51,7 +51,7 @@ test('usage-limit: a failed Claude review carrying a limit fails the lane at rev
 })
 
 test('usage-limit: a real failure beside a limit fails the lane at review', async () => {
-  const { result } = await runLane({ ...resumedLane, risk: 'material', reviewer: 'codex' }, { 'r0-review': limited(), 'r0-gate': { verdict: 'failed', blocking: [], followups: [], codexExit: 2, note: 'boom' } })
+  const { result } = await runLane({ ...resumedLane, risk: 'material', reviewer: 'codex' }, { 'r0-review': limited(), 'r0-gate': failedCourier({ codexExit: 2, note: 'boom' }) })
   failedAtReview(result)
 })
 
@@ -71,35 +71,35 @@ test('usage-limit: a limited review beside a gate REVISE after a fix hands back 
     'r1-review': limited(), 'r1-gate': { verdict: 'REVISE', blocking: [gateFinding], followups: [], codexExit: 0 },
   })
   assert.equal(result.status, 'awaiting-head')
-  assert.equal(result.deltaFrom, resumeTip)
+  assert.equal(result.resume.deltaFrom, resumeTip)
   assert.deepEqual(result.lastBlocking, [gateFinding])
-  assert.match(result.answers, /review finding/)
+  assert.match(result.resume.answers, /review finding/)
 })
 
 test('usage-limit: a limited gate re-check after a fix hands back the tip before the fix and the gate findings it answers', async () => {
   const { result } = await runLane({ ...resumeArgs, risk: 'material', productionPaths: ['src/'] }, {
     'r0-review': APPROVE, 'r0-gate': { verdict: 'REVISE', blocking: [gateFinding], followups: [], codexExit: 0 }, ...fixedOnce, 'r1-gate': limited(),
   })
-  assert.equal(result.deltaFrom, resumeTip)
-  assert.match(result.answers, /gate finding/)
+  assert.equal(result.resume.deltaFrom, resumeTip)
+  assert.match(result.resume.answers, /gate finding/)
 })
 
 test('usage-limit: a resumed run whose first round is limited returns the deltaFrom it was given', async () => {
   const { result } = await runLane({ ...materialLane, deltaFrom: olderTip, answers: 'earlier findings' }, limitedGate)
-  assert.equal(result.deltaFrom, olderTip)
-  assert.match(result.answers, /earlier findings/)
+  assert.equal(result.resume.deltaFrom, olderTip)
+  assert.match(result.resume.answers, /earlier findings/)
 })
 
 test('usage-limit: a limited whole-lane first round returns no deltaFrom and no answers', async () => {
   const { result } = await runLane(materialLane, limitedGate)
-  assert.ok(!('deltaFrom' in result) && !('answers' in result))
+  assert.deepEqual([result.deltaFrom, result.answers, result.resume.deltaFrom, result.resume.answers], [undefined, undefined, undefined, undefined])
 })
 
 for (const [name, extra, expected] of [['with deltaFrom', { deltaFrom: olderTip }, olderTip], ['without deltaFrom', {}, undefined]]) {
   test(`usage-limit: a limited carried-batch round ${name} returns that deltaFrom, never the carried fix tip`, async () => {
     const { result } = await runLane({ ...resumeArgs, risk: 'material', productionPaths: ['src/'], fixFirst: [reviewFinding], ...extra }, { 'fix-1': { ...resumeFix, files: ['tests/x.py'] }, 'r1-review': APPROVE, 'r1-gate': limited() })
     assert.equal(result.status, 'awaiting-head')
-    assert.equal(result.deltaFrom, expected)
+    assert.equal(result.resume.deltaFrom, expected)
   })
 }
 

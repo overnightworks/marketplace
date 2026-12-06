@@ -41,6 +41,13 @@ test('a builder without a result whose checkpoint agent hits the limit keeps the
   assert.match(result.reason, /resets Nov 20.*uncommitted work/)
 })
 
+test('a usage limit at the first relay, before any agent did work, resumes with the run\'s own pr, tip, deltaFrom and answers', async () => {
+  const own = { ...resumedLane, deltaFrom: '1234567', answers: ['the head settled the dispute'] }
+  const { result } = await runLane(own, { branch: failing(weeklyLimit) })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'input'])
+  assert.deepEqual(result.resume, { pr: own.pr, tip: own.tip, deltaFrom: own.deltaFrom, answers: own.answers })
+})
+
 test('a usage limit without a reset time says so', async () => {
   const { result } = await runLane(resumedLane, { 'r0-review': failing('You have hit your usage limit.') })
   assert.equal(result.status, 'awaiting-head')

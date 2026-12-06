@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The organisation graph printed by scripts/organisation_graph.py, version 1",
+  "description": "Lists are sorted. Keys are only added within a version, and a consumer ignores a key it does not know.",
+  "type": "object",
+  "required": ["version", "roles", "workflows"],
+  "properties": {
+    "version": { "const": 1 },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "session", "starter"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "session": { "type": "boolean" },
+          "starter": { "$ref": "#/$defs/starter" }
+        }
+      }
+    },
+    "workflows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "starter"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "starter": { "$ref": "#/$defs/starter" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "starter": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/reference" }
+    },
+    "reference": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["role", "workflow", "customer"] },
+        "name": { "type": "string", "minLength": 1 }
+      },
+      "if": { "properties": { "kind": { "enum": ["role", "workflow"] } } },
+      "then": { "required": ["name"] }
+    }
+  }
+}

@@ -22,6 +22,13 @@ for (const [name, lane] of [['a build', builtLane], ['a run on a pull request', 
     assert.ok(noAgentRan(run))
   })
 
+  test(`${name} whose worktree check gets no answer fails at input saying so`, async () => {
+    const run = await runLane(lane, { branch: null })
+    assert.deepEqual([run.result.status, run.result.stage], ['failed', 'input'])
+    assert.match(run.result.reason, /found no answer from the check/)
+    assert.ok(noAgentRan(run))
+  })
+
   test(`${name} in a directory that is no git repository fails at input naming the git exit`, async () => {
     const run = await runLane(lane, { branch: { branch_code: 128 } })
     assert.equal(run.result.status, 'failed')
@@ -32,7 +39,7 @@ for (const [name, lane] of [['a build', builtLane], ['a run on a pull request', 
 }
 
 test('a worktree with the lane branch checked out goes on to the builder', async () => {
-  const run = await runLane(builtLane, { build: { pr: 2, tip: 'abcdef0', blocked: false } })
+  const run = await runLane(builtLane, { build: { tip: 'abcdef0', body: 'proof', blocked: false } })
   assert.ok(run.launchedAgents.includes('build'))
 })
 

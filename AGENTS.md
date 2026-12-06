@@ -7,6 +7,7 @@
 - `python3 scripts/check_references.py [CHECKOUT]`: fails on a reference to a contract section or sentence that no longer resolves; run it over a dependent checkout before a contract change lands.
 - `node scripts/build_lane.mjs`: regenerates `plugins/atelier/workflows/lane.js` from `plugins/atelier/lane/`; add `--check` to fail on a difference.
 - `node scripts/check_workflow_meta.mjs plugins/*/workflows/*.js`: validates the workflow metadata.
+- `python3 scripts/organisation_graph.py`: checks that every role file and workflow file names a starter that resolves, and that an `agent` in `.claude/settings.json` names a session role, that no helper names a tool of a server the plugin registers and no session role names one by wildcard, and prints the organisation graph as JSON on stdout; it prints nothing and exits 1 on a refusal. `--root` reads another tree.
 - `python3 scripts/install_marketplace.py`: installs or updates the plugin and the contract on this machine; precondition: no Codex job runs. `--from-checkout` installs this checkout, which a lane started from a checkout needs.
 
 ## Rules

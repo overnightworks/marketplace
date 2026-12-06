@@ -21,7 +21,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "pytest-xdist>=3.8.0",
     "pytest-randomly>=5.1.0",
-    "check-jsonschema>=0.37.0",
+    "check-jsonschema>=0.40.0",
 ]
 
 [tool.pytest.ini_options]
@@ -29,3 +29,18 @@ addopts = ["--durations=0", "--durations-min=1"]
 markers = [
     "scanner: runs the installed quality, which CI installs at the gate's release; fails, never skips, when it is missing",
 ]
+
+[tool.coverage.report]
+fail_under = 100
+
+# The workflow tests run the lane printer from a temporary copy of the plugin root
+# (tests/lane_workflow_harness.mjs) and write their coverage data beside pytest's;
+# combining maps that copy back to the printer's own path.
+# `patch = ["subprocess"]` measures a program the tests start as its file, entry guard included.
+[tool.coverage.run]
+branch = true
+parallel = true
+patch = ["subprocess"]
+
+[tool.coverage.paths]
+printer = ["plugins/atelier/lane/", "*/lane-printer-*/lane/"]

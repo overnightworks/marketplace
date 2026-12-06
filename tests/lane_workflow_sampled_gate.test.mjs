@@ -1,26 +1,26 @@
 // One normal lane in ten, the one whose item number is divisible by ten, gets the final gate on the tip its review approved, as a measurement of what one review lets through.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, storedLane, storedOwnRun, storedEarlierRun, storedGateRun, resumeArgs, resumeFix, resumeFixedTip, resumeTip, olderTip, APPROVE, PASS, greenCi, gateRaises } from './lane_workflow_harness.mjs'
+import { runLane, storedLane, storedOwnRun, storedEarlierRun, storedGateRun, resumeArgs, resumeFix, resumeFixedTip, resumeTip, olderTip, APPROVE, PASS, greenCi, gateRaises, sampledLane, failedCourier, codexHung, limited } from './lane_workflow_harness.mjs'
 
-const sampledLane = { ...resumeArgs, item: 10 }
 // The gate is a Codex courier, whose clean exit comes with its verdict.
 const gateApprove = { ...APPROVE, codexExit: 0 }
 const gateRevise = { ...gateRaises, codexExit: 0 }
-const fixedForGate = { ...resumeFix, regression: [{ finding: 1, test: 't.py::test_rule', failedBefore: true, passesAfter: true }] }
+const fixedForGate = { ...resumeFix, regression: [{ finding: 1, test: 't.py::test_rule', before: 'failed', after: 'passed' }] }
 const reachesTheEnd = { 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
 const afterFix = { 'fix-1': fixedForGate, 'e2e-0': PASS, 'ci-0': greenCi(resumeFixedTip) }
-const limitedCourier = { verdict: 'failed', blocking: [], followups: [], codexExit: 1, note: 'tail', limit: { line: 'You have hit your usage limit.', resetsAt: null } }
-const failedCourier = { verdict: 'failed', blocking: [], followups: [], codexExit: 1, note: 'the model is refused' }
-const hungCourier = { verdict: 'failed', blocking: [], followups: [], codexExit: -1, note: 'Codex run silent past the threshold and killed' }
+const limitedCourier = limited('You have hit your usage limit.', null)
+const refusedCourier = failedCourier({ note: 'the model is refused' })
 const gateLabels = (launched) => launched.filter(label => label.includes('gate'))
 const ranOfAdds = (calls) => calls.filter(call => call[1] === 'add').map(call => call.slice(call.indexOf('--ran') + 1))
 
 test('sampled-gate: the gate starts after the review approves and before the tester and reads the whole lane', async () => {
-  const { launchedAgents, agentCalls, result } = await runLane(sampledLane, { 'r0-review': APPROVE, 'r0-gate': gateApprove, ...reachesTheEnd })
+  const run = await runLane(sampledLane, { 'r0-review': APPROVE, 'r0-gate': gateApprove, ...reachesTheEnd })
+  const { launchedAgents, agentCalls, result } = run
   assert.deepEqual(launchedAgents.filter(label => /^(r0-|e2e)/.test(label)), ['r0-review', 'r0-gate', 'e2e-0'])
   assert.match(agentCalls['r0-gate'].prompt, /the whole lane: git diff origin\/main\.\.\.HEAD/)
   assert.deepEqual([result.status, result.sampled], ['ready-to-land', true])
+  assert.equal(storedLane(run).sample, 'taken')
 })
 
 test('sampled-gate: a blocking finding of the look is counted under gate on a normal lane and is no miss', async () => {
@@ -40,17 +40,18 @@ test('sampled-gate: a first sample on a run with deltaFrom hands the gate the wh
 
 for (const item of [1, 11, 99]) {
   test(`sampled-gate: item ${item}, not divisible by ten, starts no gate`, async () => {
-    const { launchedAgents, result } = await runLane({ ...resumeArgs, item }, { 'r0-review': APPROVE, ...reachesTheEnd })
-    assert.deepEqual([gateLabels(launchedAgents), result.sampled], [[], false])
+    const run = await runLane({ ...resumeArgs, item }, { 'r0-review': APPROVE, ...reachesTheEnd })
+    assert.deepEqual([gateLabels(run.launchedAgents), run.result.sampled, storedLane(run).sample], [[], false, 'none'])
   })
 }
 
-for (const [ending, answers] of [['limited', { 'r0-gate': limitedCourier }], ['failed', { 'r0-gate': failedCourier }], ['hung', { 'r0-gate': hungCourier, 'r0-gate-retry': hungCourier }]]) {
+for (const [ending, answers] of [['limited', { 'r0-gate': limitedCourier }], ['failed', { 'r0-gate': refusedCourier }], ['hung', { 'r0-gate': codexHung, 'r0-gate-retry': codexHung }]]) {
   test(`sampled-gate: a ${ending} look is skipped and leaves no gate in the record`, async () => {
     const run = await runLane(sampledLane, { 'r0-review': APPROVE, ...answers, ...reachesTheEnd })
     const { result } = run
     assert.deepEqual([result.status, result.sampled], ['ready-to-land', 'skipped'])
     assert.ok(result.sampledReason)
+    assert.equal(storedLane(run).sample, 'skipped')
     assert.ok(run.launchedAgents.includes('e2e-0'))
     assert.match(result.routingLine, /gate none/)
     assert.deepEqual(run.writtenRecords.map(text => JSON.parse(text).stages.gate), run.writtenRecords.map(() => 'none'))
@@ -66,14 +67,15 @@ test('sampled-gate: a gate on the builder\'s provider gives no independent look 
 test('sampled-gate: a re-check that ends without a verdict awaits the head at review with resume arguments, never skipped', async () => {
   const { result, launchedAgents } = await runLane(sampledLane, { 'r0-review': APPROVE, 'r0-gate': gateRevise, 'fix-1': fixedForGate, 'r1-gate': limitedCourier })
   assert.deepEqual([result.status, result.stage, result.sampled], ['awaiting-head', 'review', true])
-  assert.equal(result.deltaFrom, resumeTip)
-  assert.match(result.reason, /start a new run with pr and tip, deltaFrom and answers as returned/)
+  assert.equal(result.resume.deltaFrom, resumeTip)
+  assert.match(result.reason, /start a new run with pr and tip, deltaFrom and answers as in resume/)
   assert.ok(!launchedAgents.some(label => /^(e2e|ci)/.test(label)))
 })
 
 test('sampled-gate: a run after a stored gate REVISE re-checks with the gate beside the review and takes no new sample', async () => {
-  const { launchedAgents, result } = await runLane(sampledLane, { 'r0-review': APPROVE, 'r0-gate': gateApprove, ...reachesTheEnd, begin: { stored_runs: [storedGateRun(['revise', olderTip]), storedOwnRun()] } })
-  assert.deepEqual([gateLabels(launchedAgents), result.sampled], [['r0-gate'], true])
+  const run = await runLane(sampledLane, { 'r0-review': APPROVE, 'r0-gate': gateApprove, ...reachesTheEnd, begin: { stored_runs: [storedGateRun(['revise', olderTip]), storedOwnRun()] } })
+  const { launchedAgents, result } = run
+  assert.deepEqual([gateLabels(launchedAgents), result.sampled, storedLane(run).sample], [['r0-gate'], true, 'taken'])
   assert.deepEqual(launchedAgents.filter(label => /^(r0-|e2e)/.test(label)), ['r0-review', 'r0-gate', 'e2e-0'])
 })
 
@@ -91,6 +93,7 @@ const lostRun = { ...storedEarlierRun(), end_tip: null, ran: null, record: null 
 test('sampled-gate: a lane whose read of the stored runs fails awaits the head at record and starts no gate', async () => {
   const { launchedAgents, result } = await runLane(sampledLane, { 'r0-review': APPROVE, 'r0-gate': gateApprove, ...reachesTheEnd, begin: { show_code: 2, show_error: 'bad shape' } })
   assert.deepEqual([result.status, result.stage, result.sampled, gateLabels(launchedAgents)], ['awaiting-head', 'record', false, []])
+  assert.deepEqual(result.resume, { pr: sampledLane.pr, tip: sampledLane.tip })
 })
 
 for (const answer of ['BEGAN', 'ALREADY BEGUN']) {
@@ -125,4 +128,11 @@ test('sampled-gate: a lane with a lost run whose gate gives no verdict awaits th
 test('sampled-gate: a resumed run with no earlier stored run, whose own entry does not follow, takes the sample', async () => {
   const { launchedAgents, result } = await runLane(sampledLane, { 'r0-review': APPROVE, 'r0-gate': gateApprove, ...reachesTheEnd, begin: { stored_runs: [storedOwnRun(false)] } })
   assert.deepEqual([result.status, result.sampled, gateLabels(launchedAgents)], ['ready-to-land', true, ['r0-gate']])
+})
+
+test('sampled-gate: a begin refused at the look ends the run awaiting-head at record before the gate starts', async () => {
+  const { result, launchedAgents } = await runLane(sampledLane, { 'r0-review': APPROVE, 'r0-gate': gateApprove, ...reachesTheEnd, begin: { later_begin_error: 'aco: refused' } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.match(result.reason, /the next stored run of this lane run/)
+  assert.deepEqual(gateLabels(launchedAgents), [])
 })

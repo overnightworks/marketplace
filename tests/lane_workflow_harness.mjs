@@ -4,8 +4,11 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import vm from 'node:vm'
+import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
+import { blobId } from '../scripts/build_lane.mjs'
 
 // The generated bundle is the one script the Workflow runtime evaluates.
 const LANE_BUNDLE = new URL('../plugins/atelier/workflows/lane.js', import.meta.url)
@@ -18,21 +21,22 @@ export const partReplaced = (part, statements) => (source) => {
   return source.replace(declaration, `${declaration}\n${statements}\n`)
 }
 
-// Stand-ins for the three programs the printer runs, steered by environment variables the harness sets for the child only.
+// Stand-ins for the programs the printer runs, steered by environment variables the harness sets for the child only.
 const FAKE_GIT = `#!/bin/sh
 case "$1 $2" in
-  "push origin") [ -z "$FAKE_PUSH_ERROR" ] || { printf '%s\\n' "$FAKE_PUSH_ERROR" >&2; exit 1; } ;;
+  "push origin") [ -z "$FAKE_PUSH_ERROR" ] || { printf '%s\\n' "$FAKE_PUSH_ERROR" >&2; exit 1; }; : > "$0.pushed" ;;
   "rev-parse --verify") [ "$FAKE_RESOLVE_CODE" = 0 ] || { printf 'fatal: Needed a single revision\\n' >&2; exit "$FAKE_RESOLVE_CODE"; }; full=\${3%'^{commit}'}; [ "$full" != HEAD ] || full=$FAKE_HEAD; while [ \${#full} -lt 40 ]; do full=\${full}0; done; printf '%s\\n' "$full" ;;
   "rev-parse HEAD") [ "$FAKE_HEAD_CODE" = 0 ] || { printf 'fatal: bad revision\\n' >&2; exit "$FAKE_HEAD_CODE"; }; printf '%s\\n' "$FAKE_HEAD" ;;
-  "branch --show-current") [ "$FAKE_BRANCH_CODE" = 0 ] || { printf 'fatal: not a git repository\\n' >&2; exit "$FAKE_BRANCH_CODE"; }; printf '%s\\n' "$FAKE_BRANCH" ;;
+  "branch --show-current") [ "$FAKE_BRANCH_CODE" = 0 ] || { printf 'fatal: not a git repository\\n' >&2; exit "$FAKE_BRANCH_CODE"; }; cat "$0.attached" 2>/dev/null || printf '%s\\n' "$FAKE_BRANCH" ;;
+  "checkout -B") [ "$FAKE_ATTACH_CODE" = 0 ] || { printf 'fatal: unable to checkout\\n' >&2; exit "$FAKE_ATTACH_CODE"; }; printf '%s\\n' "$3" > "$0.attached" ;;
   "rev-parse --show-toplevel") printf '%s\\n' "$FAKE_TOPLEVEL" ;;
   "rev-parse --path-format=absolute") printf '%s\\n' "$FAKE_COMMON_DIR" ;;
   "rev-parse HEAD^@") printf '%s\\n' "$FAKE_PARENTS" ;;
   "rev-parse HEAD^{tree}") printf '%s\\n' "$FAKE_TREE" ;;
-  "merge-tree --write-tree") printf '%s\\n' "$FAKE_MERGE_TREE"; exit "$FAKE_MERGE_TREE_CODE" ;;
+  "merge-tree --write-tree") printf '%s\\n' "$FAKE_MERGE_TREE"; [ "$LC_ALL" = C ] && failure=$FAKE_MERGE_TREE_ERROR || failure=\${FAKE_MERGE_TREE_ERROR_LOCALIZED:-$FAKE_MERGE_TREE_ERROR}; [ -z "$failure" ] || printf '%s\\n' "$failure" >&2; exit "$FAKE_MERGE_TREE_CODE" ;;
   "-c core.quotePath=false") case "$3" in merge-tree) printf '%s\\n' "$FAKE_MERGE_TREE"; exit "$FAKE_MERGE_TREE_CODE" ;; log) printf '%s' "$FAKE_MERGE_PATHS" ;; esac ;;
   "log -p") for last; do :; done; case "$last" in *..HEAD) [ -z "$FAKE_TOUCHED" ] || printf -- '-removed in the range\\n' ;; *) printf '%s\\n' "$FAKE_TOUCHED" | grep -qxF -- "$last" && printf -- '-removed in %s\\n' "$last" ;; esac ;;
-  "merge-base --is-ancestor") exit "$FAKE_MAIN_CODE" ;;
+  "merge-base --is-ancestor") case "$3" in refs/heads/*) exit "$FAKE_DESCENDS_CODE" ;; HEAD) exit "$FAKE_BEHIND_CODE" ;; esac; exit "$FAKE_MAIN_CODE" ;;
   "rev-parse origin/"*) printf '%s\\n' "$FAKE_REMOTE" ;;
 esac
 `
@@ -53,33 +57,46 @@ fi
 ${NETWORK_DOWN}fail() { printf '%s\\n' "$2" >&2; exit "$1"; }
 case "$1 $2" in
   "run list") [ "$FAKE_RUNLIST_CODE" = 0 ] || fail "$FAKE_RUNLIST_CODE" "$FAKE_RUNLIST_ERROR"; printf '%s' "$FAKE_RUNLIST" ;;
-  "run view") printf '%s\\n' "$*" >> "$0.run-view"; [ "$FAKE_RUN_VIEW_CODE" = 0 ] || fail "$FAKE_RUN_VIEW_CODE" "HTTP 410: logs expired"; cat "$FAKE_RUN_LOG" ;;
+  "run view") printf '%s\\n' "$*" >> "$0.run-view"; [ "$FAKE_RUN_VIEW_CODE" = 0 ] || fail "$FAKE_RUN_VIEW_CODE" "\${FAKE_RUN_VIEW_ERROR-HTTP 410: logs expired}"; cat "$FAKE_RUN_LOG" ;;
   "pr checks") [ "$FAKE_CHECKS_CODE" = 0 ] || fail "$FAKE_CHECKS_CODE" "$FAKE_CHECKS_ERROR"; printf '%s' "$FAKE_CHECKS" ;;
-  "pr ready") [ "$FAKE_READY_CODE" = 0 ] || fail "$FAKE_READY_CODE" "\${FAKE_READY_ERROR:-the draft could not be marked ready}"; printf '%s\\n' "$3" >> "$0.readied" ;;
-  "api -X") [ "$FAKE_PATCH_CODE" = 0 ] || fail "$FAKE_PATCH_CODE" "\${FAKE_PATCH_ERROR:-the title write was refused}"; printf '%s\\n' "$6" >> "$0.patched" ;;
+  "pr list") [ "$FAKE_LIST_CODE" = 0 ] || fail "$FAKE_LIST_CODE" "$FAKE_LIST_ERROR"; printf '%s' "$FAKE_OPEN_PULLS" ;;
+  "pr create") [ "$FAKE_CREATE_CODE" = 0 ] || fail "$FAKE_CREATE_CODE" "$FAKE_CREATE_ERROR"; printf '%s\\n' "$*" >> "$0.created"; while [ $# -gt 0 ]; do [ "$1" != --body-file ] || cp "$2" "$0.body"; shift; done; printf 'https://github.com/o/r/pull/%s%s\\n' "$FAKE_CREATED_PULL" "$FAKE_CREATE_SUFFIX" ;;
   "api repos/"*) [ "$4" != .body ] || { [ "$FAKE_ITEM_CODE" = 0 ] || fail "$FAKE_ITEM_CODE" "$FAKE_ITEM_ERROR"; printf '%s\\n' "$FAKE_ITEM_BODY"; exit 0; }
-    [ "$4" != "{title:.title,draft:.draft}" ] || { [ -z "$FAKE_PR_MALFORMED" ] || { printf '%s' "$FAKE_PR_MALFORMED"; exit 0; }; printf '{"title":%s,"draft":%s}' "$FAKE_PR_TITLE_JSON" "$FAKE_PR_DRAFT"; exit 0; }
-    [ "$4" != .title ] || { case "$2" in */pulls/*) printf '%s\\n' "$FAKE_PR_TITLE" ;; *) printf '%s\\n' "$FAKE_ITEM_TITLE" ;; esac; exit 0; }
+    [ "$4" != .title ] || { [ "$FAKE_ITEM_CODE" = 0 ] || fail "$FAKE_ITEM_CODE" "$FAKE_ITEM_ERROR"; printf '%s\\n' "$FAKE_ITEM_TITLE"; exit 0; }
     case "$2" in
     */rules/branches/main) [ "$FAKE_RULES_CODE" = 0 ] || fail "$FAKE_RULES_CODE" "$FAKE_RULES_ERROR"; printf '%s' "$FAKE_RULES" ;;
     */pulls/*/files) [ "$FAKE_CHANGED_CODE" = 0 ] || fail "$FAKE_CHANGED_CODE" "$FAKE_CHANGED_ERROR"; printf '%s' "$FAKE_FILES" ;;
-    */pulls/[0-9]*) [ "$FAKE_VIEW_CODE" = 0 ] || fail "$FAKE_VIEW_CODE" "$FAKE_VIEW_ERROR"; printf '{"baseRefName":"main","headRefOid":"%s"}' "$FAKE_PR_HEAD" ;;
+    */pulls/[0-9]*) [ "$FAKE_VIEW_CODE" = 0 ] || fail "$FAKE_VIEW_CODE" "$FAKE_VIEW_ERROR"; printf '{"baseRefName":"main","baseRepo":"o/n","headRefOid":"%s","body":"%s"}' "$FAKE_PR_HEAD" "$FAKE_PULL_BODY" ;;
     */commits/main/check-runs) printf '%s' "$FAKE_BASE_RUNS" ;;
     *) fail 1 "unexpected gh api path $2" ;;
   esac ;;
   *) fail 1 "unexpected gh call $*" ;;
 esac
 `
+// quality merge logs its argument list in a file beside the fake, prints a row on stdout, prints FAKE_DOOR_ERROR on stderr and exits FAKE_DOOR_CODE, or sleeps FAKE_DOOR_SLEEP seconds first; without --dry-run it prints REAL DOOR and exits 99, as a door that merged.
+export const FAKE_QUALITY = `#!/bin/sh
+printf '%s\\n' "$*" >> "$0.door"
+case " $* " in *" --dry-run "*) ;; *) printf 'REAL DOOR\\n'; exit 99 ;; esac
+[ -z "$FAKE_DOOR_SLEEP" ] || exec sleep "$FAKE_DOOR_SLEEP"
+printf 'row: a stdout row the lane never reads\\n'
+[ -z "$FAKE_DOOR_ERROR" ] || printf '%s\\n' "$FAKE_DOOR_ERROR" >&2
+exit "$FAKE_DOOR_CODE"
+`
+// recording add logs its arguments in a file beside the fake, prints FAKE_RECORDING_OUTPUT and exits 0, or prints FAKE_RECORDING_ERROR and exits 2, as aco does.
 // aco lane-record reads no network: check prints the file path on success and FAKE_RECORD_ERROR makes it refuse the file, as aco does; begin and add log their arguments in a file beside the fake and
-// FAKE_BEGIN_ERROR and FAKE_ADD_ERROR make them refuse, as aco does; show prints FAKE_SHOW_OUTPUT with the run id of the logged begin in place of @RUN@, or fails with FAKE_SHOW_CODE and FAKE_SHOW_ERROR.
+// FAKE_BEGIN_ERROR and FAKE_ADD_ERROR make them refuse, as aco does, with the exit code FAKE_REFUSAL_CODE (124 as the relay's timeout does); FAKE_BEGIN_ANSWER is a begin's success line.
+// The begin and its retry are two relay agents, so each takes its own scenario. An add refuses only once FAKE_ADDS_BEFORE_ADD_REFUSAL adds are logged, and for FAKE_ADD_REFUSALS adds,
+// and FAKE_LATER_BEGIN_ERROR makes a begin refuse once FAKE_ADDS_BEFORE_REFUSAL adds are logged; show prints FAKE_SHOW_OUTPUT with the run id of the logged begin in place of @RUN@, or fails with FAKE_SHOW_CODE and FAKE_SHOW_ERROR.
 export const FAKE_ACO = `#!/bin/sh
 logged() { printf '%s\\n' "$*" >> "$0.lane-record"; }
-refuse() { logged "$@"; [ -z "$FAKE_REFUSAL" ] || { printf '%s\\n' "$FAKE_REFUSAL" >&2; exit 2; }; }
+refuse() { logged "$@"; [ -z "$FAKE_REFUSAL" ] || { printf '%s\\n' "$FAKE_REFUSAL" >&2; exit "$FAKE_REFUSAL_CODE"; }; }
 case "$1 $2" in
+  "check "*) printf '%s\\n' "$*" >> "$0.checked"; [ -z "$FAKE_CHECK_ERROR" ] || { printf '%s\\n' "$FAKE_CHECK_ERROR" >&2; exit 2; }; exit 0 ;;
   "lane-record check") [ -z "$FAKE_RECORD_ERROR" ] || { printf '%s\\n' "$FAKE_RECORD_ERROR" >&2; exit 2; }; printf 'lane record %s\\n' "$3"; exit 0 ;;
-  "lane-record begin") FAKE_REFUSAL=$FAKE_BEGIN_ERROR refuse "$@"; printf 'BEGAN run\\n'; exit 0 ;;
+  "lane-record begin") FAKE_REFUSAL=$FAKE_BEGIN_ERROR; [ -z "$FAKE_LATER_BEGIN_ERROR" ] || [ "$(cat "$0.lane-record" 2>/dev/null | grep -c '^lane-record add ')" -lt "$FAKE_ADDS_BEFORE_REFUSAL" ] || FAKE_REFUSAL=$FAKE_LATER_BEGIN_ERROR; refuse "$@"; printf '%s\\n' "$FAKE_BEGIN_ANSWER"; exit 0 ;;
   "lane-record show") [ "$FAKE_SHOW_CODE" = 0 ] || { printf '%s\\n' "$FAKE_SHOW_ERROR" >&2; exit "$FAKE_SHOW_CODE"; }; run=$(sed -n 's/.* --run \\([0-9a-f-]*\\).*/\\1/p' "$0.lane-record" | tail -1); printf '%s' "$FAKE_SHOW_OUTPUT" | sed "s/@RUN@/$run/g"; exit 0 ;;
-  "lane-record add") FAKE_REFUSAL=$FAKE_ADD_ERROR refuse "$@"; printf 'ADDED run\\n'; exit 0 ;;
+  "recording add") printf '%s\\n' "$*" >> "$0.recording"; [ -z "$FAKE_RECORDING_ERROR" ] || { printf '%s\\n' "$FAKE_RECORDING_ERROR" >&2; exit 2; }; printf '%s\\n' "$FAKE_RECORDING_OUTPUT"; exit 0 ;;
+  "lane-record add") FAKE_REFUSAL=$FAKE_ADD_ERROR; adds=$(cat "$0.lane-record" 2>/dev/null | grep -c '^lane-record add '); { [ "$adds" -ge "$FAKE_ADDS_BEFORE_ADD_REFUSAL" ] && [ "$adds" -lt $((FAKE_ADDS_BEFORE_ADD_REFUSAL + FAKE_ADD_REFUSALS)) ]; } || FAKE_REFUSAL=; refuse "$@"; printf 'ADDED run\\n'; exit 0 ;;
 esac
 ${NETWORK_DOWN}[ -z "$FAKE_BRIEF_ERROR" ] || printf '%s\\n' "$FAKE_BRIEF_ERROR" >&2
 printf '%s' "$FAKE_BRIEF_OUTPUT"
@@ -93,29 +110,158 @@ export const courierBriefOf = (prompt) => {
 
 export const installFake = (directory, program, script) => fs.writeFileSync(path.join(directory, program), script, { mode: 0o755 })
 
+// A relay line as one run of a copying agent edits it: the payload changes and the printed CRC stays.
+export const copiedWith = (change) => (line) => {
+  const [, crc, payload] = /^\{"crc":"(\w+)","v":(.*)\}$/.exec(line)
+  return `{"crc":"${crc}","v":${JSON.stringify(change(JSON.parse(payload)))}}`
+}
+// The payload of a relay line as a tidying copier leaves it: every entry that holds a falsy leaf (null, false, 0, an empty text or an empty list) is gone, in nested objects too.
+const isEmptyEntry = ([, value]) => !value || (Array.isArray(value) && value.length === 0)
+export const withoutEmptyEntries = (values) => Object.fromEntries(Object.entries(values)
+  .filter(entry => !isEmptyEntry(entry))
+  .map(([key, value]) => [key, value && typeof value === 'object' && !Array.isArray(value) ? withoutEmptyEntries(value) : value]))
+export const withoutEmpty = copiedWith(withoutEmptyEntries)
+// A relay command line whose arguments a harness rewrites on purpose (the scratch directory of the record courier, the nonce a scenario prints), signed again with the CRC32 of the new arguments: only a scenario's typedCommand leaves its line unsigned.
+const SHELL_WORD = /'(?:[^']|'\\'')*'|[^\s']+/g
+const LAUNCHER_CALL = /atelier_relay\.py [0-9a-f]{40}/
+export const resigned = (line) => {
+  const [, command, tail] = /^(.*atelier_relay\.py [0-9a-f]{40} )(.*)$/s.exec(line)
+  const words = tail.match(SHELL_WORD)
+  const values = words.slice(0, -1).map(word => word.startsWith("'") ? word.slice(1, -1).replaceAll("'\\''", "'") : word)
+  return `${command}${words.slice(0, -1).join(' ')} ${zlib.crc32(values.join('\0')).toString(16).padStart(8, '0')}`
+}
+
+// The relay command runs the plugin's launcher, which finds the printer by its git blob id in the launcher's own plugin root. A test runs the real launcher in a temporary root of its own, whose printer.py is a transformed copy of
+// the real one: the lane's worktree is absent in a test and the printer's sleeps would hold the run, so the copy skips both (a line-keeping edit, so a coverage run still attributes to the true lines), and a test may change the copy further
+// (printerTransform, as withConstants does). The copy has another blob id, so the command names that one.
+const LAUNCHER_FILE = new URL('../plugins/atelier/bin/atelier_relay.py', import.meta.url)
+const PRINTER_FILE = new URL('../plugins/atelier/lane/printer.py', import.meta.url)
+const PRINTER_SEAMS = [['existing_directory(worktree)', "'.'"], ['time.sleep(slept)', '0']]
+const seamed = (printer) => PRINTER_SEAMS.reduce((text, [from, to]) => {
+  if (!text.includes(from)) throw new Error(`printer.py no longer holds ${from}, so the harness cannot skip it`)
+  return text.replace(from, to)
+}, printer)
+// The launcher also searches its root's sibling directories for a printer, so the roots of one test process share a parent of their own: no root another process left behind is ever a sibling.
+const printerRoots = new Map()
+let printerRootsParent
+process.on('exit', () => printerRootsParent && fs.rmSync(printerRootsParent, { recursive: true, force: true }))
+const printerRootOf = (printerTransform) => {
+  const printer = printerTransform(seamed(fs.readFileSync(PRINTER_FILE, 'utf8')))
+  if (!printerRoots.has(printer)) {
+    printerRootsParent ??= fs.mkdtempSync(path.join(os.tmpdir(), 'lane-printers-'))
+    const directory = fs.mkdtempSync(path.join(printerRootsParent, 'lane-printer-'))
+    fs.mkdirSync(path.join(directory, 'bin'))
+    fs.mkdirSync(path.join(directory, 'lane'))
+    fs.copyFileSync(LAUNCHER_FILE, path.join(directory, 'bin', 'atelier_relay.py'))
+    fs.writeFileSync(path.join(directory, 'lane', 'printer.py'), printer)
+    printerRoots.set(printer, { directory, blob: blobId(Buffer.from(printer)) })
+  }
+  return printerRoots.get(printer)
+}
+// The relay command line of a lane step as an agent runs it with the plugin's bin directory on its PATH: the real launcher finds the real printer by its blob id and runs its commands in the real worktree, which a test that holds a real repository wants.
+export const realRelayCommandOf = (line) => line.replace('atelier_relay.py', fileURLToPath(LAUNCHER_FILE))
+// The relay command line of a lane step as it runs against the temporary root.
+export const relayCommandOf = (line, printerTransform = (text) => text) => {
+  const { directory, blob } = printerRootOf(printerTransform)
+  assert.match(line, LAUNCHER_CALL, 'the command line calls the launcher')
+  return line.replace(LAUNCHER_CALL, `python3 ${directory}/bin/atelier_relay.py ${blob}`)
+}
+
+// A CI run that measures coverage (COVERAGE_RCFILE) runs the launcher of the temporary root under coverage.py, which writes one data file per call, for the first call of each scenario in a test process only: a call that gives the same
+// printer, step, arguments, fake answers and fake state as one already measured in this process (the ids, tips and temporary paths of a test aside) takes the same path through the printer and runs plain. The scenario holds
+// every input that steers the printer, so the measured paths do not depend on which of equal calls comes first; the set lives in the process that runs the tests and is read by nothing else, so no test sees another's measure.
+const TEMPORARY_LAUNCHER = /python3 (?=\S*\/lane-printer-[^/\s]+\/bin\/atelier_relay\.py [0-9a-f]{40} )/
+const TEMPORARY_PATH = new RegExp(`${os.tmpdir()}/[^\\s'",\\\\]*`, 'g')
+const FAKE_STATE_FILE = /\.(attached|calls|rate-calls)$/
+const readIfPresent = (file) => file && fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+// What the fakes keep between calls and answer from: their counters and attached branch, how many lane-record adds the fake aco logged, and the verdict log the fake gh prints.
+const fakeStateOf = (env) => {
+  const fakeBin = env.PATH.split(path.delimiter)[0]
+  const kept = fs.existsSync(fakeBin) ? fs.readdirSync(fakeBin).filter(name => FAKE_STATE_FILE.test(name)).sort().map(name => `${name}=${readIfPresent(path.join(fakeBin, name))}`) : []
+  const adds = readIfPresent(path.join(fakeBin, 'aco.lane-record')).split('\n').filter(logged => logged.startsWith('lane-record add ')).length
+  return [...kept, `adds=${adds}`, readIfPresent(env.FAKE_RUN_LOG)].join('\n')
+}
+const scenarioOf = (line, env) => {
+  const [, blob, tail] = /atelier_relay\.py ([0-9a-f]{40}) (.*)$/s.exec(line)
+  const answers = Object.entries(env).filter(([name]) => name.startsWith('FAKE_')).sort().join('\n')
+  const stable = `${tail}\n${answers}\n${fakeStateOf(env)}`.replace(TEMPORARY_PATH, '/tmp').replace(/[0-9a-f]{7,}/g, (hex) => 'h'.repeat(hex.length))
+  return createHash('sha256').update(`${blob}\n${stable}`).digest('hex')
+}
+const measuredScenarios = new Set()
+const isFirstOfItsScenario = (line, env) => {
+  const scenario = scenarioOf(line, env)
+  if (measuredScenarios.has(scenario)) return false
+  measuredScenarios.add(scenario)
+  return true
+}
+const measured = (line, env) => process.env.COVERAGE_RCFILE && TEMPORARY_LAUNCHER.test(line) && isFirstOfItsScenario(line, env) ? line.replace(TEMPORARY_LAUNCHER, 'python3 -m coverage run --parallel-mode ') : line
+const editedBy = (scenario, printed) => scenario.edit ? scenario.edit(printed) : printed
+
 // Runs a command line the way the agent does and returns what it printed (its error output when it printed nothing).
 export const runCommandLine = (line, { cwd, env, shell = 'sh' }) => {
-  const ran = spawnSync(shell, ['-c', line], { cwd, env, encoding: 'utf8' })
+  const ran = spawnSync(shell, ['-c', measured(line, env)], { cwd, env, encoding: 'utf8' })
   return (ran.stdout || ran.stderr).trim()
 }
 
+const headEnvironment = (scenario, newestTip, branch) => ({
+  FAKE_HEAD: scenario.head ?? newestTip, FAKE_BRANCH: scenario.branch ?? branch, FAKE_BRANCH_CODE: scenario.branch_code ?? 0, FAKE_REMOTE: scenario.remote_tip ?? scenario.head ?? newestTip,
+  FAKE_HEAD_CODE: scenario.head_code ?? 0, FAKE_PARENTS: (scenario.parents ?? []).join('\n'), FAKE_MAIN_CODE: scenario.main_code ?? 0, FAKE_DESCENDS_CODE: scenario.descends_code ?? 0, FAKE_BEHIND_CODE: scenario.behind_code ?? 1, FAKE_ATTACH_CODE: scenario.attach_code ?? 0,
+})
+const mergeTreeEnvironment = (scenario) => ({
+  FAKE_TREE: scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE: scenario.merge_tree ?? scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE_CODE: scenario.merge_tree_code ?? 0, FAKE_MERGE_TREE_ERROR: scenario.merge_tree_error ?? '', FAKE_MERGE_TREE_ERROR_LOCALIZED: scenario.merge_tree_error_localized ?? '', FAKE_TOUCHED: (scenario.touched_paths ?? []).join('\n'), FAKE_MERGE_PATHS: (scenario.merge_paths ?? []).join('\n'),
+})
+const gitEnvironment = (scenario, newestTip, branch) => ({ ...headEnvironment(scenario, newestTip, branch), ...mergeTreeEnvironment(scenario) })
+const recordEnvironment = (scenario) => ({
+  FAKE_RECORD_ERROR: scenario.record_error ?? '', FAKE_BEGIN_ERROR: scenario.begin_error ?? '', FAKE_REFUSAL_CODE: scenario.refusal_code ?? 2, FAKE_BEGIN_ANSWER: scenario.begin_answer ?? 'BEGAN run', FAKE_ADD_ERROR: scenario.add_error ?? '', FAKE_RECORDING_ERROR: scenario.recording_error ?? '', FAKE_RECORDING_OUTPUT: scenario.recording_output ?? STORED_DIGEST, FAKE_SHOW_CODE: scenario.show_code ?? 0, FAKE_SHOW_ERROR: scenario.show_error ?? '', FAKE_RESOLVE_CODE: scenario.resolve_code ?? 0,
+})
 // The fake git's answers to the checkout's top-level directory and common git directory.
 const checkoutEnvironment = (scenario) => ({ FAKE_TOPLEVEL: scenario.toplevel ?? '', FAKE_COMMON_DIR: scenario.common_dir ?? '' })
 // The fake gh's answer to a read of the item body.
 const itemEnvironment = (scenario) => ({ FAKE_ITEM_BODY: scenario.item_body ?? '', FAKE_ITEM_CODE: scenario.item_code ?? 0, FAKE_ITEM_ERROR: scenario.item_error ?? '' })
-// The fake gh's answers to the reads and writes of the pull request: its title and draft flag, the title write and the ready call.
+// The fake gh's and aco's answers to the open step: the item title, the open pull requests of the branch (open_pulls: their numbers), the number a created pull request gets and the refusals of each call.
+export const OPENED_PULL = 2
 const pullEnvironment = (scenario) => ({
-  FAKE_PR_TITLE: scenario.pr_title ?? 'Add the feature', FAKE_PR_TITLE_JSON: JSON.stringify('pr_title' in scenario ? scenario.pr_title : 'Add the feature'), FAKE_ITEM_TITLE: scenario.item_title ?? 'The item title', FAKE_PATCH_CODE: scenario.patch_code ?? 0, FAKE_PATCH_ERROR: scenario.patch_error ?? '',
-  FAKE_PR_MALFORMED: scenario.pull_output ?? '', FAKE_PR_DRAFT: 'draft' in scenario ? scenario.draft : false, FAKE_READY_CODE: scenario.ready_code ?? 0, FAKE_READY_ERROR: scenario.ready_error ?? '',
+  FAKE_ITEM_TITLE: scenario.item_title ?? 'The item title', FAKE_OPEN_PULLS: JSON.stringify((scenario.open_pulls ?? []).map(number => ({ number }))), FAKE_LIST_CODE: scenario.list_code ?? 0, FAKE_LIST_ERROR: scenario.list_error ?? '',
+  FAKE_CREATE_CODE: scenario.create_code ?? 0, FAKE_CREATE_ERROR: scenario.create_error ?? '', FAKE_CREATED_PULL: scenario.created_pull ?? OPENED_PULL, FAKE_CREATE_SUFFIX: scenario.create_suffix ?? '', FAKE_CHECK_ERROR: scenario.check_error ?? '',
 })
-// What `aco brief --json` prints: the claim's outside paths and, when the scenario lists touched surfaces, those too (an absent key is an older aco).
-const briefOutput = (scenario) => JSON.stringify({ outside_claim: 'outside_claim' in scenario ? scenario.outside_claim : [], ...('touched_surfaces' in scenario && { touched_surfaces: scenario.touched_surfaces }) })
+// The fake quality's answer to the dry run of the merge door: refused (exit 1) without an error line unless the caller gives the exit code and error line.
+export const doorEnvironment = ({ code = 1, error = '' } = {}) => ({ FAKE_DOOR_CODE: code, FAKE_DOOR_ERROR: error })
+// What `aco brief --json` prints: the claim (a scenario's `claim: null` is a lane without a live one) and its touched surfaces, an empty list for a lane that touches none (a scenario's undefined `touched_surfaces` leaves the key off, as an older aco does).
+const briefOutput = (scenario) => JSON.stringify({ claim: 'claim' in scenario ? scenario.claim : { role: 'builder' }, touched_surfaces: 'touched_surfaces' in scenario ? scenario.touched_surfaces : [] })
 // The lines a fake command appended to its log, or none.
-const loggedLines = (fakeBin, name) => fakeBin && fs.existsSync(path.join(fakeBin, name)) ? fs.readFileSync(path.join(fakeBin, name), 'utf8').trim().split('\n') : []
+export const loggedLines = (fakeBin, name) => fakeBin && fs.existsSync(path.join(fakeBin, name)) ? fs.readFileSync(path.join(fakeBin, name), 'utf8').trim().split('\n') : []
 // How many times each fake program was called.
 const callsOf = (fakeBin) => Object.fromEntries(['aco', 'gh'].map(program => [program, fakeBin && fs.existsSync(path.join(fakeBin, `${program}.calls`)) ? Number(fs.readFileSync(path.join(fakeBin, `${program}.calls`), 'utf8')) : 0]))
 // The printer line a scenario's typedCommand rewrites; a reread keeps the line unless the scenario types it always.
 const typedLine = (scenario, reread, line) => scenario.typedCommand && (!reread || scenario.typedAlways) ? scenario.typedCommand(line) : line
+
+// The keys of a run that a resume replaces as a whole (lane.md, Awaiting-head results).
+const RUN_FORM_KEYS = ['build', 'pr', 'tip', 'deltaFrom', 'answers', 'fixFirst', 'foldIn']
+
+// The lane's own start refuses an input no run can start from before its first agent, so a start that reaches an agent has passed every input check.
+async function startsFrom(source, args) {
+  let reachedAgent
+  const reached = new Promise(resolve => { reachedAgent = resolve })
+  const stalled = () => { reachedAgent('started'); return new Promise(() => {}) }
+  const run = compileLane(source)(args, stalled, async () => [], async () => [], () => {}, () => {})
+  return Promise.race([reached, run])
+}
+
+// Every awaiting-head result names how the lane goes on: a resume that replaces the run's own run-form arguments and passes the lane's input checks, or a noResume sentence.
+// A resume with neither a build nor a tip belongs to a blocked fixer's continue line, which names the branch's current head as tip.
+async function assertNamesHowToGoOn(source, args, result, branchHead) {
+  if (result?.status !== 'awaiting-head') return
+  const named = ['resume', 'noResume'].filter(key => result[key] !== undefined)
+  assert.equal(named.length, 1, `an awaiting-head result at ${result.stage} holds exactly one of resume and noResume, not [${named}]: ${result.reason}`)
+  if (named[0] === 'noResume') return assert.match(result.noResume, /\S/)
+  const { resume } = result
+  assert.deepEqual(Object.keys(resume).filter(key => !RUN_FORM_KEYS.includes(key)), [], 'resume holds only the run-form keys')
+  const blockedFixer = !resume.build && !resume.tip
+  if (blockedFixer) assert.ok(result.requiredHeadActions.some(action => /current head as tip/.test(action)), 'a resume without a tip names the current head as tip in the actions')
+  const kept = Object.fromEntries(Object.entries(args).filter(([key]) => !RUN_FORM_KEYS.includes(key)))
+  const started = await startsFrom(source, { ...kept, ...resume, ...(blockedFixer && { tip: branchHead }) })
+  assert.equal(started, 'started', `the resume of the awaiting-head result at ${result.stage} is refused at input: ${started?.reason}`)
+}
 
 // A fresh context holds only the ECMAScript built-ins, so a script naming a Node or web global fails with a ReferenceError as in the Workflow runtime.
 // A run whose source has the bundle's exact length is named after its file, and the wrapper opening takes the place of the bundle's header comment line,
@@ -130,9 +276,12 @@ const wrapped = (body) => {
 }
 const compileLane = (body) => new vm.Script(wrapped(body), keepsBundleLength(body) ? { filename: fileURLToPath(LANE_BUNDLE) } : {}).runInContext(vm.createContext({}))
 
+// The changed files as the pull request's files listing pages them, 100 to a page.
+const changedFilePages = (files = []) => Array.from({ length: Math.ceil(files.length / 100) }, (_, page) => files.slice(page * 100, page * 100 + 100).map(filename => ({ filename })))
+
 // answers holds each agent's result by its label; an agent without one ends without a result. Without answers only
 // the sync step answers (an up-to-date lane), so a run gets as far as starting its first review round.
-// options.transform rewrites the bundle source, so a test can break one part of it (partReplaced) or change one constant.
+// options.transform rewrites the bundle source, so a test can break one part of it (partReplaced) or change one constant, and options.printerTransform rewrites the printer's source the same way (withConstants returns both).
 export async function runLane(args, answers = {}, options = {}) {
   const source = (options.transform ?? ((text) => text))(laneSource())
   const launchedAgents = []
@@ -143,34 +292,32 @@ export async function runLane(args, answers = {}, options = {}) {
   const LIMIT_PROBE = 'limit-probe-'
   // A rate-limit wait agent answers with the scenario of the relay agent it waits for.
   const baseLabel = (label) => (label.endsWith(REREAD) ? label.slice(0, -REREAD.length) : label).replace(/-wait-\d+$/, '')
-  const isRelayed = (label) => /^(branch|begin|add|sync|scope-|ci-read-|fix-|checkpoint-|record-|retitle)/.test(baseLabel(label))
+  const isRelayed = (label) => /^(branch|begin|add|recording-|sync|scope-|ci-read-|fix-|checkpoint-|record-|open)/.test(baseLabel(label))
   const defaultAnswerFor = (label) => label.startsWith(LIMIT_PROBE) ? 'ok' : isRelayed(label) && !isFixer(label) ? {} : null
   // The branch carries the newest tip a builder, fixer or sync returned. A scope, sync or fixer answer says what the fake
-  // git and aco print (scope: push_error, remote_tip, brief_error, outside_claim; sync and fixer: head, parents, head_code,
+  // git and aco print (scope: push_error, remote_tip, brief_error, claim; sync and fixer: head, parents, head_code,
   // main_code; a fixer's answer also holds its own report, which is returned with the printed line) and how the agent mishandled the printed line (nonce, edit, printed, printerMode: the printer mode it ran instead); the line itself always comes from
   // running the real printer the prompt carries. Without answers a sync leaves an up-to-date lane as it is.
-  let newestTip = args.tip
+  let newestTip = args?.tip
   const writtenRecords = []
-  // The seconds each rate-limit wait printed as slept; the printer's own sleep is skipped, so no test waits on the wall clock.
+  // The seconds each rate-limit wait printed as slept (undefined when it printed none, the printer leaving off a default); the printer's own sleep is skipped, so no test waits on the wall clock.
   const rateLimitSleeps = []
   let fakeBin
   const fakeCommands = () => {
     if (!fakeBin) {
       fakeBin = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-fake-'))
-      installFake(fakeBin, 'git', FAKE_GIT)
-      installFake(fakeBin, 'aco', FAKE_ACO)
-      installFake(fakeBin, 'gh', FAKE_GH)
+      Object.entries({ git: FAKE_GIT, aco: FAKE_ACO, gh: FAKE_GH, quality: FAKE_QUALITY }).forEach(([program, script]) => installFake(fakeBin, program, script))
     }
     return fakeBin
   }
   // The gh side of a ci-read answer: pr_head, view_code/view_error, checks (the listing), checks_code/checks_error, required
   // (the contexts of the rules), rules_code/rules_error and base_runs (the base tip's check runs, one page each).
   const ghEnv = (scenario) => ({
-    FAKE_PR_HEAD: scenario.pr_head ?? newestTip, FAKE_VIEW_CODE: scenario.view_code ?? 0, FAKE_VIEW_ERROR: scenario.view_error ?? '',
+    FAKE_PR_HEAD: scenario.pr_head ?? newestTip, FAKE_PULL_BODY: scenario.pull_body ?? '', FAKE_VIEW_CODE: scenario.view_code ?? 0, FAKE_VIEW_ERROR: scenario.view_error ?? '',
     FAKE_CHECKS: JSON.stringify(scenario.checks ?? []), FAKE_CHECKS_CODE: scenario.checks_code ?? 0, FAKE_CHECKS_ERROR: scenario.checks_error ?? '',
     FAKE_RULES: JSON.stringify([{ type: 'deletion' }, { type: 'required_status_checks', parameters: { required_status_checks: (scenario.required ?? []).map(context => ({ context })) } }]),
     FAKE_RULES_CODE: scenario.rules_code ?? 0, FAKE_RULES_ERROR: scenario.rules_error ?? '',
-    FAKE_FILES: JSON.stringify(Array.from({ length: Math.ceil((scenario.changed_files ?? []).length / 100) }, (_, page) => scenario.changed_files.slice(page * 100, page * 100 + 100).map(filename => ({ filename })))),
+    FAKE_FILES: JSON.stringify(changedFilePages(scenario.changed_files)),
     FAKE_CHANGED_CODE: scenario.changed_code ?? 0, FAKE_CHANGED_ERROR: scenario.changed_error ?? '',
     FAKE_RUNLIST: JSON.stringify(scenario.head_runs ?? []), FAKE_RUNLIST_CODE: scenario.runlist_code ?? 0, FAKE_RUNLIST_ERROR: scenario.runlist_error ?? '',
     FAKE_BASE_RUNS: JSON.stringify((scenario.base_runs ?? []).map(run => ({ check_runs: [run] }))),
@@ -180,7 +327,7 @@ export async function runLane(args, answers = {}, options = {}) {
     const watcher = answers[label.replace('ci-read-', 'ci-')]
     return watcher && typeof watcher === 'object' ? { pr_head: watcher.head, checks: watcher.checks, required: watcher.requiredChecks, base_runs: watcher.baseChecks, changed_files: watcher.changedFiles } : {}
   }
-  // The record courier's command as the agent runs it: its brief is cut out of a transcript of the courier (in a home of its own) into the scratch directory (a temporary one in place of the lane's), and the file it wrote is kept for the test.
+  // The command of a courier relay (the record's, the pull request body's) as the agent runs it: its brief is cut out of a transcript of the courier (in a home of its own) into the scratch directory (a temporary one in place of the lane's), and the file it wrote is kept for the test.
   const recordDirectories = []
   const recordPrinted = (prompt, line, env, scenario) => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-record-'))
@@ -190,7 +337,7 @@ export async function runLane(args, answers = {}, options = {}) {
     fs.writeFileSync(transcript, `${JSON.stringify({ message: { content: prompt } })}\n`)
     const scratch = path.join(directory, 'scratch')
     // The lane's own working directory is absent here; the word boundary keeps a token ending in "cd" from being read as that command.
-    const command = line.replace(/\bcd '[^']*' && /, '').replaceAll(`'${args.scratch}'`, `'${scratch}'`).replaceAll(`'${args.scratch}/`, `'${scratch}/`)
+    const command = relayCommandOf(resigned(line.replaceAll(`'${args.scratch}'`, `'${scratch}'`).replaceAll(`'${args.scratch}/`, `'${scratch}/`)), options.printerTransform)
     const printed = runCommandLine(scenario.record_command ? scenario.record_command(command) : command, { cwd: os.tmpdir(), shell: 'bash', env: { ...env, HOME: path.join(directory, 'home') } })
     const file = path.join(scratch, 'lane-record.json')
     if (fs.existsSync(file)) writtenRecords.push(fs.readFileSync(file, 'utf8'))
@@ -203,25 +350,22 @@ export async function runLane(args, answers = {}, options = {}) {
     return adds.map((line, index) => {
       const words = line.split(' ')
       const valueOf = (option) => words[words.indexOf(option) + 1]
-      return { run: valueOf('--run'), start_tip: null, follows: true, end_tip: valueOf('--end-tip'), ran: words.slice(words.indexOf('--ran') + 1), record: JSON.parse(writtenRecords[index]) }
+      return { run: valueOf('--run'), start_tip: null, follows: true, end_tip: valueOf('--end-tip'), ran: words.slice(words.indexOf('--ran') + 1), record: JSON.parse(writtenRecords[index] ?? writtenRecords.at(-1)) }
     })
   }
+  const printerEnvironment = (scenario, line) => ({
+    ...process.env, LC_ALL: 'de_DE.UTF-8', PATH: `${fakeCommands()}:${process.env.PATH}`, ...gitEnvironment(scenario, newestTip, args.branch), ...checkoutEnvironment(scenario), ...transportEnvironment(scenario), ...itemEnvironment(scenario), ...recordEnvironment(scenario),
+    FAKE_SHOW_OUTPUT: showOutput(scenario, line, storedBefore), ...pullEnvironment(scenario), ...doorEnvironment(), FAKE_BRIEF_OUTPUT: briefOutput(scenario), ...ghEnv(scenario),
+  })
   const printedBy = (prompt, scenario, reread, label) => {
     if ('printed' in scenario) return scenario.printed
-    const line = prompt.split('\n').at(-1).replace(/^cd '[^']*' && /, '')
-    const env = {
-      ...process.env, PATH: `${fakeCommands()}:${process.env.PATH}`, FAKE_HEAD: scenario.head ?? newestTip, FAKE_BRANCH: scenario.branch ?? args.branch, FAKE_BRANCH_CODE: scenario.branch_code ?? 0, ...checkoutEnvironment(scenario), FAKE_REMOTE: scenario.remote_tip ?? scenario.head ?? newestTip,
-      FAKE_HEAD_CODE: scenario.head_code ?? 0, FAKE_PARENTS: (scenario.parents ?? []).join('\n'), FAKE_MAIN_CODE: scenario.main_code ?? 0, FAKE_TREE: scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE: scenario.merge_tree ?? scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE_CODE: scenario.merge_tree_code ?? 0, FAKE_TOUCHED: (scenario.touched_paths ?? []).join('\n'), FAKE_MERGE_PATHS: (scenario.merge_paths ?? []).join('\n'),
-      ...transportEnvironment(scenario),
-      ...itemEnvironment(scenario), FAKE_RECORD_ERROR: scenario.record_error ?? '', FAKE_BEGIN_ERROR: scenario.begin_error ?? '', FAKE_ADD_ERROR: scenario.add_error ?? '', FAKE_SHOW_CODE: scenario.show_code ?? 0, FAKE_SHOW_ERROR: scenario.show_error ?? '', FAKE_SHOW_OUTPUT: showOutput(scenario, line, storedBefore), FAKE_RESOLVE_CODE: scenario.resolve_code ?? 0, ...pullEnvironment(scenario), FAKE_BRIEF_OUTPUT: briefOutput(scenario), ...ghEnv(scenario),
-    }
-    if (label.startsWith('record-')) return recordPrinted(prompt, line, env, scenario)
-    const sleepless = line.replace('time.sleep(slept)', '0')
-    if (sleepless === line) throw new Error(`the printer line of ${label} no longer holds time.sleep(slept), so the harness cannot skip its sleep`)
-    const typed = typedLine(scenario, reread, sleepless)
-    const asked = scenario.printerMode ? typed.replace(/' scope .* ('[^']*')$/, `' ${scenario.printerMode} $1`) : typed
-    const printed = runCommandLine(scenario.nonce ? asked.replace(/'[^']*'$/, `'${scenario.nonce}'`) : asked, { cwd: os.tmpdir(), env })
-    return scenario.edit ? scenario.edit(printed) : printed
+    const line = prompt.split('\n').at(-1)
+    const env = printerEnvironment(scenario, line)
+    if (label.startsWith('record-') || label === 'open') return editedBy(scenario, recordPrinted(prompt, line, env, scenario))
+    const typed = typedLine(scenario, reread, line)
+    const asked = scenario.printerMode ? resigned(typed.replace(/ 'scope' .* ('[^']*') [0-9a-f]{8}$/, ` '${scenario.printerMode}' $1 0`)) : typed
+    const printed = runCommandLine(relayCommandOf(scenario.nonce ? resigned(asked.replace(/'[^']*' [0-9a-f]{8}$/, `'${scenario.nonce}' 0`)) : asked, options.printerTransform), { cwd: os.tmpdir(), env })
+    return editedBy(scenario, printed)
   }
   // A -reread agent is the printer-only second read of a relay line: it answers its own label, else repeats its relay agent's scenario, and returns the printed line only.
   const answerFor = (label, prompt) => {
@@ -235,7 +379,7 @@ export async function runLane(args, answers = {}, options = {}) {
     const printed = printedBy(prompt, answer, reread, label)
     if (/-wait-\d+$/.test(label)) rateLimitSleeps.push(JSON.parse(printed).v.slept)
     if (answer.head && !base.startsWith('scope-')) newestTip = answer.head
-    const { pr_title: _prTitle, item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, patch_code: _patchCode, draft: _draft, ready_code: _readyCode, ready_error: _readyError, patch_error: _patchError, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, rate_exhausted_calls: _rateExhaustedCalls, rate_exhausted_again_at: _rateExhaustedAgainAt, rate_reset_in: _rateResetIn, rate_error: _rateError, outside_claim: _outsideClaim, printed: _printed, ...report } = answer
+    const { item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, open_pulls: _openPulls, list_code: _listCode, list_error: _listError, create_code: _createCode, create_error: _createError, created_pull: _createdPull, create_suffix: _createSuffix, check_error: _checkError, pr_head: _prHead, pull_body: _pullBody, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, claim: _claim, rate_exhausted_calls: _rateExhaustedCalls, rate_exhausted_again_at: _rateExhaustedAgainAt, rate_reset_in: _rateResetIn, rate_error: _rateError, printed: _printed, ...report } = answer
     return reread ? { printed } : { ...report, printed }
   }
   // The worktree check and the begin of the run come before every lane's work and the add and the record courier after every lane that leaves one, so the launch lists hold only the agents between them; agentCalls keeps both.
@@ -243,31 +387,33 @@ export async function runLane(args, answers = {}, options = {}) {
   let killed = false
   let endRun
   const runEnded = new Promise(resolve => { endRun = resolve })
-  const agent = async (prompt, agentOptions = {}) => { if (killed || agentOptions.label === options.killAt) { killed = true; endRun(); return new Promise(() => {}) } if (![WORKTREE_CHECK, 'begin', 'begin-show', 'add'].includes(agentOptions.label) && !agentOptions.label.startsWith('record-') && !agentOptions.label.startsWith(LIMIT_PROBE)) { launchedAgents.push(agentOptions.label); launchedPrompts.push(prompt) } agentCalls[agentOptions.label] = { prompt, options: structuredClone(agentOptions) }; return answerFor(agentOptions.label, prompt) }
+  const agent = async (prompt, agentOptions = {}) => { if (killed || agentOptions.label === options.killAt) { killed = true; endRun(); return new Promise(() => {}) } if (![WORKTREE_CHECK, 'begin', 'begin-retry', 'begin-show', 'begin-resume-show', 'add'].includes(agentOptions.label) && !agentOptions.label.startsWith('record-') && !agentOptions.label.startsWith('recording-') && !agentOptions.label.startsWith(LIMIT_PROBE)) { launchedAgents.push(agentOptions.label); launchedPrompts.push(prompt) } agentCalls[agentOptions.label] = { prompt, options: structuredClone(agentOptions) }; return answerFor(agentOptions.label, prompt) }
   // A thunk that throws resolves to null, as in the Workflow runtime.
   const parallel = async thunks => Promise.all(thunks.map(thunk => thunk().catch(() => null)))
   const ignore = () => {}
   try {
-    const result = await Promise.race([compileLane(source)(args, agent, parallel, async () => [], ignore, ignore), runEnded])
-    return { killed, result: structuredClone(result), patchedTitles: loggedLines(fakeBin, 'gh.patched'), readiedPulls: loggedLines(fakeBin, 'gh.readied'), laneRecordCalls: loggedLines(fakeBin, 'aco.lane-record').map(line => line.split(' ')), calls: callsOf(fakeBin), launchedAgents, launchedPrompts, agentCalls, writtenRecords, rateLimitSleeps }
+    const result = await Promise.race([compileLane(source)(args, agent, parallel, async () => [], ignore, ignore), runEnded]).then(async ended => { await assertNamesHowToGoOn(source, args, ended, newestTip); return ended })
+    return { killed, result: structuredClone(result), createdPulls: loggedLines(fakeBin, 'gh.created'), checkedPulls: loggedLines(fakeBin, 'aco.checked'), pullBody: fakeBin && fs.existsSync(path.join(fakeBin, 'gh.body')) ? fs.readFileSync(path.join(fakeBin, 'gh.body'), 'utf8') : null, laneRecordCalls: loggedLines(fakeBin, 'aco.lane-record').map(line => line.split(' ')), recordingCalls: loggedLines(fakeBin, 'aco.recording'), pushed: Boolean(fakeBin) && fs.existsSync(path.join(fakeBin, 'git.pushed')), calls: callsOf(fakeBin), launchedAgents, launchedPrompts, agentCalls, writtenRecords, rateLimitSleeps }
   } finally {
     if (fakeBin) fs.rmSync(fakeBin, { recursive: true })
     recordDirectories.forEach(directory => fs.rmSync(directory, { recursive: true, force: true }))
   }
 }
 
-// The lane's record as aco computes it from the runs a lane run stored (aco's specs/lane-record.spec.md, LANREC-77 to LANREC-83): the counts summed, the verdicts joined in order, each stage the choice of the last run that ran it.
+// The lane's record as aco computes it from the runs a lane run stored (aco's docs/specs/lane-record.spec.md, LANREC-77 to LANREC-83): the counts summed, the verdicts joined in order, each stage the choice of the last run that ran it, the sample taken if any run took it, else skipped if any skipped it, and a re-cut if any run states one.
 // The records written after the last add belong to no stored run.
 export const storedLane = (run) => {
   const stored = run.writtenRecords.slice(0, run.laneRecordCalls.filter(call => call[1] === 'add').length).map(text => JSON.parse(text))
   const summed = (kind) => Object.fromEntries(['review', 'gate', 'ci', 'test'].map(stage => [stage, stored.reduce((total, record) => total + (record[kind]?.[stage] ?? 0), 0)]))
   const stageChoice = (stage) => stored.map(record => record.stages[stage]).filter(choice => choice !== 'none').at(-1) ?? 'none'
   const { version, risk, experiment } = stored.at(-1)
-  return { version, stages: Object.fromEntries(Object.keys(stored[0].stages).map(stage => [stage, stageChoice(stage)])), fix_rounds: summed('fix_rounds'), blocking: summed('blocking'), misses: summed('misses'), verdicts: stored.flatMap(record => record.verdicts), risk, ...(experiment && { experiment }) }
+  const sampleStates = stored.map(record => record.sample)
+  const sample = sampleStates.includes('taken') ? 'taken' : sampleStates.includes('skipped') ? 'skipped' : 'none'
+  return { version, stages: Object.fromEntries(Object.keys(stored[0].stages).map(stage => [stage, stageChoice(stage)])), fix_rounds: summed('fix_rounds'), blocking: summed('blocking'), misses: summed('misses'), verdicts: stored.flatMap(record => record.verdicts), risk, sample, recut: stored.some(record => record.recut), ...(experiment && { experiment }) }
 }
 
 const transportEnvironment = (scenario) => ({
-  FAKE_PUSH_ERROR: scenario.push_error ?? '', FAKE_NETWORK_ERROR: scenario.network_error ?? '', FAKE_NETWORK_STDOUT: scenario.network_stdout ?? '', FAKE_NETWORK_FAILS: scenario.network_fails ?? 1, FAKE_BRIEF_ERROR: scenario.brief_error ?? '', FAKE_RATE_EXHAUSTED_CALLS: scenario.rate_exhausted_calls ?? 0, FAKE_RATE_EXHAUSTED_AGAIN_AT: scenario.rate_exhausted_again_at ?? 0, FAKE_RATE_RESET_IN: scenario.rate_reset_in ?? 600, FAKE_RATE_ERROR: scenario.rate_error ?? '',
+  FAKE_LATER_BEGIN_ERROR: scenario.later_begin_error ?? '', FAKE_ADDS_BEFORE_REFUSAL: scenario.adds_before_refusal ?? 1, FAKE_ADDS_BEFORE_ADD_REFUSAL: scenario.adds_before_add_refusal ?? 0, FAKE_ADD_REFUSALS: scenario.add_refusals ?? 1000, FAKE_PUSH_ERROR: scenario.push_error ?? '', FAKE_NETWORK_ERROR: scenario.network_error ?? '', FAKE_NETWORK_STDOUT: scenario.network_stdout ?? '', FAKE_NETWORK_FAILS: scenario.network_fails ?? 1, FAKE_BRIEF_ERROR: scenario.brief_error ?? '', FAKE_RATE_EXHAUSTED_CALLS: scenario.rate_exhausted_calls ?? 0, FAKE_RATE_EXHAUSTED_AGAIN_AT: scenario.rate_exhausted_again_at ?? 0, FAKE_RATE_RESET_IN: scenario.rate_reset_in ?? 600, FAKE_RATE_ERROR: scenario.rate_error ?? '',
 })
 
 // The runs `aco lane-record show --json` lists for the claim: this run's own entry (the printer's run id replaces @RUN@) and the earlier runs with the review verdicts their stored records hold.
@@ -277,12 +423,17 @@ const storedVerdictsRun = (stage, ran) => (...verdicts) => ({ run: 'earlier-run'
 export const storedEarlierRun = storedVerdictsRun('review', ['build', 'review'])
 export const storedGateRun = storedVerdictsRun('gate', ['review', 'gate'])
 
+// The pattern of the continue line every awaiting-head result with a resume names right before its abandon line.
+export const goOnLine = /^to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst and foldIn are those in resume and no others, with every other argument as before/
+
 export const WORKTREE_CHECK = 'branch'
 
 export const resumedLane = { item: 1, worktree: '/w', branch: 'b', contract: 'c', e2e: 'e', scratch: '/s', pr: 1, tip: 'abcdef0' }
 
 export const APPROVE = { verdict: 'APPROVE', blocking: [], followups: [] }
 
+// The line aco prints for a stored recording: sha256: and the 64 hex digits of its bytes.
+export const STORED_DIGEST = `sha256:${'ab'.repeat(32)}`
 export const PASS = { verdict: 'PASS', blocking: [], followups: [], cells: [{ cell: 'drives the entry point', result: 'held', command: 'run it', exit: '0' }] }
 
 export const greenCi = (head) => ({ head, green: true, failing: [], checks: [{ name: 'quality / verdict', bucket: 'pass' }], requiredChecks: ['quality / verdict'] })
@@ -292,6 +443,7 @@ export const finding = (where, text) => ({ where, text, rule: 'recorded rule', e
 export const followup = (where, text, owner, inPlace) => ({ where, text, owner, ...(inPlace !== undefined && { inPlace }) })
 
 export const builtReuse = 'extended lane/review.js reviewerBrief'
+export const builtBody = 'Ran the lane tests and the static checks; both pass.'
 export const webauthTips = { built: '7ac1653ab10c05e6b41a393d47a586a2bacb9640', firstFix: 'd7e50a7509ea87793fed5bdbabcf7df3955bc893', secondFix: '307742391d346d4579400c733ef7adbdeea5ef79' }
 
 export const webauthC1Finding = 'src/webauth/jwt_verification.py:65 (_URL_CONTROL_OR_SPACE) via is_https_url, reached through OidcClientConfig.__post_init__ (src/webauth/oidc.py:73-92)'
@@ -314,7 +466,8 @@ export const webauthReplay = {
   },
   followupsToRoute: 3,
   answers: {
-    build: { pr: 58, tip: webauthTips.built, reuse: builtReuse, blocked: false },
+    build: { tip: webauthTips.built, body: builtBody, reuse: builtReuse, blocked: false },
+    open: { created_pull: 58 },
     'r0-review': {
       verdict: 'REVISE',
       blocking: [
@@ -333,9 +486,9 @@ export const webauthReplay = {
       head: webauthTips.firstFix, mergeResolvedLaneConflict: true, disputed: [], blocked: false,
       files: ['README.md', 'pyproject.toml', 'src/webauth/__init__.py', 'src/webauth/config.py', 'src/webauth/jwt_verification.py', 'src/webauth/liveness.py', 'src/webauth/oidc.py', 'tests/test_jwt_verification.py', 'tests/test_liveness.py', 'tests/test_oidc.py', 'tests/test_web_auth_config.py', 'uv.lock'],
       regression: [
-        { finding: 1, test: 'tests/test_oidc.py [lone-surrogate-not-percent-encoded]', failedBefore: true, passesAfter: true },
-        { finding: 2, test: 'tests/test_oidc.py [secret-form-encoded-before-basic-encoding]', failedBefore: true, passesAfter: true },
-        { finding: 3, test: 'tests/test_oidc.py [redirect-uri-with-a-carriage-return-in-its-path]', failedBefore: true, passesAfter: true },
+        { finding: 1, test: 'tests/test_oidc.py [lone-surrogate-not-percent-encoded]', before: 'failed', after: 'passed' },
+        { finding: 2, test: 'tests/test_oidc.py [secret-form-encoded-before-basic-encoding]', before: 'failed', after: 'passed' },
+        { finding: 3, test: 'tests/test_oidc.py [redirect-uri-with-a-carriage-return-in-its-path]', before: 'failed', after: 'passed' },
       ],
     },
     'r1-review': {
@@ -357,10 +510,10 @@ export const webauthReplay = {
       head: webauthTips.secondFix, mergeResolvedLaneConflict: false, disputed: [], blocked: false,
       files: ['src/webauth/jwt_verification.py', 'src/webauth/oidc.py', 'tests/test_jwt_verification.py', 'tests/test_oidc.py'],
       regression: [
-        { finding: 1, test: 'tests/test_oidc.py [redirect-uri-with-a-c1-control-character]', failedBefore: true, passesAfter: true },
-        { finding: 2, test: 'tests/test_oidc.py [redirect-uri-with-a-c1-control-character]', failedBefore: true, passesAfter: true },
-        { finding: 3, test: 'tests/test_oidc.py [client-id-form-encoded-before-basic-encoding]', failedBefore: false, passesAfter: true },
-        { finding: 4, test: 'tests/test_jwt_verification.py [key-set-url-not-a-string]', failedBefore: true, passesAfter: true },
+        { finding: 1, test: 'tests/test_oidc.py [redirect-uri-with-a-c1-control-character]', before: 'failed', after: 'passed' },
+        { finding: 2, test: 'tests/test_oidc.py [redirect-uri-with-a-c1-control-character]', before: 'failed', after: 'passed' },
+        { finding: 3, test: 'tests/test_oidc.py [client-id-form-encoded-before-basic-encoding]', before: 'passed', after: 'passed' },
+        { finding: 4, test: 'tests/test_jwt_verification.py [key-set-url-not-a-string]', before: 'failed', after: 'passed' },
       ],
     },
     'r2-review': APPROVE,
@@ -389,7 +542,8 @@ export const agentProvidersReplay = {
   },
   followupsToRoute: 4,
   answers: {
-    build: { pr: 26, tip: agentProvidersTips.built, reuse: builtReuse, blocked: false },
+    build: { tip: agentProvidersTips.built, body: builtBody, reuse: builtReuse, blocked: false },
+    open: { created_pull: 26 },
     'r0-review': {
       verdict: 'APPROVE', blocking: [],
       followups: [
@@ -405,7 +559,7 @@ export const agentProvidersReplay = {
     'fix-1': {
       head: agentProvidersTips.fix, mergeResolvedLaneConflict: false, disputed: [], blocked: false,
       files: ['docs/decisions/0001-agent-service.md', 'packages/agent-client/src/agent_client/wire.py', 'tests/test_sse_codec.py'],
-      regression: [{ finding: 1, test: 'tests/test_sse_codec.py::test_an_event_travels_as_one_frame_of_compact_utf8_json', failedBefore: false, passesAfter: true }],
+      regression: [{ finding: 1, test: 'tests/test_sse_codec.py::test_an_event_travels_as_one_frame_of_compact_utf8_json', before: 'passed', after: 'passed' }],
     },
     'r1-gate': { ...APPROVE, codexExit: 0 },
     'e2e-0': PASS,
@@ -418,7 +572,7 @@ export const replays = [webauthReplay, agentProvidersReplay]
 // One past every blocking list a replay hands a fixer.
 export const outOfRange = 9
 
-export function answersWith(replay, { kind, mutation, testDraft = false, passesAfter = true, proof = 'exact', proofNumber, strayProof = false, failedBefore, emptyTest = false }) {
+export function answersWith(replay, { kind, mutation, testDraft = false, after = 'passed', proof = 'exact', proofNumber, strayProof = false, before, emptyTest = false }) {
   const answers = structuredClone(replay.answers)
   const { raisedBy, fixedBy, number, where } = replay.testGap
   const testGap = answers[raisedBy].blocking.find(f => f.where === where)
@@ -427,22 +581,32 @@ export function answersWith(replay, { kind, mutation, testDraft = false, passesA
   const regression = answers[fixedBy].regression
   const testGapProof = regression.find(recorded => recorded.finding === number)
   if (mutation) testGapProof.mutation = replay.testGap.mutation
-  testGapProof.passesAfter = passesAfter
+  testGapProof.after = after
   if (emptyTest) testGapProof.test = ''
-  if (failedBefore !== undefined) testGapProof.failedBefore = failedBefore
+  if (before !== undefined) testGapProof.before = before
   if (proofNumber !== undefined) testGapProof.finding = proofNumber
   if (proof === 'omitted') regression.splice(regression.indexOf(testGapProof), 1)
-  if (strayProof) regression.push({ finding: outOfRange, test: 'fold-in test', failedBefore: false, passesAfter: false })
+  if (strayProof) regression.push({ finding: outOfRange, test: 'fold-in test', before: 'passed', after: 'failed' })
   return answers
 }
 
-// Sets the named number constants of the bundle; a shorter value is padded with trailing spaces so the run keeps the bundle's length; a name the bundle does not declare throws, so a rename never leaves a test waiting for real.
+// Sets the named number constants of the lane: a value of the shared block (RELAY_SHARED in the bundle, the relay-shared JSON of the printer) in both, a printer constant in the printer copy and any other constant in the bundle.
+// The bundle edit pads a shorter value with trailing spaces so the run keeps the bundle's length; a name that neither declares throws, so a rename never leaves a test waiting for real.
+const sharedDeclaration = (name) => new RegExp(`("${name}":\\s*)(\\d+)`)
+const printerDeclaration = (name) => new RegExp(`^(${name} = )(\\d+)$`, 'm')
+const bundleDeclaration = (name) => new RegExp(`^(\\s*const ${name} = )(\\d+)$`, 'm')
+const edited = (text, declaration, value, padded) => text.replace(declaration, (_, head, digits) => `${head}${padded ? String(value).padEnd(digits.length) : value}`)
 export const withConstants = (constants) => ({
   transform: (source) => Object.entries(constants).reduce((text, [name, value]) => {
-    const declaration = new RegExp(`^(\\s*const ${name} = )(\\d+)$`, 'm')
-    if (!declaration.test(text)) throw new Error(`the bundle declares no number constant ${name}`)
-    return text.replace(declaration, (_, head, digits) => `${head}${String(value).padEnd(digits.length)}`)
+    const declaration = [sharedDeclaration(name), bundleDeclaration(name)].find(candidate => candidate.test(text))
+    if (declaration) return edited(text, declaration, value, true)
+    if (!printerDeclaration(name).test(fs.readFileSync(PRINTER_FILE, 'utf8'))) throw new Error(`neither the bundle nor the printer declares the number constant ${name}`)
+    return text
   }, source),
+  printerTransform: (printer) => Object.entries(constants).reduce((text, [name, value]) => {
+    const declaration = [sharedDeclaration(name), printerDeclaration(name)].find(candidate => candidate.test(text))
+    return declaration ? edited(text, declaration, value, false) : text
+  }, printer),
 })
 // Zeroes the wait before a retry of an unreachable forge and the sleep of the rate-limit wait step.
 export const NO_WAIT = { NETWORK_WAIT_SECONDS: 0, RATE_LIMIT_SLEEP_SECONDS: 0 }
@@ -461,6 +625,20 @@ export const bundleConstant = async (name) => {
   return context.__constant
 }
 
+// Returns once the condition holds and fails naming the condition when it does not within the seconds; the condition is a named function, so its name says what the test waited for.
+export const waitFor = async (condition, seconds) => {
+  const POLL_MILLISECONDS = 50
+  for (let waitedMilliseconds = 0; !condition(); waitedMilliseconds += POLL_MILLISECONDS) {
+    assert.ok(waitedMilliseconds < seconds * 1000, `no ${condition.name} within ${seconds} seconds`)
+    await new Promise(resolve => setTimeout(resolve, POLL_MILLISECONDS))
+  }
+}
+
+// Asserts that a prompt holds, whole, each sentence the named top-level constants of the bundle write.
+export const briefStates = async (prompt, ...names) => {
+  for (const name of names) assert.ok(prompt.includes(await bundleConstant(name)), `the brief states ${name}`)
+}
+
 export const resumeTip = 'c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0'
 
 export const olderTip = 'b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2'
@@ -471,7 +649,7 @@ export const tidy = followup('x.py:1', 'tidy the import order', 'distributor')
 
 export const defectWithoutDraft = { ...finding('t.py:1', 'the code breaks the rule'), kind: 'defect' }
 
-export const proofOf = (finding, overrides) => ({ finding, test: 't.py [case]', failedBefore: false, passesAfter: true, ...overrides })
+export const proofOf = (finding, overrides) => ({ finding, test: 't.py [case]', before: 'passed', after: 'passed', ...overrides })
 
 export const docsFinding = { ...finding('README.md:1', 'a wrong word'), kind: 'docs' }
 
@@ -489,7 +667,7 @@ export const testGap = { ...finding('t.py:1', 'a behaviour has no test'), kind: 
 
 export const secondFix = { ...resumeFix, head: 'e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3', parents: [resumeFixedTip], files: ['tests/x.py'], regression: [] }
 
-export const built = { pr: 2, tip: resumeTip, reuse: builtReuse, blocked: false }
+export const built = { tip: resumeTip, body: builtBody, reuse: builtReuse, blocked: false }
 
 export const mainMovedTip = 'f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3'
 
@@ -521,6 +699,7 @@ export const heldTester = () => { let resolve; const promise = new Promise(done 
 export const redOnHead = (name) => ({ where: name, kind: 'defect', text: `${name} fails`, rule: `CI check ${name}`, evidence: 'boom' })
 let runId = 0
 export const run = (name, conclusion, completedAt = '2026-11-13T10:00:00Z') => ({ id: ++runId, name, status: conclusion ? 'completed' : 'in_progress', conclusion, completed_at: conclusion ? completedAt : null })
+export const advisoryFinding = (rule = 'GHSA-ghv9-86vm-4v8m', where = 'pnpm-lock.yaml') => ({ where, kind: 'defect', text: 'cross-spawn 7.0.3 is affected', rule, evidence: `audit ${where} cross-spawn`, advisory: true })
 export const redJob = (name, failingStep, ids = ['11', '22']) => ({ name, link: `https://github.com/o/n/actions/runs/${ids[0]}/job/${ids[1]}`, runId: ids[0], jobId: ids[1], failingStep, findings: [redOnHead(name)] })
 
 // The CI tests' arrangement: a lane at the resume tip whose fix, review and tester answers reach the CI stage, and a CI answer for it.
@@ -536,8 +715,6 @@ export const driveCi = (ci, args = lane, read, more = {}) => runLane({ ...args, 
 // The arguments of a lane that still has to build, and a test option that lets a long scripted run take a few seconds.
 export const builtLane = { ...resumedLane, pr: undefined, tip: undefined, build: 'b' }
 export const tolerates = { timeout: 5000 }
-// The relay lists at most 50 paths, so only a longer list cannot be judged and stops the scope check.
-export const unjudgeableOutside = ['board.py', ...Array.from({ length: 50 }, (_, index) => `src/mod_${index}.py`)]
 // A gate verdict that raises one blocking finding.
 export const gateRaises = { verdict: 'REVISE', blocking: [defectWithoutDraft], followups: [] }
 
@@ -549,9 +726,28 @@ export const bodyLane = { ...resumedLane, item: 7, pr: 9, repo: 'o/r' }
 
 // What a Codex run that hit its usage limit answers.
 export const limitLine = 'You’ve hit your usage limit. Upgrade to Pro or try again at Nov 4th, 2026 7:57 AM.'
-export const limited = (line = limitLine, resetsAt = 'Nov 4th, 2026 7:57 AM', codexExit = 1) => ({ verdict: 'failed', blocking: [], followups: [], codexExit, note: 'tail', limit: { line, resetsAt } })
+// What a Codex courier answers when its run failed: the verdict failed, with the exit status of Codex (-1 when the courier ended it) and the note it gives.
+export const failedCourier = ({ codexExit = 1, note } = {}) => ({ verdict: 'failed', blocking: [], followups: [], codexExit, ...(note !== undefined && { note }) })
+// What a Codex courier answers when it was silent past its threshold and the courier killed it.
+export const codexHung = failedCourier({ codexExit: -1, note: 'Codex run silent past the threshold and killed' })
+// What a Codex courier answers when it exited cleanly with a verdict other than the one it printed.
+export const contradictoryCourier = failedCourier({ codexExit: 0, note: 'Verdict was REVISE, not failed' })
+export const limited = (line = limitLine, resetsAt = 'Nov 4th, 2026 7:57 AM', codexExit = 1) => ({ ...failedCourier({ codexExit, note: 'tail' }), limit: { line, resetsAt } })
 
-export const materialLane = { ...resumedLane, risk: 'material', productionPaths: ['src/'] }
+export const materialLane = { ...resumeArgs, risk: 'material', productionPaths: ['src/'] }
+// A lane whose item number is a multiple of the sample interval, so its final gate is sampled.
+export const sampledLane = { ...resumeArgs, item: 10 }
 export const failedAtReview = (result) => assert.deepEqual([result.status, result.stage], ['failed', 'review'])
 export const reviewFinding = finding('a.py:1', 'review finding')
 export const gateFinding = finding('b.py:2', 'gate finding')
+export const reachesToCi = { 'fix-1': { ...unchangedFix, resolved: [satisfied(tidy)] }, ...reachesTheEnd }
+// The e2e tester agents a run launched.
+export const testerLabels = (launchedAgents) => launchedAgents.filter(label => /^e2e-\d+$/.test(label))
+// The printer-only agents a run launched to read a relay line a second time.
+export const rereadAgents = (result) => result.launchedAgents.filter(label => label.endsWith('-reread'))
+// The grammar of aco's docs/specs/lane-record.spec.md, LANREC-16 to LANREC-20, written out independently of lane.js; the lane's tests run in node without aco installed,
+// so this regex stands in for aco's parser and the counted form is read the same way (n× text is part of the free text before the arrow).
+const stageText = '[a-z][a-z0-9.-]*/[a-z0-9-]+'
+export const laneRecordLine = new RegExp(
+  `^Routing: build ${stageText}; fix (?:${stageText}|none); review ${stageText}; test (?:${stageText}|none); gate (?:${stageText}|none); land ${stageText}\\. ` +
+  `Fix rounds: \\d{1,3}\\.(?: Experiment: [a-z0-9-]{1,40}\\.)? Blocking: (?:none|(?:[^;]+ )?→ \\w+(?:; (?:[^;]+ )?→ \\w+)*)$`)

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, courierBriefOf, installFake, APPROVE, resumeArgs, olderTip, bodyLane, materialLane, failedAtReview, reviewFinding } from './lane_workflow_harness.mjs'
+import { runLane, courierBriefOf, installFake, APPROVE, resumeArgs, olderTip, bodyLane, materialLane, failedAtReview, reviewFinding, failedCourier, codexHung, waitFor } from './lane_workflow_harness.mjs'
 
 // Runs the courier's start command as written in a scratch directory with stub gh and codex; the stub codex copies its stdin aside.
 async function runStartCommand({ failingProgram, contract = 'c', fileFromBrief = brief => brief }) {
@@ -33,9 +33,8 @@ async function runStartCommand({ failingProgram, contract = 'c', fileFromBrief =
 
 // The detached Codex stub leaves an exit marker in the scratch directory when it ends; the start command does not wait for it.
 async function codexLeftItsExitMarker(scratch) {
-  const exitMarker = () => fs.readdirSync(scratch).find(name => name.endsWith('.exit'))
-  for (let waited = 0; !exitMarker() && waited < 100; waited++) await new Promise(resolve => setTimeout(resolve, 50))
-  assert.ok(exitMarker(), 'codex ran and left its exit marker')
+  const codexExitMarker = () => fs.readdirSync(scratch).find(name => name.endsWith('.exit'))
+  await waitFor(codexExitMarker, 5)
 }
 
 test('courier-start-command: the start command gives Codex a brief holding both bodies', async () => {
@@ -92,7 +91,7 @@ for (const [name, options] of [
 }
 
 // ---- a courier whose Codex run could not read its output schema is retried once
-const schemaMissing = { verdict: 'failed', blocking: [], followups: [], codexExit: 1, note: 'Failed to read output schema file /x/lane-1/gate-schema.json: No such file or directory (os error 2)' }
+const schemaMissing = failedCourier({ note: 'Failed to read output schema file /x/lane-1/gate-schema.json: No such file or directory (os error 2)' })
 const gateAnswers = (...answers) => {
   const queue = [...answers]
   return { 'r0-review': APPROVE, 'r0-gate': () => queue.shift(), 'r0-gate-retry': () => queue.shift() }
@@ -112,7 +111,7 @@ test('courier-schema-retry: a second answer that failed reading the output schem
   failedAtReview(result)
 })
 
-const briefMismatch = { verdict: 'failed', blocking: [], followups: [], codexExit: -1, note: 'brief file differs from the brief the script wrote' }
+const briefMismatch = failedCourier({ codexExit: -1, note: 'brief file differs from the brief the script wrote' })
 
 test('courier-brief-retry: an answer that started no Codex for a mismatching brief is retried once and the round is judged on the retry', async () => {
   const { result, launchedAgents } = await runLane(materialLane, gateAnswers(briefMismatch, { ...APPROVE, codexExit: 0 }))
@@ -120,10 +119,20 @@ test('courier-brief-retry: an answer that started no Codex for a mismatching bri
   assert.deepEqual(result.history.map(round => [round.by, round.verdict]), [['review', 'APPROVE'], ['gate', 'APPROVE']])
 })
 
+// A round without a verdict resumes at its own start, with the range it read as answers; the delta and the answers sit only inside resume.
+const assertResumesRound = (result, lane) => {
+  const { answers, ...rest } = result.resume
+  assert.deepEqual(rest, { pr: lane.pr, tip: lane.tip, ...(lane.deltaFrom && { deltaFrom: lane.deltaFrom }) })
+  assert.equal(answers === undefined ? undefined : /earlier findings/.test(answers), lane.answers && true)
+  assert.deepEqual([result.deltaFrom, result.answers], [undefined, undefined])
+  assert.equal(/answers as in resume/.test(result.reason), Boolean(lane.answers))
+}
+
 // A round that ended with a second mismatch hands the head what it resumes with, in the shape of the usage-limit result.
 const resumedWith = { ...resumeArgs, risk: 'material', productionPaths: ['src/'] }
 for (const [name, lane] of [
   ['a first round', resumedWith],
+  ['a first round with answers', { ...resumedWith, answers: 'earlier findings' }],
   ['a delta round', { ...resumedWith, deltaFrom: olderTip, answers: 'earlier findings' }],
 ]) {
   test(`courier-brief-retry: a second mismatching brief on ${name} returns awaiting-head at review with the resume arguments and no further retry`, async () => {
@@ -131,8 +140,7 @@ for (const [name, lane] of [
     assert.deepEqual(gateRuns(launchedAgents), ['r0-gate', 'r0-gate-retry'])
     assert.deepEqual([result.status, result.stage, result.pr, result.tip], ['awaiting-head', 'review', lane.pr, lane.tip])
     assert.match(result.reason, /wrote a different brief/)
-    assert.equal(result.deltaFrom, lane.deltaFrom)
-    assert.equal(result.answers === undefined ? undefined : /earlier findings/.test(result.answers), lane.answers && true)
+    assertResumesRound(result, lane)
   })
 }
 
@@ -144,11 +152,11 @@ test('courier-brief-retry: a second mismatching brief beside a REVISE of the rev
 })
 
 test('courier-brief-retry: a mismatch beside another failure of the round fails the round', async () => {
-  const { result } = await runLane({ ...resumedWith, reviewer: 'codex' }, { 'r0-review': () => briefMismatch, 'r0-review-retry': () => briefMismatch, 'r0-gate': { verdict: 'failed', blocking: [], followups: [], codexExit: 2, note: 'boom' } })
+  const { result } = await runLane({ ...resumedWith, reviewer: 'codex' }, { 'r0-review': () => briefMismatch, 'r0-review-retry': () => briefMismatch, 'r0-gate': failedCourier({ codexExit: 2, note: 'boom' }) })
   failedAtReview(result)
 })
 
-const noBriefRecord = { verdict: 'failed', blocking: [], followups: [], codexExit: -1, note: 'no transcript record of this courier holds the brief between its two marker lines' }
+const noBriefRecord = failedCourier({ codexExit: -1, note: 'no transcript record of this courier holds the brief between its two marker lines' })
 
 test('courier-brief-record: an answer that found no brief in its transcript is retried once and the round is judged on the retry', async () => {
   const { result, launchedAgents, agentCalls } = await runLane(materialLane, gateAnswers(noBriefRecord, { ...APPROVE, codexExit: 0 }))
@@ -157,7 +165,7 @@ test('courier-brief-record: an answer that found no brief in its transcript is r
   assert.deepEqual(result.history.map(round => [round.by, round.verdict]), [['review', 'APPROVE'], ['gate', 'APPROVE']])
 })
 
-test('courier-brief-record: a second answer without a brief returns awaiting-head with the plugin defect to report and routing.gate to use, and offers no resume', async () => {
+test('courier-brief-record: a second answer without a brief returns awaiting-head with the plugin defect to report and routing.gate to use first, and resumes the round with its findings', async () => {
   const { result, launchedAgents } = await runLane(resumedWith, { ...gateAnswers(noBriefRecord, noBriefRecord), 'r0-review': { verdict: 'REVISE', blocking: [reviewFinding], followups: [] } })
   assert.deepEqual(gateRuns(launchedAgents), ['r0-gate', 'r0-gate-retry'])
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'review'])
@@ -165,14 +173,14 @@ test('courier-brief-record: a second answer without a brief returns awaiting-hea
   assert.doesNotMatch(result.reason, /start a new run/)
   assert.match(result.requiredHeadActions.join('\n'), /report the defect to the marketplace repository[\s\S]*routing\.gate/)
   assert.deepEqual(result.lastBlocking, [reviewFinding])
+  assert.deepEqual(result.resume, { pr: resumedWith.pr, tip: resumedWith.tip, fixFirst: [reviewFinding] })
+  assert.match(result.requiredHeadActions[0], /report the defect/)
 })
 
 test('courier-brief-record: a missing brief beside a mismatching brief fails the round', async () => {
   const { result } = await runLane({ ...resumedWith, reviewer: 'codex' }, { 'r0-review': () => noBriefRecord, 'r0-review-retry': () => noBriefRecord, 'r0-gate': briefMismatch, 'r0-gate-retry': briefMismatch })
   failedAtReview(result)
 })
-
-const codexHung = { verdict: 'failed', blocking: [], followups: [], codexExit: -1, note: 'Codex run silent past the threshold and killed' }
 
 test('courier-hang: an answer reporting a killed silent run is retried once with the same prompt and the round is judged on the retry', async () => {
   const { result, launchedAgents, agentCalls } = await runLane(materialLane, gateAnswers(codexHung, { ...APPROVE, codexExit: 0 }))
@@ -189,6 +197,7 @@ test('courier-hang: a healthy run starts one courier and no restart', async () =
 
 for (const [name, lane] of [
   ['a first round', resumedWith],
+  ['a first round with answers', { ...resumedWith, answers: 'earlier findings' }],
   ['a delta round', { ...resumedWith, deltaFrom: olderTip, answers: 'earlier findings' }],
 ]) {
   test(`courier-hang: a second silent run on ${name} returns awaiting-head at review naming the hang and the resume arguments, with no third run and no other model`, async () => {
@@ -198,13 +207,12 @@ for (const [name, lane] of [
     assert.deepEqual([result.status, result.stage, result.pr, result.tip], ['awaiting-head', 'review', lane.pr, lane.tip])
     assert.match(result.reason, /hung twice/)
     assert.match(result.reason, /start a new run with pr and tip/)
-    assert.equal(result.deltaFrom, lane.deltaFrom)
-    assert.equal(result.answers === undefined ? undefined : /earlier findings/.test(result.answers), lane.answers && true)
+    assertResumesRound(result, lane)
   })
 }
 
 test('courier-hang: a hang beside another failure of the round fails the round', async () => {
-  const { result } = await runLane({ ...resumedWith, reviewer: 'codex' }, { 'r0-review': () => codexHung, 'r0-review-retry': () => codexHung, 'r0-gate': { verdict: 'failed', blocking: [], followups: [], codexExit: 2, note: 'boom' } })
+  const { result } = await runLane({ ...resumedWith, reviewer: 'codex' }, { 'r0-review': () => codexHung, 'r0-review-retry': () => codexHung, 'r0-gate': failedCourier({ codexExit: 2, note: 'boom' }) })
   failedAtReview(result)
 })
 
@@ -224,7 +232,7 @@ test('courier-hang: the wait command reports SILENT once the run log is older th
   try {
     // A stand-in for Codex: a detached session whose child outlives its leader's shell and never writes the marker.
     spawnSync('sh', ['-c', `setsid nohup bash -c '${local(startInner)}; sleep 300 & sleep 300' > ${root}/gate-run.log 2>&1 &`])
-    for (let i = 0; i < 50 && !fs.existsSync(path.join(root, 'gate-run.pid')); i++) spawnSync('sleep', ['0.1'])
+    await waitFor(function gateRunPidfile() { return fs.existsSync(path.join(root, 'gate-run.pid')) }, 5)
     const pgid = fs.readFileSync(path.join(root, 'gate-run.pid'), 'utf8').trim()
     const alive = () => spawnSync('sh', ['-c', `ps -eo pgid= | awk '$1==${pgid}' | grep -q .`]).status === 0
     assert.ok(alive())

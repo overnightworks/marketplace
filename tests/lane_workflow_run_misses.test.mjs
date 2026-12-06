@@ -5,7 +5,7 @@ import { runLane, partReplaced, storedOwnRun, storedEarlierRun, resumeArgs, resu
 
 const materialRun = { ...resumeArgs, risk: 'material', productionPaths: ['src/'], routing: { gate: { model: 'opus', effort: 'high' } }, foldIn: [tidy] }
 const reviewRaises = { verdict: 'REVISE', blocking: [{ ...defectWithoutDraft, where: 't.py:2' }], followups: [] }
-const proofs = { regression: [1, 2].map(number => ({ finding: number, test: 't.py::test_rule', failedBefore: true, passesAfter: true })) }
+const proofs = { regression: [1, 2].map(number => ({ finding: number, test: 't.py::test_rule', before: 'failed', after: 'passed' })) }
 // Round 1 of a material run: both the review and the gate raise a finding, so the run itself holds no approval before the gate's finding.
 const gateAfterNoOwnApproval = { 'fix-1': resumeFix, 'r1-review': reviewRaises, 'r1-gate': gateRaises, 'fix-2': { ...secondFix, ...proofs }, 'r2-review': APPROVE, 'r2-gate': APPROVE }
 const recordOf = async (begin, args = materialRun) => {
@@ -51,11 +51,11 @@ test('run-misses: the result shows this run\'s follows and the shas the earlier 
   assert.equal(failed.result.storedRuns, undefined)
 })
 
-test('run-misses: the printer relays only the exit code, the error, this run\'s follows, the approving shas of the earlier runs and what they show of the gate and of lost runs', async () => {
+test('run-misses: the printer relays this run\'s follows, the approving shas and the last gate of the earlier runs, and no exit code 0, empty error or false flag', async () => {
   const lines = []
   const withNoise = { ...storedEarlierRun(['approve', olderTip], ['revise', resumeTip], ['approve', olderTip]), record: { ...storedEarlierRun().record, risk: 'material', note: 'free text', verdicts: [{ stage: 'review', verdict: 'approve', sha: olderTip }, { stage: 'gate', verdict: 'approve', sha: resumeTip }, { stage: 'review', verdict: 'revise', sha: resumeTip }] } }
   await runLane(materialRun, { ...gateAfterNoOwnApproval, begin: { stored_runs: [withNoise, storedOwnRun(true)], edit: (printed) => { lines.push(printed); return printed } } })
-  assert.deepEqual(JSON.parse(lines[0]).v.lane, { code: 0, err: '', follows: true, approved: [olderTip], gateRan: false, lastGate: 'approve', gateTip: resumeTip, lost: false })
+  assert.deepEqual(JSON.parse(lines[0]).v.lane, { follows: true, approved: [olderTip], lastGate: 'approve' })
 })
 
 test('run-misses: the printer reports lost for an earlier run that does not follow', async () => {
@@ -80,11 +80,14 @@ const missesOf = async (history, earlier) => {
 const unapprovedRound = [{ after: 1, by: 'review', tip: resumeTip, verdict: 'REVISE', blocking: ['t.py:9'] }]
 const followingApproval = { follows: true, approved: [olderTip] }
 
-for (const [stage, entry] of [['ci', { after: 1, by: 'ci-0', verdict: 'red', blocking: ['ci.py:1'], deterministic: [] }], ['test', { after: 1, by: 'e2e-0', verdict: 'FAIL', blocking: ['probe: login'] }]]) {
-  test(`run-misses: a ${stage} finding of a run without an own approval is a miss after an earlier run's approval`, async () => {
-    assert.equal((await missesOf([...unapprovedRound, entry], followingApproval))[stage], 1)
-    assert.equal((await missesOf([...unapprovedRound, entry], { ...followingApproval, follows: false }))[stage], 0)
-    assert.equal((await missesOf([...unapprovedRound, entry], { follows: true, approved: [] }))[stage], 0)
+const unclearedFindings = {
+  ci: ['a ci finding without a fix proof for it is a miss', { after: 1, by: 'ci-0', verdict: 'red', blocking: ['ci.py:1'], deterministic: [] }],
+  test: ['a tester finding is always a miss', { after: 1, by: 'e2e-0', verdict: 'FAIL', blocking: ['probe: login'] }],
+}
+
+for (const [stage, [name, entry]] of Object.entries(unclearedFindings)) {
+  test(`run-misses: ${name}`, async () => {
+    assert.equal((await missesOf([...unapprovedRound, entry], null))[stage], 1)
   })
 }
 

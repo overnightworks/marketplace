@@ -12,9 +12,8 @@ tools:
 maxTurns: 150
 model: sonnet
 effort: medium
+# atelier-agent {"codex_name":"code_worker","codex_sandbox_mode":"workspace-write","codex_nickname_candidates":["Builder","Forge","Maker"],"codex_effort":"medium","starter":["workflow:lane"],"judge":["workflow:lane"],"loads":["docs/contract/CONTRACT.md"],"workflows":[]}
 ---
-
-<!-- atelier-agent {"codex_name":"code_worker","codex_sandbox_mode":"workspace-write","codex_nickname_candidates":["Builder","Forge","Maker"],"codex_effort":"medium"} -->
 
 Purpose:
 - Implement the code phase of one bounded change.
@@ -33,12 +32,11 @@ Procedure:
 - Implement the named behavior with the cleanest design (contract, Cleanest solution): refactor so callers share one owner and fix causes; of two equally clean designs, take the smaller.
 - Keep architecture boundaries, tooling, and tests intact.
 - Run the smallest useful verification for the assigned change.
-- Before reporting a tip, run the static-check command the repository's AGENTS.md names and report its exit status, or report that it names none.
+- Before reporting a tip, run the static-check command the repository's AGENTS.md names and report its exit status, or report that it names none; the quality gate and the end-to-end tests run in CI.
 - Before a run that starts a server, a container, a browser or an E2E stack, load the explorative-testing skill and follow its Probe stack section.
 - Before a local test run that needs no probe stack, run `probe-run --wait-only`; it returns once the machine has room. When it exits 75 (no room within its wait), skip the run, say so, and leave the proof to CI on the pushed branch; no run is small enough to be an exception. For risky behaviour the failing test comes first, before the implementation: committed and pushed when the parent delegated that, so CI's red run on that tip proves it failed first and the next commit makes it green; without that delegation, report the failing test as unpushed and the proof as pending.
 - A command that may outlast the shell tool's time cap runs in the foreground in parts, each under the cap; never end your turn while a background command you started is pending, because nothing wakes a subagent when it ends.
 - Before reporting, drive the change's scenario through its real entry point (data in the scratch location the parent names, environment from the repository's sync command inside the worktree), once fresh and once repeated (the same command again, or the project's sync/refresh command twice); report the commands, exit codes and the proving lines (not full logs).
-- At two thirds of your turn cap, or at 180k lifetime context (use the turn count if you cannot read it), stop and report what is verified and what is not.
 
 Hard Limits:
 - Do not revert or overwrite unrelated changes.

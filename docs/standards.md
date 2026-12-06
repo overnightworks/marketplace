@@ -20,6 +20,7 @@ repository kind, and a link to the owner's standard document.
 - **Fleet package dependencies**, every fleet repository that depends on a fleet package; owner overnightworks/quality: [depending on a fleet package](https://github.com/overnightworks/quality/blob/main/docs/release.md#depending-on-a-fleet-package); checked by overnightworks/quality: [`fleet-source`](https://github.com/overnightworks/quality/blob/main/docs/rules.md).
 - **Naming**, every non-fork repository of the organisation; owner overnightworks/quality: [naming](https://github.com/overnightworks/quality/blob/main/docs/naming.md); checked by overnightworks/quality: [`naming` and SONAR-59](https://github.com/overnightworks/quality/blob/main/docs/rules.md).
 - **Proof and CI time**, every repository that has tests; owner overnightworks/quality: [proof and CI time](https://github.com/overnightworks/quality/blob/main/docs/proof.md).
+- **Page shell**, every fleet app that serves a SvelteKit static build from its own server; owner overnightworks/webauth: [the page shell](https://github.com/overnightworks/webauth/blob/main/docs/host-contract.md#the-page-shell).
 
 ## How a standard works
 
@@ -38,5 +39,6 @@ and change only as its preamble says.
   package a repository already depends on stays an ordinary release.
 - A deviation request names enduring harm (a lost capability, recurring upkeep,
   an unmet operational constraint or a credible risk) with its uncertainty
-  stated. The owning head reviews it; only the operator rules it, and the
-  ruling is recorded at the owner.
+  stated. Initial effort bears on the trigger, never on whether a covered
+  repository conforms. The owning head reviews it; only the operator rules it,
+  and the ruling is recorded at the owner.

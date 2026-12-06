@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, APPROVE, PASS, greenCi, conflictsWithMain, mergedOnlyTip, resumeArgs, mergeOnlyFix, defectWithoutDraft, resumeTip, reachesTheEnd, bundleConstant, finding, mainMovedTip, resumeFixedTip, resumeFix, built } from './lane_workflow_harness.mjs'
+import { runLane, APPROVE, PASS, greenCi, conflictsWithMain, mergedOnlyTip, resumeArgs, mergeOnlyFix, defectWithoutDraft, resumeTip, reachesTheEnd, bundleConstant, finding, mainMovedTip, resumeFixedTip, resumeFix, built, briefStates } from './lane_workflow_harness.mjs'
 
 // The relay reads the merge commit's tree and the tree git itself produces for its parents; only equal trees are a clean merge.
 const mergeShapes = [
@@ -23,6 +23,7 @@ const rejectedMerge = (result) => {
   assert.deepEqual([result.status, result.stage, result.tip], ['awaiting-head', 'fix', mergedOnlyTip])
   assert.match(result.reason, /the fixer only merged main and fixed nothing/)
   assert.ok(result.reason.includes(`tip ${mergedOnlyTip}`), result.reason)
+  assert.deepEqual(result.resume, { pr: resumeArgs.pr, tip: mergedOnlyTip })
 }
 
 test('a fixer that only merged main fixes nothing when a review finding, not the merge, was the finding, and the merged tip goes to the head', async () => {
@@ -85,7 +86,8 @@ test('a CI finding that stays red after a fixer commit stops the lane', async ()
 test('the fixer is handed the relay line to run last and returns its report with it', async () => {
   const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': resumeFix })
   const { prompt, options } = agentCalls['fix-1']
-  assert.match(prompt, /Last, whatever happened, run this one command line exactly as written[^]*' fix 'c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0' '[^']*' '[^']+' 'fix-1-c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0'$/)
+  assert.match(prompt, /Last, whatever happened, run this one command line exactly as written/)
+  assert.match(prompt, new RegExp(`' 'fix' '${resumeTip}' '[^']*' '[^']+' 'fix-1-${resumeTip}' [0-9a-f]{8}$`))
   assert.deepEqual(options.schema.required.slice(0, 1), ['printed'])
   assert.equal(options.agentType, 'atelier:code-fixer')
   for (const gone of ['oldTip', 'mergedBase', 'tip']) assert.ok(!(gone in options.schema.properties), gone)
@@ -115,20 +117,33 @@ test('a blocked fixer that ran out of turns before the relay line stays escalate
   assert.ok(result.reason.startsWith('out of turns'))
 })
 
+test('a blocked fixer that gave no reason stays escalated with the standard reason', async () => {
+  const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': { ...resumeFix, printed: '', blocked: true } })
+  assert.deepEqual([result.status, result.stage], ['escalated', 'fix'])
+  assert.match(result.reason, /the agent reported blocked without a reason/)
+})
+
 test('the builder and the fixer are told to run the targeted tests and fast static checks and to use their turn budget, the reviewer is not', async () => {
   const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': resumeFix })
   const { agentCalls: buildCalls } = await runLane({ item: 358, worktree: '/w', branch: 'b', contract: 'c', e2e: 'e', scratch: '/s', build: 'recorded' }, { build: built })
-  const localChecks = /After your last merge of the default branch, run the targeted tests of your change and the fast static checks the repository names, and fix what they report; the quality gate and the end-to-end tests run in CI/
+  const localChecks = /After your last merge of the default branch, run the targeted tests of your change and the fast static checks .*names, and fix what they report; the quality gate and the end-to-end tests run in CI/
   const turnsOf = (agent) => Number(fs.readFileSync(new URL(`../plugins/atelier/agents/${agent}.md`, import.meta.url), 'utf8').match(/^maxTurns: (\d+)$/m)[1])
   assert.match(buildCalls.build.prompt, localChecks)
   assert.match(buildCalls.build.prompt, new RegExp(`You have ${turnsOf('code-worker')} turns`))
   assert.match(agentCalls['fix-1'].prompt, localChecks)
   assert.match(agentCalls['fix-1'].prompt, new RegExp(`You have ${turnsOf('code-fixer')} turns`))
-  assert.match(agentCalls['fix-1'].prompt, /resolve conflicts so both sides' behaviour holds, and set mergeResolvedLaneConflict true/)
+  await briefStates(agentCalls['fix-1'].prompt, 'RESOLVE_CONFLICTS')
   assert.doesNotMatch(agentCalls['r1-review'].prompt, localChecks)
 })
 
 test('the fixer prompt says a finding whose message covers the whole file is fixed at every occurrence in that file', async () => {
   const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': resumeFix })
-  assert.match(agentCalls['fix-1'].prompt, /message covers the whole file[^.]*every occurrence in that file, not only at the reported line/)
+  await briefStates(agentCalls['fix-1'].prompt, 'WHOLE_FILE_FINDING_RULE')
+})
+
+test('a mergeable review finding answered by a clean merge of main fails the lane at review without a delta to re-check', async () => {
+  const { result, launchedAgents } = await runLane(resumeArgs, { 'r0-review': { verdict: 'REVISE', blocking: [conflictsWithMain], followups: [] }, 'fix-1': mergeOnlyFix })
+  assert.deepEqual([result.status, result.stage], ['failed', 'review'])
+  assert.match(result.reason, /answered by a merge alone/)
+  assert.ok(!launchedAgents.includes('r1-review'))
 })

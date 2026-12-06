@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from hook_fixtures import DELEGATED_LINE, contract_text
 from script_under_test import REPOSITORY_ROOT, load_script
 
 
@@ -37,6 +38,8 @@ class Machine:
         self.failing_signal: set[int] = set()
         self.failing_tab: set[str] = set()
         self.deaths: dict[int, float] = {}
+        self.contract: Path | None = root / "CONTRACT.md"
+        self.contract.write_text(contract_text())
         (self.proc / "self" / "ns").mkdir(parents=True)
         (self.proc / "self" / "ns" / "pid").symlink_to(OWN_NAMESPACE)
         (self.proc / "stat").write_text(f"cpu 1 2 3\nbtime {BOOT}\n")
@@ -46,7 +49,7 @@ class Machine:
 
     def host(self):
         return restart.Host(self.proc, self.sessions, self.projects, self.signal, self.open_tab,
-                            self.open_board, self.sleep, lambda: self.now)
+                            self.open_board, self.sleep, lambda: self.now, lambda: self.contract)
 
     def signal(self, pid: int, number: int) -> None:
         if pid in self.failing_signal:
@@ -160,13 +163,13 @@ def test_a_record_whose_process_is_not_that_session_is_named_stale_and_never_sig
 
 
 def test_a_record_without_a_process_is_stale(machine, capsys):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     machine.session(412, "gone", machine.checkout("zeta"))
     (machine.proc / "412" / "stat").unlink()
 
     _, printed = machine.run(capsys=capsys)
 
     assert "stale record 412.json" in printed
-    assert "no live session; after a reboot or power-off, run with --after-reboot" in printed
 
 
 def test_apply_closes_a_tab_shell_and_the_session_then_opens_one_head_per_repository(machine, capsys):
@@ -255,24 +258,39 @@ def stopped(machine: Machine, name: str, session_id: str, **options) -> Path:
     return machine.transcript(machine.checkout(name), session_id, **options)
 
 
-def test_after_reboot_reopens_per_repository_the_sessions_that_ran_at_the_shutdown(machine, capsys):
+def arrange_stopped_repositories(machine: Machine) -> None:
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     stopped(machine, "keeper", "own")
     stopped(machine, "alpha", "alpha-old", written=BOOT - 120)
     stopped(machine, "alpha", "alpha-new", written=BOOT - 100, content=[{"text": "hi"}, "plain"])
     stopped(machine, "long-ago", "ancient-1", written=BOOT - 3 * 24 * 3600)
     stopped(machine, "running-again", "after-1", written=BOOT + 50)
-    stopped(machine, "helper", "delegated", content="This is a delegated step started by a head: x")
+    stopped(machine, "helper", "delegated", content=f"{DELEGATED_LINE} x")
     stopped(machine, "sdk", "sdk", user={"entrypoint": "sdk-cli"})
     stopped(machine, "deleted", "deleted-1")
     (machine.checkouts / "deleted").rmdir()
     (machine.projects / "empty").mkdir()
-    (machine.projects / "empty" / "no-user.jsonl").write_text(json.dumps({"type": "system"}) + "\n")
+    no_user = machine.projects / "empty" / "no-user.jsonl"
+    no_user.write_text(json.dumps({"type": "system"}) + "\n")
+    os.utime(no_user, (BOOT - 100, BOOT - 100))
 
-    status, printed = machine.run("--after-reboot", "--apply", capsys=capsys)
+
+@pytest.mark.parametrize(
+    ("arguments", "after_the_boot"),
+    [
+        pytest.param(("--after-reboot",), False, id="after-reboot-leaves-out-a-repository-written-after-the-boot"),
+        pytest.param((), True, id="no-live-session-lists-a-repository-written-after-the-boot"),
+    ],
+)
+def test_stopped_sessions_are_reopened_per_repository_the_sessions_that_ran_within_a_day_of_the_last_write(
+    machine, capsys, arguments, after_the_boot
+):
+    arrange_stopped_repositories(machine)
+
+    status, printed = machine.run(*arguments, "--apply", capsys=capsys)
 
     assert status == 0
-    assert tabbed(machine) == {"alpha"}
+    assert tabbed(machine) == {"alpha"} | ({"running-again"} if after_the_boot else set())
     assert "keeper: stays with this session, which reads own.jsonl" in printed
     assert "alpha: reopens alpha-old.jsonl" in printed
     assert "alpha-new.jsonl" in printed
@@ -280,8 +298,59 @@ def test_after_reboot_reopens_per_repository_the_sessions_that_ran_at_the_shutdo
     assert "DIRECTORY GONE" in printed
     assert machine.signals == []
     assert "long-ago" not in printed
-    assert "running-again" not in printed
+    assert ("running-again: reopens" in printed) is after_the_boot
     assert "helper" not in printed
+    assert "sdk" not in printed
+
+
+def test_a_live_session_is_replaced_and_the_stopped_selection_does_not_run(machine, capsys):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    machine.session(20, "alpha-1", machine.checkout("alpha"))
+    stopped(machine, "beta", "beta-old")
+
+    _, printed = machine.run(capsys=capsys)
+
+    assert "alpha: replaces alpha-1 (pid 20)" in printed
+    assert "beta" not in printed
+
+
+@pytest.mark.parametrize(
+    ("first_message", "reopened"),
+    [
+        pytest.param(f"{DELEGATED_LINE} fix it", False, id="opening-with-the-delegated-line-is-a-helper"),
+        pytest.param(f"> {DELEGATED_LINE}\n> fix it", False, id="a-blockquoted-delegated-line-is-a-helper"),
+        pytest.param(f"My words first. {DELEGATED_LINE} fix it", True, id="quoting-the-delegated-line-later-is-a-head"),
+    ],
+)
+def test_the_role_of_a_stopped_session_is_decided_by_the_contracts_delegated_line(
+    machine, capsys, first_message, reopened
+):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    stopped(machine, "alpha", "alpha-1", content=first_message)
+
+    _, printed = machine.run(capsys=capsys)
+
+    assert ("alpha: reopens" in printed) is reopened
+
+
+@pytest.mark.parametrize(
+    "break_contract",
+    [
+        pytest.param(lambda machine: setattr(machine, "contract", None), id="no-contract-link"),
+        pytest.param(lambda machine: machine.contract.write_text("# Contract\n"), id="no-delegated-section"),
+    ],
+)
+def test_a_machine_without_a_readable_contract_refuses_before_reopening_anything(machine, capsys, break_contract):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    stopped(machine, "alpha", "alpha-1")
+    break_contract(machine)
+
+    status, printed = machine.run("--apply", capsys=capsys)
+
+    assert status == 1
+    assert "contract" in printed.lower()
+    assert machine.tabs == []
+    assert machine.boards == 0
 
 
 def test_after_reboot_finds_nothing_when_no_transcript_predates_the_boot(machine, capsys):
@@ -345,3 +414,11 @@ def test_a_tab_opens_in_the_directory_with_the_message_quoted(tmp_path, monkeypa
     arguments = recorded(bin_directory, "gnome-terminal")
     assert "--working-directory=/work/alpha" in arguments
     assert arguments[-1] == "claude 'it'\"'\"'s the order'; exec bash"
+
+
+def test_the_first_message_points_at_the_documents_that_own_the_takeover():
+    message = restart.first_message(Path("/work/alpha"), "restart", [Path("/old/alpha-1.jsonl")])
+
+    assert "HEAD.md, Session start" in message
+    assert 'lane.md says under "The same run again"' in message
+    assert "/old/alpha-1.jsonl" in message

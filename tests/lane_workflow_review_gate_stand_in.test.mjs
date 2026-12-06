@@ -91,7 +91,7 @@ test('gate-stand-in: a production fix after the stand-in runs the gate, and read
 
 const thirdFix = { ...secondFix, head: 'f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4', parents: [secondFix.head] }
 const testGapFinding = { ...gateFinding, kind: 'test-gap' }
-const removalProof = { finding: 1, test: 'removed_test.py [case]', failedBefore: false, passesAfter: true, resolution: 'removed' }
+const removalProof = { finding: 1, test: 'removed_test.py [case]', before: 'passed', after: 'passed', resolution: 'removed' }
 
 test('gate-stand-in: the stand-in is given the removal diff and the fold-ins the limited gate re-check would have judged', async () => {
   const { result, agentCalls } = await standInRun({}, {

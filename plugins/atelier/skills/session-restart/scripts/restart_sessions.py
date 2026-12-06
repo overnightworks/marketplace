@@ -5,9 +5,10 @@ Each new session gets the transcripts of the sessions it replaces, so it takes
 over from their last state without a handover round in the old sessions.
 
 By default the script closes every live interactive session and reopens it.
-After a reboot or power-off no session is live; --after-reboot then reopens the
-sessions that were running when the machine went down, found from their
-transcripts.
+When no session is live (an account switch, a crash, a reboot or a power-off ended
+them) it reopens the sessions that were running when they stopped, found from
+their transcripts. --after-reboot additionally leaves out every repository whose
+session wrote after the boot.
 
 Dry run by default; --apply closes and starts.
 
@@ -16,9 +17,9 @@ Dry run by default; --apply closes and starts.
 # ruff: noqa: T201 - this script's job is printing its plan
 import argparse
 import json
+import math
 import os
 import shlex
-import shutil
 import signal
 import subprocess
 import sys
@@ -28,7 +29,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-DELEGATED_BRIEF = "This is a delegated step started by a head"
+# The plugin lays its skills and hooks side by side; the hook owns who is a helper.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "hooks"))
+import child_process
+import contract_change
+
 # A head waiting on the operator can stay silent for hours, so a repository counts as
 # running at the shutdown when its last session wrote within a day of the last write.
 RUNNING_AT_SHUTDOWN_SECONDS = 24 * 3600
@@ -54,6 +59,7 @@ class Host:
     open_board: Callable[[], None]
     sleep: Callable[[float], None]
     clock: Callable[[], float]
+    contract_file: Callable[[], Path | None]
 
 
 @dataclass(frozen=True)
@@ -145,14 +151,16 @@ def message_text(record: dict) -> str:
     return content
 
 
-def operator_session(transcript: Path) -> StoppedSession | None:
+def operator_session(transcript: Path, contract_file: Path) -> StoppedSession | None:
     """The transcript as a stopped session, unless it is a helper's or an SDK run's."""
     with transcript.open() as handle:
         for line in handle:
             record = json.loads(line)
             if record.get("type") != "user":
                 continue
-            if record.get("entrypoint") != "cli" or DELEGATED_BRIEF in message_text(record)[:300]:
+            if record.get("entrypoint") != "cli":
+                return None
+            if contract_change.decide_role(message_text(record), contract_file) is contract_change.Role.HELPER:
                 return None
             started = datetime.fromisoformat(record["timestamp"]).timestamp()
             return StoppedSession(
@@ -161,27 +169,28 @@ def operator_session(transcript: Path) -> StoppedSession | None:
     return None
 
 
-def stopped_sessions(host: Host, own_transcript: Path) -> dict[Path, list[StoppedSession]]:
-    """Per repository, the sessions that were running when the machine went down.
+def stopped_sessions(
+    host: Host, own_transcript: Path, contract_file: Path, cutoff: float
+) -> dict[Path, list[StoppedSession]]:
+    """Per repository, the sessions that were running when the heads stopped.
 
-    That is the newest transcript written before the boot, plus every older one that
+    That is the newest transcript written before the cutoff, plus every older one that
     was still written after it started, since two sessions may share a repository. A
-    repository where another session ran after the boot is left alone.
+    repository where another session ran after the cutoff is left alone.
     """
-    boot = boot_time(host)
     transcripts = [path for path in host.projects_dir.glob("*/*.jsonl") if path != own_transcript]
-    before_boot = [path.stat().st_mtime for path in transcripts if path.stat().st_mtime < boot]
-    if not before_boot:
+    before_cutoff = [path.stat().st_mtime for path in transcripts if path.stat().st_mtime < cutoff]
+    if not before_cutoff:
         return {}
-    since = max(before_boot) - RUNNING_AT_SHUTDOWN_SECONDS
+    since = max(before_cutoff) - RUNNING_AT_SHUTDOWN_SECONDS
     by_cwd: dict[Path, list[StoppedSession]] = {}
     for path in transcripts:
-        if path.stat().st_mtime > since and (session := operator_session(path)):
+        if path.stat().st_mtime > since and (session := operator_session(path, contract_file)):
             by_cwd.setdefault(session.cwd, []).append(session)
     running = {}
     for cwd, sessions in by_cwd.items():
         newest = max(sessions, key=lambda session: session.last_write)
-        if newest.last_write >= boot:
+        if newest.last_write >= cutoff:
             continue
         running[cwd] = sorted(
             (session for session in sessions if session.last_write > newest.started),
@@ -195,18 +204,9 @@ def first_message(cwd: Path, order: str, transcripts: list[Path]) -> str:
     return (
         f'The operator ordered in the git session: "{order}" '
         f"You are the new head of {cwd.name}; you replace the closed session(s) whose "
-        f"transcripts are {sources}. Run the session-start routine from HEAD.md. Then read "
-        "the end of each transcript (tail it, do not read it whole) and the items it names, "
-        "to take over the lanes, claims and runs it left. Resume each workflow run that "
-        "stopped with its session where it stood, before anything else touches its lane: "
-        "commit uncommitted lane work as a checkpoint, take over its claims with aco "
-        "handover, copy the run's directory subagents/workflows/<run id> from the old "
-        "session's project directory into yours, recreate its scratch path, and call "
-        "Workflow with resumeFromRunId, the old session's workflows/scripts/lane-<run id>.js "
-        "as scriptPath and the run's original args verbatim (from the old transcript's "
-        "Workflow call). Only where a resume cannot work, take the lane on as the lane "
-        "workflow's Awaiting-head results say: land a lane approved at its pull request's "
-        "head, otherwise start a new run that repeats only what is not yet proven. Then "
+        f"transcripts are {sources}. Continue that session as HEAD.md, Session start, says. "
+        "Before anything else touches a lane whose run stopped, continue it as "
+        "the atelier plugin's workflows/lane.md says under \"The same run again\". Then "
         "report to the operator: "
         "the state 0/10 per topic, what comes next, and what you need from him."
     )
@@ -241,25 +241,21 @@ def close(host: Host, sessions: tuple[LiveSession, ...]) -> None:
         host.sleep(POLL_SECONDS)
 
 
-def run_tool(argv: list[str], **options: bool) -> subprocess.CompletedProcess[str]:
-    resolved = [shutil.which(argv[0]) or argv[0], *argv[1:]]
-    return subprocess.run(resolved, **options)  # noqa: S603 - the program is resolved from the operator's PATH and the arguments are fixed
-
-
 def open_tab(cwd: Path, message: str) -> None:
     command = f"claude {shlex.quote(message)}; exec bash"
-    run_tool(
+    child_process.run(
         ["gnome-terminal", "--tab", f"--title={cwd.name}", f"--working-directory={cwd}", "--", "bash", "-c", command],
+        capture=False,
         check=True,
     )
 
 
 def open_board() -> None:
-    address = run_tool(["aco", "board", "--url"], capture_output=True, text=True)
+    address = child_process.run(["aco", "board", "--url"])
     if address.returncode != 0:
         print(f"board not opened: {address.stderr.strip()}")
         return
-    run_tool(["xdg-open", address.stdout.strip()], check=False)
+    child_process.run(["xdg-open", address.stdout.strip()], capture=False)
     print("opened the aco board in the browser")
 
 
@@ -267,10 +263,13 @@ def clock_text(timestamp: float) -> str:
     return time.strftime("%d.%m. %H:%M", time.localtime(timestamp))
 
 
-def plan_after_reboot(host: Host, keep: int) -> list[Repository]:
+def plan_stopped(host: Host, keep: int, cutoff: float) -> list[Repository]:
+    contract_file = host.contract_file()
+    if contract_file is None:
+        raise contract_change.ContractFailure("session restart: no contract link at ~/.claude/CLAUDE.md")
     keeper = own_session(host, keep)
     plan = []
-    for cwd, sessions in stopped_sessions(host, keeper.transcript).items():
+    for cwd, sessions in stopped_sessions(host, keeper.transcript, contract_file, cutoff).items():
         written = ", ".join(
             f"{session.transcript.name} (last write {clock_text(session.last_write)})"
             for session in sessions
@@ -289,7 +288,8 @@ def plan_live(host: Host, keep: int) -> list[Repository]:
     for session in sessions:
         by_cwd.setdefault(session.cwd, []).append(session)
     if not by_cwd:
-        print("no live session; after a reboot or power-off, run with --after-reboot")
+        print("no live session; listing the sessions that stopped")
+        return plan_stopped(host, keep, math.inf)
     return [
         Repository(
             cwd,
@@ -338,6 +338,7 @@ REAL_HOST = Host(
     open_board=open_board,
     sleep=time.sleep,
     clock=time.monotonic,
+    contract_file=contract_change.locate_contract_file,
 )
 
 
@@ -346,11 +347,15 @@ def main(argv: list[str] | None = None, host: Host = REAL_HOST) -> int:
     parser.add_argument("--keep", type=int, required=True, help="pid of the session that runs this")
     parser.add_argument("--order", required=True, help="the operator's words, quoted in each first message")
     parser.add_argument("--after-reboot", action="store_true",
-                        help="reopen the sessions a reboot or power-off stopped")
+                        help="reopen only the sessions that stopped with the last boot")
     parser.add_argument("--apply", action="store_true")
     arguments = parser.parse_args(argv)
 
-    plan = plan_after_reboot(host, arguments.keep) if arguments.after_reboot else plan_live(host, arguments.keep)
+    try:
+        plan = plan_stopped(host, arguments.keep, boot_time(host)) if arguments.after_reboot else plan_live(host, arguments.keep)
+    except contract_change.ContractFailure as failure:
+        print(failure)
+        return 1
     print_plan(plan)
     if not arguments.apply:
         print("dry run; add --apply to close and restart")
@@ -370,5 +375,5 @@ def main(argv: list[str] | None = None, host: Host = REAL_HOST) -> int:
     return 1 if failed else 0
 
 
-if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own
+if __name__ == "__main__":
     sys.exit(main())

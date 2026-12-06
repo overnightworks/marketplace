@@ -1,39 +1,31 @@
 # Measured by `quality check --fix`. Entries only ever go down.
 
-[ccn."plugins/atelier/lane/main.js"]
-"checkpointOrFail" = 19
-"pushAndCheckScope" = 20
-
 [ccn."plugins/atelier/lane/relay.js"]
-"judgeFix" = 17
-"readCi" = 27
+"judgeFix" = 15
+"readCi" = 25
 
 [ccn."plugins/atelier/lane/review.js"]
-"classify" = 16
 "firstReviewRange" = 21
 
 [ccn."tests/lane_workflow_harness.mjs"]
 "answerFor" = 16
 "ghEnv" = 17
-"printedBy" = 27
 
 [function_lines."plugins/atelier/lane/ci.js"]
 "laneCi" = 93
 
 [function_lines."plugins/atelier/lane/relay.js"]
-"relayStep" = 457
+"relayStep" = 373
 
 [function_lines."plugins/atelier/lane/review.js"]
-"laneReview" = 259
+"laneReview" = 246
 
 [function_lines."plugins/atelier/lane/routing.js"]
 "laneRouting" = 61
 
 [function_lines."tests/lane_workflow_harness.mjs"]
-"runLane" = 122
+"runLane" = 117
 
 [clones]
 
 [test_twins]
-"tests/test_contract_change_hook.py" = { helpers = 2 }
-"tests/test_fleet_plans_hook.py" = { helpers = 2 }

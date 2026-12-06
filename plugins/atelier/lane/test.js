@@ -1,11 +1,63 @@
+const TESTER_CI_PROOF_RULE = `Drive only the cells no named CI test proves; for every cell you skip, name the CI test that proves it, judge that test against the cell and mark the cell held or failed on that reading.`
+// The tested tip's own check runs are the only reading of a CI test: an older tip's runs say nothing about this one.
+const testerCiTipRule = (repoApi, tip) => `Read a CI test's result only from the check runs of the tip you test, \`gh api ${repoApi}/commits/${tip}/check-runs --paginate\`, never from an older commit's run; a cell whose CI test has no completed run at ${tip} you drive yourself or mark it not driven, and never mark it failed on another commit's run.`
+// A tester that starts after the CI read has its finished state in the brief and waits on no check.
+const testerCiReadRule = (ciRead, pr, repoFlag) => `${ciRead} Never watch or poll a check: list the checks once with \`gh pr checks ${pr}${repoFlag} --json name,bucket,link\`, never with --watch, and read each log you need once.`
+const TESTER_PREPARE_RULE = `Prepare and check everything that needs no server or browser first (build the page, install dependencies, start a throwaway database), because a setup that fails inside probe-run spends your turn; wrap only the drive in \`probe-run\`, which waits for the load limit and ends the stack at the cap, both as \`probe-run\` states them.`
+const TESTER_PROBE_BUSY_RULE = `If probe-run exits 75 (it ends without starting the stack because the load stayed above the limit), return verdict failed with lockBusy true instead of guessing.`
+const TESTER_FIX_RECHECK_SCOPE_RULE = `Mark a new finding against the lane's whole diff, \`git diff origin/main...HEAD\`, not the fix range.`
 // Runs the explorative end-to-end tester of one pull request tip, with a fallback agent, and returns its answer with the history entry, the follow-ups at the tested tip and the reason an empty verdict is unusable; the lane judges the rest itself.
 export async function laneTest(A) {
   const { pr, tip } = A
+  const names = { scratch: A.scratch, tag: A.tag, n: A.n }
 
   // An end without a result is a null the lane reports.
   const agentOrNull = (prompt, opts) => agentAnswer(`${A.delegatedLine}\n${prompt}`, opts)
 
-  const E2E = {
+  const E2E = testerSchema(A)
+
+  function explore() {
+    const fixRange = A.fixRange && `This is a delta re-check of a fix: the fix is \`git diff ${A.fixRange.from}..HEAD\` and answers these findings of your earlier round:\n${A.fixRange.findings}\n` +
+      `Judge whether the repair holds and opened nothing new, and still drive the real flow in full. ${TESTER_FIX_RECHECK_SCOPE_RULE}\n\n`
+    const prompt =
+      `${A.laneFacts}\nYou test PR #${pr} at its lane tip ${tip} through the real entry point, like a curious user, before it lands. ` +
+      `Run the lane's code, not the installed tool (from ${A.worktree}). What to drive:\n${A.e2e}\n\nContract:\n${A.contract}\n\n${fixRange || ''}${A.blockingLine}${A.surfaceFacts}${A.surfaced ? recordingTesterFacts(names) : ''}\n` +
+      `For every blocking finding give a scenario name in where, unique within your report, the command that shows it in repro, and — when it can be automated stably — a failing test draft ` +
+      `under your scratch path in testDraft (a live or UI case stays a manual proof; leave testDraft empty then). ` +
+      `First create your own directory with \`mktemp -d ${A.scratch}/${A.tag}-e2e-${A.n}-XXXXXX\` and write only there, besides ${A.surfaced ? 'the recording file and ' : ''}the environment the repository's own sync command creates in ${A.worktree}. For any server, browser or E2E run load the atelier:explorative-testing skill and follow its Probe stack section; use a free port above 8790 and keep your pid files in your directory. ` +
+      `Never touch another session's server. ` +
+      `${TESTER_CI_PROOF_RULE} ${testerCiTipRule(A.repoApi, tip)} ` +
+      `${A.ciRead ? testerCiReadRule(A.ciRead, pr, A.repoFlag) + ' ' : ''}` +
+      `The state of a CI check (green, red, pending) is the CI step's to judge and never your finding; a CI test counts only as the proof of one of your cells. ` +
+      `${TESTER_PREPARE_RULE} ` +
+      `${TESTER_PROBE_BUSY_RULE} ` +
+      `verdict is PASS with no blocking findings and FAIL with at least one. A PASS needs at least one held cell. Return every cell in cells, each with its command and exit; return evidencePath too, keep your evidence under evidencePath and remove your playground before you report.`
+    return agentOrNull(prompt, { label: `e2e-${A.n}`, phase: 'Test and CI', schema: E2E, agentType: 'atelier:explorative-tester', ...A.routing })
+      .then(r => r || agentOrNull(`Load the atelier:explorative-testing skill first.\n${prompt}`,
+        { label: `e2e-${A.n}-fallback`, phase: 'Test and CI', schema: E2E, agentType: 'general-purpose', ...A.routing }))
+  }
+
+  // The lane adds the point of the run where it judges the answer, because fix rounds can pass while the tester works.
+  function recordedAnswer(raw) {
+    if (!raw) return raw
+    const answer = relativeAnswer(raw, A.roots)
+    const blocking = answer.blocking
+    const design = designRecord(answer, A.surfaced, tip)
+    return {
+      ...answer,
+      recordingPlan: recordingPlan(answer, { onSurface: A.surfaced, names, tip, facts: A.laneFacts }),
+      emptyVerdictReason: emptyVerdictReason(answer),
+      historyEntry: { by: `e2e-${A.n}`, verdict: blocking.length ? 'FAIL' : 'PASS', blocking: blocking.map(f => f.where), cells: answer.cells, reportPath: answer.evidencePath || '', ...design.entry },
+      followups: [...answer.followups.map(f => ({ ...f, stage: 'test', tip })), ...design.followups],
+    }
+  }
+
+  return recordedAnswer(await explore())
+}
+
+// The schema of the tester's answer.
+function testerSchema(A) {
+  return {
     type: 'object',
     required: ['verdict', 'blocking', 'followups', 'cells'],
     properties: {
@@ -18,51 +70,16 @@ export async function laneTest(A) {
       },
       evidencePath: { type: 'string' },
       design: DESIGN_RESULT,
+      recording: RECORDING_RESULT,
       lockBusy: { type: 'boolean', description: 'true when probe-run exited 75 without starting the stack because the load stayed above the limit, and the live part could not run' },
     },
   }
-
-  function explore() {
-    const fixRange = A.fixRange && `This is a delta re-check of a fix: the fix is \`git diff ${A.fixRange.from}..HEAD\` and answers these findings of your earlier round:\n${A.fixRange.findings}\n` +
-      `Judge whether the repair holds and opened nothing new, and still drive the real flow in full. Mark a new finding against the lane's whole diff, \`git diff origin/main...HEAD\`, not the fix range.\n\n`
-    const prompt =
-      `${A.laneFacts}\nYou test PR #${pr} at its lane tip ${tip} through the real entry point, like a curious user, before it lands. ` +
-      `Run the lane's code, not the installed tool (from ${A.worktree}). What to drive:\n${A.e2e}\n\nContract:\n${A.contract}\n\n${fixRange || ''}${A.blockingLine}${A.surfaceFacts}\n` +
-      `For every blocking finding give a scenario name in where, unique within your report, the command that shows it in repro, and — when it can be automated stably — a failing test draft ` +
-      `under your scratch path in testDraft (a live or UI case stays a manual proof; leave testDraft empty then). ` +
-      `First create your own directory with \`mktemp -d ${A.scratch}/${A.tag}-e2e-${A.n}-XXXXXX\` and write only there, besides the environment the repository's own sync command creates in ${A.worktree}. For any server, browser or E2E run load the atelier:explorative-testing skill and follow its Probe stack section; use a free port above 8790 and keep your pid files in your directory. ` +
-      `Never touch another session's server. ` +
-      `Drive only the cells no named CI test proves; for every cell you skip, name the CI test that proves it, judge that test against the cell and mark the cell held or failed on that reading. ` +
-      `The state of a CI check (green, red, pending) is the CI step's to judge and never your finding; a CI test counts only as the proof of one of your cells. ` +
-      `Prepare and check everything that needs no server or browser first (build the page, install dependencies, start a throwaway database), because a setup that fails inside probe-run spends your turn; wrap only the drive in \`probe-run\`, which waits for the load limit and ends the stack at the cap, both as \`probe-run\` states them. ` +
-      `If probe-run exits 75 (it ends without starting the stack because the load stayed above the limit), return verdict failed with lockBusy true instead of guessing. ` +
-      `verdict is PASS with no blocking findings and FAIL with at least one. A PASS needs at least one held cell. Return every cell in cells, each with its command and exit; return evidencePath too, keep your evidence under evidencePath and remove your playground before you report.`
-    return agentOrNull(prompt, { label: `e2e-${A.n}`, phase: 'Test and CI', schema: E2E, agentType: 'atelier:explorative-tester', ...A.routing })
-      .then(r => r || agentOrNull(`Load the atelier:explorative-testing skill first.\n${prompt}`,
-        { label: `e2e-${A.n}-fallback`, phase: 'Test and CI', schema: E2E, agentType: 'general-purpose', ...A.routing }))
-  }
-
-  // The lane adds the point of the run where it judges the answer, because fix rounds can pass while the tester works.
-  function recordedAnswer(raw) {
-    if (!raw) return raw
-    const answer = relativeAnswer(raw, A.roots)
-    const blocking = answer.blocking || []
-    const design = designRecord(answer, A.surfaced, tip)
-    return {
-      ...answer,
-      emptyVerdictReason: emptyVerdictReason(answer),
-      historyEntry: { by: `e2e-${A.n}`, verdict: blocking.length ? 'FAIL' : 'PASS', blocking: blocking.map(f => f.where), cells: answer.cells || [], reportPath: answer.evidencePath || '', ...design.entry },
-      followups: [...(answer.followups || []).map(f => ({ ...f, stage: 'test', tip })), ...design.followups],
-    }
-  }
-
-  return recordedAnswer(await explore())
 }
 
 // A blocking finding outranks a PASS label, as in the classifier of review.js.
 function emptyVerdictReason(answer) {
-  if (answer.verdict === 'PASS' && !(answer.cells || []).some(c => c.result === 'held')) return 'a PASS without driven cells: the tester named no held cell'
-  if (answer.verdict === 'FAIL' && (answer.blocking || []).length === 0) return 'a FAIL verdict came without any blocking finding'
+  if (answer.verdict === 'PASS' && !answer.cells.some(c => c.result === 'held')) return 'a PASS without driven cells: the tester named no held cell'
+  if (answer.verdict === 'FAIL' && answer.blocking.length === 0) return 'a FAIL verdict came without any blocking finding'
   return ''
 }
 
@@ -88,15 +105,14 @@ const takePendingTest = () => pendingTest.then(e2e => {
 // Why the tester's answer cannot be used, or '' when it can; the one judge of an answer, for the stage and for an early stop.
 function unusableTesterReason(e2e) {
   if (e2e?.problem) return `the tester ${e2e.problem}`
-  if (e2e && typeof e2e.verdict !== 'string') return `lane-test answered without a verdict: ${JSON.stringify(e2e).slice(0, 200)}`
   if (e2e?.verdict === 'failed' && e2e.lockBusy) return 'the load wait kept the tester from running: the load stayed above the limit'
   if (!e2e || e2e.verdict === 'failed') return 'the tester returned no usable result'
   return e2e.emptyVerdictReason || ''
 }
 // A usable verdict joins the round state, the history and the follow-ups.
-function recordUsableTest(e2e) {
-  recordTestRound(e2e.blocking || [])
-  history.push({ after: spent.total, ...e2e.historyEntry })
+function recordUsableTest(e2e, recording = null) {
+  recordTestRound(e2e.blocking)
+  history.push({ after: spent.total, ...e2e.historyEntry, ...(recording && { recording }) })
   followups.push(...e2e.followups)
 }
 // A run that ends early waits for a tester still running: a usable verdict is recorded and its findings go to the result; any other answer comes back as `unusable` for the run's reason. Returns nothing when no tester runs.
@@ -106,7 +122,7 @@ async function settleTesterAtStop() {
   const unusable = unusableTesterReason(e2e)
   if (unusable) return { unusable }
   recordUsableTest(e2e)
-  return { testerAtStop: { verdict: e2e.verdict, blocking: e2e.blocking || [] } }
+  return { testerAtStop: { verdict: e2e.verdict, blocking: e2e.blocking } }
 }
 function recordTestRound(blocking) {
   testBlocking = blocking

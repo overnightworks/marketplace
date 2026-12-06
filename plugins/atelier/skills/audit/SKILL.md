@@ -12,7 +12,8 @@ item or executes a cut.** Pick the goal, run its lenses, return one report.
 | Goal | Lenses (`references/<lens>.md`) |
 |---|---|
 | Cleanup: smaller and more maintainable | `deadweight`, `ownership`, `tests`, `depth`; procedure below |
-| Architecture check | `architecture`, plus `depth` whenever modules or tests are in question |
+| Architecture check | `architecture`, `depth`, `ownership`, `deadweight` (plus `frontend` when the repository ships a frontend) |
+| Cross-repository architecture check | `architecture` (Lenses 4–6: shape/locality, cross-repo boundaries, first-principles & growth forensics), `ownership`, and `tests` across the named repositories |
 | Security review | `security` |
 | Runtime and performance: leaks, blocking, growth, races | `runtime` |
 | Change audit: hygiene and tests on a diff | `hygiene`, `tests` |
@@ -26,7 +27,8 @@ Start `atelier:code-explorer` before an audit or a change when the code paths,
 owners and evidence are not yet known.
 
 The dispatching seat spawns one read-only `atelier:code-auditor` subagent per
-lens (per numbered lens inside `architecture.md`) and never audits alone. A lens
+lens (per numbered lens inside `architecture.md`, and `frontend.md` when the
+repository ships a frontend) and never audits alone. A lens
 subagent reads exactly this file's shared rules and its own reference, and
 spawns nothing; a seat that is itself a lens subagent takes the lens or goal
 its parent names and reads the same way. A `Hand-offs:` line names where a lead
@@ -148,12 +150,23 @@ names the call and its reason.
   `gh issue list -R <that repository> --state all --limit 1 --search 'in:title "Distributor:" <goal> sort:created-desc'`,
   which prints the newest created one, open or closed, and the report says
   new, resolved and unchanged.
+  A distributor is opened as a container (`aco item new --kind container`),
+  and each dispatchable finding or planned cut stands in its `aco` block as an
+  uncut `[[slice]]` row: the head's `aco cut` turns a row into its child, and
+  a landing passes while rows remain. A run that finds nothing closes its issue
+  at once and needs no rows. Grammar: aco's `docs/specs/body-block.spec.md`
+  (`[[slice]]`), `docs/specs/cut.spec.md`, `docs/specs/landing-grammar.spec.md` (LAND-21,
+  LAND-22).
 - **Standing audit.** A recurring audit is declared as an `[[audit]]` entry in
   the repository's `.aco/board.toml`, and `aco next` names it when due (grammar
-  and due rule: aco's `specs/storage-pin.spec.md` and `specs/next.spec.md`). The
+  and due rule: aco's `docs/specs/storage-pin.spec.md` and `docs/specs/next.spec.md`). The
   run opens its distributor issue at its start, with the entry's label and a
   line of its own `audited through <full sha of the trunk tip it reads>`; a run
-  that finds nothing closes that issue at once, so the anchor stays. Its
+  that finds nothing closes that issue at once, so the anchor stays. A standing
+  run always opens a new labelled distributor, never sharpens the last one
+  (aco anchors on the newest issue with the label, so the old sha would keep the
+  entry due), and folds the still-open rows of the previous one into it or names
+  it; a run outside a standing entry still sharpens the one that exists. Its
   distributor text, also when the run closes it at once, names the repository's largest baseline entry (the one with
   the most debt in the ratchet baselines of quality's `size` and `clone` rules,
   or the repository's own baseline) and its owner, so the head can cut it as an
@@ -169,6 +182,13 @@ names the call and its reason.
   landings = 50
   days = 7
   run = "Run the atelier audit skill with the tests and ownership lenses."
+
+  [[audit]]
+  name = "architecture"
+  label = "audit-architecture"
+  landings = 100
+  days = 7
+  run = "Run the atelier audit skill with the architecture check goal."
   ```
 - **Prevention check.** A lens whose reference names one closes its report
   with it: a gap in a guard is routed as a fix (flag, never edit), because an
@@ -224,7 +244,8 @@ ranked list of cuts and never executes them.
 4. **Report** the distributor text. The head finds the goal's latest
    `Distributor:` item, open or closed, as the delta rule above says, or the
    newest issue with the audit's label; if none exists it opens the labelled
-   distributor. Shape:
+   distributor as a container with one uncut `[[slice]]` row per dispatchable
+   finding (Distributor hand-off). Shape:
 
    ```text
    Measurements: <counts, counting rule, commands, growth per area>

@@ -1,10 +1,8 @@
 // A material lane whose Codex gate is refused for its routed model runs the opus/high stand-in in the same round and keeps it for the run; nothing else that fails a gate counts as a refusal.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, storedLane, storedGateRun, storedOwnRun, olderTip, resumeArgs, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, finding } from './lane_workflow_harness.mjs'
+import { runLane, storedLane, storedGateRun, storedOwnRun, olderTip, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, finding, materialLane, sampledLane, failedCourier } from './lane_workflow_harness.mjs'
 
-const materialLane = { ...resumeArgs, risk: 'material', productionPaths: ['src/'] }
-const sampledLane = { ...resumeArgs, item: 10 }
 const gateFinding = finding('src/gate.py:3', 'the stand-in finding')
 const REVISE = { verdict: 'REVISE', blocking: [gateFinding], followups: [] }
 const productionFix = { 'fix-1': { ...resumeFix, files: ['src/x.py'] } }
@@ -14,11 +12,13 @@ const reachesTheEnd = { 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
 const modelOf = (prompt) => /codex exec .* -m (\S+) /.exec(prompt)[1]
 const refusalLine = (model) => `ERROR: The '${model}' model is not supported when using Codex with a ChatGPT account.`
 const refused = ({ codexExit = 1, line = refusalLine } = {}) => (prompt) => ({
-  verdict: 'failed', blocking: [], followups: [], codexExit, note: 'tail', refusal: { line: line(modelOf(prompt)) },
+  ...failedCourier({ codexExit, note: 'tail' }), refusal: { line: line(modelOf(prompt)) },
 })
-const ordinaryFailure = { verdict: 'failed', blocking: [], followups: [], codexExit: 1, note: 'boom' }
+const ordinaryFailure = failedCourier({ note: 'boom' })
 const refusedGate = { 'r0-review': APPROVE, 'r0-gate': refused(), 'r0-gate-standin': APPROVE, ...reachesTheEnd }
 const isCodexCourier = (call) => call.prompt.includes('codex exec')
+
+const failedStandIn = { verdict: 'failed', blocking: [], followups: [], note: 'ended' }
 
 test('gate-refusal: a refused gate beside an approving review is replaced in its round by an opus/high gate and the lane reaches ready-to-land', async () => {
   const { result, agentCalls, launchedAgents } = await runLane(materialLane, refusedGate)
@@ -61,8 +61,16 @@ test('gate-refusal: a re-check after the stand-in\'s REVISE runs on the stand-in
   assert.ok(!Object.values(agentCalls).filter(isCodexCourier).some(call => call !== agentCalls['r0-gate']))
 })
 
+test('gate-refusal: a refused gate whose courier also approves beside its non-zero exit runs the stand-in and no approval by the gate reaches the history', async () => {
+  const approvingRefused = (prompt) => ({ ...APPROVE, codexExit: 1, note: 'tail', refusal: { line: refusalLine(modelOf(prompt)) } })
+  const { result, launchedAgents } = await runLane(materialLane, { ...refusedGate, 'r0-gate': approvingRefused, 'r0-gate-standin': REVISE, ...productionFix, 'r1-review': APPROVE, 'r1-gate': APPROVE, 'ci-0': greenCi(resumeFixedTip) })
+  assert.equal(result.status, 'ready-to-land')
+  assert.ok(launchedAgents.includes('r0-gate-standin'))
+  const firstRoundGate = result.history.filter(entry => entry.by === 'gate' && entry.after === 0)
+  assert.deepEqual(firstRoundGate.map(entry => entry.verdict), ['REVISE'])
+})
+
 test('gate-refusal: a stand-in that ends without a verdict fails the lane at review', async () => {
-  const failedStandIn = { verdict: 'failed', blocking: [], followups: [], note: 'ended' }
   const { result, launchedAgents } = await runLane(materialLane, { 'r0-review': APPROVE, 'r0-gate': refused(), 'r0-gate-standin': failedStandIn, 'r0-gate-standin-retry': failedStandIn })
   assert.deepEqual([result.status, result.stage], ['failed', 'review'])
   assert.ok(launchedAgents.includes('r0-gate-standin') && launchedAgents.includes('r0-gate-standin-retry'))
@@ -70,7 +78,7 @@ test('gate-refusal: a stand-in that ends without a verdict fails the lane at rev
 
 // The courier's re-read prompt holds no codex command, so the exit-0 refusal is a fixed answer the re-read repeats.
 const routedGateModel = (await runLane(materialLane, {})).result.routing.gate.model
-const exitZeroRefusal = { verdict: 'failed', blocking: [], followups: [], codexExit: 0, note: 'tail', refusal: { line: refusalLine(routedGateModel) } }
+const exitZeroRefusal = { ...failedCourier({ codexExit: 0, note: 'tail' }), refusal: { line: refusalLine(routedGateModel) } }
 const notRefusals = [
   ['a clean Codex exit', { 'r0-gate': exitZeroRefusal, 'r0-gate-reread': exitZeroRefusal }],
   ['another model', { 'r0-gate': refused({ line: () => refusalLine('another-model') }) }],
@@ -108,7 +116,6 @@ for (const [what, answers] of [['the sampled look', {}], ['the owed gate re-chec
   })
 }
 
-const failedStandIn = { verdict: 'failed', blocking: [], followups: [], note: 'ended' }
 test('gate-refusal: an owed re-check whose stand-in ends without a verdict fails the lane at review', async () => {
   const { result } = await runLane(sampledLane, { 'r0-review': APPROVE, 'r0-gate': refused(), 'r0-gate-standin': failedStandIn, 'r0-gate-standin-retry': failedStandIn, begin: ownedGate })
   assert.deepEqual([result.status, result.stage], ['failed', 'review'])

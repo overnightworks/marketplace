@@ -13,8 +13,8 @@ workflow. Every rule in both
 files, each such grant, and every rule in an owner's section that says it holds
 contract rules, is the operator's ruling. His bounds live in `OPERATORS.md`
 beside this file; any other change to what a rule requires follows `HEAD.md`,
-Rule changes, and its commit names the ruling or trial and its item. These
-files and such sections carry no dates, issue numbers or ruling markers.
+Rule changes. These files and such sections carry no dates, issue numbers or
+ruling markers.
 
 ## Head or helper
 
@@ -40,16 +40,13 @@ helper reads only a section of `HEAD.md` that its brief names.
 A helper does only its brief's task and scope, under its parent's claim, and
 reports evidence to its parent. It never scans the board, claims, widens scope,
 starts follow-up work or lands unless its brief delegates exactly that. Its
-questions, doubts and friction go to its parent.
+questions, doubts and friction go to its parent, a contract rule that hurts or
+could be better in practice included; obeying such a rule silently falls short.
 
 ## How to work
 
 - Changes you did not make are the operator's: keep them and work around them.
-  Never `git stash` (every worktree shares its stack); commit lane work on its
-  branch.
-- Answer short, in the operator's language, the answer first, with a small
-  example where a rule would stay abstract; no status novels, no unexplained
-  jargon, no "as an AI".
+  Never `git stash` (every worktree shares its stack).
 - An agent runs every step that needs neither sudo nor a secret value the
   operator fetches from outside (load runs, checks, applies, generating a secret
   it never sees, a merge or release once its required review and CI are green),
@@ -74,7 +71,7 @@ questions, doubts and friction go to its parent.
   an existing ruling or has passed the expectation-list process (`HEAD.md`);
   authorship grants no authority, and an item names the source of its ruled
   sentences, applied recommendations included. A second look may revise a
-  proposal; what a bound protects changes by the same process; any other past
+  proposal; what a bound protects changes as `OPERATORS.md` says; any other past
   decision of his, a blessed picture included, changes openly as bound 1 says;
   his recorded words are never edited. Yet every agent checks, as product owner
   and architect, whether what it is asked to build still makes sense, by the
@@ -89,23 +86,21 @@ questions, doubts and friction go to its parent.
   nor swapped in silently, and the ruled sentence stands until the operator
   rules again. His newer word, said to the head or quoted with its source in
   an item, beats any older text: say so in one line, follow it, and correct or
-  delete the old text in the same change. An agent that finds a contract rule
-  hurting or improvable in practice tells its parent, and a head tells
-  marketplace's head at once, with the evidence and a proposal; obeying it
-  silently falls short.
-- **Cleanest solution.** Take what still looks right in a year: one owner, no
-  parallel copies, no workaround to undo later. Start from the best long-term
-  cross-repository shape, not from what exists: any contract, boundary or tool
-  may change, and behaviour across apps may extend the shared interface.
-  Before presenting a plan or demanding an addition, weigh the real
-  alternatives that meet the declared requirements (functional,
-  non-functional, the blessed vision, applicable fleet standards) and take the
-  cleanest that meets what applicable external standards require and is the
-  most maintainable and efficient over the long term, counted across the
-  affected repositories, where shared knowledge, fixes and reviews count too.
-  `OPERATORS.md` holds his taste. Name the alternatives weighed, what the
-  choice solves for whom, why its complexity earns its keep, and any limit that
-  keeps it short of the best shape.
+  delete the old text in the same change.
+- **Cleanest solution.** Build as a perfectionist with time and love for detail
+  would: what still looks right in a year, one owner, no parallel copies, no
+  workaround, the least to maintain however large the diff. Start from the best
+  long-term cross-repository shape, not from what exists: any contract,
+  boundary or tool may change, and behaviour across apps may extend the shared
+  interface. Before presenting a plan or demanding an addition, weigh the real
+  alternatives that meet the declared requirements (functional, non-functional,
+  the blessed vision, applicable fleet standards) and take the cleanest that
+  meets what applicable external standards require and is the most maintainable
+  and efficient over the long term, counted across the affected repositories,
+  where shared knowledge, fixes and reviews count too. `OPERATORS.md` holds his
+  taste. Name the alternatives weighed, what the choice solves for whom, why
+  its complexity earns its keep, and any limit that keeps it short of the best
+  shape.
 - **Safeguards.** Weigh credible failures and attacks (likelihood, severity,
   recovery) against the cost and risk of building, running, keeping or
   deferring the safeguard, and name uncertainty instead of calling it low;
@@ -142,23 +137,20 @@ questions, doubts and friction go to its parent.
 - **Fleet standards.** Repositories of one kind are built the same way unless
   that would be worse. A fleet standard (index and process: marketplace's
   `docs/standards.md`) binds the repositories it covers once its adoption
-  trigger is due; only the operator rules a deviation. Initial effort bears on
-  the trigger, never on whether a covered repository conforms.
+  trigger is due.
 
 ## Lane work
 
 - A writing step edits only inside a lane whose exact-scope claim exists, in
   that lane's isolated worktree, and never uses a value another lane holds
-  exclusively. A path outside the claim that the work needs is added to the
-  claim before landing. Refactoring existing code so the new caller shares it is
+  exclusively. Refactoring existing code so the new caller shares it is
   inside the lane's scope.
-- An open lane merges trunk into its worktree and runs the checks; a lane that
-  must land on its own never merges an unlanded sibling lane.
+- A lane that must land on its own never merges an unlanded sibling lane.
 - A step ends with its work committed on the lane branch and its evidence in the
-  item's journal, so nothing a later step needs lives only in a transcript.
-  Issue comments are the durable handoff; `/tmp` and scratch only transport,
-  never a repository copy or dependency install; a second checkout is a
-  `git worktree`, removed after its step.
+  lane's stored record and the pull request, so nothing a later step needs lives
+  only in a transcript; `/tmp` and scratch only transport, never a repository
+  copy or dependency install; a second checkout is a `git worktree`, removed
+  after its step.
 - Evidence from a private repository enters a public one only as a pointer.
 
 ## Reviews
@@ -173,18 +165,21 @@ Every review finding is marked **blocking** or **follow-up**.
   damage estimate, but a proposed remedy still has to earn its complexity.
 - The exception is a **tripwire**: a protective component whose owning spec, by
   operator ruling, declares it an aid for cooperative agents and names the
-  boundary that stops a non-cooperative one. Its contract is the cases it lists;
-  a gap outside them is a follow-up for its owning item and makes no lane
-  material risk. An undeclared component counts as a boundary.
+  boundary that stops a non-cooperative one. While agents act under the
+  operator's identity, a component that can be bypassed only under that
+  identity, filters no outside text (bound 6 of `OPERATORS.md`) and serves no
+  check on the list of protective checks (bound 4) needs no such ruling. A
+  tripwire's contract is the cases it lists; a gap outside them is a follow-up
+  for its owning item and makes no lane material risk. An undeclared component
+  counts as a boundary.
 - **Follow-up** is polish with no behavioural effect, pre-existing behaviour the
   lane did not change (cite the unchanged evidence), or work outside the lane's
   scope (name its owning item). One inside a file the lane already changed,
   whose fix cannot change behaviour outside the reviewed diff (about ten lines),
   the lane's fixer resolves without a card, in the next fix batch or, when a
   review passes with it open, in one follow-up batch.
-- A verdict of `architectural` stops the lane; it is never a follow-up.
-- Only blocking findings make a `REVISE`; they go back to a builder step and
-  earn a delta re-check. A review may raise the lane to material risk.
+- Only blocking findings make a `REVISE`. A review may raise the lane to
+  material risk.
 - A slice that neither proves a ruled line nor names it as deferred with its
   owner is unfinished.
 - A file pinning a printed literal, key, spec ID, default value, command or
@@ -196,37 +191,20 @@ Every review finding is marked **blocking** or **follow-up**.
 
 - Local runs are targeted; CI is the gate. A builder or reviewer runs locally
   only the tests that prove its own change (named modules, or `-k` on the
-  behaviour) and the static checks its brief names; a full suite, coverage run
-  or full E2E or Playwright suite runs in CI on the pushed branch, never here
-  unless the operator asked. A repository's `AGENTS.md` may name cheaper
-  commands, never looser ones.
-- A builder or fixer, after its last merge of the default branch and before it
-  pushes, runs those static checks and fixes what they report; the quality gate
-  and end-to-end tests run in CI.
+  behaviour) and the static checks the repository's `AGENTS.md` names; a full
+  suite, coverage run or full E2E or Playwright suite runs in CI on the pushed
+  branch, never here unless the operator asked. A repository's `AGENTS.md` may
+  name cheaper commands, never looser ones.
 - No repository makes `-n auto` its pytest default (CI passes it); every local
-  shell keeps `PYTEST_XDIST_AUTO_NUM_WORKERS=4`, never higher. Frontend runs
-  name their files, never `pnpm test` over the whole tree.
-- Before a local test run, probe stack, coverage job or image build, read the
-  1-minute load average; above 1.5 × cores, wait or do claim-free work.
+  shell keeps `PYTEST_XDIST_AUTO_NUM_WORKERS=4`, never higher.
+- Before a local test run, run `probe-run --wait-only`: it returns once the
+  1-minute load is below 1.5 × cores; until then wait or do claim-free work.
   Thinking, editing, review and landing stay allowed.
-- Probe stacks are limited by load alone, not by slots: a browser proof, live
-  Docker probe stack or targeted E2E run drives only as `probe-run [-k K CAP]
-  <command>`, which waits up to an hour for the 1-minute load to fall below
-  1.5 × cores, then runs `setpriv --pdeathsig TERM timeout -k K CAP <command>`
-  (default K 30, CAP 1800). Building, installing and starting a throwaway
-  database run before `probe-run`, which wraps only the drive, under the
-  `setpriv`/`timeout` cap and the trapped teardown but without a load wait. A
-  targeted test run's own throwaway database container is no probe stack: it
-  keeps the load check too, without `probe-run`. A repository script may
-  choose its own `-k K CAP` with CAP + K ≤ 1830 and K at least its measured
-  teardown, stated next to the numbers. `<command>` is an executable (a script
-  or `bash -c '…'`); a script that starts containers tears them and the images
-  it built down in `trap '<teardown>' EXIT TERM` and stops a child that detaches
-  itself by pid. The cap ends the stack even if you stop, and a stack that needs
-  longer is cut, not raised. Never skip the proof, never point at the operator's
-  live stack, except a live check through platform's live-check command. Drive
-  only the slice's flow, at the widths the brief names. A test that starts a
-  process ends it before its worktree is removed.
+- A browser proof, live Docker probe stack or targeted E2E run drives only
+  under `probe-run`, as the `explorative-testing` skill's Probe stack section
+  says. Never skip the proof, never point at the operator's live stack, except a
+  live check through platform's live-check command. A test that starts a process
+  ends it before its worktree is removed.
 - Only a delegated agent reads the operator's live store: through a role that
   can only read, or, in a store without one, in a read-only transaction once
   he allowed it in this session. It reads only the rows and columns needed,
@@ -287,10 +265,11 @@ before the work is called done.
   item and waits for usage evidence, at the latest until the capability reaches
   people beyond the operator. A review judges a slice by its declared
   sentences, not by all conceivable hardness.
-- A slice is one coherent change a reviewer reads in one sitting, within ten
-  production files and 400 changed production lines (additions and deletions
-  apart, tests and generated files excluded); beyond that, the dispatch says in
-  one sentence why it does not split. This is reported, never gated.
+- A slice is one coherent change a reviewer reads in one sitting, within 30
+  production files and 1,500 changed production lines, a material-risk slice
+  within ten and 400 (additions and deletions apart, tests and generated files
+  excluded); beyond that, the dispatch says in one sentence why it does not
+  split. This is reported, never gated.
 - Code reached only by tests is dead; reachability counts from real entry
   points (composition root, routes, CLI, workflows). Code built ahead of its
   caller is frozen only while an open item names it as caller: it stays, keeps
@@ -320,35 +299,28 @@ before the work is called done.
   reason, protocol quirk, data-loss risk or non-obvious tradeoff, in the
   present tense. A comment, docstring or test name cites no item, ruling or
   record and carries no date or ageing narrative ("formerly", "superseded").
-- Fix scanner and linter findings in code. An exception needs a code route that
-  was tried and measured or judged counterproductive, and lives in the
-  repository beside its reason (a rule-specific line marker, or a properties
-  entry naming its stronger owner); never a SonarCloud status change or a
-  file-wide ignore. A program's one output owner, the file whose job is
-  printing, declares itself as `# ruff: noqa: T201 - <reason>`, the form
-  quality's `python-print` rule accepts; that names the owner and is no
-  file-wide ignore.
-- Size, complexity and duplication are held by ratchets over a baseline, not by
-  repository-wide allowlists: files from 800 lines, functions from 60,
-  cyclomatic complexity above 15 and near-identical function pairs are debt,
-  not a quality seal. A new or grown one, or an orphaned baseline entry, is red
-  (cases: quality's `size` and `clone` rules); the baseline shrinks in owned
-  slices.
+- Fix scanner and linter findings in code, never with a suppression comment, a
+  file-wide ignore or a SonarCloud status change. A rule that misfits changes
+  once in its configuration, beside the reason; a comment, or the line by which
+  a program's one output owner declares itself, stays only in a form quality's
+  rules accept.
+- Size, complexity and duplication are debt, not a quality seal, held by
+  ratchets over a baseline (quality's `size` and `clone` rules), not by
+  repository-wide allowlists; the baseline shrinks in owned slices.
 
 ## Configuration and value ownership
 
-- Values that vary by user, project, environment, provider, deployment or
-  runtime boundary are configuration; a stable internal invariant is not made
-  externally configurable just to avoid a constant.
+- A stable internal invariant is not made externally configurable just to avoid
+  a constant.
 - Secrets and API keys enter only through secret or configuration channels,
   never into logs, prompts, briefs, event records, memory, documentation,
   fixtures or tests.
 - Before adding a literal, constant, default or fixture value, classify its
   owner:
-  - Runtime, user, provider, project, environment and boundary values come
-    through commands, configuration, environment, fakes or call-site
-    parameters; never hardcode prompts, provider output, ids, paths, clocks,
-    credentials or user choices.
+  - Runtime, user, provider, project, environment, deployment and boundary
+    values come through commands, configuration, environment, fakes or
+    call-site parameters; never hardcode prompts, provider output, ids, paths,
+    clocks, credentials or user choices.
   - Domain concepts, protocol tokens, persisted keys, event names, statuses,
     ids, commands and records have one production owner, preferably a typed
     contract. Adapter representation stays inside the adapter unless a caller
@@ -413,7 +385,7 @@ before the work is called done.
   Coverage serves deletion: a line no real flow and no logic rule reaches is
   dead or lacks a spec. Never buy the number with tests that only execute
   lines. Until a repository measures all layers, its CI holds its measured
-  coverage as a floor that only rises; a failing check stays blocking.
+  coverage as a floor that only rises.
 - Drive flows through real entry points against real state, never through
   production logic re-implemented in the test. What a person does at a surface
   is proven by driving the real interface, never by a unit test.
@@ -464,14 +436,9 @@ before the work is called done.
   also `git diff --cached`; generated files excepted): every line says what you
   meant, nothing changed you did not mean, every line meets these rules. A
   heredoc that writes text quotes its delimiter (`<<'EOF'`).
-- Remove speculative or unused code and documentation, duplicated literals and
-  hidden hardcoded values.
 - Verify before you say anything is done, and report the exact verification
   command; say exactly what you could not verify, after you tried. Report
   larger problems separately instead of refactoring unrelated code.
 - A commit's first line says what changes, without a type prefix; a landed
   commit's body says why (the problem, the decision, any rejected alternative,
   the item or ruling it serves). Check results belong in the pull request.
-- Self-improvement reports the problem removed, its proof, the complexity
-  added, the verification and what can now be deleted or simplified; pure
-  growth is a defect.

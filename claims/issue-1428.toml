@@ -1,0 +1,8 @@
+claim_id = "0923713f19a24f0abf9a6f2b9b7e9acf"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "ca31b46a8dfc463caff94c81487695b0eac65b26"
+branch = "claude/issue-1428-a-ready-to-land-lane-names-the-paths-out"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
+opened_commit = "9adb074b8a955a1f01fbc1b1dbcdb36135ad0994"
+whole_reason = "One relayed value from the final aco check, its harness tests, the lane doc and the generated lane.js."

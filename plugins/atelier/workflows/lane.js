@@ -2179,6 +2179,10 @@ const testerCiTipRule = (repoApi, tip) => `Read a CI test's result only from the
 const testerCiReadRule = (ciRead, pr, repoFlag) => `${ciRead} Never watch or poll a check: list the checks once with \`gh pr checks ${pr}${repoFlag} --json name,bucket,link\`, never with --watch, and read each log you need once.`
 const TESTER_PREPARE_RULE = `Prepare and check everything that needs no server or browser first (build the page, install dependencies, start a throwaway database), because a setup that fails inside probe-run spends your turn; wrap only the drive in \`probe-run\`, which waits for the load limit and ends the stack at the cap, both as \`probe-run\` states them.`
 const TESTER_PROBE_BUSY_RULE = `If probe-run exits 75 (it ends without starting the stack because the load stayed above the limit), return verdict failed with lockBusy true instead of guessing.`
+// A fixer edits the lane worktree while the tester runs, so the tester measures a checkout of its own at the tip and removes it after its step.
+const testerTreeRule = (worktree, tag, n, tip) => `Never measure ${worktree}: a fixer may edit it while you run. Make your own tree first: \`tree=$(mktemp -d ${worktree}-${tag}-e2e-${n}-XXXXXX) && git -C ${worktree} worktree add --detach "$tree" ${tip}\`, run every command of your drive from $tree, build the repository's environment there with its own sync command, and name every finding's where relative to the repository root. ` +
+  `Before anything else run \`git -C "$tree" status --porcelain\` and \`git -C "$tree" rev-parse HEAD\`: when the status prints anything or HEAD is not ${tip}, measure nothing and return verdict failed with refusal naming what you saw. ` +
+  `Return testedTip, the HEAD of $tree when you report. After your step remove the tree with \`git -C ${worktree} worktree remove --force "$tree"\`, also when you stop early.`
 const TESTER_FIX_RECHECK_SCOPE_RULE = `Mark a new finding against the lane's whole diff, \`git diff origin/main...HEAD\`, not the fix range.`
 // Runs the explorative end-to-end tester of one pull request tip, with a fallback agent, and returns its answer with the history entry, the follow-ups at the tested tip and the reason an empty verdict is unusable; the lane judges the rest itself.
 async function laneTest(A) {
@@ -2195,10 +2199,10 @@ async function laneTest(A) {
       `Judge whether the repair holds and opened nothing new, and still drive the real flow in full. ${TESTER_FIX_RECHECK_SCOPE_RULE}\n\n`
     const prompt =
       `${A.laneFacts}\nYou test PR #${pr} at its lane tip ${tip} through the real entry point, like a curious user, before it lands. ` +
-      `Run the lane's code, not the installed tool (from ${A.worktree}). What to drive:\n${A.e2e}\n\nContract:\n${A.contract}\n\n${fixRange || ''}${A.blockingLine}${A.surfaceFacts}${A.surfaced ? recordingTesterFacts(names) : ''}\n` +
+      `Run the lane's code, not the installed tool. ${testerTreeRule(A.worktree, A.tag, A.n, tip)} What to drive:\n${A.e2e}\n\nContract:\n${A.contract}\n\n${fixRange || ''}${A.blockingLine}${A.surfaceFacts}${A.surfaced ? recordingTesterFacts(names) : ''}\n` +
       `For every blocking finding give a scenario name in where, unique within your report, the command that shows it in repro, and — when it can be automated stably — a failing test draft ` +
       `under your scratch path in testDraft (a live or UI case stays a manual proof; leave testDraft empty then). ` +
-      `First create your own directory with \`mktemp -d ${A.scratch}/${A.tag}-e2e-${A.n}-XXXXXX\` and write only there, besides ${A.surfaced ? 'the recording file and ' : ''}the environment the repository's own sync command creates in ${A.worktree}. For any server, browser or E2E run load the atelier:explorative-testing skill and follow its Probe stack section; use a free port above 8790 and keep your pid files in your directory. ` +
+      `First create your own directory with \`mktemp -d ${A.scratch}/${A.tag}-e2e-${A.n}-XXXXXX\` and write only there, besides ${A.surfaced ? 'the recording file and ' : ''}your tree. For any server, browser or E2E run load the atelier:explorative-testing skill and follow its Probe stack section; use a free port above 8790 and keep your pid files in your directory. ` +
       `Never touch another session's server. ` +
       `${TESTER_CI_PROOF_RULE} ${testerCiTipRule(A.repoApi, tip)} ` +
       `${A.ciRead ? testerCiReadRule(A.ciRead, pr, A.repoFlag) + ' ' : ''}` +
@@ -2233,7 +2237,7 @@ async function laneTest(A) {
 function testerSchema(A) {
   return {
     type: 'object',
-    required: ['verdict', 'blocking', 'followups', 'cells'],
+    required: ['verdict', 'blocking', 'followups', 'cells', 'testedTip'],
     properties: {
       verdict: { type: 'string', enum: ['PASS', 'FAIL', 'failed'] },
       blocking: { type: 'array', items: A.finding },
@@ -2243,6 +2247,8 @@ function testerSchema(A) {
         items: { type: 'object', required: ['cell', 'result', 'command', 'exit'], properties: { cell: { type: 'string', description: 'what was driven' }, result: { type: 'string', enum: ['held', 'failed', 'not driven'] }, command: { type: 'string', description: 'the command or action' }, exit: { type: 'string', description: 'its exit code or observed outcome' } } },
       },
       evidencePath: { type: 'string' },
+      testedTip: { type: 'string', description: 'the HEAD of your own tree when you report; empty when you refused' },
+      refusal: { type: 'string', description: 'why you measured nothing: your tree was not clean at the tip or not at the tip' },
       design: DESIGN_RESULT,
       recording: RECORDING_RESULT,
       lockBusy: { type: 'boolean', description: 'true when probe-run exited 75 without starting the stack because the load stayed above the limit, and the live part could not run' },
@@ -2279,6 +2285,8 @@ const takePendingTest = () => pendingTest.then(e2e => {
 // Why the tester's answer cannot be used, or '' when it can; the one judge of an answer, for the stage and for an early stop.
 function unusableTesterReason(e2e) {
   if (e2e?.problem) return `the tester ${e2e.problem}`
+  if (e2e?.refusal) return `the tester refused to measure its tree: ${e2e.refusal}`
+  if (e2e?.testedTip && !sameCommit(e2e.testedTip, pendingTestTip)) return `the tester measured ${e2e.testedTip}, not the tip ${pendingTestTip} it was given`
   if (e2e?.verdict === 'failed' && e2e.lockBusy) return 'the load wait kept the tester from running: the load stayed above the limit'
   if (!e2e || e2e.verdict === 'failed') return 'the tester returned no usable result'
   return e2e.emptyVerdictReason || ''

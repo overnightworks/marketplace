@@ -47,7 +47,12 @@ lists `requiredHeadActions`.
    touched production). A follow-up the fixer declines, one the re-check raises
    and one left by a spent budget stay in `followups` for the head.
 4. Test and CI run side by side: the explorative end-to-end test and the CI of
-   the pull request. A red CI is fixed at once while the tester runs on. A tester
+   the pull request. A red CI is fixed at once while the tester runs on, so the tester
+   never measures the lane worktree: it adds a detached worktree of its own at the tip beside it
+   (`git worktree add --detach`), builds its environment there with the repository's sync command, and
+   removes it after its step. It measures nothing and returns a `refusal` when that tree's
+   `git status --porcelain` prints anything or its HEAD is not the tip, and it reports `testedTip`;
+   a refusal, or a `testedTip` other than the tip, ends the run `failed` at `test`. A tester
    round after a fix is a delta re-check: it gets the fix range and the findings it
    raised, still drives the real flow in full, and marks a new finding as the
    contract's Reviews does, against the lane's whole diff rather than the fix

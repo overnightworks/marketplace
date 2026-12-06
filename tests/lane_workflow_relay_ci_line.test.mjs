@@ -177,3 +177,17 @@ test('AC-ci-printer-quotes: finding paths with quotes, shell syntax, backslashes
   assert.ok(!launchedAgents.includes('ci-read-0-reread'), result.reason)
   assert.match(agentCalls['fix-2'].prompt, /touch pwned/)
 })
+
+const dashLedPlace = '-dash-led.py:3'
+const dashLedStarts = [
+  ['ci', () => runLane({ ...resumeArgs, foldIn: [tidy] }, { ...reachesTheEnd, 'fix-1': { ...unchangedFix, resolved: [satisfied(tidy)] }, 'ci-0': realisticRed([dashLedPlace]), 'ci-read-0': { edit: (line) => line } }), 'ci-read-0'],
+  ['fix', () => runLane({ ...resumeArgs, fixFirst: [{ ...finding(dashLedPlace, 'breaks a rule'), kind: 'defect' }] }, { 'fix-1': { ...resumeFix, edit: (line) => line } }), 'fix-1'],
+]
+
+for (const [step, drive, label] of dashLedStarts) {
+  test(`AC-relay-dash-led-path: a ${step} step whose first path starts with a dash reaches the printer as an argument that does not and the printer runs`, async () => {
+    const { result, agentCalls, launchedAgents } = await drive()
+    assert.doesNotMatch(commandOf(agentCalls[label]), /' '-/)
+    assert.ok(!launchedAgents.includes(`${label}-reread`), result.reason)
+  })
+}

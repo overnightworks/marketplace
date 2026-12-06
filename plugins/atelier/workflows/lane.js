@@ -1454,7 +1454,8 @@ function mergedOnto(values, base) {
 }
 const percentEncoded = (text) => encodeURIComponent(text).replace(/[!'()*]/g, char => '%' + char.codePointAt(0).toString(16).toUpperCase())
 // The paths as one argument of unreserved characters only, so no quoting a copier applies to the command can change it: each path percent-encoded, joined by commas, with the slash kept.
-const pathsArgument = (paths) => paths.map(path => percentEncoded(path).replaceAll('%2F', '/')).join(',')
+// A leading dash is encoded too, so the argument never starts with one; the printer decodes it.
+const pathsArgument = (paths) => paths.map(path => percentEncoded(path).replaceAll('%2F', '/').replace(/^-/, '%2D')).join(',')
 // The operator's word as one argument of unreserved characters, so the prompt's indentation and a copier's quoting cannot change it.
 const wordArgument = percentEncoded
 

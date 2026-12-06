@@ -405,15 +405,19 @@ def test_a_finding_leaves_when_its_file_is_gone_although_directories_stay_unopen
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads every directory")
-def test_a_finding_leaves_when_the_locating_pass_meets_an_unreadable_directory_under_a_pruned_one(scene):
+@pytest.mark.parametrize(
+    ("mode", "counted"), [(0, "directories not readable"), (0o600, "entries not readable")],
+    ids=["no access", "listable but not enterable"],
+)
+def test_a_finding_leaves_when_the_locating_pass_meets_an_unreadable_directory_under_a_pruned_one(scene, mode, counted):
     scene.plant(".cache/locked/other.txt")
     scene.plant("work/key.txt", f"token = {FAKE_KEY}\n")
     assert scene.run() == 1
     (scene.home / "work" / "key.txt").unlink()
-    (scene.home / ".cache" / "locked").chmod(0)
+    (scene.home / ".cache" / "locked").chmod(mode)
     try:
         assert scene.run() == 0
-        assert "- directories not readable: 1" in scene.page
+        assert f"- {counted}: 1" in scene.page
         assert "key.txt" not in scene.page
     finally:
         (scene.home / ".cache" / "locked").chmod(0o700)

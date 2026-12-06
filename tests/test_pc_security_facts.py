@@ -86,14 +86,14 @@ def test_a_missing_tool_reads_not_checked_and_the_other_checks_still_run(machine
 
 
 @pytest.mark.parametrize(
-    ("mode", "reason"),
-    [("fail", "not checked: ss exited with 3"), ("hang", "not checked: ss gave no answer in 0.5 seconds")],
+    ("mode", "timeout", "reason"),
+    [("fail", 30.0, "not checked: ss exited with 3"), ("hang", 0.5, "not checked: ss gave no answer in 0.5 seconds")],
     ids=["a failing tool", "a tool that hangs past its timeout"],
 )
-def test_a_failing_or_hanging_tool_reads_not_checked_with_its_reason_and_shows_none_of_its_output(machine, monkeypatch, mode, reason):
+def test_a_failing_or_hanging_tool_reads_not_checked_with_its_reason_and_shows_none_of_its_output(machine, monkeypatch, mode, timeout, reason):
     monkeypatch.setenv("FAKE_MODE", mode)
     short = tuple(
-        system_facts.Check(check.heading, check.argv, 0.5, check.summarise) for check in system_facts.CHECKS if check.argv[0] == "ss"
+        system_facts.Check(check.heading, check.argv, timeout, check.summarise) for check in system_facts.CHECKS if check.argv[0] == "ss"
     )
     facts = facts_by_heading(machine, short)
     assert facts["Listening ports"] == (reason,)
@@ -111,7 +111,7 @@ def test_the_page_names_what_was_not_checked_for_lack_of_root(machine):
     assert facts_by_heading(machine)["Not checked"] == (system_facts.NOT_CHECKED_NEEDS_ROOT,)
 
 
-def test_the_page_holds_the_facts_beside_the_secrets_sections_and_stays_private(machine, tmp_path, monkeypatch):
+def drive_scan_with_quality(machine, tmp_path, monkeypatch):
     quality = tmp_path / "quality-bin"
     quality.mkdir()
     install_fake(quality, "quality", f"#!{sys.executable}\nimport sys\n"
@@ -119,7 +119,11 @@ def test_the_page_holds_the_facts_beside_the_secrets_sections_and_stays_private(
     monkeypatch.setenv("PATH", f"{quality}{os.pathsep}{os.environ['PATH']}")
     state = tmp_path / "state"
     code = scan_home.main(["--home", str(machine), "--state", str(state)])
-    page = state / scan_home.PAGE_FILE
+    return code, state / scan_home.PAGE_FILE
+
+
+def test_the_page_holds_the_facts_beside_the_secrets_sections_and_stays_private(machine, tmp_path, monkeypatch):
+    code, page = drive_scan_with_quality(machine, tmp_path, monkeypatch)
     text = page.read_text()
     assert code == 0
     assert text.index("## Stores") < text.index("## Listening ports") < text.index("## Not checked")
@@ -127,10 +131,11 @@ def test_the_page_holds_the_facts_beside_the_secrets_sections_and_stays_private(
     assert page.stat().st_mode & 0o777 == 0o600
 
 
-def test_a_hostile_file_name_is_escaped_on_the_page(machine, tmp_path):
+def test_a_hostile_file_name_is_escaped_on_the_page(machine, tmp_path, monkeypatch):
     hostile = machine / "k\x1b‮.txt"
     hostile.write_text("x")
     hostile.chmod(0o666)
-    facts = system_facts.collect(machine)
-    page = scan_home.render_page(machine, scan_home.State("v", 0.0, 0, {}, frozenset()), scan_home.Survey(machine, scan_home.State("v", 0.0, 0, {}, frozenset()), True, tmp_path).walk(), "full", str, facts)
-    assert "\x1b" not in page and "‮" not in page
+    _, page = drive_scan_with_quality(machine, tmp_path, monkeypatch)
+    text = page.read_text()
+    assert "Files and folders in the home that anyone may write" in text
+    assert "\x1b" not in text and "‮" not in text

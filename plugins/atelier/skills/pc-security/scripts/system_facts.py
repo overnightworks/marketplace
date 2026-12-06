@@ -85,7 +85,7 @@ def run_check(check: Check, home: Path) -> Fact:
     argv = [word.replace(HOME_PLACEHOLDER, str(home)) for word in check.argv]
     environment = {**os.environ, "LC_ALL": "C"}
     try:
-        completed = subprocess.run(  # noqa: S603 - a fixed argument vector, no shell; the operator's PATH decides which tool runs
+        completed = subprocess.run(  # noqa: S603 - a fixed argument vector without a shell; the operator's PATH decides which tool runs
             argv, capture_output=True, env=environment, timeout=check.timeout_seconds, check=False, stdin=subprocess.DEVNULL,
         )
     except OSError:

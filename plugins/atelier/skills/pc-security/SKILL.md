@@ -7,8 +7,9 @@ disable-model-invocation: true
 # PC security
 
 Scans the files of the operator's home for secrets with quality, runs a fixed
-list of read-only commands for the rest and ends in one private page. The page maps where things lie, so it never goes to a public
-repository, an issue, a pull request or claude.ai.
+list of read-only commands for the rest and ends in one private page. The page
+maps where things lie, so it never goes to a public repository, an issue, a pull
+request or claude.ai.
 
 1. Run the script and read only the page it names:
 
@@ -34,8 +35,8 @@ repository, an issue, a pull request or claude.ai.
    needs root (Lynis) as not checked.
 3. Tell the operator the findings, the rights that are too broad, the open
    ports, the pending updates, the disk encryption and the apps; which apps are
-   unneeded is his judgement, so list them and propose. For a finding the fix is to rotate the key and then remove it from
-   the file.
+   unneeded is his judgement, so list them. For a finding the fix is to rotate
+   the key and then remove it from the file.
 
 Never open a file a finding names, never read the state file, never print or
 paste anything from the page into an issue, a pull request or a comment. Until

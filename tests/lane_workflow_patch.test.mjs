@@ -16,7 +16,7 @@ const withHome = { ...noWait, printerTransform: printer => noWait.printerTransfo
 test('a fixer on an existing pull request is told to return its amended body and never to patch it', async () => {
   const { agentCalls } = await runLane(withFoldIn, fixerReturns(amendedProof))
   assert.match(agentCalls['fix-1'].prompt, /return the whole amended text in body/)
-  assert.doesNotMatch(agentCalls['fix-1'].prompt, /REST PATCH|--input|gh pr edit/)
+  assert.doesNotMatch(agentCalls['fix-1'].prompt, /REST PATCH|--input|gh pr edit|editing[^.]*pull request body/)
 })
 
 test('a body a fixer returns for an existing pull request is patched onto it by the lane', async () => {

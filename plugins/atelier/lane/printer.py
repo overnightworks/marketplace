@@ -326,7 +326,7 @@ def fix_commands(start: str, paths: str, branch: str) -> Plan:
 def ci_commands(pull: str, repository: str, _paths: str) -> Plan:
     pulls = api(repository) + "/pulls/" + pull
     return (
-        ("view", ("gh", "api", pulls, "--jq", "{headRefOid:.head.sha,baseRefName:.base.ref,baseRepo:.base.repo.full_name,body:.body}")),
+        ("view", ("gh", "api", pulls, "--jq", "{headRefOid:.head.sha,baseRefName:.base.ref,baseRepo:.base.repo.full_name}")),
         ("changed", ("gh", "api", pulls + "/files", "--paginate", "--slurp")),
         ("headruns", lambda ran: ("gh", "run", "list", "--commit", viewed(ran, "headRefOid"), "--json", "status,name", "--limit", "100", *target(repository))),
         ("checks", ("gh", "pr", "checks", pull, "--json", "name,bucket,link", *target(repository))),

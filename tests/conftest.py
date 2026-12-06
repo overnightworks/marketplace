@@ -23,4 +23,3 @@ def real_machine(tmp_path: Path) -> dict[str, str]:
         "PROBE_RUN_POLL_SECONDS": "1",
         "PROBE_RUN_WAIT_SECONDS": "1",
     }
-

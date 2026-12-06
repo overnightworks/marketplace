@@ -73,4 +73,3 @@ def end_probe_run(probe: subprocess.Popen[str]) -> None:
         with contextlib.suppress(ProcessLookupError):
             os.kill(member, signal.SIGKILL)
     probe.communicate(timeout=30)
-

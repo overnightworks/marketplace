@@ -82,7 +82,6 @@ def answer_one_connection(listener: socket.socket) -> None:
             connection.sendall(b"ok")
 
 
-
 def probe_run(
     machine: dict[str, str], *arguments: str, input: str | None = None
 ) -> subprocess.CompletedProcess[str]:
@@ -739,4 +738,3 @@ def is_running(pid: int) -> bool:
         return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
     except FileNotFoundError:
         return False
-

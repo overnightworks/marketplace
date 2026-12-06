@@ -42,7 +42,7 @@ UPGRADE = (
 
 DISAGREEMENT = (
     "quality's exit and rows disagree, so nothing was judged; quality may have failed to run its scanner "
-    "(for example mise could not locate gitleaks): run `quality secrets --files0-from -` by hand on a small file to see why"
+    "(for example mise could not locate gitleaks): run `printf '%s\\0' FILE | quality secrets --files0-from -` by hand on a small file to see why"
 )
 
 BLOCK_BYTES = 4096
@@ -69,8 +69,8 @@ STORE_PATHS = frozenset({
 })
 # A directory holding one of these files is a browser or Electron profile, wherever it lies.
 PROFILE_MARKERS = frozenset({"Local State", "Login Data", "Cookies", "key4.db", "logins.json", "cookies.sqlite"})
-# Directories not opened, by name or by path relative to the home, with the reason the page gives.
 CACHE_OR_TOOLCHAIN = "cache or toolchain"
+# Directories not opened, by name or by path relative to the home, with the reason the page gives.
 PRUNED_DIRECTORIES = {
     ".git": "git history",
     "node_modules": "dependencies",

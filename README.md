@@ -20,8 +20,7 @@ Licensed under the [MIT License](LICENSE).
   and the lane script share (`RELAY_SHARED`), so a relay call is a launcher call of a few hundred characters
   and no agent types the printer's source.
 - `plugins/atelier/hooks/` holds the Claude Code hooks, registered by
-  `claude-hooks.json`, and `child_process.py`, the shared starter of child processes that
-  the hooks, session restart and the scripts import: `contract_change.py` tells a running head the changed
+  `claude-hooks.json`: `contract_change.py` tells a running head the changed
   lines of the Markdown files of `docs/contract/` at its next prompt or tool batch, and
   `fleet_plans.py` shows it the open fleet-wide plans (`aco fleet-plans`) when
   its prompt names a repository action such as a rename or a publication.
@@ -29,6 +28,7 @@ Licensed under the [MIT License](LICENSE).
   at an out-of-memory kill the session and what it started rank with the
   platform's BestEffort pods. `resume_cap.py` refuses a `SendMessage` resume
   of a finished subagent past the context limit of `HEAD.md`, Steps.
+  `child_process.py` is the shared starter of child processes that the hooks, session restart and the scripts import.
 - `plugins/atelier/.mcp.json` registers aco's MCP server (`aco mcp`) for Claude
   Code, Codex and Antigravity (the installer writes it as `mcp_config.json` in
   the staged Antigravity plugin with stdio `"type"` stripped).

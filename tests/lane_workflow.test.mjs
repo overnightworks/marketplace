@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { laneRecordLine, reachesToCi, laneSource, keepsBundleLength, runLane, partReplaced, courierBriefOf, resumedLane, APPROVE, greenCi, finding, webauthTips, webauthReplay, agentProvidersReplay, answersWith, resumeTip, olderTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, secondFix, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, delegatedLineOfContract, noWait, briefStates, failedCourier, contradictoryCourier } from './lane_workflow_harness.mjs'
+import { laneRecordLine, reachesToCi, laneSource, keepsBundleLength, runLane, partReplaced, courierBriefOf, resumedLane, APPROVE, PASS, greenCi, finding, webauthTips, webauthReplay, agentProvidersReplay, answersWith, resumeTip, olderTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, secondFix, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, delegatedLineOfContract, noWait, briefStates, failedCourier, contradictoryCourier } from './lane_workflow_harness.mjs'
 
 const misspelledChoices = [
   ['risk', 'Material'], ['risk', 'MATERIAL'], ['risk', 'high'],
@@ -371,15 +371,52 @@ test('a REVISE in the whole-lane round has the raiser re-check only the fixer de
   assert.ok(!agentCalls['r2-review'].prompt.includes('git diff origin/main...HEAD'))
 })
 
-test('the e2e tester builds its environment in the lane worktree, removes its playground and keeps its evidence; no text says scratch is deleted', async () => {
+test('the e2e tester builds its environment in its own tree, removes its playground and keeps its evidence; no text says scratch is deleted', async () => {
   const { agentCalls } = await runLane(agentProvidersReplay.args, { ...agentProvidersReplay.answers, 'e2e-0': null, 'e2e-0-fallback': agentProvidersReplay.answers['e2e-0'] })
   for (const label of ['e2e-0', 'e2e-0-fallback']) {
     const { prompt, options } = agentCalls[label]
-    assert.match(prompt, /the environment the repository's own sync command creates in \/w\b/, label)
+    assert.match(prompt, /build the repository's environment there with its own sync command/, label)
     assert.equal(prompt.match(/remove your playground/g).length, 1, label)
     assert.match(prompt, /keep your evidence under evidencePath/, label)
     assert.doesNotMatch(prompt + JSON.stringify(options.schema), /scratch[^.]*is deleted/i, label)
   }
+})
+
+test('every e2e tester measures a detached tree of its own at the tip, which it removes, and never the lane worktree', async () => {
+  const { agentCalls } = await runLane(agentProvidersReplay.args, { ...agentProvidersReplay.answers, 'e2e-0': null, 'e2e-0-fallback': agentProvidersReplay.answers['e2e-0'] })
+  for (const label of ['e2e-0', 'e2e-0-fallback']) {
+    const { prompt } = agentCalls[label]
+    assert.match(prompt, /git -C \/w worktree add --detach "\$tree" [0-9a-f]{7,40}/, label)
+    assert.match(prompt, /This overrides the lines above[^.]*never to check out a commit or detach HEAD: never measure \/w,/, label)
+    assert.match(prompt, /git -C \/w worktree remove --force "\$tree"/, label)
+    assert.match(prompt, /again immediately before you report[^.]*status prints anything[^.]*return verdict failed with refusal/, label)
+    assert.doesNotMatch(prompt, /\(from \/w\)/, label)
+  }
+})
+
+const REFUSAL = { verdict: 'failed', blocking: [], followups: [], cells: [], refusal: 'git status --porcelain printed M src/a.py' }
+const otherTip = '1234567890abcdef1234567890abcdef12345678'
+for (const [name, answer, outcome] of [
+  ['a tester whose tree is not clean at the tip returns a refusal and the run reports it instead of findings', REFUSAL, [['failed', 'test'], /refused to measure its tree: git status --porcelain printed M src\/a\.py/]],
+  ['a tester that reports another commit than the tip it was given is unusable', { ...PASS, testedTip: otherTip }, [['failed', 'test'], /measured 1234567890abcdef.*not the tip/]],
+  ['a tester that reports no tip is unusable', { ...PASS, testedTip: '' }, [['failed', 'test'], /did not report the tip it measured/]],
+  ['a tester that reports the tip it was given passes', { ...PASS, testedTip: resumeTip }, [['ready-to-land', undefined]]],
+]) {
+  test(name, async () => {
+    const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': answer, 'ci-0': greenCi(resumeTip) })
+    assert.deepEqual([result.status, result.stage], outcome[0], result.reason)
+    if (outcome[1]) assert.match(result.reason, outcome[1])
+  })
+}
+
+test('the lane removes the tester trees itself after a tester that ends without a result and after the fallback', async () => {
+  const { agentCalls } = await runLane(agentProvidersReplay.args, { ...agentProvidersReplay.answers, 'e2e-0': null, 'e2e-0-fallback': null })
+  assert.match(agentCalls['untree-0'].prompt, /-e2e-0-/)
+})
+
+test('a removal of the tester trees that returns nothing stops the run', async () => {
+  const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'untree-0': null, 'ci-0': greenCi(resumeTip) })
+  assert.match(result.reason, /could not remove its trees/)
 })
 
 test('every e2e tester, the fallback and a later run create a directory of their own instead of sharing a named one', async () => {

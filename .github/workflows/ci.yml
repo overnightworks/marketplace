@@ -124,10 +124,13 @@ jobs:
       - name: Install passt
         # runtime-install: passt is the userspace network helper the probe-run tests drive, and the runner image does not ship it
         run: sudo apt-get install --yes --no-install-recommends passt
+      # The pc-security scan test runs the real quality; the install action puts it and its scanners on PATH at the gate's release.
+      - name: Install quality at the gate's release
+        uses: overnightworks/quality/.github/actions/install@04127d6b24a4a4ab550fba475faaf831d5253be9 # v0.34.0
       - name: Run tests
         run: >-
           uv run --locked --no-build
-          pytest tests -n auto --cov=scripts --cov=plugins/atelier/bin --cov=plugins/atelier/hooks --cov=plugins/atelier/lane --cov=plugins/atelier/skills/session-restart --cov-branch --cov-append --cov-report=xml:coverage.xml
+          pytest tests -n auto --cov=scripts --cov=plugins/atelier/bin --cov=plugins/atelier/hooks --cov=plugins/atelier/lane --cov=plugins/atelier/skills --cov-branch --cov-append --cov-report=xml:coverage.xml
       - name: Upload coverage report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -144,7 +147,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: overnightworks/quality/.github/workflows/gate.yml@4a710ae22fe86de793fd3b528f010b5edc76f403 # v0.33.0
+    uses: overnightworks/quality/.github/workflows/gate.yml@04127d6b24a4a4ab550fba475faaf831d5253be9 # v0.34.0
     with:
       coverage-artifact: coverage
     secrets:

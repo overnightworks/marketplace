@@ -26,6 +26,9 @@ dev = [
 
 [tool.pytest.ini_options]
 addopts = ["--durations=0", "--durations-min=1"]
+markers = [
+    "scanner: runs the installed quality, which CI installs at the gate's release; fails, never skips, when it is missing",
+]
 
 [tool.coverage.report]
 fail_under = 100

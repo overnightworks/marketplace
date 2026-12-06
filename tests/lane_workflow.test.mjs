@@ -387,7 +387,7 @@ test('every e2e tester measures a detached tree of its own at the tip, which it 
   for (const label of ['e2e-0', 'e2e-0-fallback']) {
     const { prompt } = agentCalls[label]
     assert.match(prompt, /git -C \/w worktree add --detach "\$tree" [0-9a-f]{7,40}/, label)
-    assert.match(prompt, /Never measure \/w:/, label)
+    assert.match(prompt, /This overrides the lines above[^.]*never to check out a commit or detach HEAD: never measure \/w,/, label)
     assert.match(prompt, /git -C \/w worktree remove --force "\$tree"/, label)
     assert.doesNotMatch(prompt, /\(from \/w\)/, label)
   }

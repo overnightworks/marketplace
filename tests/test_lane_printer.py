@@ -115,6 +115,23 @@ def test_a_pull_request_body_naming_a_path_under_home_the_scratch_or_the_tempora
     assert body_file.read_text() == text
 
 
+@pytest.mark.parametrize(
+    ("stdout", "reason"),
+    [
+        ('{"ok": false, "reason": "entry_conflict", "message": "m"}', "entry_conflict"),
+        ('{"ok": true, "reason": "begun"}', "begun"),
+        ("BEGAN run r of #1", None),
+        ('{"ok": true}', None),
+        ('{"reason": 7}', None),
+        ("[1]", None),
+        ("", None),
+    ],
+    ids=["refusal", "success", "human-line", "no-reason", "reason-not-text", "not-an-object", "no-output"],
+)
+def test_the_reason_reader_returns_the_json_reason_token_and_nothing_else(stdout: str, reason: str | None) -> None:
+    assert printer.reason_of(stdout) == reason
+
+
 def test_the_untree_step_removes_only_the_worktrees_under_the_prefix(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     repository = tmp_path / "repo"
     repository.mkdir()

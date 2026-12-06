@@ -1,0 +1,7 @@
+claim_id = "443797ab2af740c486ff20b1d6f09a02"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "ca31b46a8dfc463caff94c81487695b0eac65b26"
+branch = "claude/issue-1446-the-standards-index-lists-web-host-auth"
+scope = ["docs/standards.md"]
+opened_commit = "2dc459bca02a55433baf1935cbbdce385085db0a"

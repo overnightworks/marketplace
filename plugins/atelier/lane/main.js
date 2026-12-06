@@ -584,11 +584,9 @@ async function openPullRequest() {
   const problem = openProblem(relayed)
   if (problem) {
     const exists = Number.isInteger(relayed?.values?.number)
-    const repair = relayed?.values?.body?.code
-      ? `Open it by hand with a body that names no local path (the body file is ${file})`
-      : exists
-      ? `Pull request #${relayed.values.number} exists: edit its body at ${file} until \`aco check ${relayed.values.number}\` accepts it`
-      : `Run \`gh pr create --head ${A.branch} --title "$(gh issue view ${A.item}${R} --json title --jq .title)" --body-file ${file}${R}\` and \`aco check <pr>\``
+    let repair = `Run \`gh pr create --head ${A.branch} --title "$(gh issue view ${A.item}${R} --json title --jq .title)" --body-file ${file}${R}\` and \`aco check <pr>\``
+    if (exists) repair = `Pull request #${relayed.values.number} exists: edit its body at ${file} until \`aco check ${relayed.values.number}\` accepts it`
+    if (relayed?.values?.body?.code) repair = `Open it by hand with a body that names no local path (the body file is ${file})`
     return await openResult('awaiting-head', 'open', { reason: `the pull request did not open: ${problem}${printedLine(relayed)}. ${repair}, or start a new run with ${runForm()}, which adopts a pull request that exists.` })
   }
   pr = relayed.values.number

@@ -307,6 +307,8 @@ export async function runLane(args, answers = {}, options = {}) {
     }
     return fakeBin
   }
+  // The changed files as the pull request's files listing pages them, 100 to a page.
+  const changedFilePages = (files) => Array.from({ length: Math.ceil(files.length / 100) }, (_, page) => files.slice(page * 100, page * 100 + 100).map(filename => ({ filename })))
   // The gh side of a ci-read answer: pr_head, view_code/view_error, checks (the listing), checks_code/checks_error, required
   // (the contexts of the rules), rules_code/rules_error and base_runs (the base tip's check runs, one page each).
   const ghEnv = (scenario) => ({
@@ -314,7 +316,7 @@ export async function runLane(args, answers = {}, options = {}) {
     FAKE_CHECKS: JSON.stringify(scenario.checks ?? []), FAKE_CHECKS_CODE: scenario.checks_code ?? 0, FAKE_CHECKS_ERROR: scenario.checks_error ?? '',
     FAKE_RULES: JSON.stringify([{ type: 'deletion' }, { type: 'required_status_checks', parameters: { required_status_checks: (scenario.required ?? []).map(context => ({ context })) } }]),
     FAKE_RULES_CODE: scenario.rules_code ?? 0, FAKE_RULES_ERROR: scenario.rules_error ?? '',
-    FAKE_FILES: JSON.stringify(Array.from({ length: Math.ceil((scenario.changed_files ?? []).length / 100) }, (_, page) => scenario.changed_files.slice(page * 100, page * 100 + 100).map(filename => ({ filename })))),
+    FAKE_FILES: JSON.stringify(changedFilePages(scenario.changed_files ?? [])),
     FAKE_CHANGED_CODE: scenario.changed_code ?? 0, FAKE_CHANGED_ERROR: scenario.changed_error ?? '',
     FAKE_RUNLIST: JSON.stringify(scenario.head_runs ?? []), FAKE_RUNLIST_CODE: scenario.runlist_code ?? 0, FAKE_RUNLIST_ERROR: scenario.runlist_error ?? '',
     FAKE_BASE_RUNS: JSON.stringify((scenario.base_runs ?? []).map(run => ({ check_runs: [run] }))),

@@ -124,61 +124,9 @@ jobs:
       - name: Install passt
         # runtime-install: passt is the userspace network helper the probe-run tests drive, and the runner image does not ship it
         run: sudo apt-get install --yes --no-install-recommends passt
-      # The pc-security scan test runs the real quality, at the release the gate below judges with. That release is read from
-      # the `uses:` line at run time, so a bump of that line alone moves both, and it is installed from quality's lockfile as
-      # the gate does; quality takes its version from its git tags, hence the full history.
-      - name: Read the quality release the gate runs
-        id: gate
-        run: |
-          sha=$(grep -oE 'overnightworks/quality/\.github/workflows/gate\.yml@[0-9a-f]{40}' .github/workflows/ci.yml | cut -d@ -f2)
-          [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "::error::the quality job does not call the gate at a full commit" >&2; exit 1; }
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - name: Check out quality at that release
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: overnightworks/quality
-          ref: ${{ steps.gate.outputs.sha }}
-          path: .gate-tool
-          fetch-depth: 0
-          persist-credentials: false
-      # The scanner pins are the gate's own: the mise version and its checksum are read from the gate's install step at the
-      # commit checked out above, and a `uses:` line cannot take a variable, so the mise-action pin must equal the gate's
-      # or this job fails.
-      - name: Read the mise the gate installs its scanners with
-        id: mise
-        run: |
-          gate=.gate-tool/.github/workflows/gate.yml
-          action=$(grep -oEm1 'jdx/mise-action@[0-9a-f]{40}' .github/workflows/ci.yml)
-          [[ $action == "$(grep -oEm1 'jdx/mise-action@[0-9a-f]{40}' "$gate")" ]] \
-            || { echo "::error::the mise-action pin differs from the gate's: move it to $(grep -oEm1 'jdx/mise-action@[0-9a-f]{40}' "$gate")" >&2; exit 1; }
-          read -r version sha256 < <(awk '
-            /uses: jdx\/mise-action@/ { inside = 1; next }
-            inside && /^ +version:/ { version = $2 }
-            inside && /^ +sha256:/ { sha256 = $2 }
-            inside && (/^ *$/ || /^ +- /) { exit }
-            END { print version, sha256 }' "$gate")
-          [[ $version =~ ^v[0-9.]+$ && $sha256 =~ ^[0-9a-f]{64}$ ]] || { echo "::error::the gate's mise install step names no version and checksum" >&2; exit 1; }
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
-      - name: Install the scanners quality pins
-        timeout-minutes: 2
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
-        with:
-          version: ${{ steps.mise.outputs.version }}
-          sha256: ${{ steps.mise.outputs.sha256 }}
-          working_directory: .gate-tool/src/quality/mise
-          install_args: --locked
-          cache: false
-          env: false
-          export_path: false
-          add_shims_to_path: false
-        env:
-          MISE_HTTP_RETRIES: 4
-          MISE_CEILING_PATHS: ${{ github.workspace }}/.gate-tool/src/quality
-      - name: Install quality from its lockfile
-        run: |
-          uv sync --locked --project .gate-tool # NOSONAR(S8541) quality builds itself from this checkout and --no-build refuses that while every dependency is a wheel in its uv.lock
-          echo "$PWD/.gate-tool/.venv/bin" >> "$GITHUB_PATH"
+      # The pc-security scan test runs the real quality; the install action puts it and its scanners on PATH at the gate's release.
+      - name: Install quality at the gate's release
+        uses: overnightworks/quality/.github/actions/install@04127d6b24a4a4ab550fba475faaf831d5253be9 # v0.34.0
       - name: Run tests
         run: >-
           uv run --locked --no-build
@@ -199,7 +147,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: overnightworks/quality/.github/workflows/gate.yml@4a710ae22fe86de793fd3b528f010b5edc76f403 # v0.33.0
+    uses: overnightworks/quality/.github/workflows/gate.yml@04127d6b24a4a4ab550fba475faaf831d5253be9 # v0.34.0
     with:
       coverage-artifact: coverage
     secrets:

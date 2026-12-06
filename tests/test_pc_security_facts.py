@@ -100,6 +100,23 @@ def test_a_failing_or_hanging_tool_reads_not_checked_with_its_reason_and_shows_n
     assert "boom" not in str(facts)
 
 
+def test_a_hanging_tool_leaves_no_process_of_its_own_behind(machine, tmp_path):
+    marker = tmp_path / "grandchild.pid"
+    install_fake(
+        tmp_path / "bin", "ss",
+        f"#!{sys.executable}\nimport subprocess, sys, time\n"
+        f"child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(300)'])\n"
+        f"open({str(marker)!r}, 'w').write(str(child.pid))\n"
+        "time.sleep(300)\n",
+    )
+    short = tuple(
+        system_facts.Check(check.heading, check.argv, 2.0, check.summarise) for check in system_facts.CHECKS if check.argv[0] == "ss"
+    )
+    facts_by_heading(machine, short)
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(marker.read_text()), 0)
+
+
 def test_a_long_list_is_cut_and_says_how_many_lines_are_left(machine, monkeypatch, tmp_path):
     names = "".join(f"pkg{number}\n" for number in range(system_facts.LINES_CAP + 5))
     install_fake(tmp_path / "bin", "apt-mark", fake_tool("apt-mark", names))

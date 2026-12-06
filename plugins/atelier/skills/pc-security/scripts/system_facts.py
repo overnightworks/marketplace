@@ -7,9 +7,14 @@ checks still run. No command on the list prints an environment or a process argu
 """
 import os
 import subprocess
+import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+
+# The plugin lays its skills and hooks side by side; the hooks own how a child process starts.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "hooks"))
+import child_process
 
 HOME_PLACEHOLDER = "{home}"
 LINES_CAP = 200
@@ -85,16 +90,14 @@ def run_check(check: Check, home: Path) -> Fact:
     argv = [word.replace(HOME_PLACEHOLDER, str(home)) for word in check.argv]
     environment = {**os.environ, "LC_ALL": "C"}
     try:
-        completed = subprocess.run(  # noqa: S603 - a fixed argument vector without a shell; the operator's PATH decides which tool runs
-            argv, capture_output=True, env=environment, timeout=check.timeout_seconds, check=False, stdin=subprocess.DEVNULL,
-        )
+        completed = child_process.run(argv, env=environment, timeout=check.timeout_seconds, stdin=subprocess.DEVNULL)
     except OSError:
         return Fact(check.heading, (f"not checked: {argv[0]} is not available",))
     except subprocess.TimeoutExpired:
         return Fact(check.heading, (f"not checked: {argv[0]} gave no answer in {check.timeout_seconds:g} seconds",))
     if completed.returncode != 0:
         return Fact(check.heading, (f"not checked: {argv[0]} exited with {completed.returncode}",))
-    lines = check.summarise(completed.stdout.decode(errors="replace")) or ["none"]
+    lines = check.summarise(completed.stdout) or ["none"]
     hidden = len(lines) - LINES_CAP
     return Fact(check.heading, tuple(lines[:LINES_CAP]) + ((f"... and {hidden} more",) if hidden > 0 else ()))
 

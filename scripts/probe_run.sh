@@ -6,8 +6,9 @@
 #        probe-run -h | --help
 #
 # Waits (up to an hour) until the 1-minute load average is below 1.5 x cores, then runs
-# timeout -k K CAP COMMAND... as its child, inside a network namespace of its own, and waits for
-# it.
+# timeout -k K CAP COMMAND... as its child, inside a network and pid namespace of its own, and
+# waits for it. The command sees its own pid space and /proc, so a process id it prints or writes
+# names nothing outside; stop it through probe-run, never by an id it reported.
 # --wait-only takes no command: it runs the same wait alone and exits 0 once the load has room.
 # K is the seconds a stack gets to tear down after TERM (default 30), CAP the seconds
 # it may run (default 1800); CAP + K stays within 1830.

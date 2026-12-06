@@ -8,8 +8,11 @@ import subprocess
 import time
 from pathlib import Path
 
+from hook_fixtures import install_fake
+
 PROBE_RUN = Path(__file__).resolve().parents[1] / "scripts" / "probe_run.sh"
 SHORT_KILL_AFTER, SHORT_CAP = "2", "20"
+INTERRUPTED_STATUS = 130
 
 
 def free_port() -> int:
@@ -73,3 +76,10 @@ def end_probe_run(probe: subprocess.Popen[str]) -> None:
         with contextlib.suppress(ProcessLookupError):
             os.kill(member, signal.SIGKILL)
     probe.communicate(timeout=30)
+
+
+def with_system_tool_ahead(real_machine: dict[str, str], tmp_path: Path, name: str, script: str) -> dict[str, str]:
+    bin_directory = tmp_path / "bin"
+    bin_directory.mkdir()
+    install_fake(bin_directory, name, script)
+    return {**real_machine, "PATH": f"{bin_directory}:{real_machine['PATH']}"}

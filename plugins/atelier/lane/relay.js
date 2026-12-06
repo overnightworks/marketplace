@@ -8,27 +8,25 @@ const SONAR_CHECK = RELAY_SHARED.SONAR_CHECK
 const DOOR_VERDICT = 'DOOR'
 // A fixer's unchanged tip answers the checkpoint finding when it is the only finding and the fixer reports the brief met.
 const checkpointMet = (fixed, blocking) => Boolean(fixed.briefMet) && blocking.length === 1 && blocking[0].where === CHECKPOINT_FINDING_WHERE
-// Why a fixer's amended body was not patched onto the pull request, or null once the printer's screen passed it and the forge took it.
-function patchProblem(relayed) {
-  if (!relayed || relayed.problem) return `the patch step ${relayed ? relayed.problem : 'returned no result'}`
+// Why a step that posts a body has no clean result: its agent returned nothing, printed no relay line, the forge was unreachable or the printer's screen refused the body; otherwise what the step's own values say, or null.
+function postedBodyProblem(step, relayed, problemOf) {
+  if (!relayed || relayed.problem) return `the ${step} step ${relayed ? relayed.problem : 'returned no result'}`
   if (relayed.unreachable) return relayed.unreachable
-  const { body, patch } = relayed.values
+  const { body } = relayed.values
   if (body.code !== 0) return `the body names a local path, so nothing was posted (${body.err})`
-  return patch.code === 0 ? null : `gh api PATCH exited ${patch.code}: ${patch.err}`
+  return problemOf(relayed.values)
 }
+// Why a fixer's amended body was not patched onto the pull request, or null once the printer's screen passed it and the forge took it.
+const patchProblem = (relayed) => postedBodyProblem('patch', relayed, ({ patch }) => patch.code === 0 ? null : `gh api PATCH exited ${patch.code}: ${patch.err}`)
 // Why the pull request did not open, or null once it exists and aco check accepted its lines; the printed values name the call that failed, and the number is the pull request that exists even when aco check refused it.
-function openProblem(relayed) {
-  if (!relayed || relayed.problem) return `the open step ${relayed ? relayed.problem : 'returned no result'}`
-  if (relayed.unreachable) return relayed.unreachable
-  const { body, list, item, create, check, number } = relayed.values
-  if (body.code !== 0) return `the body names a local path, so nothing was posted (${body.err})`
+const openProblem = (relayed) => postedBodyProblem('open', relayed, ({ list, item, create, check, number }) => {
   if (list.code !== 0) return `listing the pull requests of the branch exited ${list.code}: ${list.err}`
   if (!Number.isInteger(number)) {
     if (item.code !== 0) return `reading the item title exited ${item.code}: ${item.err}`
     return create.code === 0 ? `gh pr create printed no pull request number: ${create.out}` : `gh pr create exited ${create.code}: ${create.err}`
   }
   return check.code === 0 ? null : `aco check ${number} refused the pull request's lines: exit ${check.code}: ${check.err}`
-}
+})
 // The relay request of a step that only runs commands: the facts of the lane when it has any, then the sentence that keeps the relaying agent from editing files.
 const commandRequest = ({ facts, ...request }) => {
   const factsLine = facts ? `${facts}\n` : ''

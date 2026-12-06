@@ -86,6 +86,12 @@ if mode == "clean-with-row":
 if mode == "finding-without-closing":
     print(row)
     sys.exit(1)
+if mode == "miscount-clean":
+    print("✓ clean · %d files · <1s" % (len(names) + 1))
+    sys.exit(0)
+if mode == "miscount-findings":
+    print(row + "\\n! 1 finding in 1 file · %d files clean · <1s" % len(names))
+    sys.exit(1)
 if mode == "stranger":
     print("  ! 99:1  secret         gitleaks rule aws-access-token · value not shown\\n! 1 finding in 1 file · <1s")
     sys.exit(1)
@@ -99,7 +105,9 @@ if gone:
     sys.stderr.write("error: %d of %d files could not be checked\\n" % (len(gone), len(names)))
     sys.exit(2)
 if hits:
-    print("! %d findings in %d files · <1s" % (len(hits), len({hit[0] for hit in hits})))
+    flagged = len({hit[0] for hit in hits})
+    cleans = " · %d files clean" % (len(names) - flagged) if len(names) > flagged else ""
+    print("! %d findings in %d files%s · <1s" % (len(hits), flagged, cleans))
     sys.exit(1)
 print(closing)
 '''
@@ -216,7 +224,7 @@ def test_an_interrupted_scan_says_so_in_one_line_keeps_the_earlier_state_and_emp
 @pytest.mark.parametrize(
     "mode",
     ["garbage", "invalid-utf8", "exit-three", "interrupted", "empty-failure", "silent-clean", "clean-with-row",
-     "finding-without-closing", "stranger"],
+     "finding-without-closing", "stranger", "miscount-clean", "miscount-findings"],
 )
 def test_a_hostile_scanner_makes_the_script_fail_keep_no_state_and_quote_nothing(scene, monkeypatch, mode):
     scene.plant("notes/config.txt", f"token = {FAKE_KEY}\n")

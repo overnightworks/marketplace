@@ -79,7 +79,8 @@ PRUNED_DIRECTORIES = {
 FINDING_ROW = re.compile(r" +! (\d+)(?::(\d+))? +secret +gitleaks rule ([a-z0-9-]+) · value not shown")
 UNCHECKED_ROW = re.compile(r" +✗ (\d+) +not checked +\S.*")
 FIX_ROW = re.compile(r" +fix: rotate it, then remove it from the file")
-CLOSING_ROW = re.compile(r"(?:✓ clean|! \d+ findings? in \d+ files?) · \S.*")
+CLEAN_ROW = re.compile(r"✓ clean · (\d+) files? · \S.*")
+FINDINGS_ROW = re.compile(r"! \d+ findings? in (\d+) files?(?: · (\d+) files? clean)? · \S.*")
 VERSION_LINE = re.compile(r"quality (\S+)")
 
 Key = tuple[int, int]
@@ -291,7 +292,7 @@ def read_rows(completed: subprocess.CompletedProcess[bytes], handed: int) -> Row
         raise ScanFailed("quality printed output that is not text") from None
     hits: dict[int, list[Hit]] = {}
     unchecked: set[int] = set()
-    closed = False
+    closed: int | None = None
     for line in lines:
         if row := FINDING_ROW.fullmatch(line):
             position = int(row[1])
@@ -299,8 +300,11 @@ def read_rows(completed: subprocess.CompletedProcess[bytes], handed: int) -> Row
         elif row := UNCHECKED_ROW.fullmatch(line):
             position = int(row[1])
             unchecked.add(position)
-        elif CLOSING_ROW.fullmatch(line):
-            closed = True
+        elif row := CLEAN_ROW.fullmatch(line):
+            closed = int(row[1])
+            continue
+        elif row := FINDINGS_ROW.fullmatch(line):
+            closed = int(row[1]) + int(row[2] or 0)
             continue
         elif FIX_ROW.fullmatch(line):
             continue
@@ -309,8 +313,10 @@ def read_rows(completed: subprocess.CompletedProcess[bytes], handed: int) -> Row
         if not 1 <= position <= handed:
             raise ScanFailed("quality named a file that was not handed over")
     expected = 2 if unchecked else 1 if hits else 0
-    if completed.returncode != expected or closed != (expected != 2):
+    if completed.returncode != expected or (closed is not None) != (expected != 2):
         raise ScanFailed("quality's exit and rows disagree, so nothing was judged")
+    if closed not in (None, handed):
+        raise ScanFailed("quality's closing row counts other files than were handed over, so nothing was judged")
     return Rows({position: tuple(found) for position, found in hits.items()}, frozenset(unchecked))
 
 

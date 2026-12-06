@@ -257,7 +257,10 @@ new run's arguments, here the stopped run itself continues.
    transcript's Workflow call). A head
    copies `lane.js` into its scratchpad as `lane-<sha>.js`, so a lost copy is
    restored with `git show <sha>:plugins/atelier/workflows/lane.js`. A wrong
-   script shows as finished steps starting again: stop the run.
+   script shows as finished steps starting again: stop the run. The copy's relay
+   calls find their printer by the blob id the copy carries, in the plugin root, a
+   sibling version or git's objects of the repository that holds the plugin root, so the commit
+   that holds that printer must be in those objects.
 
 A new run is only for when that cannot work.
 
@@ -323,7 +326,7 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   gate, so the head routes the gate first.
 - A networked call of the scope or ci printer that fails with a network error
   (cannot resolve or connect to GitHub) or that GitHub's rate limit refuses
-  (primary or secondary) is retried twice after `NETWORK_WAIT_SECONDS`; a
+  (primary or secondary) is retried twice after `NETWORK_WAIT_SECONDS` (`lane/printer.py`); a
   call the rate limit still refuses makes the relay wait for the reset
   `gh api rate_limit` names (an agent step, at most `RATE_LIMIT_WAIT_BOUND_SECONDS` in total) and run
   the step again (a rerun the rate limit refuses again may wait again, within the
@@ -338,15 +341,19 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   `ci` stop below and the `fix` stop of a CI-only batch the fixer disputed with no commit
   name it under the same condition. The printer reads the pull request over REST (`gh api`), which spends no
   GraphQL points; `gh pr checks` stays on GraphQL.
-- Every relay command carries, as its last argument, the CRC32 of the arguments the
-  script built, the worktree (its first argument) and the step's own arguments
-  included. The printer checks it before its first command and changes into the
-  worktree itself, so an agent that retypes a path, a run id, a sha or the
+- A relay command is `atelier_relay.py <blob id> <worktree> <step> … <nonce> <crc>`: the launcher
+  in `plugins/atelier/bin/` finds `lane/printer.py` by the git blob id the script carries (`PRINTER_BLOB`)
+  in its plugin root, a sibling version directory or git's objects, and refuses before any command when no
+  file has that id, so the command is a few hundred characters and no agent types a copy of the printer.
+  Its last argument is the CRC32 of the arguments the
+  script built, the worktree (the first after the blob id) and the step's own arguments
+  included. The printer checks it before its first command, runs its commands in the
+  worktree and ends before any command on an argument that starts with a dash, so an agent that retypes a path, a run id, a sha or the
   worktree gets none of the printer's commands run with the mistyped value (a step's
-  `before` prefix runs ahead of the printer and is not under the CRC): the printer prints no
+  `before` prefix runs ahead of the launcher and is not under the CRC): the printer prints no
   relay line, the reader fails the line, and the one reread follows.
 - A relay line carries no value equal to its default (an exit code 0 with no error text, an empty list, a null that
-  reports nothing, a stored-runs view with nothing stored): one declaration per relay step in `lane/relay.js` names the
+  reports nothing, a stored-runs view with nothing stored): one declaration per relay step in the shared block of `lane/printer.py` (the script carries it as `RELAY_SHARED`) names the
   defaults, the printer leaves them off, and the script puts them back only after the line's CRC32 passed. The reader
   leaves the declared defaults off before it compares the CRC32, so a copy that writes a default back still passes. A
   null that reports a failed read (the claim flag after a failed `aco brief`, the number of an open step that found no pull request) is no default: the printer prints it, and a copy that tidies it away stops with the CRC reason and the

@@ -114,10 +114,10 @@ for (const [what, edit] of [
   })
 }
 
-test('AC-ci-printer-quotes: the ci printer text holds no single quote, so the shell passes it as one argument', async () => {
+test('AC-ci-printer-quotes: the ci relay command is the launcher on the printer blob id and the quoted arguments', async () => {
   const { agentCalls } = await driveCiRead((line) => line)
   const commandLine = agentCalls['ci-read-0'].prompt.split('\n').at(-1)
-  assert.match(commandLine, /^python3 -c '[^']+' '[^']*' 'ci' '1' '[^']*' '[^']*' 'ci-0-[^']*' [0-9a-f]{8}$/)
+  assert.match(commandLine, /^atelier_relay\.py [0-9a-f]{40} '[^']*' 'ci' '1' '[^']*' '[^']*' 'ci-0-[^']*' [0-9a-f]{8}$/)
 })
 
 // A fixer line whose git commands failed: the lane stops at fix with the failed command named, before any judgement.
@@ -139,7 +139,7 @@ const realisticRed = (places = findingPlaces) => ({
 })
 const driveRealisticRed = (read, places, reread = {}) => runLane({ ...resumeArgs, foldIn: [tidy] }, { ...reachesTheEnd, 'fix-1': { ...unchangedFix, resolved: [satisfied(tidy)] }, 'ci-0': realisticRed(places), 'ci-read-0': read, ...(read.edit && { 'ci-read-0-reread': reread }) })
 const commandOf = (call) => call.prompt.split('\n').at(-1)
-const pathsArgumentOf = (call) => /^python3 -c '[^']+' '[^']*' 'ci' '\S+' '[^']*' '([^']*)' '[^']*' [0-9a-f]{8}$/.exec(commandOf(call))[1]
+const pathsArgumentOf = (call) => /^atelier_relay\.py [0-9a-f]{40} '[^']*' 'ci' '\S+' '[^']*' '([^']*)' '[^']*' [0-9a-f]{8}$/.exec(commandOf(call))[1]
 
 test('AC-relay-line-length: a red line with twelve passing required contexts and eight findings names no passing context and stays short', async () => {
   let printed
@@ -177,3 +177,17 @@ test('AC-ci-printer-quotes: finding paths with quotes, shell syntax, backslashes
   assert.ok(!launchedAgents.includes('ci-read-0-reread'), result.reason)
   assert.match(agentCalls['fix-2'].prompt, /touch pwned/)
 })
+
+const dashLedPlace = '-dash-led.py:3'
+const dashLedStarts = [
+  ['ci', () => runLane({ ...resumeArgs, foldIn: [tidy] }, { ...reachesTheEnd, 'fix-1': { ...unchangedFix, resolved: [satisfied(tidy)] }, 'ci-0': realisticRed([dashLedPlace]), 'ci-read-0': { edit: (line) => line } }), 'ci-read-0'],
+  ['fix', () => runLane({ ...resumeArgs, fixFirst: [{ ...finding(dashLedPlace, 'breaks a rule'), kind: 'defect' }] }, { 'fix-1': { ...resumeFix, edit: (line) => line } }), 'fix-1'],
+]
+
+for (const [step, drive, label] of dashLedStarts) {
+  test(`AC-relay-dash-led-path: a ${step} step whose first path starts with a dash reaches the printer as an argument that does not and the printer runs`, async () => {
+    const { result, agentCalls, launchedAgents } = await drive()
+    assert.doesNotMatch(commandOf(agentCalls[label]), /' '-/)
+    assert.ok(!launchedAgents.includes(`${label}-reread`), result.reason)
+  })
+}

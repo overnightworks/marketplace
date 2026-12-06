@@ -4,7 +4,7 @@ import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { main } from '../scripts/build_lane.mjs'
+import { main, blobId, relayShared } from '../scripts/build_lane.mjs'
 
 const bundle = new URL('../plugins/atelier/workflows/lane.js', import.meta.url)
 const generator = fileURLToPath(new URL('../scripts/build_lane.mjs', import.meta.url))
@@ -48,4 +48,26 @@ test('the generator writes the committed lane script to the lane script file', (
     main([])
     assert.deepEqual(written, [[bundlePath, committed]])
   })
+})
+
+test('the blob id of a file is the id git gives it', () => {
+  const file = fileURLToPath(new URL('../plugins/atelier/lane/printer.py', import.meta.url))
+  const hashed = spawnSync('git', ['hash-object', file], { encoding: 'utf8' })
+  assert.equal(blobId(fs.readFileSync(file)), hashed.stdout.trim())
+})
+
+test('the lane script carries the shared block and the blob id of the printer', () => {
+  const lane = fs.readFileSync(bundle, 'utf8')
+  const printer = fs.readFileSync(new URL('../plugins/atelier/lane/printer.py', import.meta.url))
+  assert.ok(lane.includes(`const RELAY_SHARED = ${JSON.stringify(relayShared(printer.toString('utf8')))}\n`))
+  assert.ok(lane.includes(`const PRINTER_BLOB = '${blobId(printer)}'\n`))
+})
+
+test('a printer without its relay-shared markers stops the generator naming the block', () => {
+  assert.throws(() => relayShared('SHARED = json.loads("""{}""")\n'), /holds no JSON block between its relay-shared markers/)
+})
+
+test('the printer\'s shared block is the JSON between its markers', () => {
+  const printer = '# relay-shared: begin\nSHARED = json.loads("""\n{"A": 1,\n "b": {"c": []}}\n""")\n# relay-shared: end\n'
+  assert.deepEqual(relayShared(printer), { A: 1, b: { c: [] } })
 })

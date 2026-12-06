@@ -51,6 +51,15 @@ def test_runs_the_printer_of_its_own_root_with_the_other_arguments_unchanged(ver
     assert output.read_text() == "own step nonce __main__"
 
 
+def test_falls_through_a_printer_path_it_cannot_read_to_a_sibling_version(versions: Path, output: Path) -> None:
+    (versions / "2.0" / "lane" / "printer.py").mkdir(parents=True)
+    wanted = git_blob_id(install_printer(versions / "1.0", printer_source("sibling")))
+
+    atelier_relay.main([wanted, str(output)], versions / "2.0")
+
+    assert output.read_text().startswith("sibling")
+
+
 def test_falls_through_a_blob_id_mismatch_in_its_own_root_to_a_sibling_version(versions: Path, output: Path) -> None:
     install_printer(versions / "2.0", OTHER_SOURCE)
     wanted = git_blob_id(install_printer(versions / "1.0", printer_source("sibling")))

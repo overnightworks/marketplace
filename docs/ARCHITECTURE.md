@@ -183,10 +183,15 @@ source: Claude Code and Codex read the contract through links into it,
 Antigravity reads split copies under `~/.gemini/config/rules/` refreshed on
 each install, and the plugin is copied into each host by the host's own plugin
 command, from this checkout (always for Antigravity, via a temporary staged
-tree) or from the published GitHub copy. The launcher in `plugins/atelier/bin/`
-relies on the plugin running in place or from a cache with one directory per
-version; claude.ai and Cowork refuse a plugin with `bin/`, and neither installs
-atelier. CI runs on GitHub Actions.
+tree) or from the published GitHub copy. The lane's relay calls run the launcher in `plugins/atelier/bin/` on the git blob id of
+`lane/printer.py`, which `lane.js` carries: the launcher finds that file in its plugin root, which is the checkout
+when the plugin runs in place, in a sibling version directory of a cache, or in git's objects, and refuses before
+any command when none has the id. The launcher relies on the plugin running in place or from a cache with one
+directory per version; claude.ai and Cowork refuse a plugin with `bin/`, and neither installs atelier.
+Rejected: typing the printer into every call (about 13 KB each, the copy channel that ended lanes), a per-run
+install of the printer into scratch, a path the installer links in `~/.local/bin` (it misses an edit in place and a
+candidate script and cannot pin the printer to the script), and an MCP tool (the organisation graph refuses a helper
+that names one). CI runs on GitHub Actions.
 
 ## 5. Crosscutting Concepts
 

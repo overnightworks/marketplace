@@ -20,7 +20,8 @@ jobs:
   checks:
     name: Sync check and tests
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Every relay call of the workflow tests starts the launcher and the printer as a process of its own.
+    timeout-minutes: 15
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,11 +85,22 @@ jobs:
       # so a workflow that parses fine still cannot start.
       - name: Check that workflow meta is a pure literal
         run: node scripts/check_workflow_meta.mjs plugins/*/workflows/*.js
+      # `--locked` fails rather than re-resolving, so the closure this job
+      # installs is the one uv.lock names and a stale lock is red here instead
+      # of being silently updated.
+      - name: Install the test dependencies from the lockfile
+        run: uv sync --locked --no-build
       # The lcov report carries the JavaScript coverage the quality gate's Sonar scan reads.
       # The lane bundle is measured with the scripts; the floors below hold each at its own percentage.
+      # The lane's relay calls run the Python printer through its launcher; the harness runs the first call of each
+      # scenario under coverage.py when COVERAGE_RCFILE is set, and the data files it writes beside .coverage are
+      # combined into the pytest run's report below, which measures printer.py.
       - name: Run workflow tests
+        env:
+          COVERAGE_RCFILE: ${{ github.workspace }}/tests/printer_coverage.toml
+          COVERAGE_FILE: ${{ github.workspace }}/.coverage
         run: >-
-          node --test --test-randomize --experimental-test-coverage
+          uv run --locked --no-build node --test --test-randomize --experimental-test-coverage
           --test-coverage-include='scripts/*.mjs' --test-coverage-include='plugins/atelier/workflows/lane.js'
           --test-reporter=spec --test-reporter-destination=stdout
           --test-reporter=lcov --test-reporter-destination=lcov.info
@@ -99,11 +111,6 @@ jobs:
         run: node scripts/check_branch_floor.mjs lcov.info 100 scripts/
       - name: Hold the branch coverage of the lane
         run: node scripts/check_branch_floor.mjs lcov.info 100 plugins/atelier/workflows/lane.js
-      # `--locked` fails rather than re-resolving, so the closure this job
-      # installs is the one uv.lock names and a stale lock is red here instead
-      # of being silently updated.
-      - name: Install the test dependencies from the lockfile
-        run: uv sync --locked --no-build
       # Claude Code stops every session on a settings file it cannot use, so
       # the shipped managed file and this project's own must pass the published
       # settings schema.
@@ -120,7 +127,7 @@ jobs:
       - name: Run tests
         run: >-
           uv run --locked --no-build
-          pytest tests -n auto --cov=scripts --cov=plugins/atelier/bin --cov=plugins/atelier/hooks --cov=plugins/atelier/skills/session-restart --cov-branch --cov-report=xml:coverage.xml
+          pytest tests -n auto --cov=scripts --cov=plugins/atelier/bin --cov=plugins/atelier/hooks --cov=plugins/atelier/lane --cov=plugins/atelier/skills/session-restart --cov-branch --cov-append --cov-report=xml:coverage.xml
       - name: Upload coverage report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -15,7 +15,7 @@
 "laneCi" = 93
 
 [function_lines."plugins/atelier/lane/relay.js"]
-"relayStep" = 438
+"relayStep" = 373
 
 [function_lines."plugins/atelier/lane/review.js"]
 "laneReview" = 246
@@ -24,7 +24,7 @@
 "laneRouting" = 61
 
 [function_lines."tests/lane_workflow_harness.mjs"]
-"runLane" = 119
+"runLane" = 117
 
 [clones]
 

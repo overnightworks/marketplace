@@ -554,7 +554,7 @@ test('run-record: a ready-to-land run with a begun segment still records and add
 // A relay agent that retypes one argument of the printer command: the first call carries the mistyped value, the reread the lane's own.
 const withExtraCharacter = (text) => `${text}x`
 const retypedArguments = [
-  ['the run id', 'begin', (line) => line.match(/[0-9a-f]{32}/)[0]],
+  ['the run id', 'begin', (line) => line.match(/\b[0-9a-f]{32}\b/)[0]],
   ['the start sha', 'begin', () => resumeTip],
   ['the worktree', 'begin', () => resumeArgs.worktree],
   ['the record file path', 'add', () => `${resumeArgs.scratch}/lane-record.json`],

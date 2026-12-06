@@ -1,6 +1,7 @@
 // Drives the atelier lane workflow script through the sync, push and claim scope rules with a stub agent runner.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { runLane, resumedLane, APPROVE, PASS, greenCi, finding, agentProvidersReplay, tidy, satisfied, unchangedFix, webauthReplay, answersWith, resumeTip, olderTip, resumeFixedTip, defectWithoutDraft, resumeFix, resumeArgs, built, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, reachesTheEnd, builtLane, briefStates, webauthTips, failedCourier, contradictoryCourier } from './lane_workflow_harness.mjs'
 
 const reviseOnce = { verdict: 'REVISE', blocking: [{ ...defectWithoutDraft, kind: 'docs' }], followups: [] }
@@ -108,13 +109,18 @@ const stepsThatMustPush = [
   ['a fix batch that only merged main', { ...resumeArgs, fixFirst: [conflictsWithMain] }, { 'fix-1': mergeOnlyFix }, 'scope-1', mergedOnlyTip],
 ]
 
-const pushedByName = /^python3 -c '[^']*"git","push","origin",branch[^']*' '\/w' 'scope' '1' 'b' '[\w-]+' [0-9a-f]{8}$/
+test('AC-remote-carries-tip: the printer pushes the lane branch by name and never forces it', () => {
+  const printer = fs.readFileSync(new URL('../plugins/atelier/lane/printer.py', import.meta.url), 'utf8')
+  assert.deepEqual(printer.match(/"git", "push"[^)]*\)/g), ['"git", "push", "origin", branch)'])
+})
+
+const scopeCommand = /^atelier_relay\.py [0-9a-f]{40} '\/w' 'scope' '1' 'b' '[\w-]+' [0-9a-f]{8}$/
 
 for (const [step, args, answers, scopeLabel, stepTip] of stepsThatMustPush) {
-  test(`AC-remote-carries-tip: after ${step} the scope agent is handed one command line whose printer pushes the lane branch by name, never by force`, async () => {
+  test(`AC-remote-carries-tip: after ${step} the scope agent is handed one launcher command line, never a forced push`, async () => {
     const { agentCalls } = await runLane(args, answers)
     const prompt = agentCalls[scopeLabel].prompt
-    assert.match(prompt.split('\n').at(-1), pushedByName)
+    assert.match(prompt.split('\n').at(-1), scopeCommand)
     assert.match(prompt, new RegExp(` '${scopeLabel}-${stepTip}' [0-9a-f]{8}$`))
     assert.doesNotMatch(prompt, /--force| -f\b|\bgit push origin '?\+/)
   })
@@ -181,7 +187,7 @@ test('AC-scope-relay: the scope agent returns one printed line and nothing the m
 
 test('AC-scope-relay: the scope agent is handed a printer that takes the lane worktree', async () => {
   const { agentCalls } = await runLane(builtLane, { build: built })
-  assert.match(agentCalls['scope-0'].prompt.split('\n').at(-1), /^python3 -c '[^']*' '\/w' /)
+  assert.match(agentCalls['scope-0'].prompt.split('\n').at(-1), /^atelier_relay\.py [0-9a-f]{40} '\/w' /)
 })
 
 const editedLines = [
@@ -331,7 +337,7 @@ for (const [what, note, reason] of [['with a note', 'conflict in board.py', 'con
 test('AC-sync-tip-relayed: the sync agent is handed one relay command line and answers only the printed line and a note', async () => {
   const { agentCalls } = await runLane(resumeArgs)
   const { prompt, options } = agentCalls.sync
-  assert.match(prompt.split('\n').at(-1), new RegExp(`^python3 -c '[^']*"merge-base","--is-ancestor"[^']*' '/w' 'sync' 'sync-${resumeTip}' [0-9a-f]{8}$`))
+  assert.match(prompt.split('\n').at(-1), new RegExp(`^atelier_relay\\.py [0-9a-f]{40} '/w' 'sync' 'sync-${resumeTip}' [0-9a-f]{8}$`))
   assert.deepEqual(Object.keys(options.schema.properties), ['printed', 'note'])
   assert.deepEqual(options.schema.required, ['printed'])
   assert.doesNotMatch(prompt, /stoppedOnConflict|merged true/)

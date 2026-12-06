@@ -313,9 +313,9 @@ function testerParagraph(A) {
 }
 
 // What the courier's start command prints when the brief file is not the brief the script wrote.
-const BRIEF_MISMATCH = 'brief file differs from the brief the script wrote'
+const BRIEF_MISMATCH = RELAY_SHARED.BRIEF_MISMATCH
 // What the courier's extraction command prints when no transcript record of the courier holds both marker lines of the brief.
-const NO_BRIEF_RECORD = 'no transcript record of this courier holds the brief between its two marker lines'
+const NO_BRIEF_RECORD = RELAY_SHARED.NO_BRIEF_RECORD
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   let crc = n

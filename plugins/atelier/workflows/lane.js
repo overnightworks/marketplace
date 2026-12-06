@@ -13,6 +13,8 @@ export const meta = {
   ],
 }
 
+const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"defaults":{"wait":{"rate":{"code":0,"err":""},"exhausted":[],"slept":0},"open":{"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},"branch":{"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"record":{"check":{"code":0,"err":""}},"begin":{"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},"add":{"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},"recording":{"add":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"ci":{"view":{"code":0},"runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}}}
+const PRINTER_BLOB = '0df49f37becabee1777052728a2fc6a7884bcc72'
 // For the agents that may run a drive (the builder and the fixer); the tester already writes under its own scratch directory.
 const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
 
@@ -821,9 +823,9 @@ async function storedRecording(e2e, relay) {
 // The one finding the lane writes when a builder ends without a result (checkpointOrFail) and a fixer reading it may find already met.
 const CHECKPOINT_FINDING_WHERE = 'the build brief'
 // The gate check that collects many causes under one name; a pull request adds causes (undeclared loosenings, unmatched declarations) that its base tip's run never judges.
-const VERDICT_CHECK = 'quality / verdict'
+const VERDICT_CHECK = RELAY_SHARED.VERDICT_CHECK
 // The Sonar check beside the verdict: with both red and nothing else open, only quality's merge door can tell whether the pull request merges.
-const SONAR_CHECK = 'quality / sonar'
+const SONAR_CHECK = RELAY_SHARED.SONAR_CHECK
 // The word the history keeps for a CI read whose red the merge door's dry run accepted.
 const DOOR_VERDICT = 'DOOR'
 // A fixer's unchanged tip answers the checkpoint finding when it is the only finding and the fixer reports the brief met.
@@ -846,7 +848,7 @@ const commandRequest = ({ facts, ...request }) => {
   return { ...request, brief: `${factsLine}Change nothing in the files;` }
 }
 // The exit code the printer reports for a call it cut off at its time limit.
-const RELAY_TIMEOUT_EXIT_CODE = 124
+const RELAY_TIMEOUT_EXIT_CODE = RELAY_SHARED.RELAY_TIMEOUT_EXIT_CODE
 // Runs one relay step and, when GitHub's rate limit refused a call of a step that changes nothing the lane could not repeat, waits for the reset GitHub names and runs the step again, repeating until the RATE_LIMIT_WAIT_BOUND_SECONDS total wait or the 16 wait calls end it; the callers see only the final read.
 async function laneRelay(A) {
   const relayed = await relayStep(A)
@@ -861,21 +863,16 @@ async function relayAfterReset(A, relayed, spent, waitCalls) {
   return relayAfterReset(A, await relayStep(A), waited.spent, waited.waitCalls)
 }
 
-// The most one lane step sleeps in total for a reset, the reset it accepts beyond that (clock skew), and the calls of the wait step, (3600 + 60) / 240 + 1, that end a loop a stuck clock would otherwise keep going.
-const RATE_LIMIT_WAIT_BOUND_SECONDS = 3600
-const RATE_LIMIT_RESET_SKEW_SECONDS = 60
-const RATE_LIMIT_SLEEP_SECONDS = 240
+// The most one lane step sleeps in total for a reset, the reset it accepts beyond that (clock skew), and the calls of the wait step, (bound + skew) / RATE_LIMIT_SLEEP_SECONDS (the printer's sleep per call) + 1, that end a loop a stuck clock would otherwise keep going.
+const RATE_LIMIT_WAIT_BOUND_SECONDS = RELAY_SHARED.RATE_LIMIT_WAIT_BOUND_SECONDS
+const RATE_LIMIT_RESET_SKEW_SECONDS = RELAY_SHARED.RATE_LIMIT_RESET_SKEW_SECONDS
 const MAX_RATE_LIMIT_WAIT_CALLS = 16
+// The command a relay call runs: the plugin's launcher, which resolves the printer by its blob id.
+const RELAY_LAUNCHER = 'atelier_relay.py'
 // The most paths the printer lists of one git answer; the lane's briefs name the cut.
-const PRINTED_PATH_LIMIT = 50
-// The characters of error text one relay line carries, shared by its failed commands, each keeping its front (aco's and GitHub's refusals put the reason first) and ending with the marker when cut.
-// The sum of the longest error texts one line has to hold: GitHub's rate-limit answer to a run listing in the lane journals of 20 November to 3 December 2026 (533 characters, with the request id and the request URL) and the longest refusal aco printed there (212 characters; aco's own cap, REFUSAL_LINE_LENGTH_LIMIT in refusal_text.py, is 200 and a forge's foreign text can pass it).
-const GITHUB_ERROR_LONGEST = 533
-const ACO_REFUSAL_LONGEST = 212
-const ERROR_LINE_BUDGET = GITHUB_ERROR_LONGEST + ACO_REFUSAL_LONGEST
-const ERROR_CUT_MARKER = '...'
-// The printer's statements that cut each failed command's error to its share of the budget.
-const ERROR_CUT_PYTHON = `errored=[n for n,v in values.items() if isinstance(v,dict) and v.get("err")];room=${ERROR_LINE_BUDGET}//max(1,len(errored));marker=${JSON.stringify(ERROR_CUT_MARKER)};values.update({n:{**values[n],"err":values[n]["err"][:room-len(marker)]+marker} for n in errored if len(values[n]["err"])>room})`
+const PRINTED_PATH_LIMIT = RELAY_SHARED.PRINTED_PATH_LIMIT
+// The marker the printer ends a cut error text with.
+const ERROR_CUT_MARKER = RELAY_SHARED.ERROR_CUT_MARKER
 // The error front the head is told of a line that failed its CRC twice: aco's own cap on a refusal line.
 const HEAD_ERROR_FRONT = 200
 
@@ -908,30 +905,16 @@ async function waitForRateLimitReset(A, spentBefore, callsBefore) {
   return { stop: 'The refusal held after the most waits the lane makes for the reset.' }
 }
 
-// What a relay line leaves off: the value a key holds when it reports nothing (exit code 0 with no error text or output, an empty list, no finding paths, a stored-runs view with nothing stored). Copying agents tidy such values away,
-// so the printer never prints them and the reader puts them back once the CRC passed. A value with no declared default (`lane.follows`, the scope step's `claimed`, the fix step's `diff` entries) is always printed.
-function relayDefaults(step) {
-  const exited = () => ({ code: 0, err: '' })
-  const exitedWithOutput = () => ({ ...exited(), out: '' })
-  const quiet = () => ({ code: 0 })
-  const storedRuns = () => ({ ...exited(), approved: [], gateRan: false, lastGate: null, lost: false, ended: null })
-  const listedChecks = () => ({ ...quiet(), open: [] })
-  return {
-    wait: { rate: exited(), exhausted: [], slept: 0 },
-    open: { list: exited(), item: exited(), create: exitedWithOutput(), check: exited() },
-    branch: { branch: exitedWithOutput(), top: exitedWithOutput(), common: exitedWithOutput(), run: exitedWithOutput(), item: exited() },
-    scope: { before: exitedWithOutput(), descends: exited(), attach: exitedWithOutput(), current: exitedWithOutput(), push: exitedWithOutput(), remote: exitedWithOutput(), head: exitedWithOutput(), behind: exited(), parents: exitedWithOutput(), second_parent_in_main: exitedWithOutput(), brief: exited(), surfaces: 0 },
-    record: { check: exited() },
-    begin: { start: exitedWithOutput(), begin: exitedWithOutput(), lane: storedRuns() },
-    show: { lane: storedRuns() },
-    add: { end: exitedWithOutput(), add: exitedWithOutput() },
-    recording: { add: exitedWithOutput() },
-    sync: { head: exitedWithOutput(), parents: exitedWithOutput(), main: exitedWithOutput(), conflict: exited() },
-    fix: { head: exitedWithOutput(), parents: exitedWithOutput(), main: exitedWithOutput(), remote: exitedWithOutput(), diffall: { ...exited(), size: 0 }, tree: exitedWithOutput(), mergetree: exitedWithOutput(), merged: exited() },
-    ci: { view: quiet(), runs: quiet(), rules: quiet(), changed: quiet(), headruns: quiet(), checks: listedChecks(), shared: [], changed_index: [] },
-  }[step]
-}
+// What a relay line leaves off: the value a key holds when it reports nothing (printer.py declares them per step). Copying agents tidy such values away,
+// so the printer never prints them and the reader puts them back once the CRC passed.
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+// The workflow runtime's context may lack structuredClone, so a value of JSON is copied by hand.
+const copiedJson = (value) => {
+  if (Array.isArray(value)) return value.map(copiedJson)
+  if (isPlainObject(value)) return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, copiedJson(entry)]))
+  return value
+}
+const relayDefaults = (step) => copiedJson(RELAY_SHARED.defaults[step])
 const sameValue = (a, b) => isPlainObject(a) && isPlainObject(b) ? Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => key in b && sameValue(a[key], b[key])) : JSON.stringify(a) === JSON.stringify(b)
 // The values as the printer prints them: every entry equal to its declared default is left off, an entry that has defaults of its own key by key; a copier writes such entries back.
 const withoutDefaults = (defaults, values) => Object.fromEntries(Object.entries(values)
@@ -989,77 +972,12 @@ const acoCheckDuty = (pr) => (pr ? ` Run \`aco check ${pr}\` from the worktree.`
 async function relayStep(A) {
   const { label, phase: phaseName, step, relayArgs, nonce, agentOptions, reread, before } = A
 
-  // A value a command prints reaches a decision only through one line the PRINTER wrote: the agent runs it and relays the
-  // line unchanged, and a retyped or edited line fails its CRC32. The printer holds no single quote, so the shell passes
-  // it as one argument. Its first argument is the worktree it changes into, its second names the step whose commands it runs, its last is the CRC32 of the arguments before it, which it checks first; the branch step reports the branch the worktree has checked out, its resolved top directory (`top`) and the git directory it shares with the main checkout (`common`), and, when a word is passed, also reads the item body through api(repo) and relays only whether the body quotes the word, that read's exit code and error output, and mints the run id the begin and add steps pass to aco, the recording step runs `aco recording add` on the file it is given and reports its exit code, error output and printed line, the begin step runs `aco lane-record begin` and the add step `aco lane-record add`, each with the tip resolved by `git rev-parse` to 40 digits and each reporting its exit code and error output; after a begin that exited 0, the begin step runs `aco lane-record show --json` and reports only its exit code and error output, this run's own `follows`, the shas of the earlier runs' stored review verdicts `approve` (the stored runs other than this run's id), whether an earlier run ran the gate (`gateRan`), the verdict of the last stored gate verdict (`lastGate`) and whether a stored run is lost (`lost`: an earlier run without a record, or an earlier run that does not follow), the scope step reads the checked-out branch (`before`), re-attaches the branch with `git checkout -B <branch> HEAD` only when HEAD is detached at a descendant of the local branch, reads the branch again (`current`) and pushes only when it is the lane branch, reports whether HEAD is an ancestor of the remote branch (`behind`), and never forces a push,
-  // relays HEAD's parents and whether its second parent is in origin/main, at most PRINTED_PATH_LIMIT paths and no text of aco brief but its exit code and error output, the record step reports the exit code and error output of `aco lane-record check` on the record file, the sync step reports the lane tip, its parents and whether it contains origin/main and, only when git's own merge of the lane tip and origin/main does not come out clean, that merge's exit code, its tree line and its conflicted paths (at most PRINTED_PATH_LIMIT, with their count), the fix step reports those sync values and, per finding path the lane sent, the size in characters of the diff of that path in the first-parent commits between the held tip and HEAD, a merge showing only its conflict resolution, and the same size for the whole range, never the diff text, and the tree of HEAD and the tree git itself produces by merging HEAD's first two parents (the first line of `git merge-tree --write-tree`), and the paths the first-parent merge commits since the held tip change against their remerge (at most PRINTED_PATH_LIMIT, with their count, left out when none), and the ci step reports the pull request head, the count of listed checks, the checks that are neither pass nor skipping, each required context of the base whose bucket is not pass, with its bucket or missing, the exit code of each gh call, left out when it is 0 and the call has nothing else to carry, and its error output where it is not empty, the positions, among the finding paths the lane sent, of those that the pull request changes (the lane passes the finding paths as the last argument but one, each percent-encoded and joined by commas, so the argument holds no quote or backslash a copier could break; the file listing is paginated and never relayed), the exit code and error output of the head's workflow run listing, and the checks red on head that failed on the base tip too; a failed read of the pull request (gh api pulls/<n>, which spends no GraphQL points) ends its reads. the open step lists the open pull requests of the branch, creates one with `gh pr create` (title read from the item, body from the file it is given) only when none exists, then runs `aco check` on the number and reports each call's exit code and error output and the number. A call that fails with a network marker or with GitHub's rate limit is retried (see NETWORK_WAIT_SECONDS) and, still failing, puts its name into unreachable, and into limited when the rate limit refused it. Only when the verdict check (the check named quality / verdict) is red, the ci step also reads that job log with gh run view and relays two values of it, never its text: whether a line closes the verdict red with `only declared loosenings`, and whether its closing line counts an undeclared loosening or an unmatched declaration (a cause only a pull request has); the lines come in any order and carry a job name, a step and a timestamp before their text. The door's dry run is the one place the printer names the door: when the open checks are the verdict (with that job link) and at most `quality / sonar`, all red, the ci step also runs `quality merge <owner>/<repo>#<pr> --head <head> --dry-run` (the base repository and head of the same pull read), never without --dry-run, and reports as door its exit code and the `error:` line of its error output, nothing of its output; the step stays out of the printed values when it did not run.
-  // A git or gh call that fails with one of these untranslated network or rate-limit markers, or an aco brief call whose stdout JSON has the reason unreachable, is run again after this many seconds; the tests rewrite the constant to 0.
-  const NETWORK_WAIT_SECONDS = 30
-  // The printer waits at most twice, gives each call 60 s and stops retrying once its run nears 240 s, inside the 300 s Bash timeout RELAY_ASK asks for.
-  const PRINTER = [
-    'import json,os,re,shutil,subprocess,sys,time,urllib.parse,uuid,zlib',
-    'worktree,step,*rest,nonce,crc=sys.argv[1:]',
-    'crc=="%08x"%zlib.crc32(chr(0).join(sys.argv[1:-1]).encode()) or sys.exit("the arguments are not those the lane built");os.chdir(worktree)',
-    'received=[urllib.parse.unquote(p) for p in rest[2].split(",") if p] if step=="ci" else []',
-    'diffed=[urllib.parse.unquote(p) for p in rest[1].split(",") if p] if step=="fix" else []',
-    `wait=${NETWORK_WAIT_SECONDS};path_limit=${PRINTED_PATH_LIMIT}`,
-    `sleep_most=${RATE_LIMIT_SLEEP_SECONDS}`,
-    `sleep_within=${RATE_LIMIT_WAIT_BOUND_SECONDS + RATE_LIMIT_RESET_SKEW_SECONDS}`,
-    'start=time.monotonic();waits=[];unreachable=set()',
-    'network=re.compile("Could not resolve host|Failed to connect to|check your internet connection or https://githubstatus.com")',
-    'limit=re.compile("API rate limit already exceeded|API rate limit exceeded|secondary rate limit|rate limit is reached")',
-    `timed_out=lambda c:subprocess.CompletedProcess(c,${RELAY_TIMEOUT_EXIT_CODE},"","timed out: "+c[0])`,
-    String.raw`exec("def typed(s):\n try:return json.loads(s).get(\"reason\")==\"unreachable\"\n except Exception:return False\ndef down(c,p):return bool(limit.search(p.stderr)) or (typed(p.stdout) if c[:2]==(\"aco\",\"brief\") else bool(network.search(p.stderr)))\ndef call(c):\n while 1:\n  try:p=subprocess.run(c,capture_output=True,text=True,env={**os.environ,\"LC_ALL\":\"C\"},timeout=max(5,min(60,240-time.monotonic()+start)))\n  except subprocess.TimeoutExpired:p=timed_out(c);p.down=1;return p\n  if p.returncode==0 or not down(c,p):return p\n  if len(waits)>1 or time.monotonic()-start+wait>=240:p.down=1;return p\n  waits.append(1);time.sleep(wait)")`,
-    String.raw`exec("def laneview(s,run):\n try:\n  runs=json.loads(s)[\"runs\"];own=[r for r in runs if r[\"run\"]==run][0];others=[r for r in runs if r[\"run\"]!=run];verdicts=[v for r in others for v in((r[\"record\"] or {}).get(\"verdicts\") or[])];gates=[v for v in verdicts if v[\"stage\"]==\"gate\"]\n  return dict(follows=own[\"follows\"],approved=list(dict.fromkeys(v[\"sha\"] for v in verdicts if v[\"stage\"]==\"review\" and v[\"verdict\"]==\"approve\")),gateRan=any(\"gate\" in(r[\"ran\"] or[]) for r in others),lastGate=gates[-1][\"verdict\"] if gates else None,lost=any(r[\"record\"] is None for r in others) or not all(r[\"follows\"] for r in others),ended=runs[-1][\"end_tip\"])\n except Exception:return {}")`,
-    String.raw`run=lambda*c:call(c) if shutil.which(c[0]) else subprocess.CompletedProcess(c,127,"","not found: "+c[0]);plain=lambda l:re.sub(r"\x1b\[[0-9;]*m","",l)`,
-    'target=lambda repo:("-R",repo) if repo else ()',
-    'api=lambda repo:"repos/"+(repo or "{owner}/{repo}")',
-    'viewed=lambda r,key:json.loads(r["view"].stdout)[key]',
-    'opened=lambda r:json.loads(r["list"].stdout) if r["list"].returncode==0 and r["list"].stdout.strip() else []',
-    'number=lambda r:next(iter([p["number"] for p in opened(r)]+[int(n) for n in re.findall(r"/pull/([0-9]+)",r["create"].stdout)]),None) if "create" in r else None',
-    'titled=lambda r:r["item"].returncode==0 and r["item"].stdout.strip()',
-    'opening=lambda item,branch,repo,file:(("list",("gh","pr","list","--head",branch,"--state","open","--json","number",*target(repo))),("item",("gh","api",api(repo)+"/issues/"+item,"--jq",".title")),("create",lambda r:("gh","pr","create","--head",branch,"--title",r["item"].stdout.strip(),"--body-file",file,*target(repo)) if not opened(r) and titled(r) else ("true",)),("check",lambda r:("aco","check",str(number(r))) if number(r) else ("true",)))',
-    'steps=dict(wait=lambda:(("rate",("gh","api","rate_limit")),),open=opening,branch=lambda*word:(("branch",("git","branch","--show-current")),("top",("git","rev-parse","--show-toplevel")),("common",("git","rev-parse","--path-format=absolute","--git-common-dir")))+((("item",("gh","api",api(word[1])+"/issues/"+word[0],"--jq",".body")),) if word else ()),scope=lambda item,branch:(("before",("git","branch","--show-current")),("descends",("git","merge-base","--is-ancestor","refs/heads/"+branch,"HEAD")),("attach",lambda r:("git","checkout","-B",branch,"HEAD") if not r["before"].stdout.strip() and not r["descends"].returncode else ("true",)),("current",("git","branch","--show-current")),("push",lambda r:("git","push","origin",branch) if r["current"].stdout.strip()==branch else ("true",)),("remote",("git","rev-parse","origin/"+branch)),("head",("git","rev-parse","HEAD")),("behind",("git","merge-base","--is-ancestor","HEAD","origin/"+branch)),("parents",("git","rev-parse","HEAD^@")),("second_parent_in_main",("git","merge-base","--is-ancestor","HEAD^2","origin/main")),("brief",("aco","brief",item,"--json"))),record=lambda file:(("check",("aco","lane-record","check",file)),),begin=lambda item,run,*ref:((("start",("git","rev-parse","--verify",ref[0]+"^{commit}")),) if ref else ())+(("begin",lambda r:("aco","lane-record","begin",item,"--run",run,*(("--start-tip",r["start"].stdout.strip()) if ref else ()))),*steps["show"](item,run)),show=lambda item,run:(("lane",("aco","lane-record","show",item,"--json")),),recording=lambda file:(("add",("aco","recording","add",file)),),add=lambda item,file,run,ref,*stages:(("end",("git","rev-parse","--verify",ref+"^{commit}")),("add",lambda r:("aco","lane-record","add",item,file,"--run",run,"--end-tip",r["end"].stdout.strip(),"--ran",*stages))),sync=lambda:(("head",("git","rev-parse","HEAD")),("parents",("git","rev-parse","HEAD^@")),("main",("git","merge-base","--is-ancestor","origin/main","HEAD")),("conflict",("git","-c","core.quotePath=false","merge-tree","--write-tree","--name-only","--no-messages","HEAD","origin/main"))),fix=lambda start,paths,branch:(*steps["sync"]()[:3],("remote",("git","rev-parse","origin/"+branch)),*((f"diff{i}",("git","log","-p","--first-parent","--remerge-diff","--format=","%s..HEAD"%start,"--",p)) for i,p in enumerate(diffed)),("diffall",("git","log","-p","--first-parent","--remerge-diff","--format=","%s..HEAD"%start)),("tree",("git","rev-parse","HEAD^{tree}")),("mergetree",("git","merge-tree","--write-tree","HEAD^1","HEAD^2")),("merged",("git","-c","core.quotePath=false","log","--first-parent","--merges","--remerge-diff","--name-only","--format=","%s..HEAD"%start))),ci=lambda pr,repo,paths:(("view",("gh","api",api(repo)+"/pulls/"+pr,"--jq","{headRefOid:.head.sha,baseRefName:.base.ref,baseRepo:.base.repo.full_name}")),("changed",("gh","api",api(repo)+"/pulls/"+pr+"/files","--paginate","--slurp")),("headruns",lambda r:("gh","run","list","--commit",json.loads(r["view"].stdout)["headRefOid"],"--json","status,name","--limit","100",*target(repo))),("checks",("gh","pr","checks",pr,"--json","name,bucket,link",*target(repo))),("rules",lambda r:("gh","api",api(repo)+"/rules/branches/"+viewed(r,"baseRefName"))),("runs",lambda r:("gh","api",api(repo)+"/commits/"+viewed(r,"baseRefName")+"/check-runs","--paginate","--slurp"))))',
-    'ran={"run":subprocess.CompletedProcess(("uuid",),0,uuid.uuid4().hex,"")} if step=="branch" else {}',
-    '[ran.__setitem__(n,run(*(c(ran) if callable(c) else c))) for n,c in steps[step](*rest) if not any(ran[k].returncode for k in("view","start","end","begin","list","create") if k in ran)]',
-    'checked=json.loads(ran["checks"].stdout) if step=="ci" and "checks" in ran and ran["checks"].returncode==0 else []',
-    `verdict_jobs=[m[1] for c in checked if c["name"]==${JSON.stringify(VERDICT_CHECK)} and c["bucket"]=="fail" and (m:=re.search("/job/([0-9]+)",c.get("link") or ""))]`,
-    'ran.update({"log":run("gh","run","view","--job",verdict_jobs[0],*target(rest[1]),"--log")} if verdict_jobs else {})',
-    `ran.update({"door":run("quality","merge",viewed(ran,"baseRepo")+"#"+rest[0],"--head",viewed(ran,"headRefOid"),"--dry-run")} if verdict_jobs and all(c["name"] in(${JSON.stringify(VERDICT_CHECK)},${JSON.stringify(SONAR_CHECK)}) and c["bucket"]=="fail" for c in checked if c["bucket"] not in("pass","skipping")) else {})`,
-    'brief=json.loads(ran["brief"].stdout) if "brief" in ran and ran["brief"].returncode==0 else None',
-    'values={n:{"code":p.returncode,**({"err":e} if ((e:=" ".join(k for k in map(plain,p.stderr.splitlines()) if (k[:6]=="error:" if n=="door" else k[:5]!="hint:"))) or step!="ci") and (n!="log" or p.returncode) else {}),**({} if n in("brief","view","check","checks","rules","runs","log","door","changed","headruns","lane","rate","conflict","merged","item","list","descends","behind") else {"out":p.stdout.strip()[:100]} if n[:4]!="diff" else {"size":len(p.stdout.strip())})} for n,p in ran.items()}',
-    'listed=lambda n,skip:list(dict.fromkeys(l for l in ran[n].stdout.splitlines()[skip:] if l))',
-    'values.update(**({"conflict":dict(code=ran["conflict"].returncode,tree=(ran["conflict"].stdout.splitlines() or [""])[0],paths=listed("conflict",1)[:path_limit],count=len(listed("conflict",1)))} if "conflict" in ran and ran["conflict"].returncode else {}),**({"merged":dict(code=ran["merged"].returncode,paths=listed("merged",0)[:path_limit],count=len(listed("merged",0)))} if "merged" in ran and listed("merged",0) else {}))',
-    'parsed=lambda n:json.loads(ran[n].stdout) if n in ran and ran[n].returncode==0 else None',
-    'exhausted={n:r["reset"] for n,r in ((parsed("rate") or {}).get("resources") or {}).items() if r.get("remaining")==0}',
-    'now=int(time.time());slept=max(0,min(max(exhausted.values())-now,sleep_most-int(time.monotonic()-start))) if exhausted and max(exhausted.values())-now<=sleep_within else 0;time.sleep(slept)',
-    'values.update(**(dict(now=now,slept=slept,exhausted=sorted(exhausted),**({"reset":max(exhausted.values())} if exhausted else {})) if step=="wait" and "rate" in ran and ran["rate"].returncode==0 else {}))',
-    'view,listing,rules,pages=parsed("view"),parsed("checks"),parsed("rules"),parsed("runs")',
-    'listing=listing and sorted(listing,key=lambda c:(c["name"],c["bucket"]))',
-    'latest_on_base={r["name"]:r for r in sorted((r for page in pages or [] for r in page["check_runs"] if r["status"]=="completed"),key=lambda r:(r.get("completed_at") or "",r["id"]))}',
-    'failed_on_base={n for n,r in latest_on_base.items() if r["conclusion"]=="failure"}',
-    'buckets={c["name"]:c["bucket"] for c in listing or []}',
-    'contexts=None if rules is None else [c["context"] for r in rules if r["type"]=="required_status_checks" for c in r["parameters"]["required_status_checks"]]',
-    'unmet={c:buckets.get(c,"missing") for c in contexts or [] if buckets.get(c,"missing")!="pass"}',
-    'values.update({n:{**values[n],**x} for n,x in(("checks",None if listing is None else dict(count=len(listing),open=[dict(name=c["name"],bucket=c["bucket"]) for c in listing if c["bucket"] not in("pass","skipping")])),("rules",None if contexts is None else dict(required=unmet) if unmet else {})) if x is not None})',
-    'unfinished=sorted({r["name"] for r in parsed("headruns") or [] if r["status"]!="completed"})',
-    'values.update(**({"headruns":{**values["headruns"],"open":unfinished}} if unfinished else {}),**({"number":number(ran)} if step=="open" else {}))',
-    'values.update(**(dict(head=view["headRefOid"],changed_index=[i for i,p in enumerate(received) if p in {f["filename"] for page in parsed("changed") or [] for f in page}],shared=[c["name"] for c in listing or [] if c["bucket"]=="fail" and c["name"] in failed_on_base]) if view else {}))',
-    'values.update(**({"lane":{**values["lane"],**laneview(ran["lane"].stdout,rest[1])}} if "lane" in ran and ran["lane"].returncode==0 else {}))',
-    String.raw`stripped=[re.sub(r"^[^\t]*\t[^\t]*\t\S+ ","",plain(l)) for l in ran["log"].stdout.splitlines()] if "log" in ran else [];values.update(**({"log":{**values["log"],"pull_only":any(re.search(r"^! red .*[0-9]+ (undeclared loosenings?|declarations? unmatched)\b",l) for l in stripped),"loosenings":any(re.search(r"^! red\b",l) and "only declared loosenings" in l for l in stripped)}} if "log" in ran else {}))`,
-    'values.update(nonce=nonce,step=step,**({"unreachable":sorted(n for n,p in ran.items() if getattr(p,"down",0))} if any(getattr(p,"down",0) for p in ran.values()) else {}),**({"limited":sorted(n for n,p in ran.items() if getattr(p,"down",0) and limit.search(p.stderr))} if any(getattr(p,"down",0) and limit.search(p.stderr) for p in ran.values()) else {}),**(dict(claimed=(brief or {}).get("claim") is not None,surfaces=len(s) if isinstance(s:=(brief or {}).get("touched_surfaces"),list) else None) if "brief" in ran else {}))',
-    // The item body quotes the word when it stands between quotation marks, whitespace runs folded to one space on both sides; only the outcome leaves the printer, never the body.
-    String.raw`exec("def folded(s):return \" \".join(s.split())\nquotes=((\"\\\"\",\"\\\"\"),(\"\\u201e\",\"\\u201c\"),(\"\\u201c\",\"\\u201d\"))")`,
-    'word=urllib.parse.unquote(rest[2]) if step=="branch" and len(rest)>2 else None',
-    'values.update(**(dict(quoted=ran["item"].returncode==0 and any(o+folded(word)+c in folded(ran["item"].stdout) for o,c in quotes)) if word is not None and "item" in ran else {}))',
-    `${ERROR_CUT_PYTHON};trim=lambda v,d:{k:(trim(w,d[k]) if isinstance(w,dict) and isinstance(d.get(k),dict) else w) for k,w in v.items() if d.get(k,trim)!=w};values=trim(values,json.loads(r"""${JSON.stringify(relayDefaults(step))}"""))`,
-    'payload=json.dumps(values,ensure_ascii=True,separators=(",",":"),sort_keys=True)',
-    'print("""{"crc":"%08x","v":%s}"""%(zlib.crc32(payload.encode()),payload))',
-  ].join(';')
-  // The printer takes the worktree first and the CRC32 of every argument before it last, checks it before its first command and changes into the worktree itself, so a retyped argument ends the command before any of the printer's commands ran.
+  // A value a command prints reaches a decision only through one line the printer wrote (printer.py): the agent runs the launcher on the printer's git blob id and relays the printed line unchanged,
+  // and a retyped or edited line fails its CRC32; the lane reads only what the printer decided to print, and a value equal to its declared default is put back once the CRC passed.
+  // The printer takes the worktree first and the CRC32 of every argument before it last, checks it before its first command and runs its commands in the worktree, so a retyped argument ends the command before any of the printer's commands ran.
   // A step may bring a command that must succeed first (the record step cuts its file from the transcript and compares its CRC32).
-  const relayCommand = (...relayArgs) => { const received = [A.worktree, ...relayArgs.map(String)]; return `${before ? before + ' && ' : ''}python3 -c '${PRINTER}' ${[...received.map((argument) => shellQuoted(argument)), crc32(received.join('\0'))].join(' ')}` }
-  const RELAY_ASK = 'run this one command line exactly as written with a Bash timeout of 300000 ms, without changing it or its directory, and return the line it prints unchanged as printed; when it prints no line, return its error output as printed:'
+  const relayCommand = (...relayArgs) => { const received = [A.worktree, ...relayArgs.map(String)]; return `${before ? before + ' && ' : ''}${RELAY_LAUNCHER} ${PRINTER_BLOB} ${[...received.map((argument) => shellQuoted(argument)), crc32(received.join('\0'))].join(' ')}` }
+  const RELAY_ASK = `run this one command line exactly as written with a Bash timeout of ${RELAY_SHARED.RELAY_ASK_TIMEOUT_SECONDS * 1000} ms, without changing it or its directory, and return the line it prints unchanged as printed; when it prints no line, return its error output as printed:`
   const RELAY_LINE = /^\{"crc":"([0-9a-f]{8})","v":(.*)\}$/
   // The printer sorts checks.open by name and bucket, because the order of the listing decides nothing and a model that
   // tidies it must not fail the check: a mismatching line is read again with the list in the printer's order, in the printer's JSON form.
@@ -1536,7 +1454,8 @@ function mergedOnto(values, base) {
 }
 const percentEncoded = (text) => encodeURIComponent(text).replace(/[!'()*]/g, char => '%' + char.codePointAt(0).toString(16).toUpperCase())
 // The paths as one argument of unreserved characters only, so no quoting a copier applies to the command can change it: each path percent-encoded, joined by commas, with the slash kept.
-const pathsArgument = (paths) => paths.map(path => percentEncoded(path).replaceAll('%2F', '/')).join(',')
+// A leading dash is encoded too, so the argument never starts with one; the printer decodes it.
+const pathsArgument = (paths) => paths.map(path => percentEncoded(path).replaceAll('%2F', '/').replace(/^-/, '%2D')).join(',')
 // The operator's word as one argument of unreserved characters, so the prompt's indentation and a copier's quoting cannot change it.
 const wordArgument = percentEncoded
 
@@ -1855,9 +1774,9 @@ function testerParagraph(A) {
 }
 
 // What the courier's start command prints when the brief file is not the brief the script wrote.
-const BRIEF_MISMATCH = 'brief file differs from the brief the script wrote'
+const BRIEF_MISMATCH = RELAY_SHARED.BRIEF_MISMATCH
 // What the courier's extraction command prints when no transcript record of the courier holds both marker lines of the brief.
-const NO_BRIEF_RECORD = 'no transcript record of this courier holds the brief between its two marker lines'
+const NO_BRIEF_RECORD = RELAY_SHARED.NO_BRIEF_RECORD
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   let crc = n

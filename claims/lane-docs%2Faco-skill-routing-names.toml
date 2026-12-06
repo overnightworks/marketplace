@@ -1,0 +1,7 @@
+claim_id = "c2844fbe4e5548629d89f01b519a5213"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "46373e42d87ea804ea0ba1c30e0da09b629d6d56"
+branch = "docs/aco-skill-routing-names"
+scope = ["plugins/atelier/skills/aco/SKILL.md"]
+opened_commit = "9c778c899f827bf3d8e0d48743463f8b49ca65e9"

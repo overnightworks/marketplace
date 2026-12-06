@@ -61,7 +61,7 @@ case "$1 $2" in
   "pr checks") [ "$FAKE_CHECKS_CODE" = 0 ] || fail "$FAKE_CHECKS_CODE" "$FAKE_CHECKS_ERROR"; printf '%s' "$FAKE_CHECKS" ;;
   "pr list") [ "$FAKE_LIST_CODE" = 0 ] || fail "$FAKE_LIST_CODE" "$FAKE_LIST_ERROR"; printf '%s' "$FAKE_OPEN_PULLS" ;;
   "pr create") [ "$FAKE_CREATE_CODE" = 0 ] || fail "$FAKE_CREATE_CODE" "$FAKE_CREATE_ERROR"; printf '%s\\n' "$*" >> "$0.created"; while [ $# -gt 0 ]; do [ "$1" != --body-file ] || cp "$2" "$0.body"; shift; done; printf 'https://github.com/o/r/pull/%s%s\\n' "$FAKE_CREATED_PULL" "$FAKE_CREATE_SUFFIX" ;;
-  "api --method") printf '%s\\n' "$*" >> "$0.patched"; cp "\${6#body=@}" "$0.patched-body"; printf '%s\\n' "\${4##*/}" ;;
+  "api --method") [ "$FAKE_PATCH_CODE" = 0 ] || fail "$FAKE_PATCH_CODE" "$FAKE_PATCH_ERROR"; printf '%s\\n' "$*" >> "$0.patched"; cp "\${6#body=@}" "$0.patched-body"; printf '%s\\n' "\${4##*/}" ;;
   "api repos/"*) [ "$4" != .body ] || { [ "$FAKE_ITEM_CODE" = 0 ] || fail "$FAKE_ITEM_CODE" "$FAKE_ITEM_ERROR"; printf '%s\\n' "$FAKE_ITEM_BODY"; exit 0; }
     [ "$4" != .title ] || { [ "$FAKE_ITEM_CODE" = 0 ] || fail "$FAKE_ITEM_CODE" "$FAKE_ITEM_ERROR"; printf '%s\\n' "$FAKE_ITEM_TITLE"; exit 0; }
     case "$2" in
@@ -224,6 +224,7 @@ export const OPENED_PULL = 2
 const pullEnvironment = (scenario) => ({
   FAKE_ITEM_TITLE: scenario.item_title ?? 'The item title', FAKE_OPEN_PULLS: JSON.stringify((scenario.open_pulls ?? []).map(number => ({ number }))), FAKE_LIST_CODE: scenario.list_code ?? 0, FAKE_LIST_ERROR: scenario.list_error ?? '',
   FAKE_CREATE_CODE: scenario.create_code ?? 0, FAKE_CREATE_ERROR: scenario.create_error ?? '', FAKE_CREATED_PULL: scenario.created_pull ?? OPENED_PULL, FAKE_CREATE_SUFFIX: scenario.create_suffix ?? '', FAKE_CHECK_ERROR: scenario.check_error ?? '',
+  FAKE_PATCH_CODE: scenario.patch_code ?? 0, FAKE_PATCH_ERROR: scenario.patch_error ?? '',
 })
 // The fake quality's answer to the dry run of the merge door: refused (exit 1) without an error line unless the caller gives the exit code and error line.
 export const doorEnvironment = ({ code = 1, error = '' } = {}) => ({ FAKE_DOOR_CODE: code, FAKE_DOOR_ERROR: error })
@@ -380,7 +381,7 @@ export async function runLane(args, answers = {}, options = {}) {
     const printed = printedBy(prompt, answer, reread, label)
     if (/-wait-\d+$/.test(label)) rateLimitSleeps.push(JSON.parse(printed).v.slept)
     if (answer.head && !base.startsWith('scope-')) newestTip = answer.head
-    const { item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, open_pulls: _openPulls, list_code: _listCode, list_error: _listError, create_code: _createCode, create_error: _createError, created_pull: _createdPull, create_suffix: _createSuffix, check_error: _checkError, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, claim: _claim, rate_exhausted_calls: _rateExhaustedCalls, rate_exhausted_again_at: _rateExhaustedAgainAt, rate_reset_in: _rateResetIn, rate_error: _rateError, printed: _printed, ...report } = answer
+    const { item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, open_pulls: _openPulls, list_code: _listCode, list_error: _listError, create_code: _createCode, create_error: _createError, created_pull: _createdPull, create_suffix: _createSuffix, patch_code: _patchCode, patch_error: _patchError, check_error: _checkError, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, claim: _claim, rate_exhausted_calls: _rateExhaustedCalls, rate_exhausted_again_at: _rateExhaustedAgainAt, rate_reset_in: _rateResetIn, rate_error: _rateError, printed: _printed, ...report } = answer
     return reread ? { printed } : { ...report, printed }
   }
   // The worktree check and the begin of the run come before every lane's work and the add and the record courier after every lane that leaves one, so the launch lists hold only the agents between them; agentCalls keeps both.
@@ -612,6 +613,11 @@ export const withConstants = (constants) => ({
 // Zeroes the wait before a retry of an unreachable forge and the sleep of the rate-limit wait step.
 export const NO_WAIT = { NETWORK_WAIT_SECONDS: 0, RATE_LIMIT_SLEEP_SECONDS: 0 }
 export const noWait = withConstants(NO_WAIT)
+// The launcher finds its transcript under the home directory, so the home the printer screens against is set in its source.
+export const homeProbe = '/home/lane-home-probe'
+export const withHome = { ...noWait, printerTransform: printer => noWait.printerTransform(printer).replace('os.path.expanduser("~")', `"${homeProbe}"`) }
+// Screens against the worktree the lane is given, which the printer otherwise takes as the current directory.
+export const withWorktree = { ...noWait, printerTransform: printer => noWait.printerTransform(printer).replace("Commands('.', worktree)", 'Commands(worktree, worktree)') }
 
 // The value a top-level constant of the bundle holds, such as a brief sentence the lane prints or a bound it keeps; a name the bundle does not declare throws.
 export const bundleConstant = async (name) => {

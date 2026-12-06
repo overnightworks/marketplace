@@ -4,15 +4,11 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { runLane, lane, tidy, alreadySatisfied, reachesCi, greenCi, tip, noWait } from './lane_workflow_harness.mjs'
+import { runLane, lane, tidy, alreadySatisfied, reachesCi, greenCi, tip, noWait, homeProbe, withHome, withWorktree, resumeArgs, resumeFix } from './lane_workflow_harness.mjs'
 
 const amendedProof = 'Ran the lane tests; the fix changes what the proof says.'
 const fixerReturns = (body) => ({ ...reachesCi, 'fix-1': { ...alreadySatisfied, body }, 'ci-0': greenCi(tip) })
 const withFoldIn = { ...lane, foldIn: [tidy] }
-// The launcher finds its transcript under the home directory, so the home the printer screens against is set in its source.
-const homeProbe = '/home/lane-home-probe'
-const withHome = { ...noWait, printerTransform: printer => noWait.printerTransform(printer).replace('os.path.expanduser("~")', `"${homeProbe}"`) }
-
 test('a fixer on an existing pull request is told to return its amended body and never to patch it', async () => {
   const { agentCalls } = await runLane(withFoldIn, fixerReturns(amendedProof))
   assert.match(agentCalls['fix-1'].prompt, /return the whole amended text in body/)
@@ -33,7 +29,6 @@ test('a fixer that returns no body leaves the pull request body unpatched', asyn
 
 test('a fixer body naming the worktree by its absolute path is patched with the repository-relative path', async () => {
   const worktree = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-worktree-'))
-  const withWorktree = { ...noWait, printerTransform: printer => noWait.printerTransform(printer).replace("Commands('.', worktree)", 'Commands(worktree, worktree)') }
   try {
     const { patchedBody } = await runLane({ ...withFoldIn, worktree }, fixerReturns(`Ran ${worktree}/plugins/atelier/lane/printer.py.`), withWorktree)
     assert.match(patchedBody, /Ran plugins\/atelier\/lane\/printer\.py\./)
@@ -48,4 +43,18 @@ test('a fixer body naming a path under home stops awaiting-head at fix naming th
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
   assert.match(result.reason, /names a local path.*line \d+: The log is /)
   assert.deepEqual(patchedPulls, [])
+})
+
+test('a refused gh api PATCH stops awaiting-head at fix naming the exit and the pushed commits', async () => {
+  const { result, patchedPulls } = await runLane(withFoldIn, { ...fixerReturns(amendedProof), 'patch-1': { patch_code: 1, patch_error: 'HTTP 502' } }, noWait)
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
+  assert.match(result.reason, /gh api PATCH exited 1: HTTP 502/)
+  assert.deepEqual(patchedPulls, [])
+})
+
+test('a fixer on a resumed pull request reads the live body and is not shown the lane pointer as the text to amend', async () => {
+  const { agentCalls } = await runLane({ ...resumeArgs, foldIn: [tidy] }, { ...fixerReturns(undefined), 'fix-1': { ...resumeFix, ...alreadySatisfied, body: undefined } })
+  const { prompt } = agentCalls['fix-1']
+  assert.match(prompt, /gh pr view 1 --json body --jq \.body/)
+  assert.doesNotMatch(prompt, /The text now:|lane record/)
 })

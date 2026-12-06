@@ -2235,7 +2235,10 @@ async function laneTest(A) {
   // The lane removes the tester's trees itself, because a tester that ends without a result never runs its own removal.
   const removed = await A.removeTesterTrees(testerTreePrefix(A.worktree, A.tag, A.n))
   const removal = removed?.values?.remove
-  if (!removed || removed.problem || removal?.code !== 0) return { problem: `could not remove its trees: ${removed?.problem || (removed ? `exited ${removal?.code}: ${removal?.err}` : 'returned no result')}` }
+  if (!removed || removed.problem || removal?.code !== 0) {
+    const cause = removed?.problem || (removed ? 'exited ' + removal?.code + ': ' + removal?.err : 'returned no result')
+    return { problem: `could not remove its trees: ${cause}` }
+  }
   return answer
 }
 

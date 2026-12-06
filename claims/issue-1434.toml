@@ -1,0 +1,8 @@
+claim_id = "834b4fa18004427a81fcfa2d646a1cfb"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "fa1ecff53c7d0759773c227ef69bf128d1c71b44"
+branch = "claude/issue-1434-the-lane-alone-posts-the-pull-request-bo"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
+opened_commit = "ea97fd317ee3e2184ee21ebbc2611161a812a3d5"
+whole_reason = "The fixer's result field, the lane's one patch step, its harness tests and the generated lane.js."

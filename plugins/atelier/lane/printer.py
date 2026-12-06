@@ -92,6 +92,8 @@ PLAIN_ARGUMENT = r"(?!-)[\s\S]*"
 ANSI_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 # A command whose failure ends the commands after it: the commands that follow read what these produced.
 GATE_COMMANDS = ("body", "view", "start", "end", "begin", "list", "create")
+# The steps whose command is an `aco lane-record` write, whose `--json` answer names its outcome by a `reason` token.
+LANE_RECORD_WRITES = frozenset(("begin", "add"))
 # The commands whose output is not printed: their exit code and error text say what a decision needs.
 UNPRINTED_OUTPUT = frozenset(("brief", "view", "check", "checks", "rules", "runs", "log", "door", "changed", "headruns", "lane", "rate", "conflict", "merged", "item", "list", "descends", "behind", "body"))
 # The pairs of quotation marks an operator's word may stand between in an item body.
@@ -287,7 +289,7 @@ def show_commands(item: str, _run: str) -> Plan:
 def begin_commands(item: str, run: str, *ref: str) -> Plan:
     def begin(ran: Ran) -> Command:
         start_tip = ("--start-tip", ran["start"].stdout.strip()) if ref else ()
-        return ("aco", "lane-record", "begin", item, "--run", run, *start_tip)
+        return ("aco", "lane-record", "begin", item, "--run", run, "--json", *start_tip)
 
     start = (("start", ("git", "rev-parse", "--verify", ref[0] + "^{commit}")),) if ref else ()
     return (*start, ("begin", begin), *show_commands(item, run))
@@ -295,7 +297,7 @@ def begin_commands(item: str, run: str, *ref: str) -> Plan:
 
 def add_commands(item: str, file: str, run: str, ref: str, *stages: str) -> Plan:
     def add(ran: Ran) -> Command:
-        return ("aco", "lane-record", "add", item, file, "--run", run, "--end-tip", ran["end"].stdout.strip(), "--ran", *stages)
+        return ("aco", "lane-record", "add", item, file, "--run", run, "--json", "--end-tip", ran["end"].stdout.strip(), "--ran", *stages)
 
     return (("end", ("git", "rev-parse", "--verify", ref + "^{commit}")), ("add", add))
 
@@ -455,6 +457,15 @@ def error_text(name: str, outcome: Outcome) -> str:
     return " ".join(kept)
 
 
+def json_reason(outcome: Outcome) -> str | None:
+    """The `reason` token of an `aco lane-record begin` or `add` `--json` answer, success or refusal; `None` when it printed no such object (a timeout, a missing aco)."""
+    try:
+        reason = json.loads(outcome.stdout)["reason"]
+    except (ValueError, LookupError, TypeError):
+        return None
+    return reason if isinstance(reason, str) else None
+
+
 def command_values(step: str, ran: Ran) -> dict[str, dict[str, Json]]:
     values = {}
     for name, outcome in ran.items():
@@ -462,6 +473,8 @@ def command_values(step: str, ran: Ran) -> dict[str, dict[str, Json]]:
         error = error_text(name, outcome)
         if (error or step != "ci") and (name != "log" or outcome.returncode):
             value["err"] = error
+        if step in LANE_RECORD_WRITES and name == step and (reason := json_reason(outcome)):
+            value["reason"] = reason
         if name.startswith("diff"):
             value["size"] = len(outcome.stdout.strip())
         elif name not in UNPRINTED_OUTPUT:

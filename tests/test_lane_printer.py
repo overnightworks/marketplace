@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -112,3 +113,22 @@ def test_a_pull_request_body_naming_a_path_under_home_the_scratch_or_the_tempora
 
     assert (outcome.returncode, outcome.stderr) == (1, f"line 2: The log is {prefix}{tmp_path / directory}/out.log")
     assert body_file.read_text() == text
+
+
+@pytest.mark.parametrize(
+    ("stdout", "reason"),
+    [
+        ('{"ok": false, "reason": "entry_conflict", "message": "m"}', "entry_conflict"),
+        ('{"ok": true, "reason": "begun"}', "begun"),
+        ("BEGAN run r of #1", None),
+        ('{"ok": true}', None),
+        ('{"reason": 7}', None),
+        ("[1]", None),
+        ("", None),
+    ],
+    ids=["refusal", "success", "human-line", "no-reason", "reason-not-text", "not-an-object", "no-output"],
+)
+def test_a_lane_record_write_names_its_outcome_by_the_json_reason_token_and_by_nothing_else(stdout: str, reason: str | None) -> None:
+    outcome = printer.Outcome(subprocess.CompletedProcess(("aco",), 0, stdout, ""))
+
+    assert printer.json_reason(outcome) == reason

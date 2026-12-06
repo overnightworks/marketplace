@@ -1,7 +1,7 @@
 // One normal lane in ten, the one whose item number is divisible by ten, gets the final gate on the tip its review approved, as a measurement of what one review lets through.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, storedLane, storedOwnRun, storedEarlierRun, storedGateRun, resumeArgs, resumeFix, resumeFixedTip, resumeTip, olderTip, APPROVE, PASS, greenCi, gateRaises, sampledLane, failedCourier, codexHung, limited } from './lane_workflow_harness.mjs'
+import { acoAnswer, runLane, storedLane, storedOwnRun, storedEarlierRun, storedGateRun, resumeArgs, resumeFix, resumeFixedTip, resumeTip, olderTip, APPROVE, PASS, greenCi, gateRaises, sampledLane, failedCourier, codexHung, limited } from './lane_workflow_harness.mjs'
 
 // The gate is a Codex courier, whose clean exit comes with its verdict.
 const gateApprove = { ...APPROVE, codexExit: 0 }
@@ -96,9 +96,9 @@ test('sampled-gate: a lane whose read of the stored runs fails awaits the head a
   assert.deepEqual(result.resume, { pr: sampledLane.pr, tip: sampledLane.tip })
 })
 
-for (const answer of ['BEGAN', 'ALREADY BEGUN']) {
-  test(`sampled-gate: a lane whose begin printed aco's bare ${answer} line reads the stored runs back and re-checks the owed gate`, async () => {
-    const bare = (prompt) => ({ printed: `${answer} run ${prompt.match(/'([0-9a-f]{32}(?:-\d+)?)'/)[1]} of #${sampledLane.item}` })
+for (const answer of ['begun', 'already_begun']) {
+  test(`sampled-gate: a lane whose begin printed aco's bare ${answer} answer reads the stored runs back and re-checks the owed gate`, async () => {
+    const bare = (prompt) => ({ printed: acoAnswer(answer, prompt.match(/'([0-9a-f]{32}(?:-\d+)?)'/)[1], sampledLane.item) })
     const { launchedAgents, result } = await runLane(sampledLane, { 'r0-review': APPROVE, 'r0-gate': gateApprove, ...reachesTheEnd, begin: bare, 'begin-show': { stored_runs: [storedGateRun(['revise', olderTip]), storedOwnRun()] } })
     assert.deepEqual([result.status, result.sampled, gateLabels(launchedAgents)], ['ready-to-land', true, ['r0-gate']])
   })

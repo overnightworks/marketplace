@@ -154,8 +154,9 @@ def is_refused(command: Command, process: subprocess.CompletedProcess[str]) -> b
 class Commands:
     """Runs the step's commands inside the printer's time bound, retrying a refused call a bounded number of times."""
 
-    def __init__(self, directory: str) -> None:
+    def __init__(self, directory: str, named: str | None = None) -> None:
         self.directory = directory
+        self.worktree_names = list(dict.fromkeys([directory, named or directory]))
         self.started = time.monotonic()
         self.retries = 0
 
@@ -221,9 +222,14 @@ def titled(ran: Ran) -> bool:
     return ran["item"].returncode == 0 and bool(ran["item"].stdout.strip())
 
 
+def posts_body(ran: Ran) -> bool:
+    """Whether the open step creates a pull request, and so posts its body file."""
+    return not opened(ran) and titled(ran)
+
+
 def open_commands(item: str, branch: str, repository: str, file: str) -> Plan:
     def create(ran: Ran) -> Command:
-        if opened(ran) or not titled(ran):
+        if not posts_body(ran):
             return ("true",)
         return ("gh", "pr", "create", "--head", branch, "--title", ran["item"].stdout.strip(), "--body-file", file, *target(repository))
 
@@ -379,16 +385,18 @@ def first_local_path_line(text: str, roots: list[str]) -> str | None:
     return next((f"line {number}: {line.strip()}" for number, line in enumerate(text.splitlines(), 1) if any(pattern.search(line) for pattern in patterns)), None)
 
 
-def repository_relative(text: str, worktree: str) -> str:
-    root = local_path_pattern(worktree).pattern
-    return re.sub(root + "/?", ".", re.sub(root + "/(?=[\\w.-])", "", text))
+def repository_relative(text: str, worktrees: list[str]) -> str:
+    for worktree in worktrees:
+        root = "(?:file://)?" + local_path_pattern(worktree).pattern
+        text = re.sub(root + "/?", ".", re.sub(root + "/(?=[\\w.-])", "", text))
+    return text
 
 
-def screened_body(file: str, worktree: str, temporary: str) -> Outcome:
+def screened_body(file: str, worktrees: list[str], temporary: str) -> Outcome:
     """The check before the lane posts a pull request body: a worktree path becomes repository-relative in the file, and any other local path refuses the body, naming its line."""
     with open(file, encoding="utf-8") as body:
         text = body.read()
-    relative = repository_relative(text, worktree)
+    relative = repository_relative(text, worktrees)
     leak = first_local_path_line(relative, local_path_roots(os.path.dirname(os.path.abspath(file)), temporary))
     if leak:
         return Outcome(stand_in(("screen", file), 1, leak))
@@ -415,8 +423,8 @@ def run_step_commands(step: str, rest: list[str], commands: Commands) -> Ran:
     if step == "branch":
         ran["run"] = Outcome(subprocess.CompletedProcess(("uuid",), 0, uuid.uuid4().hex, ""))
     for name, command in STEP_COMMANDS[step](*rest):
-        if step == "open" and name == "create" and not failed_gate(ran) and not opened(ran) and titled(ran):
-            ran["body"] = screened_body(rest[3], commands.directory, tempfile.gettempdir())
+        if step == "open" and name == "create" and not failed_gate(ran) and posts_body(ran):
+            ran["body"] = screened_body(rest[3], commands.worktree_names, tempfile.gettempdir())
         if failed_gate(ran):
             continue
         ran[name] = commands.run(*(command(ran) if callable(command) else command))
@@ -705,7 +713,7 @@ def main(arguments: list[str]) -> None:
     # A branch step's quoted word is only searched for in the item body and reaches no command.
     word = urllib.parse.unquote(rest[2]) if step == "branch" and len(rest) > 2 else None
     command_arguments = [command_argument(argument) for argument in (rest[:2] if step == "branch" else rest)]
-    values = cut_errors(printed_values(step, command_arguments, word, nonce, Commands(existing_directory(worktree))))
+    values = cut_errors(printed_values(step, command_arguments, word, nonce, Commands(existing_directory(worktree), worktree)))
     print(relay_line(without_defaults(values, SHARED["defaults"][step])))
 
 

@@ -75,15 +75,16 @@ def body_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     [
         ("Ran {worktree}/plugins/atelier/lane/main.js (in {worktree}).", "Ran plugins/atelier/lane/main.js (in .)."),
         ("The worktree {worktree}/ and {worktree}/ end a sentence.", "The worktree . and . end a sentence."),
+        ("See file://{worktree}/x.py.", "See x.py."),
         ("A sibling {worktree}-two is not the worktree, and https://example.org//x stays.", None),
     ],
-    ids=["worktree-path-becomes-repository-relative", "a-trailing-slash-keeps-the-dot", "a-name-that-only-starts-like-the-worktree-stays"],
+    ids=["worktree-path-becomes-repository-relative", "a-trailing-slash-keeps-the-dot", "a-file-url-loses-its-scheme", "a-name-that-only-starts-like-the-worktree-stays"],
 )
 def test_a_pull_request_body_names_the_worktree_only_repository_relative(tmp_path: Path, body_file: Path, template: str, posted: str | None) -> None:
     worktree = str(tmp_path / "worktree")
     body_file.write_text(template.format(worktree=worktree))
 
-    outcome = printer.screened_body(str(body_file), worktree, str(tmp_path / "temporary"))
+    outcome = printer.screened_body(str(body_file), [worktree], str(tmp_path / "temporary"))
 
     assert (outcome.returncode, outcome.stderr) == (0, "")
     assert body_file.read_text() == (posted if posted is not None else template.format(worktree=worktree))
@@ -95,7 +96,7 @@ def test_a_pull_request_body_naming_a_path_under_home_the_scratch_or_the_tempora
     text = f"Ran the tests.\nThe log is {prefix}{tmp_path / directory}/out.log\nDone."
     body_file.write_text(text)
 
-    outcome = printer.screened_body(str(body_file), str(tmp_path / "worktree"), str(tmp_path / "temporary"))
+    outcome = printer.screened_body(str(body_file), [str(tmp_path / "worktree")], str(tmp_path / "temporary"))
 
     assert (outcome.returncode, outcome.stderr) == (1, f"line 2: The log is {prefix}{tmp_path / directory}/out.log")
     assert body_file.read_text() == text

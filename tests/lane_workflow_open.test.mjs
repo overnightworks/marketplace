@@ -157,10 +157,13 @@ for (const [place, leakingPath, options] of leakingPaths) {
 
 test('a proof text naming the worktree by its absolute path opens the pull request with the repository-relative path', async () => {
   const worktree = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-worktree-'))
-  const withWorktree = { ...noWait, printerTransform: printer => noWait.printerTransform(printer).replace("Commands('.')", 'Commands(worktree)') }
-  const { result, pullBody } = await runLane({ ...builtLane, worktree }, { ...builtApproved, build: { ...built, body: `Ran ${worktree}/plugins/atelier/lane/printer.py.` } }, withWorktree)
-  fs.rmSync(worktree, { recursive: true })
-  assert.notEqual(result.stage, 'open')
-  assert.match(pullBody, /Ran plugins\/atelier\/lane\/printer\.py\./)
-  assert.ok(!pullBody.includes(worktree))
+  const withWorktree = { ...noWait, printerTransform: printer => noWait.printerTransform(printer).replace("Commands('.', worktree)", 'Commands(worktree, worktree)') }
+  try {
+    const { result, pullBody } = await runLane({ ...builtLane, worktree }, { ...builtApproved, build: { ...built, body: `Ran ${worktree}/plugins/atelier/lane/printer.py.` } }, withWorktree)
+    assert.notEqual(result.stage, 'open')
+    assert.match(pullBody, /Ran plugins\/atelier\/lane\/printer\.py\./)
+    assert.ok(!pullBody.includes(worktree))
+  } finally {
+    fs.rmSync(worktree, { recursive: true, force: true })
+  }
 })

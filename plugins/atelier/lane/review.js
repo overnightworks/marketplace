@@ -84,7 +84,7 @@ export async function laneReview(A) {
 
   // The reviewer is the only brake until a ratchet checks these.
   const STOPGAP_LINE =
-    `Refuse (blocking defect) a new file of 800 lines or more; a new test whose name does not state the behaviour it pins; ` +
+    `Refuse (blocking defect) a new test whose name does not state the behaviour it pins; ` +
     `and a new patch or monkeypatch at an import location or on a private attribute where a fake on PATH or an injected port works.`
 
   const TEST_VOLUME_LINE =

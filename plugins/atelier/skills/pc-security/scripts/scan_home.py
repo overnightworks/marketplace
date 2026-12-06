@@ -31,7 +31,7 @@ import subprocess
 import sys
 import time
 from collections import Counter
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -443,18 +443,27 @@ def stamp(moment: float) -> str:
     return datetime.fromtimestamp(moment, UTC).strftime("%Y-%m-%d %H:%M UTC")
 
 
+def shown(home: Path, path: Path) -> str:
+    return escaped(f"~/{path.relative_to(home)}")
+
+
+def finding_text(home: Path, found: Found, hit: Hit) -> str:
+    return f"{shown(home, found.path)}{f':{hit.line}' if hit.line else ''}  {hit.rule}"
+
+
+def skipped_text(skipped: Mapping[str, int]) -> list[str]:
+    return [f"{reason}: {count}" for reason, count in sorted(skipped.items())]
+
+
 def render_page(home: Path, state: State, survey: Survey, kind: str, owner_names: Callable[[int], str],
                 facts: Sequence[Fact] = ()) -> str:
-    def shown(path: Path) -> str:
-        return escaped(f"~/{path.relative_to(home)}")
-
     findings = [
-        f"- {shown(found.path)}{f':{hit.line}' if hit.line else ''}  {hit.rule}"
+        f"- {finding_text(home, found, hit)}"
         for found in sorted(state.found.values(), key=lambda found: str(found.path)) for hit in found.hits
     ]
-    skipped = [f"- {reason}: {count}" for reason, count in sorted(survey.skipped.items())]
+    skipped = [f"- {text}" for text in skipped_text(survey.skipped)]
     stores = [
-        f"- {shown(store.path)}  mode {store.mode:o}  owner {escaped(owner_names(store.owner))}  modified {stamp(store.modified)}"
+        f"- {shown(home, store.path)}  mode {store.mode:o}  owner {escaped(owner_names(store.owner))}  modified {stamp(store.modified)}"
         for store in sorted(survey.stores, key=lambda store: str(store.path))
     ]
     lines = [

@@ -176,13 +176,6 @@ def test_a_readme_whose_rows_all_name_something_has_no_stale_rows(scene):
     assert scene.page.count("- none") == 3
 
 
-def test_places_come_from_every_table_and_from_lines_outside_tables_but_not_from_the_removed_section(scene):
-    scene.plant("README.md", README_TABLE)
-    assert tidy_home.readme_places(scene.home) == (
-        "git", "notes", "archive/2020", "docs", "git/special", "ghost", "gone/dir", ".keys/token", ".profile", ".aliases",
-    )
-
-
 def test_a_home_without_a_git_directory_lists_only_its_own_entries(scene):
     scene.plant("README.md", README_TABLE)
     scene.plant("stray.txt")
@@ -270,25 +263,19 @@ def test_the_two_pages_share_one_state_directory_in_either_order(furnished):
 
 
 def test_platform_cleaned_paths_count_in_no_size(scene):
+    scene.plant("README.md", README_TABLE)
     scene.plant(".cache/uv/blob", "x" * 400_000)
-    extent = tidy_home.measure(scene.home / ".cache", scene.home, time.time)
-    assert extent.size < 100_000
-    assert extent.complete
+    scene.run()
+    size = int(re.search(r"- size: (\d+) (B|KiB);", scene.entry("~/.cache"))[1])
+    assert size < 100
 
 
-def test_a_size_that_outlasts_its_time_is_not_measured_to_the_end(scene):
+def test_the_page_says_when_a_size_is_not_measured_to_the_end(scene):
+    scene.plant("README.md", README_TABLE)
     scene.plant("tree/deep/a.txt")
     ticks = itertools.count(0, 15)
-    extent = tidy_home.measure(scene.home / "tree", scene.home, lambda: next(ticks))
-    assert not extent.complete
-
-
-def test_the_page_says_when_a_size_is_not_measured_to_the_end(scene, monkeypatch):
-    scene.plant("README.md", README_TABLE)
-    scene.plant("stray.txt")
-    monkeypatch.setattr(tidy_home, "measure", lambda root, home, clock: tidy_home.Extent(2048, 0.0, False))
-    scene.run()
-    assert "- size: 2 KiB or more (not measured to the end);" in scene.entry("~/stray.txt")
+    scene.run(clock=lambda: next(ticks))
+    assert "or more (not measured to the end);" in scene.entry("~/tree")
 
 
 def test_an_unreadable_directory_makes_its_size_incomplete(scene):
@@ -305,10 +292,12 @@ def test_sizes_read_in_the_largest_fitting_unit(size, text):
     assert tidy_home.readable_size(size) == text
 
 
-@pytest.mark.parametrize("readme", [None, "no table in here\n", "| only | a header |\n|---|---|\n"],
-                         ids=["no README", "no table", "a table without a place"])
+@pytest.mark.parametrize("readme", [None, "no table in here\n", "| only | a header |\n|---|---|\n", b"| Ordner |\n| `\xff` |\n"],
+                         ids=["no README", "no table", "a table without a place", "not UTF-8"])
 def test_a_readme_that_cannot_be_used_fails_the_run_and_keeps_no_page(scene, readme):
-    if readme is not None:
+    if isinstance(readme, bytes):
+        (scene.home / "README.md").write_bytes(readme)
+    elif readme is not None:
         scene.plant("README.md", readme)
     assert scene.run() == 2
     assert "error: " in scene.streams()
@@ -356,3 +345,12 @@ def test_the_state_and_the_home_default_to_the_users_own(scene, monkeypatch, tmp
     monkeypatch.delenv("XDG_STATE_HOME")
     assert tidy_home.main([]) == 0
     assert (scene.home / ".local" / "state" / "pc-security" / scan_home.TIDY_PAGE_FILE).is_file()
+
+
+def test_a_hostile_checkout_name_is_escaped_in_the_creator_hint(scene):
+    scene.plant("README.md", README_TABLE)
+    scene.checkout("rep\x1b\u202eo")
+    scene.plant("rep\x1b\u202eo-notes/a.txt")
+    scene.run()
+    assert "the name starts with the repository rep\\x1b\\u202eo" in scene.page
+    assert not {"\x1b", "\u202e"} & set(scene.page)

@@ -86,6 +86,8 @@ def readme_places(home: Path) -> tuple[str, ...]:
         lines = (home / README).read_text().splitlines()
     except FileNotFoundError:
         raise TidyFailed(f"the home has no {README}") from None
+    except UnicodeDecodeError:
+        raise TidyFailed(f"the {README} is not valid UTF-8") from None
     spans: list[str] = []
     retired = False
     for line in lines:
@@ -186,9 +188,9 @@ def creator_hints(entry: Path, extent: Extent, owners: dict[str, Path]) -> list[
         hints.append(f"{TOOL_STATE[entry.name]} keeps this itself")
     for repository, checkout in owners.items():
         if entry.name.startswith(repository):
-            hints.append(f"the name starts with the repository {repository}")
+            hints.append(f"the name starts with the repository {scan_home.escaped(repository)}")
         elif abs(activity(checkout) - extent.newest) <= ACTIVITY_WINDOW_SECONDS:
-            hints.append(f"its last change lies within 10 minutes of work in the repository {repository}")
+            hints.append(f"its last change lies within 10 minutes of work in the repository {scan_home.escaped(repository)}")
     return [GUESS + hint for hint in hints] or [GUESS + "no hint in its name or date"]
 
 
@@ -211,21 +213,15 @@ def readable_size(size: int) -> str:
     return f"{value:.1f} GiB"
 
 
-def shown(home: Path, path: Path) -> str:
-    return scan_home.escaped(f"~/{path.relative_to(home)}")
-
-
 def describe(home: Path, entry: Entry, owners: dict[str, Path], state_directory: Path, scratch: Path,
              clock: Callable[[], float]) -> tuple[list[str], int]:
     """The page lines of one listed entry and the number of secrets standing in it."""
     extent = measure(entry.path, home, clock)
     found, skipped = scan_home.scan_entry(home, entry.path, state_directory, scratch)
-    secrets = [
-        f"{shown(home, file.path)}{f':{hit.line}' if hit.line else ''}  {hit.rule}" for file in found for hit in file.hits
-    ]
-    not_scanned = [f"{reason}: {count}" for reason, count in sorted(skipped.items())]
+    secrets = [scan_home.finding_text(home, file, hit) for file in found for hit in file.hits]
+    not_scanned = scan_home.skipped_text(skipped)
     lines = [
-        f"### {shown(home, entry.path)}", "",
+        f"### {scan_home.shown(home, entry.path)}", "",
         f"- listed because: {entry.reason}",
         f"- size: {readable_size(extent.size)}{'' if extent.complete else ' or more (not measured to the end)'}; "
         f"last change: {scan_home.stamp(extent.newest)}",

@@ -1,8 +1,0 @@
-claim_id = "3197a977457c4d50a160213da22a18ca"
-agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
-role = "builder"
-base = "5401409d7a8d386eb2c51c2b2e22ef1a2f23e4bb"
-branch = "claude/issue-1437-probe-run-forwards-inbound-only-a-named"
-scope = ["README.md", "plugins/atelier/skills/explorative-testing/SKILL.md", "scripts/probe_run.sh", "tests/test_probe_run.py"]
-opened_commit = "0d5e9f2396d13c29b444a466dc33d0033f5d3421"
-whole_reason = "One inbound forwarding rule of probe-run, its tests and the three places that describe it."

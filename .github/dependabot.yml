@@ -6,11 +6,11 @@ updates:
   # root-level action.yml.
   - package-ecosystem: "github-actions"
     directory: "/"
-    # quality's gate (dependabot-updates) wants its pins checked every day of
-    # the week, so a quality release arrives as one grouped pull request
-    # within a day, ahead of pin-lag's 3 days; Dependabot's "daily" skips the
-    # weekend, hence the cron. Every other action waits out a 30-day cooldown,
-    # so its bumps stay as rare as the monthly interval kept them.
+    # quality's pins are checked every day of the week, so a quality release
+    # arrives as one grouped pull request within a day; Dependabot's "daily"
+    # skips the weekend, hence the cron. Other actions are proposed only once
+    # a release is 30 days old; quality's own are excluded so its releases
+    # arrive at once.
     schedule:
       interval: "cron"
       cronjob: "0 5 * * *"

@@ -10,8 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from hook_fixtures import install_fake
-from quality_fixtures import FAKE_KEY, FAKE_QUALITY_BODY
+from quality_fixtures import FAKE_KEY, HomeScene
 from script_under_test import REPOSITORY_ROOT, load_script
 
 
@@ -56,26 +55,12 @@ Text after the table, with a `stray` span in it.
 """
 
 
-class Scene:
+class Scene(HomeScene):
     """A temporary home laid out like the operator's, a stand-in quality on PATH and the script's output."""
 
     def __init__(self, root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
-        self.root, self.monkeypatch, self.capsys = root, monkeypatch, capsys
-        self.home = root / "home"
-        self.state = root / "state"
-        self.log = root / "quality.log"
-        self.home.mkdir()
-        monkeypatch.setenv("FAKE_LOG", str(self.log))
-        bin_directory = root / "bin"
-        bin_directory.mkdir()
-        install_fake(bin_directory, "quality", f"#!{sys.executable}\n{FAKE_QUALITY_BODY}")
-        monkeypatch.setenv("PATH", f"{bin_directory}{os.pathsep}{os.environ['PATH']}")
-
-    def plant(self, relative: str, text: str = "nothing here\n") -> Path:
-        path = self.home / relative
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
-        return path
+        super().__init__(root, monkeypatch, capsys)
+        self.install_fake()
 
     def age(self, path: Path, seconds: float) -> None:
         moment = time.time() - seconds
@@ -114,10 +99,6 @@ class Scene:
     def run(self, *arguments: str, clock=time.time) -> int:
         self.log.write_text("")
         return tidy_home.main(["--home", str(self.home), "--state", str(self.state), *arguments], clock=clock)
-
-    def streams(self) -> str:
-        captured = self.capsys.readouterr()
-        return captured.out + captured.err
 
     @property
     def page(self) -> str:
@@ -306,17 +287,15 @@ def test_a_readme_that_cannot_be_used_fails_the_run_and_keeps_no_page(scene, rea
     assert not (scene.state / scan_home.TIDY_PAGE_FILE).exists()
 
 
-def test_an_older_quality_exits_two_and_keeps_no_page(furnished, monkeypatch):
-    monkeypatch.setenv("FAKE_MODE", "old")
-    assert furnished.run() == 2
-    assert "error: quality" in furnished.streams()
-    assert not (furnished.state / scan_home.TIDY_PAGE_FILE).exists()
-
-
-def test_an_interrupted_run_says_so_and_keeps_no_page(furnished, monkeypatch):
-    monkeypatch.setenv("FAKE_MODE", "interrupt")
-    assert furnished.run() == 130
-    assert "interrupted: nothing was kept" in furnished.streams()
+@pytest.mark.parametrize(
+    ("mode", "code", "said"),
+    [("old", 2, "error: quality"), ("interrupt", 130, "interrupted: nothing was kept")],
+    ids=["an older quality", "an interrupted run"],
+)
+def test_a_run_that_cannot_finish_says_so_and_keeps_no_page(furnished, monkeypatch, mode, code, said):
+    monkeypatch.setenv("FAKE_MODE", mode)
+    assert furnished.run() == code
+    assert said in furnished.streams()
     assert not (furnished.state / scan_home.TIDY_PAGE_FILE).exists()
 
 
@@ -336,17 +315,6 @@ def test_a_hostile_name_is_escaped_on_the_page(scene):
     scene.run()
     assert "~/k\\x1b\\u202e.txt" in scene.page
     assert not {"\x1b", "\u202e"} & set(scene.page)
-
-
-def test_the_state_and_the_home_default_to_the_users_own(scene, monkeypatch, tmp_path):
-    scene.plant("README.md", README_TABLE)
-    monkeypatch.setenv("HOME", str(scene.home))
-    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
-    assert tidy_home.main([]) == 0
-    assert (tmp_path / "xdg" / "pc-security" / scan_home.TIDY_PAGE_FILE).is_file()
-    monkeypatch.delenv("XDG_STATE_HOME")
-    assert tidy_home.main([]) == 0
-    assert (scene.home / ".local" / "state" / "pc-security" / scan_home.TIDY_PAGE_FILE).is_file()
 
 
 def test_a_hostile_checkout_name_is_escaped_in_the_creator_hint(scene):

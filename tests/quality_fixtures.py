@@ -1,4 +1,14 @@
-"""A stand-in for quality that the pc-security and pc-tidy tests put on PATH."""
+"""A stand-in for quality that the pc-security and pc-tidy tests put on PATH, and the temporary home they share."""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+from hook_fixtures import install_fake
 
 FAKE_KEY = "AK" + "IAQYLPMTYX3QZ5ABCD"  # assembled so this repository's own secret scan stays green
 
@@ -88,3 +98,31 @@ if hits:
     sys.exit(1)
 print(closing)
 '''
+
+
+class HomeScene:
+    """A temporary home and state directory, the log of the stand-in quality and the script's output."""
+
+    def __init__(self, root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
+        self.root, self.monkeypatch, self.capsys = root, monkeypatch, capsys
+        self.home = root / "home"
+        self.state = root / "state"
+        self.bin = root / "bin"
+        self.log = root / "quality.log"
+        self.home.mkdir()
+        monkeypatch.setenv("FAKE_LOG", str(self.log))
+
+    def install_fake(self) -> None:
+        self.bin.mkdir()
+        install_fake(self.bin, "quality", f"#!{sys.executable}\n{FAKE_QUALITY_BODY}")
+        self.monkeypatch.setenv("PATH", f"{self.bin}{os.pathsep}{os.environ['PATH']}")
+
+    def plant(self, relative: str, text: str = "nothing here\n") -> Path:
+        path = self.home / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        return path
+
+    def streams(self) -> str:
+        captured = self.capsys.readouterr()
+        return captured.out + captured.err

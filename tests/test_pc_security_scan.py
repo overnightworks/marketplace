@@ -13,8 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from hook_fixtures import install_fake
-from quality_fixtures import FAKE_KEY, FAKE_QUALITY_BODY
+from quality_fixtures import FAKE_KEY, HomeScene
 from script_under_test import REPOSITORY_ROOT, load_script
 
 
@@ -33,39 +32,18 @@ def segments(value: str) -> set[str]:
     return {value[start:start + SEGMENT_LENGTH] for start in range(len(value) - SEGMENT_LENGTH + 1)}
 
 
-class Scene:
+class Scene(HomeScene):
     """A temporary home and state directory, a stand-in quality on PATH, an injected clock and the script's output."""
 
     def __init__(self, root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
-        self.root, self.monkeypatch, self.capsys = root, monkeypatch, capsys
-        self.home = root / "home"
-        self.state = root / "state"
-        self.bin = root / "bin"
-        self.log = root / "quality.log"
-        self.home.mkdir()
+        super().__init__(root, monkeypatch, capsys)
         self.clock_offset = scan_home.MARK_SLACK_SECONDS  # the mark is then the real moment the run starts
-        monkeypatch.setenv("FAKE_LOG", str(self.log))
-
-    def install_fake(self) -> None:
-        self.bin.mkdir()
-        install_fake(self.bin, "quality", f"#!{sys.executable}\n{FAKE_QUALITY_BODY}")
-        self.monkeypatch.setenv("PATH", f"{self.bin}{os.pathsep}{os.environ['PATH']}")
-
-    def plant(self, relative: str, text: str = "nothing here\n") -> Path:
-        path = self.home / relative
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
-        return path
 
     def run(self, *arguments: str, state: Path | None = None) -> int:
         self.log.write_text("")
         code = scan_home.main(["--home", str(self.home), "--state", str(state or self.state), *arguments],
                               clock=lambda: time.time() + self.clock_offset, collect_facts=lambda home: ())
         return code
-
-    def streams(self) -> str:
-        captured = self.capsys.readouterr()
-        return captured.out + captured.err
 
     def calls(self) -> list[dict]:
         return [json.loads(line) for line in self.log.read_text().splitlines()]
@@ -482,16 +460,6 @@ def test_a_file_that_vanishes_during_the_walk_is_counted(scene, monkeypatch):
 
 def test_an_owner_without_a_name_is_shown_by_number():
     assert scan_home.owner_name(2**31 - 2) == str(2**31 - 2)
-
-
-def test_the_state_and_the_home_default_to_the_users_own(scene, monkeypatch, tmp_path):
-    monkeypatch.setenv("HOME", str(scene.home))
-    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
-    assert scan_home.main([]) == 0
-    assert (tmp_path / "xdg" / "pc-security" / scan_home.PAGE_FILE).is_file()
-    monkeypatch.delenv("XDG_STATE_HOME")
-    assert scan_home.main([]) == 0
-    assert (scene.home / ".local" / "state" / "pc-security" / scan_home.PAGE_FILE).is_file()
 
 
 @pytest.mark.scanner

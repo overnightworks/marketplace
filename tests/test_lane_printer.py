@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -112,3 +113,18 @@ def test_a_pull_request_body_naming_a_path_under_home_the_scratch_or_the_tempora
 
     assert (outcome.returncode, outcome.stderr) == (1, f"line 2: The log is {prefix}{tmp_path / directory}/out.log")
     assert body_file.read_text() == text
+
+
+def test_the_untree_step_removes_only_the_worktrees_under_the_prefix(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    repository = tmp_path / "repo"
+    repository.mkdir()
+    git = ["git", "-C", str(repository), "-c", "user.name=t", "-c", "user.email=t@example.org"]
+    for command in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "first"]):
+        subprocess.run([*git, *command], check=True)
+    for name in ("repo-e2e-0-one", "repo-e2e-0-two", "repo-e2e-1-other"):
+        subprocess.run([*git, "worktree", "add", "-q", "--detach", str(tmp_path / name)], check=True)
+
+    run_printer(repository, "untree", str(tmp_path / "repo-e2e-0-"))
+
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["repo", "repo-e2e-1-other"]
+    assert capsys.readouterr().out.count('"remove"') == 0  # a removal that succeeds prints only its defaults

@@ -6,9 +6,10 @@
 #        probe-run -h | --help
 #
 # Waits (up to WAIT seconds, default and at most 3600) until the 1-minute load average is
-# below 1.5 x cores, then runs timeout -k K CAP COMMAND... as its child, inside a network and pid
-# namespace of its own, and waits for it. The command sees its own pid space and /proc, so a process id it prints or writes
-# names nothing outside; stop it through probe-run, never by an id it reported.
+# below 1.5 x cores, then runs timeout -k K CAP COMMAND... as its child, inside a network and
+# pid namespace of its own, and waits for it. The command sees its own pid space and /proc,
+# so a process id it prints or writes names nothing outside; stop it through probe-run, never
+# by an id it reported.
 # --wait-only takes no command: it runs the same wait alone and exits 0 once the load has room.
 # -w WAIT (1 to 3600) shortens the wait, so a caller that runs probe-run under a cap of its own
 # gets exit 75 with the reason before that cap ends it with 124; it never lengthens the wait.

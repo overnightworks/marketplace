@@ -13,4 +13,4 @@ def run(
 ) -> subprocess.CompletedProcess[str]:
     """Run a program with text output; the operator's PATH decides which executable the first word names."""
     resolved = [shutil.which(argv[0]) or argv[0], *argv[1:]]
-    return subprocess.run(resolved, capture_output=capture, text=True, check=check, cwd=cwd, timeout=timeout)  # noqa: S603 - the arguments are fixed words and run without a shell
+    return subprocess.run(resolved, capture_output=capture, text=True, check=check, cwd=cwd, timeout=timeout)  # noqa: S603 - the program runs without a shell and its executable comes from the operator's PATH

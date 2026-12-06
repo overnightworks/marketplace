@@ -345,7 +345,7 @@ test('AC-relay-reread: a good re-read replaces the unreadable line and the lane 
 })
 
 test('AC-relay-reread: the re-read line is the printed line the lane quotes, and the first answer keeps its other fields', async () => {
-  const run = await runLane(resumedLane, { sync: JUNK, 'sync-reread': { head: 'abcdef0', main_code: 1 } })
+  const run = await runLane(resumedLane, { sync: JUNK, 'sync-reread': { head: 'abcdef0', main_code: 1, merge_tree_code: 2 } })
   assert.deepEqual([run.result.status, run.result.stage], ['escalated', 'sync'])
   assert.deepEqual(rereadAgents(run), ['sync-reread'])
   const fixed = await runLane({ ...resumedLane, fixFirst: [defectWithoutDraft] }, { 'fix-1': { ...resumeFix, regression: [], printed: JUNK.printed }, 'fix-1-reread': {} })

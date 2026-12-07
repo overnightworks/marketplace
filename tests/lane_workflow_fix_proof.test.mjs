@@ -28,6 +28,8 @@ const proofsByNumber = [
   ['a number pointing at a docs finding adds no pass for the test-gap behind it', [docsFinding, testGap], [proofOf(1)], rejectedForNoProof],
   ['two proofs for one number, one of them bad, are still rejected', [testGap], [proofOf(1, { mutation: 'drop the guard' }), proofOf(1, { mutation: 'drop the guard', after: 'failed' })], /did not pass/],
   ['a defect with a test draft whose red entry is followed by a valid proof is accepted', [defectWithDraft], [proofOf(1, { before: 'failed', after: 'failed' }), proofOf(1, { before: 'failed' })], null],
+  ['a defect with a test draft failed after its fix with a named mutation is stopped as a mutated run reported as after', [defectWithDraft], [proofOf(1, { before: 'failed', after: 'failed', mutation: 'drop the guard' })], /^the proof names a mutation, so the mutated run was probably reported as after/],
+  ['a test-gap failed after its fix with a named mutation is stopped as a mutated run reported as after', [testGap], [proofOf(1, { before: 'failed', after: 'failed', mutation: 'drop the guard' })], /mutated run was probably reported as after/],
   ['a defect with a test draft whose valid proof is followed by a red entry is rejected', [defectWithDraft], [proofOf(1, { before: 'failed' }), proofOf(1, { before: 'failed', after: 'failed' })], /did not pass after its fix$/],
   ['a test-gap whose red entry is followed by a valid proof is accepted', [testGap], [proofOf(1, { mutation: 'drop the guard', after: 'failed' }), proofOf(1, { mutation: 'drop the guard' })], null],
   ['a test-gap whose valid proof is followed by a red entry is rejected', [testGap], [proofOf(1, { mutation: 'drop the guard' }), proofOf(1, { mutation: 'drop the guard', after: 'failed' })], /t\.py:1.*did not pass/],
@@ -132,11 +134,13 @@ test('a test-gap proof with its mutation inside test reaches the delta re-check 
   assert.match(agentCalls['r1-review'].prompt, /named no mutation in the mutation field/)
 })
 
-test('the fixer is told to name the mutation in its own field', async () => {
+test('the fixer is told to name the mutation in its own field, that before and after are runs of the committed tree, and never to widen a quality loosening', async () => {
   const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [testGap] }, { 'fix-1': { ...resumeFix, regression: [proofOf(1, { mutation: 'm' })] } })
   const { prompt, options } = agentCalls['fix-1']
   assert.match(prompt, /in the mutation field \(not inside test\)/)
   assert.match(options.schema.properties.regression.items.properties.mutation.description, /not inside test/)
+  assert.match(prompt, /never before or after and goes only in mutation/)
+  assert.match(prompt, /never add or widen a quality loosening.*goes in blockedReason for the head/)
 })
 
 test('the delta re-check names each not-run test, its reason and the half that was not run', async () => {

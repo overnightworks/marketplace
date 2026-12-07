@@ -7,7 +7,9 @@ import path from 'node:path'
 import { runLane, resumedLane, resumeTip, MERGE_SHA, goOnLine, noWait, withConstants, waitFor, rereadAgents } from './lane_workflow_harness.mjs'
 
 const PRIMARY_CHECKOUT = { branch: { common_dir: '/repo/.git' } }
-const READS = ['land', 'aftermath']
+const READS = ['land-checkout', 'land', 'aftermath']
+// What a landing run that comes after aco merged finds: the worktree is gone, so any git read in it fails.
+const WORKTREE_GONE = { branch_code: 128 }
 const SENTENCE = new RegExp(`^aco-parent #1 landed on \\d{4}-\\d{2}-\\d{2} with PR #1 \\(${MERGE_SHA.slice(0, 7)}\\); freed: #7 and #8\\.$`)
 const weeklyLimit = "You've hit your weekly limit · resets Nov 20"
 const resumeOfTheLandingRun = { land: true, pr: resumedLane.pr, tip: resumeTip }
@@ -45,7 +47,7 @@ test('a landing run whose freed list would pass the one-line cap of the append w
 })
 
 test('a second landing run at the same tip writes the very sentence the first wrote, so the append a repeat makes changes nothing', async () => {
-  const [first, second] = await landing(async (lane) => [await runLane(lane, { branch: PRIMARY_CHECKOUT.branch }, noWait), await runLane(lane, { branch: PRIMARY_CHECKOUT.branch }, noWait)])
+  const [first, second] = await landing(async (lane) => [await runLane(lane, { branch: PRIMARY_CHECKOUT.branch }, noWait), await runLane(lane, { branch: WORKTREE_GONE }, noWait)])
   assert.equal(second.landCalls.length, 0, 'the kept output is read, aco land does not run again')
   assert.equal(second.result.status, 'landed')
   assert.deepEqual(second.nowAppended, first.nowAppended)
@@ -67,21 +69,21 @@ for (const [name, sentence] of [['refuses the pull request', 'ERROR: the pull re
     assert.deepEqual([result.status, result.stage], ['awaiting-head', 'land'])
     assert.ok(result.reason.includes(sentence), result.reason)
     assert.deepEqual(nowAppended, [])
-    assert.deepEqual(launchedAgents, ['land'])
+    assert.deepEqual(launchedAgents, ['land-checkout', 'land'])
   })
 }
 
 test('a refused landing run restarted at the same tip lands once the cause is gone', async () => {
   const [refused, landed] = await landing(async (lane) => [
     await runLane(lane, { branch: PRIMARY_CHECKOUT.branch, land: { land_code: 2, land_output: 'ERROR: CI is red' } }, noWait),
-    await runLane(lane, { branch: PRIMARY_CHECKOUT.branch }, noWait),
+    await runLane(lane, { branch: WORKTREE_GONE }, noWait),
   ])
   assert.equal(refused.result.status, 'awaiting-head')
   assert.equal(landed.result.status, 'landed')
   assert.equal(landed.landCalls.length, 1)
 })
 
-test('a landing run begins no run on the claim, stores no record and starts no agent but its two relay steps', async () => {
+test('a landing run begins no run on the claim, stores no record and starts no agent but its relay steps', async () => {
   const { result, laneRecordCalls, launchedAgents, writtenRecords } = await landingRun()
   assert.deepEqual(laneRecordCalls, [])
   assert.deepEqual(writtenRecords, [])
@@ -185,6 +187,24 @@ test('a relay line of the land step that cannot be read is read again from the k
   assert.deepEqual(rereadAgents({ launchedAgents }), ['land-reread'])
 })
 
+test('a refused landing whose relay line cannot be read is read again from the kept refusal and aco land runs once', async () => {
+  let garbled = true
+  const edit = (printed) => { if (!garbled) return printed; garbled = false; return 'not a relay line' }
+  const { result, landCalls, launchedAgents } = await landingRun({ land: { land_code: 2, land_output: 'ERROR: CI is red', edit } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'land'])
+  assert.match(result.reason, /ERROR: CI is red/)
+  assert.equal(landCalls.length, 1)
+  assert.deepEqual(rereadAgents({ launchedAgents }), ['land-reread'])
+})
+
+test('a landing run whose worktree aco removed with the merge lands from the kept checkout, runs no step in the worktree and never lands twice', async () => {
+  const [first, second] = await landing(async (lane) => [await runLane(lane, { branch: PRIMARY_CHECKOUT.branch }, noWait), await runLane(lane, { branch: WORKTREE_GONE }, noWait)])
+  assert.equal(second.result.status, 'landed')
+  assert.equal(first.landCalls.length + second.landCalls.length, 1)
+  assert.deepEqual(second.launchedAgents, READS)
+  assert.deepEqual(second.nowAppended, first.nowAppended)
+})
+
 test('a bound that ends before aco answers ends awaiting-head with the same landing run as the resume, never failed, and the next read finds aco\'s answer', async () => {
   const bound = withConstants({ LAND_POLL_SECONDS: 0 })
   await landing(async (lane, scratch) => {
@@ -192,7 +212,7 @@ test('a bound that ends before aco answers ends awaiting-head with the same land
     assert.deepEqual([first.result.status, first.result.stage], ['awaiting-head', 'land'])
     assert.deepEqual(first.result.resume, resumeOfTheLandingRun)
     await waitFor(() => fs.existsSync(codeFileOf(scratch)), 10)
-    const second = await runLane(lane, { branch: PRIMARY_CHECKOUT.branch }, bound)
+    const second = await runLane(lane, { branch: WORKTREE_GONE }, bound)
     assert.equal(second.result.status, 'landed')
     assert.equal(second.landCalls.length, 0)
   })
@@ -202,7 +222,7 @@ test('a usage limit during the landing ends awaiting-head with the same landing 
   const limited = () => { throw new Error(weeklyLimit) }
   const [stopped, landed] = await landing(async (lane) => [
     await runLane(lane, { branch: PRIMARY_CHECKOUT.branch, land: { edit: limited } }, noWait),
-    await runLane(lane, { branch: PRIMARY_CHECKOUT.branch }, noWait),
+    await runLane(lane, { branch: WORKTREE_GONE }, noWait),
   ])
   assert.deepEqual([stopped.result.status, stopped.result.stage], ['awaiting-head', 'land'])
   assert.match(stopped.result.reason, /usage limit/)
@@ -215,7 +235,7 @@ test('a usage limit during the landing ends awaiting-head with the same landing 
 test('a landing run without a readable primary checkout fails at input before the land step', async () => {
   const { result, launchedAgents } = await landingRun({ branch: { common_dir: '' } })
   assert.deepEqual([result.status, result.stage], ['failed', 'input'])
-  assert.deepEqual(launchedAgents, [])
+  assert.deepEqual(launchedAgents, ['land-checkout'])
 })
 
 for (const [name, extra] of [

@@ -1,12 +1,11 @@
 // The landing run: the head approves the tip it looked at by starting the lane with land, pr and that tip. The run lands it through aco, appends the sentence to the parent and ends landed.
-// It starts no builder, fixer, reviewer or tester, begins no run on the claim and stores no record; its two relay steps run in the primary checkout, never in the worktree, which aco removes with the merge.
+// It starts no builder, fixer, reviewer or tester, begins no run on the claim and stores no record; its relay steps run in the primary checkout, never in the worktree after the merge, which aco removes with it.
 const LAND_STAGE = 'land'
 const LAND_BESIDE = ['build', 'fixFirst', 'foldIn', 'deltaFrom', 'answers']
 // aco item edit --now-append takes one line of at most this many characters (ITEM-92).
 const SENTENCE_LIMIT = 512
 // The lines of aco land the lane reports after a landing, each as an action for the head.
 const LAND_NOTE_PREFIXES = ['worktree:', 'trunk:', 'hint:', 'reinstall:']
-const INCOMPLETE_FOLLOW_UP = /^MERGED /
 
 // Why the arguments cannot start a landing run, or null.
 function landInputProblem(args) {
@@ -18,13 +17,18 @@ function landInputProblem(args) {
 }
 
 const linesWith = (lines, prefix) => lines.filter(line => line.startsWith(prefix)).map(line => line.slice(prefix.length).trim())
-const mergeShaOf = (lines) => lines.map(line => /^merged: (\S+)/.exec(line)?.[1] ?? /^MERGED pull request #\d+ as (\S+?);/.exec(line)?.[1]).find(Boolean) ?? ''
 
 // The sentence the parent's now gets: the item, the day aco ended the landing, the pull request, the merge commit and what the landing freed, cut to one line of the append's limit.
 function parentSentence({ item, date, number, merge, freed }) {
   const opening = `#${item} landed on ${date} with PR #${number} (${merge.slice(0, 7)}); freed: `
   const room = SENTENCE_LIMIT - opening.length - 1
-  return `${opening}${freed.length > room ? freed.slice(0, room - ERROR_CUT_MARKER.length) + ERROR_CUT_MARKER : freed}.`
+  return `${opening}${cutTo(freed, room)}.`
+}
+
+// The primary checkout and run id of a landing run an earlier one began, or null: the first land step keeps the checkout beside aco's output, and a later run, whose worktree aco may have removed with the merge, takes it from there.
+async function keptCheckout() {
+  const read = await relay(commandRequest({ label: 'land-checkout', phase: 'Worktree', step: 'checkout', relayArgs: [pr, tip, A.scratch, `checkout-${tip}`], nonce: `checkout-${tip}`, worktree: A.scratch }))
+  return read && !read.problem && read.values.kept ? { root: read.values.kept, run: read.values.run.out } : null
 }
 
 async function landRun(primaryCheckout) {
@@ -33,7 +37,7 @@ async function landRun(primaryCheckout) {
   const stop = (reason, extra = {}) => resultInOrder({ status: 'awaiting-head', stage: LAND_STAGE, pr, tip, reason, resume, requiredHeadActions: [goOnAction({ resume })], ...(claudeLimit && { claudeLimit }), ...extra })
   const step = (name, relayArgs) => relay(commandRequest({ label: name, phase: 'Land', step: name, relayArgs: [...relayArgs, `${name}-${tip}`], nonce: `${name}-${tip}`, worktree: primaryCheckout }))
   if (!primaryCheckout) return resultInOrder({ status: 'failed', stage: 'input', reason: 'the branch step did not name the primary checkout (git rev-parse --git-common-dir), which the landing runs in' })
-  const read = await step('land', [pr, tip, A.scratch, A.repo || ''])
+  const read = await step('land', [pr, tip, A.scratch, A.repo || '', runId])
   if (!read || read.problem) {
     const cause = claudeLimit ? `${claudeLimitReason(LAND_STAGE)} start a new run with the arguments in resume.` : `the land step ${read ? read.problem : 'returned no result'}${printedLine(read)}; aco may have merged, so start the landing run again: it reads aco's kept output and never lands twice.`
     return stop(cause)
@@ -46,13 +50,12 @@ async function landRun(primaryCheckout) {
 
 // The pull request is merged: whatever follows is the head's to read in landed's actions, never a stop.
 async function landed(step, { landing, merged_head: mergedHead }) {
-  const { lines } = landing
-  const merge = mergeShaOf(lines)
+  const { lines, merge, incomplete } = landing
   const freed = linesWith(lines, 'freed:')[0] ?? 'unknown'
   const sentence = parentSentence({ item: A.item, date: landing.date, number: pr, merge, freed })
   const after = await step('aftermath', [A.item, sentence])
   const actions = [
-    ...lines.filter(line => INCOMPLETE_FOLLOW_UP.test(line)).map(line => `aco merged the pull request but its follow-up is incomplete: ${line}`),
+    ...incomplete.map(line => `aco merged the pull request but its follow-up is incomplete: ${line}`),
     ...LAND_NOTE_PREFIXES.flatMap(prefix => lines.filter(line => line.startsWith(prefix))).map(line => `aco printed after the landing: ${line}`),
     ...headActions(landing.head, mergedHead),
     ...aftermathActions(after, sentence),

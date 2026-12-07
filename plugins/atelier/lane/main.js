@@ -297,6 +297,13 @@ function checkpointNext(fixer, origin) {
 // ------------------------------------------------------- worktree and branch
 // A worktree that is missing or holds another branch costs a whole builder run before the scope step notices, so the relay reads it first.
 phase('Worktree')
+// A landing run that an earlier one began lands from the checkout that one kept: aco removes the merged worktree, so no step runs in it.
+const earlierLanding = A.land ? await keptCheckout() : null
+if (earlierLanding) {
+  checkoutRoots.push(earlierLanding.root)
+  runId = earlierLanding.run
+  return await landRun(earlierLanding.root)
+}
 // With the operator's word the same printer run reads the item body, so a forgotten or mistyped quote stops the lane before any builder or reviewer starts.
 const wordRelay = OPERATOR_WORD ? { relayArgs: [A.item, A.repo || '', wordArgument(OPERATOR_WORD), 'branch'] } : { relayArgs: ['branch'] }
 const checkedBranch = await relay(commandRequest({ label: 'branch', phase: 'Worktree', step: 'branch', nonce: 'branch', ...wordRelay, facts: laneFacts }))

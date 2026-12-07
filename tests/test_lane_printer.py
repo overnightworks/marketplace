@@ -187,8 +187,8 @@ esac
     return tools
 
 
-def land_tip_values(tmp_path: Path, capsys: pytest.CaptureFixture[str], tip: str = LANDED_HEAD) -> dict[str, object]:
-    run_printer(tmp_path, "land", "1", tip, str(tmp_path / "scratch"), "")
+def land_tip_values(tmp_path: Path, capsys: pytest.CaptureFixture[str], run: str = "run-1") -> dict[str, object]:
+    run_printer(tmp_path, "land", "1", LANDED_HEAD, str(tmp_path / "scratch"), "", run)
     return json.loads(capsys.readouterr().out)["v"]
 
 
@@ -204,12 +204,14 @@ def scratch(tmp_path: Path) -> Path:
 
 def test_the_land_step_runs_aco_land_once_on_the_given_head_and_a_second_read_prints_the_kept_output(tmp_path: Path, landing_tools: Path, scratch: Path, capsys: pytest.CaptureFixture[str]) -> None:
     first = land_tip_values(tmp_path, capsys)
-    second = land_tip_values(tmp_path, capsys)
+    second = land_tip_values(tmp_path, capsys, run="run-2")
 
     assert landing_calls(landing_tools) == [f"land 1 --head {LANDED_HEAD}"]
     assert second == first
     assert first["landing"]["merged"] is True
     assert first["landing"]["head"] == LANDED_HEAD
+    assert first["landing"]["merge"] == MERGE_SHA
+    assert first["landing"]["incomplete"] == []
     assert first["landing"]["lines"] == ["freed: #7", "next: #8", f"merged: {MERGE_SHA}", LONG_HINT]
 
 
@@ -222,18 +224,52 @@ def test_the_land_step_runs_aco_land_once_on_the_given_head_and_a_second_read_pr
     ],
     ids=["merged-line", "merged-with-an-incomplete-follow-up", "refusal-before-any-write"],
 )
-def test_the_land_step_reports_a_merge_by_its_merged_line_or_its_merged_sentence_and_lands_again_after_a_refusal(
+def test_the_land_step_reports_a_merge_by_its_merged_line_or_its_merged_sentence_and_lands_again_in_a_later_run_after_a_refusal(
     tmp_path: Path, landing_tools: Path, scratch: Path, capsys: pytest.CaptureFixture[str], output: str, code: str, merged: bool
 ) -> None:
     (landing_tools / "land-output").write_text(output)
     (landing_tools / "land-code").write_text(code)
 
     first = land_tip_values(tmp_path, capsys)
-    land_tip_values(tmp_path, capsys)
+    land_tip_values(tmp_path, capsys, run="run-2")
 
     assert first["landing"]["merged"] is merged
     assert len(landing_calls(landing_tools)) == (1 if merged else 2)
     assert first.get("land", {}).get("code", 0) == int(code)
+    assert first["landing"].get("merge", "") == (MERGE_SHA if merged else "")
+    assert len(first["landing"].get("incomplete", [])) == output.startswith("MERGED")
+
+
+def test_a_second_read_of_a_refused_landing_in_the_same_run_prints_the_kept_refusal_without_landing_again(
+    tmp_path: Path, landing_tools: Path, scratch: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (landing_tools / "land-output").write_text("ERROR: the pull request has no green check\n")
+    (landing_tools / "land-code").write_text("2")
+
+    first = land_tip_values(tmp_path, capsys)
+    second = land_tip_values(tmp_path, capsys)
+
+    assert second == first
+    assert len(landing_calls(landing_tools)) == 1
+
+
+def test_the_checkout_step_names_the_checkout_a_landing_kept_while_it_exists_and_nothing_before_or_after(
+    tmp_path: Path, landing_tools: Path, scratch: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    checkout = tmp_path / "primary"
+    checkout.mkdir()
+
+    def kept() -> object:
+        run_printer(scratch, "checkout", "1", LANDED_HEAD, str(scratch))
+        return json.loads(capsys.readouterr().out)["v"]["kept"]
+
+    before = kept()
+    run_printer(checkout, "land", "1", LANDED_HEAD, str(scratch), "", "run-1")
+    capsys.readouterr()
+    during = kept()
+    checkout.rmdir()
+
+    assert (before, during, kept()) == (None, str(checkout.resolve()), None)
 
 
 def test_the_land_step_names_a_landing_that_is_still_running_and_a_later_read_prints_what_it_finished_with(
@@ -277,6 +313,6 @@ def test_the_aftermath_step_of_an_item_without_a_parent_writes_nothing(tmp_path:
 @pytest.mark.parametrize("tip", ["abcdef0", "g" * 40, "../" + "c" * 37], ids=["abbreviated", "not-hexadecimal", "a-path"])
 def test_the_land_step_refuses_a_head_that_is_not_a_full_sha_before_aco_runs(tmp_path: Path, landing_tools: Path, scratch: Path, tip: str) -> None:
     with pytest.raises(SystemExit, match="a full head sha"):
-        run_printer(tmp_path, "land", "1", tip, str(scratch), "")
+        run_printer(tmp_path, "land", "1", tip, str(scratch), "", "run-1")
 
     assert not (landing_tools / "calls").exists()

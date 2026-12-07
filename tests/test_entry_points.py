@@ -10,6 +10,7 @@ import pytest
 from script_under_test import HOOKS_DIRECTORY, REPOSITORY_ROOT, SCRIPTS_DIRECTORY
 
 RESTART_SCRIPT = REPOSITORY_ROOT / "plugins" / "atelier" / "skills" / "session-restart" / "scripts" / "restart_sessions.py"
+TRASH_SCRIPT = REPOSITORY_ROOT / "plugins" / "atelier" / "skills" / "pc-tidy" / "scripts" / "trash_entries.py"
 UNREADABLE_EVENT = "not json"
 
 ENTRY_POINTS = [  # program, arguments, standard input, exit status, text its standard output holds
@@ -23,6 +24,8 @@ ENTRY_POINTS = [  # program, arguments, standard input, exit status, text its st
     pytest.param(HOOKS_DIRECTORY / "fleet_plans.py", [], UNREADABLE_EVENT, 1, "", id="fleet-plans-fails-on-an-unreadable-event"),
     pytest.param(HOOKS_DIRECTORY / "resume_cap.py", [], UNREADABLE_EVENT, 1, "", id="resume-cap-fails-on-an-unreadable-event"),
     pytest.param(HOOKS_DIRECTORY / "kill_scope.py", [], UNREADABLE_EVENT, 1, "", id="kill-scope-fails-on-an-unreadable-event"),
+    pytest.param(HOOKS_DIRECTORY / "trash_ask.py", [], UNREADABLE_EVENT, 1, "", id="trash-ask-fails-on-an-unreadable-event"),
+    pytest.param(TRASH_SCRIPT, [], "", 2, "run it from Claude Code", id="trash-entries-refuses-outside-claude-code"),
     pytest.param(HOOKS_DIRECTORY / "oom_first.py", [], "", 0, "no session process found", id="oom-first-reports-a-missing-session"),
 ]
 
@@ -32,6 +35,7 @@ def test_program_run_as_a_file_exits_with_its_status(
     program: Path, arguments: list[str], standard_input: str, exit_status: int, printed: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("CLAUDE_PID", raising=False)
+    monkeypatch.delenv("CLAUDECODE", raising=False)
     monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(tmp_path))
     monkeypatch.setenv("HOME", str(tmp_path))
     result = subprocess.run(

@@ -1,14 +1,15 @@
-"""Make the operator confirm each batch /pc-tidy's trash script would move, showing every path.
+"""Make the operator confirm each batch /pc-tidy's trash script would move, with every path shown.
 
 The host runs this once per PreToolUse event of `Bash` and passes the event as JSON on stdin. A
-command whose text contains the script's file name literally is answered: `ask`, with the count and
-every path one per line, when it is one simple command (after `python3` or as an executable) whose
-every word after the script is a literal absolute path; `deny` in any other form, such as an
-expansion, a glob, a substitution, a redirect, a nested shell, a second command, a character that is
-not printable (a carriage return, a newline, a control or bidi character) or text `shlex` cannot
-parse. Any other call gets no answer: a spelling of the name that does not contain it literally (a
-glob, an escape, quotes or a substitution inside it) and the script under another name are the
-tripwire's gap.
+command whose text contains the script's file name literally is answered: `ask`, with the count
+only, when it is one simple command (after `python3` or as an executable) of at most
+`MAX_COMMAND_LENGTH` characters whose every word after the script is a literal absolute path, so the
+host's own command display above the question shows every path; `deny` for a literal call over that
+length, and in any other form, such as an expansion, a glob, a substitution, a redirect, a nested
+shell, a second command, a character that is not printable (a carriage return, a newline, a control
+or bidi character) or text `shlex` cannot parse. Any other call gets no answer: a spelling of the
+name that does not contain it literally (a glob, an escape, quotes or a substitution inside it) and
+the script under another name are the tripwire's gap.
 """
 
 from __future__ import annotations
@@ -22,11 +23,21 @@ SCRIPT_NAME = "trash_entries.py"
 PYTHON = "python3"
 # A character the shell could expand or that could join a second command: the prompt would not show what runs.
 SHELL_SPECIAL = frozenset("$`<>*?[]{}~;|&()!#\\")
+# The host shows a command in the permission prompt whole only up to a length (Claude Code 2.1.339 replaces a
+# command of about 8,500 characters with "value cannot be shown in full" and shows 3,221 whole); a batch whose
+# paths the prompt could not show must not be offered, so a longer call is refused with margin.
+MAX_COMMAND_LENGTH = 4000
 QUESTION = "Move these {count} entries of the home to the Trash?"
 QUESTION_FOR_ONE = "Move this entry of the home to the Trash?"
 REFUSAL = (
     f"Trash call refused: call {SCRIPT_NAME} only as one command, `python3 <its path> /absolute/path ...`, "
     "every word after it a literal absolute path, so the permission prompt shows each path that would move."
+)
+TOO_LONG = (
+    f"Trash call refused, nothing moved: the command is longer than {MAX_COMMAND_LENGTH} characters, the most one "
+    "confirmation can show with every name. Tell the operator that the list is too long for one confirmation with "
+    "every name, that a part moved earlier stays moved if a later one is refused, and ask him for a shorter list. "
+    "Never split the list on your own."
 )
 
 
@@ -68,8 +79,9 @@ def decide(payload: dict[str, object]) -> Answer | None:
     paths = literal_paths(command)
     if paths is None:
         return Answer(Permission.DENY, REFUSAL)
-    question = QUESTION_FOR_ONE if len(paths) == 1 else QUESTION.format(count=len(paths))
-    return Answer(Permission.ASK, "\n".join([question, *paths]))
+    if len(command) > MAX_COMMAND_LENGTH:
+        return Answer(Permission.DENY, TOO_LONG)
+    return Answer(Permission.ASK, QUESTION_FOR_ONE if len(paths) == 1 else QUESTION.format(count=len(paths)))
 
 
 def main() -> None:

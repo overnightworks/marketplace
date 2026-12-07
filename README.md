@@ -30,7 +30,8 @@ Licensed under the [MIT License](LICENSE).
   of a finished subagent past the context limit of `HEAD.md`, Steps.
   `kill_scope.py` refuses a kill by name or pattern that would reach another
   session's process, and `trash_ask.py` makes the operator confirm each batch
-  `/pc-tidy`'s trash script would move, showing every path; both parse the
+  `/pc-tidy`'s trash script would move, showing every path (it refuses a call
+  over 4,000 characters, which the prompt could not show whole); both parse the
   command with `command_words.py`.
   `child_process.py` is the shared starter of child processes that the hooks, session restart and the scripts import.
 - `plugins/atelier/.mcp.json` registers aco's MCP server (`aco mcp`) for Claude

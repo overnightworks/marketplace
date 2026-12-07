@@ -76,21 +76,45 @@ def bash(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) ->
     ["python3 {script}", "{script}"],
     ids=["through python3", "as an executable"],
 )
-def test_a_literal_call_asks_once_showing_the_count_and_every_path(bash, call):
-    paths = [f"/home/someone/git/tmp/a-rather-long-directory-name-left-behind-by-an-agent-run-{number:03d}" for number in range(100)]
+def test_a_literal_call_asks_once_with_the_count_only(bash, call):
+    paths = [f"/home/someone/old-dir-{number:03d}" for number in range(100)]
 
-    decision, reason = bash(" ".join([call.format(script=SCRIPT, directory=SCRIPTS), *paths]))
+    decision, reason = bash(" ".join([call.format(script=SCRIPT), *paths]))
 
     assert decision == "ask"
-    assert "100" in reason.splitlines()[0]
-    assert reason.splitlines()[1:] == paths
+    assert reason == trash_ask.QUESTION.format(count=100)
 
 
 def test_a_call_with_one_path_asks_about_that_one_entry(bash):
     decision, reason = bash(f"python3 {SCRIPT} /home/someone/old-dir")
 
     assert decision == "ask"
-    assert reason.splitlines() == [trash_ask.QUESTION_FOR_ONE, "/home/someone/old-dir"]
+    assert reason == trash_ask.QUESTION_FOR_ONE
+
+
+def call_of_length(length: int) -> str:
+    """A literal call of exactly `length` characters whose last path is padded to fit."""
+    command = f"python3 {SCRIPT} /home/someone/a-"
+    return command + "x" * (length - len(command))
+
+
+def test_a_literal_call_of_exactly_the_limit_asks_with_the_count(bash):
+    command = call_of_length(trash_ask.MAX_COMMAND_LENGTH)
+    assert len(command) == trash_ask.MAX_COMMAND_LENGTH
+
+    decision, reason = bash(command)
+
+    assert decision == "ask"
+    assert reason == trash_ask.QUESTION_FOR_ONE
+
+
+def test_a_literal_call_one_character_over_the_limit_is_denied_naming_the_limit(bash):
+    decision, reason = bash(call_of_length(trash_ask.MAX_COMMAND_LENGTH + 1))
+
+    assert decision == "deny"
+    assert str(trash_ask.MAX_COMMAND_LENGTH) in reason
+    assert "shorter list" in reason
+    assert "stays moved" in reason
 
 
 @pytest.mark.parametrize("template", DENIED_FORMS.values(), ids=DENIED_FORMS.keys())

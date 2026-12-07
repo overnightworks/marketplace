@@ -41,8 +41,12 @@ claude.ai.
    python3 ${CLAUDE_SKILL_DIR}/scripts/trash_entries.py /absolute/path ...
    ```
 
-   A tool permission shows him every path and asks once for the batch; any
-   other command that contains `trash_entries.py` (a variable, a glob, a
+   A tool permission shows him every path in the command and asks once for the
+   batch. A command longer than 4,000 characters is refused, nothing moved: the
+   prompt could not show every name. Tell him the list is too long for one
+   confirmation with every name, that a part moved earlier stays moved if a
+   later one is refused, and ask him for a shorter list; never split a list
+   without his word. Any other command that contains `trash_entries.py` (a variable, a glob, a
    substitution, a redirect, a wrapper, an interpreter option, a second command)
    is refused. Never spell the script's name so that it does not contain
    `trash_entries.py`, and never copy it under another name: the permission

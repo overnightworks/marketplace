@@ -4,10 +4,11 @@ The host runs this once per PreToolUse event of `Bash` and passes the event as J
 command whose text contains the script's file name literally is answered: `ask`, with the count and
 every path one per line, when it is one simple command (after `python3` or as an executable) whose
 every word after the script is a literal absolute path; `deny` in any other form, such as an
-expansion, a glob, a substitution, a redirect, a nested shell, a second command or text `shlex`
-cannot parse. Any other call gets no answer: a spelling of the name that does not contain it
-literally (a glob, an escape, quotes or a substitution inside it) and the script under another name
-are the tripwire's gap.
+expansion, a glob, a substitution, a redirect, a nested shell, a second command, a character that is
+not printable (a carriage return, a newline, a control or bidi character) or text `shlex` cannot
+parse. Any other call gets no answer: a spelling of the name that does not contain it literally (a
+glob, an escape, quotes or a substitution inside it) and the script under another name are the
+tripwire's gap.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from pre_tool_use import Answer, Permission, run_pre_tool_use
 SCRIPT_NAME = "trash_entries.py"
 PYTHON = re.compile(r"python[\d.]*")
 # A character the shell could expand or that could join a second command: the prompt would not show what runs.
-SHELL_SPECIAL = frozenset("$`<>*?[]{}~;|&()!#\\\n")
+SHELL_SPECIAL = frozenset("$`<>*?[]{}~;|&()!#\\")
 QUESTION = "Move these {count} entries of the home to the Trash?"
 REFUSAL = (
     f"Trash call refused: call {SCRIPT_NAME} only as one command, `python3 <its path> /absolute/path ...`, "
@@ -44,7 +45,8 @@ def names_script(command: str) -> bool:
 
 def literal_paths(command: str) -> list[str] | None:
     """Return the paths of a literal call of the trash script, or None when the command is no such call."""
-    if set(command) & SHELL_SPECIAL:
+    # shlex splits words on a carriage return, the shell does not, and a control or bidi character would misdraw the prompt.
+    if not command.isprintable() or set(command) & SHELL_SPECIAL:
         return None
     segments = segments_of(command)
     if segments is None or len(segments) != 1:

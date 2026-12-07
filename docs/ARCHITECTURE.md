@@ -180,7 +180,8 @@ move. A command whose text contains the script's file name `trash_entries.py`
 literally is answered `ask`, with the count and every path one per line, when it
 is one simple command, `python3` or the script's path followed by the script's
 path and then only literal absolute paths, with no character the shell could
-expand or use to join a second command (`#` included); every other command
+expand or use to join a second command (`#` included) and none that is not
+printable; every other command
 containing the name gets `deny` (an expansion, a glob or substitution among the
 paths, a redirect, a wrapper, an interpreter option, a nested shell, a second
 command or text `shlex` cannot parse). A call without the name gets no answer:

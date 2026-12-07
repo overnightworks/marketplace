@@ -43,7 +43,7 @@ claude.ai.
 
    A tool permission shows him every path in the command and asks once for the
    batch. A command longer than 4,000 characters is refused, nothing moved: the
-   prompt could not show every name. Tell him the list is too long for one
+   prompt may not show every name of a longer one. Tell him the list is too long for one
    confirmation with every name, that a part moved earlier stays moved if a
    later one is refused, and ask him for a shorter list; never split a list
    without his word. Any other command that contains `trash_entries.py` (a variable, a glob, a

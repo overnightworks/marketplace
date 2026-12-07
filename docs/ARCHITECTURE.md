@@ -177,14 +177,15 @@ the check and the kill are outside it, as are a `VAR=1` prefix or
 A sixth hook, `plugins/atelier/hooks/trash_ask.py`, runs before each `Bash`
 call and makes the operator confirm each batch `/pc-tidy`'s trash script would
 move. A command whose text contains the script's file name `trash_entries.py`
-literally is answered `ask`, with the count only (the host's command display
-above the question shows every path), when it is one simple command of at most
+literally is answered `ask`, with the count only (the host cuts a hook's text at
+about 2,000 characters; its command display above the question shows every
+path), when it is one simple command of at most
 4,000 characters, `python3` followed by the script's path, or the script's
 path alone, then only literal absolute paths, with no character the shell could
 expand or use to join a second command (`#` included) and none that is not
 printable; a literal call over 4,000 characters gets `deny`, moving nothing,
-since the host shows a hook's text only to about 2,000 characters and replaces
-a much longer command with "value cannot be shown in full", and its reason tells
+since the host replaces a much longer command with "value cannot be shown in
+full" and the limit keeps a margin below that cut, and its reason tells
 the agent to ask the operator for a shorter list, never to split it on its own;
 every other command
 containing the name gets `deny` (an expansion, a glob or substitution among the

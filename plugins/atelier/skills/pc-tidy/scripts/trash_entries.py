@@ -125,11 +125,8 @@ def is_dangling_worktree(git_path: Path) -> bool:
 
 def repository_refusal(git_path: Path) -> str | None:
     repository = git_path.parent
-    try:
-        if is_dangling_worktree(git_path):
-            return None
-    except OSError:
-        return UNREADABLE_REPOSITORY.format(repository=repository)
+    if is_dangling_worktree(git_path):
+        return None
     result = child_process.run(["git", "-C", str(repository), "-c", "core.fsmonitor=false", "rev-list", "--all", "--not", "--remotes"])
     if result.returncode:
         return UNREADABLE_REPOSITORY.format(repository=repository)

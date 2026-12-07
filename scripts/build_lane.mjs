@@ -4,7 +4,8 @@
 // The relay printer is the one source that is not JavaScript: plugins/atelier/lane/printer.py is not bundled, a relay
 // call runs it through the plugin's launcher by its git blob id. The bundle carries that id as PRINTER_BLOB and, as
 // RELAY_SHARED, the JSON block between the printer's relay-shared markers, the one owner of the values that the printer
-// and the lane script share.
+// and the lane script share. It also carries LANE_BUILD, a hash of every source module, which the lane compares at its
+// start with the one in the installed plugin's lane.js, so a stale session copy of the script fails at input.
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -40,10 +41,17 @@ export function printerConstants() {
   return `const RELAY_SHARED = ${JSON.stringify(relayShared(bytes.toString('utf8')))}\nconst PRINTER_BLOB = '${blobId(bytes)}'`
 }
 
+/** The build mark: a hash of every source module's name and bytes, so a change to any module changes the mark and the bundle's own text never enters it. */
+export function buildMark() {
+  const hash = crypto.createHash('sha256')
+  for (const name of fs.readdirSync(SOURCES, { withFileTypes: true }).filter(entry => entry.isFile()).map(entry => entry.name).sort()) hash.update(`${name}\0${read(name).length}\0${read(name)}`)
+  return hash.digest('hex').slice(0, 16)
+}
+
 /** The bundled lane script built from the source modules. */
 export function renderLane() {
   const parts = fs.readdirSync(SOURCES).filter(name => name.endsWith('.js') && ![META_MODULE, MAIN_MODULE].includes(name)).sort()
-  return [HEADER + read(META_MODULE), printerConstants(), ...parts.map(name => read(name).replace(EXPORTED_FUNCTION, '$1')), read(MAIN_MODULE)].join('\n')
+  return [HEADER + read(META_MODULE), printerConstants(), `const LANE_BUILD = '${buildMark()}'`, ...parts.map(name => read(name).replace(EXPORTED_FUNCTION, '$1')), read(MAIN_MODULE)].join('\n')
 }
 
 export function main(argv) {

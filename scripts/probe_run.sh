@@ -130,9 +130,10 @@ stop_requested=""
 term_sent=""
 first_finished=""
 first_status=0
-command_process() {
+# The namespace's first process once it has started the command, which proves its TERM trap is set.
+started_namespace_init() {
   local namespace_init
-  namespace_init=$(pgrep -P "$child") && pgrep -P "$namespace_init"
+  namespace_init=$(pgrep -P "$child") && pgrep -P "$namespace_init" >/dev/null && echo "$namespace_init"
 }
 # A stop is translated into one TERM: timeout forwards each TERM it gets, so every further one
 # would reach the command as another.
@@ -140,11 +141,11 @@ send_term_once() {
   [[ -n $child && -z $term_sent ]] || return 0
   term_sent=1
   local target=$child
-  # pasta would end at once on TERM, and the namespace's first process ignores it, so the TERM waits
-  # for timeout, that process's child, and goes to it; once pasta or the status has ended there is
-  # nothing left to wait for.
+  # pasta would end at once on TERM, and the namespace's first process, as the init of its pid
+  # namespace, drops a TERM it has no handler for, so the TERM waits until that process has started
+  # the command and goes to it; once pasta or the status has ended there is nothing left to wait for.
   if [[ -n $relay_through_pasta ]]; then
-    until target=$(command_process); do
+    until target=$(started_namespace_init); do
       kill -0 "$child" "$status_reader" 2>/dev/null || return 0
       sleep 0.01
     done
@@ -167,9 +168,16 @@ launch_relay() {
 }
 # pasta maps the starter to uid 0; a nested user namespace gives the command the starter's uid and
 # gid again. unshare does not fork without --fork, so pasta's child stays the one timeout process.
+# The first process forwards a TERM, whether it comes from the relay or, as a TERM to probe-run's
+# process group, straight from the group (which ends pasta at once), as one TERM to timeout.
 readonly IN_NAMESPACE_START='fifo=$1 uid=$2 gid=$3; shift 3
-env --default-signal=INT,HUP,QUIT unshare --user --map-user="$uid" --map-group="$gid" timeout -k "$@"
-status=$?
+forward_term() { [[ -z ${command_process:-} || -n ${term_forwarded:-} ]] || { term_forwarded=1; kill -TERM "$command_process"; }; }
+trap "term_requested=1; forward_term" TERM
+: >"$fifo.started"
+env --default-signal=INT,HUP,QUIT unshare --user --map-user="$uid" --map-group="$gid" timeout -k "$@" <&0 &
+command_process=$!
+[[ -z ${term_requested:-} ]] || forward_term
+while status=0; wait "$command_process" || status=$?; kill -0 "$command_process" 2>/dev/null; do :; done
 echo "$status" >"$fifo"
 exit "$status"'
 # pasta forwards inbound by default every port the namespace binds, from every address of the host,
@@ -185,14 +193,15 @@ launch_in_namespace() {
 }
 
 # The reader runs in the background as the relay's child and ends with the status written, or once
-# the relay opens the FIFO itself. It ignores HUP, which would end it before the status came.
+# the relay opens the FIFO itself. It ignores HUP and TERM, which a signal to the process group
+# would otherwise end it before the status came.
 start_status_reader() {
   status_directory=$(mktemp -d)
   trap 'rm -rf "$status_directory"' EXIT
   status_fifo=$status_directory/status
   mkfifo "$status_fifo"
   {
-    trap '' HUP
+    trap '' HUP TERM
     ! read -r received <"$status_fifo" || echo "$received" >"$status_directory/received"
   } &
   status_reader=$!
@@ -210,7 +219,10 @@ wait_for_first_of() {
 # Reports the command's status once it came through the FIFO, else pasta's own.
 await_command_status() {
   wait_for_first_of "$child" "$status_reader"
-  if [[ ${first_finished:-} == "$child" ]]; then
+  if [[ ${first_finished:-} == "$child" && -e $status_fifo.started ]]; then
+    wait "$status_reader"
+    exit "${requested_status:-$(<"$status_directory/received")}"
+  elif [[ ${first_finished:-} == "$child" ]]; then
     : <>"$status_fifo"
     wait "$status_reader"
     echo "probe-run: pasta ended without the command's status" >&2

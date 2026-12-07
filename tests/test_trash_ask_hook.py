@@ -92,24 +92,24 @@ def test_a_call_with_one_path_asks_about_that_one_entry(bash):
     assert reason == trash_ask.QUESTION_FOR_ONE
 
 
-def call_of_length(length: int) -> str:
-    """A literal call of exactly `length` characters whose last path is padded to fit."""
-    command = f"python3 {SCRIPT} /home/someone/a-"
+def call_of_length(length: int, path_count: int) -> str:
+    """A literal call of `path_count` paths and exactly `length` characters, its last path padded to fit."""
+    command = " ".join([f"python3 {SCRIPT}", *(f"/home/someone/a-{number}" for number in range(path_count))])
     return command + "x" * (length - len(command))
 
 
 def test_a_literal_call_of_exactly_the_limit_asks_with_the_count(bash):
-    command = call_of_length(trash_ask.MAX_COMMAND_LENGTH)
+    command = call_of_length(trash_ask.MAX_COMMAND_LENGTH, path_count=3)
     assert len(command) == trash_ask.MAX_COMMAND_LENGTH
 
     decision, reason = bash(command)
 
     assert decision == "ask"
-    assert reason == trash_ask.QUESTION_FOR_ONE
+    assert reason == trash_ask.QUESTION.format(count=3)
 
 
 def test_a_literal_call_one_character_over_the_limit_is_denied_naming_the_limit(bash):
-    decision, reason = bash(call_of_length(trash_ask.MAX_COMMAND_LENGTH + 1))
+    decision, reason = bash(call_of_length(trash_ask.MAX_COMMAND_LENGTH + 1, path_count=1))
 
     assert decision == "deny"
     assert str(trash_ask.MAX_COMMAND_LENGTH) in reason

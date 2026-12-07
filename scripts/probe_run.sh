@@ -47,9 +47,9 @@
 # A race in pasta's SIGCHLD handler can reap the command without its status, and pasta then never
 # exits. So the status travels past pasta: the namespace's first process runs the command, writes
 # its status into a FIFO the relay created and reads, which it holds open from the start, and exits
-# with it. A pasta that still runs
-# 2 seconds after the status arrives gets a TERM. A pasta that ends without a status releases the
-# reader, and the relay reports pasta's own status and says so on stderr.
+# with it. A pasta that still runs 2 seconds after the status arrives gets a TERM. A pasta that
+# ends without a status releases the reader, and the relay reports pasta's own status and says so
+# on stderr.
 # Gaps: a pasta that hangs before it starts the command is not capped, a relay that is KILLed
 # leaves its empty temporary directory, and a drive that ends waits up to 2 seconds for pasta.
 #
@@ -195,8 +195,9 @@ launch_in_namespace() {
     "$status_fifo" "$(id -u)" "$(id -g)" "$@"
 }
 
-# The reader runs in the background as the relay's child and ends with the status written, or once
-# the relay opens the FIFO itself. It ignores HUP and TERM, which a signal to the process group
+# The reader runs in the background as the relay's child and ends with the status written, when the
+# namespace's first process dies (it holds the write end), or once the relay opens the FIFO itself.
+# It ignores HUP and TERM, which a signal to the process group
 # would otherwise end it before the status came.
 start_status_reader() {
   status_directory=$(mktemp -d)

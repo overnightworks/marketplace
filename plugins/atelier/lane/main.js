@@ -295,11 +295,21 @@ function checkpointNext(fixer, origin) {
 }
 
 // ------------------------------------------------------- worktree and branch
+// A script older than the installed plugin carries defects the plugin has fixed; a resume keeps the script it began with, so a stale script resumed with resumeFromRunId passes this check, and only a fresh run from the installed file leaves a stale build. Why the installed lane.js does not match this script, or null.
+function installedLaneProblem(installedLane) {
+  if (installedLane.mark === LANE_BUILD) return null
+  const installedAt = installedLane.path ? ` at ${installedLane.path}` : ''
+  if (installedLane.mark) return `this lane script is build ${LANE_BUILD}, the installed plugin's lane.js${installedAt} is build ${installedLane.mark}; start a new run from that file (a run resumed with resumeFromRunId replays the steps of the build its first run began on)`
+  return `the installed plugin's lane.js could not be read${installedAt}: ${installedLane.err}; install the plugin, then start the lane again from its lane.js (this script is build ${LANE_BUILD})`
+}
 // A worktree that is missing or holds another branch costs a whole builder run before the scope step notices, so the relay reads it first.
 phase('Worktree')
 // A landing run that an earlier one began lands from the checkout that one kept: aco removes the merged worktree, so no step runs in it.
 const earlierLanding = A.land ? await keptCheckout() : null
+if (earlierLanding?.stop) return earlierLanding.stop
 if (earlierLanding) {
+  const staleLane = installedLaneProblem(earlierLanding.installed)
+  if (staleLane) return resultInOrder({ status: 'failed', stage: 'input', reason: staleLane })
   checkoutRoots.push(earlierLanding.root)
   runId = earlierLanding.run
   return await landRun(earlierLanding.root)
@@ -315,14 +325,8 @@ if (!checkedBranch) foundBranch = 'no answer from the check'
 else if (checkedBranch.problem) foundBranch = `no readable line (the check ${checkedBranch.problem}${printedLine(checkedBranch, { anyAbsolutePath: true })})`
 else if (branchRead.code !== 0) foundBranch = `git exited ${branchRead.code}: ${branchRead.err}`
 if (foundBranch !== A.branch) return await openResult('failed', 'input', { reason: `worktree ${A.worktree} must exist with branch ${A.branch} checked out; found ${foundBranch}` })
-// A script older than the installed plugin carries defects the plugin has fixed; a resume keeps the script it began with, so a stale script resumed with resumeFromRunId passes this check, and only a fresh run from the installed file leaves a stale build.
-const installedLane = checkedBranch.values.installed
-if (installedLane.mark !== LANE_BUILD) {
-  const installedAt = installedLane.path ? ` at ${installedLane.path}` : ''
-  const staleReason = `this lane script is build ${LANE_BUILD}, the installed plugin's lane.js${installedAt} is build ${installedLane.mark}; start a new run from that file (a run resumed with resumeFromRunId replays the steps of the build its first run began on)`
-  const unreadableReason = `the installed plugin's lane.js could not be read${installedAt}: ${installedLane.err}; install the plugin, then start the lane again from its lane.js (this script is build ${LANE_BUILD})`
-  return await openResult('failed', 'input', { reason: installedLane.mark ? staleReason : unreadableReason })
-}
+const installedProblem = installedLaneProblem(checkedBranch.values.installed)
+if (installedProblem) return await openResult('failed', 'input', { reason: installedProblem })
 runId = checkedBranch.values.run.out
 carriedBatchRelative()
 if (OPERATOR_WORD) {

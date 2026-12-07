@@ -14,8 +14,8 @@ export const meta = {
 }
 
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"rate":{"code":0,"err":""},"exhausted":[],"slept":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"record":{"check":{"code":0,"err":""}},"begin":{"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},"add":{"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}}}
-const PRINTER_BLOB = '80641f81cae3ff36e3ff65cc0fb91075309cc2ac'
-const LANE_BUILD = '4b7514d983bfee38'
+const PRINTER_BLOB = '67b9bf019c037a696b6ec1d948b5753cdd1ee3ee'
+const LANE_BUILD = 'c83ec7ef01d4164e'
 // For the agents that may run a drive (the builder and the fixer); the tester already writes under its own scratch directory.
 const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
 
@@ -431,7 +431,7 @@ async function followUpBatch() {
 }
 
 // The landing run: the head approves the tip it looked at by starting the lane with land, pr and that tip. The run lands it through aco, appends the sentence to the parent and ends landed.
-// It starts no builder, fixer, reviewer or tester, begins no run on the claim and stores no record; its relay steps run in the primary checkout, never in the worktree after the merge, which aco removes with it.
+// It starts no builder, fixer, reviewer or tester, begins no run on the claim and stores no record; its land and aftermath steps run in the primary checkout, its checkout step in scratch and no step in the worktree after the merge, which aco removes with it.
 const LAND_STAGE = 'land'
 const LAND_BESIDE = ['build', 'fixFirst', 'foldIn', 'deltaFrom', 'answers']
 // aco item edit --now-append takes one line of at most this many characters (ITEM-92).
@@ -457,26 +457,33 @@ function parentSentence({ item, date, number, merge, freed }) {
   return `${opening}${cutTo(freed, room)}.`
 }
 
-// The primary checkout and run id of a landing run an earlier one began, or null: the first land step keeps the checkout beside aco's output, and a later run, whose worktree aco may have removed with the merge, takes it from there.
+// The primary checkout, run id and installed lane.js of a landing run an earlier one began, or null when none did: the first land step keeps the checkout beside aco's output, and a later run, whose worktree aco may have removed with the merge, takes it from there. A read that fails is a stop, never none: the worktree may be gone, so the run must not fall through to the branch step.
 async function keptCheckout() {
   const read = await relay(commandRequest({ label: 'land-checkout', phase: 'Worktree', step: 'checkout', relayArgs: [pr, tip, A.scratch, `checkout-${tip}`], nonce: `checkout-${tip}`, worktree: A.scratch }))
-  return read && !read.problem && read.values.kept ? { root: read.values.kept, run: read.values.run.out } : null
+  if (!read || read.problem) return { stop: landStepStop('checkout', read, "aco may have merged, so start the landing run again: it reads the checkout and aco's output the first run kept.") }
+  return read.values.kept ? { root: read.values.kept, run: read.values.run.out, installed: read.values.installed } : null
+}
+
+// The head starts the landing run again with the arguments in resume: aco's kept output and checkout make a repeat land nothing twice.
+function landStop(reason) {
+  const resume = resumeOf({ land: true })
+  return resultInOrder({ status: 'awaiting-head', stage: LAND_STAGE, pr, tip, reason, resume, requiredHeadActions: [goOnAction({ resume })], ...(claudeLimit && { claudeLimit }) })
+}
+
+// The stop for a landing step that gave no readable line: a usage limit, or its problem and what the head does next.
+function landStepStop(name, read, next) {
+  return landStop(claudeLimit ? `${claudeLimitReason(LAND_STAGE)} start a new run with the arguments in resume.` : `the ${name} step ${read ? read.problem : 'returned no result'}${printedLine(read)}; ${next}`)
 }
 
 async function landRun(primaryCheckout) {
   phase('Land')
-  const resume = resumeOf({ land: true })
-  const stop = (reason, extra = {}) => resultInOrder({ status: 'awaiting-head', stage: LAND_STAGE, pr, tip, reason, resume, requiredHeadActions: [goOnAction({ resume })], ...(claudeLimit && { claudeLimit }), ...extra })
   const step = (name, relayArgs) => relay(commandRequest({ label: name, phase: 'Land', step: name, relayArgs: [...relayArgs, `${name}-${tip}`], nonce: `${name}-${tip}`, worktree: primaryCheckout }))
   if (!primaryCheckout) return resultInOrder({ status: 'failed', stage: 'input', reason: 'the branch step did not name the primary checkout (git rev-parse --git-common-dir), which the landing runs in' })
   const read = await step('land', [pr, tip, A.scratch, A.repo || '', runId])
-  if (!read || read.problem) {
-    const cause = claudeLimit ? `${claudeLimitReason(LAND_STAGE)} start a new run with the arguments in resume.` : `the land step ${read ? read.problem : 'returned no result'}${printedLine(read)}; aco may have merged, so start the landing run again: it reads aco's kept output and never lands twice.`
-    return stop(cause)
-  }
+  if (!read || read.problem) return landStepStop('land', read, "aco may have merged, so start the landing run again: it reads aco's kept output and never lands twice.")
   const { landing, land } = read.values
-  if (!landing.finished) return stop(`aco land has not ended within the step's bound and keeps running on its own; start the landing run again to read what it ends with, which lands nothing twice.`)
-  if (!landing.merged) return stop(`aco did not merge pull request #${pr} at ${tip}: ${land.err || `it exited ${land.code} and printed no merged line`}. Remove the cause it names, then start the landing run again.`)
+  if (!landing.finished) return landStop(`aco land has not ended within the step's bound and keeps running on its own; start the landing run again to read what it ends with, which lands nothing twice.`)
+  if (!landing.merged) return landStop(`aco did not merge pull request #${pr} at ${tip}: ${land.err || `it exited ${land.code} and printed no merged line`}. Remove the cause it names, then start the landing run again.`)
   return await landed(step, read.values)
 }
 
@@ -2776,11 +2783,21 @@ function checkpointNext(fixer, origin) {
 }
 
 // ------------------------------------------------------- worktree and branch
+// A script older than the installed plugin carries defects the plugin has fixed; a resume keeps the script it began with, so a stale script resumed with resumeFromRunId passes this check, and only a fresh run from the installed file leaves a stale build. Why the installed lane.js does not match this script, or null.
+function installedLaneProblem(installedLane) {
+  if (installedLane.mark === LANE_BUILD) return null
+  const installedAt = installedLane.path ? ` at ${installedLane.path}` : ''
+  if (installedLane.mark) return `this lane script is build ${LANE_BUILD}, the installed plugin's lane.js${installedAt} is build ${installedLane.mark}; start a new run from that file (a run resumed with resumeFromRunId replays the steps of the build its first run began on)`
+  return `the installed plugin's lane.js could not be read${installedAt}: ${installedLane.err}; install the plugin, then start the lane again from its lane.js (this script is build ${LANE_BUILD})`
+}
 // A worktree that is missing or holds another branch costs a whole builder run before the scope step notices, so the relay reads it first.
 phase('Worktree')
 // A landing run that an earlier one began lands from the checkout that one kept: aco removes the merged worktree, so no step runs in it.
 const earlierLanding = A.land ? await keptCheckout() : null
+if (earlierLanding?.stop) return earlierLanding.stop
 if (earlierLanding) {
+  const staleLane = installedLaneProblem(earlierLanding.installed)
+  if (staleLane) return resultInOrder({ status: 'failed', stage: 'input', reason: staleLane })
   checkoutRoots.push(earlierLanding.root)
   runId = earlierLanding.run
   return await landRun(earlierLanding.root)
@@ -2796,14 +2813,8 @@ if (!checkedBranch) foundBranch = 'no answer from the check'
 else if (checkedBranch.problem) foundBranch = `no readable line (the check ${checkedBranch.problem}${printedLine(checkedBranch, { anyAbsolutePath: true })})`
 else if (branchRead.code !== 0) foundBranch = `git exited ${branchRead.code}: ${branchRead.err}`
 if (foundBranch !== A.branch) return await openResult('failed', 'input', { reason: `worktree ${A.worktree} must exist with branch ${A.branch} checked out; found ${foundBranch}` })
-// A script older than the installed plugin carries defects the plugin has fixed; a resume keeps the script it began with, so a stale script resumed with resumeFromRunId passes this check, and only a fresh run from the installed file leaves a stale build.
-const installedLane = checkedBranch.values.installed
-if (installedLane.mark !== LANE_BUILD) {
-  const installedAt = installedLane.path ? ` at ${installedLane.path}` : ''
-  const staleReason = `this lane script is build ${LANE_BUILD}, the installed plugin's lane.js${installedAt} is build ${installedLane.mark}; start a new run from that file (a run resumed with resumeFromRunId replays the steps of the build its first run began on)`
-  const unreadableReason = `the installed plugin's lane.js could not be read${installedAt}: ${installedLane.err}; install the plugin, then start the lane again from its lane.js (this script is build ${LANE_BUILD})`
-  return await openResult('failed', 'input', { reason: installedLane.mark ? staleReason : unreadableReason })
-}
+const installedProblem = installedLaneProblem(checkedBranch.values.installed)
+if (installedProblem) return await openResult('failed', 'input', { reason: installedProblem })
 runId = checkedBranch.values.run.out
 carriedBatchRelative()
 if (OPERATOR_WORD) {

@@ -46,13 +46,6 @@ test('a landing run whose freed list would pass the one-line cap of the append w
   assert.match(sentence, /^#1 landed on \d{4}-\d{2}-\d{2} with PR #1 \(5555555\); freed: #1000, .*\.$/)
 })
 
-test('a second landing run at the same tip writes the very sentence the first wrote, so the append a repeat makes changes nothing', async () => {
-  const [first, second] = await landing(async (lane) => [await runLane(lane, { branch: PRIMARY_CHECKOUT.branch }, noWait), await runLane(lane, { branch: WORKTREE_GONE }, noWait)])
-  assert.equal(second.landCalls.length, 0, 'the kept output is read, aco land does not run again')
-  assert.equal(second.result.status, 'landed')
-  assert.deepEqual(second.nowAppended, first.nowAppended)
-})
-
 test('a pull request head that is not the passed tip lands nothing and ends awaiting-head with aco\'s sentence', async () => {
   const moved = 'a'.repeat(40)
   const { result, nowAppended } = await landingRun({ land: { pr_head: moved } })
@@ -197,12 +190,34 @@ test('a refused landing whose relay line cannot be read is read again from the k
   assert.deepEqual(rereadAgents({ launchedAgents }), ['land-reread'])
 })
 
-test('a landing run whose worktree aco removed with the merge lands from the kept checkout, runs no step in the worktree and never lands twice', async () => {
+test('a landing run whose worktree aco removed with the merge lands from the kept checkout, runs no step in the worktree, never lands twice and writes the very sentence the first run wrote', async () => {
   const [first, second] = await landing(async (lane) => [await runLane(lane, { branch: PRIMARY_CHECKOUT.branch }, noWait), await runLane(lane, { branch: WORKTREE_GONE }, noWait)])
   assert.equal(second.result.status, 'landed')
   assert.equal(first.landCalls.length + second.landCalls.length, 1)
   assert.deepEqual(second.launchedAgents, READS)
   assert.deepEqual(second.nowAppended, first.nowAppended)
+})
+
+const unreadableCheckout = () => 'not a relay line'
+for (const [name, checkout, reason] of [
+  ['a checkout step whose line cannot be read', { edit: unreadableCheckout }, /checkout step.*is not a relay line/],
+  ['a usage limit during the checkout step', { edit: () => { throw new Error(weeklyLimit) } }, /usage limit/],
+]) {
+  test(`a landing run after the merge with ${name} ends awaiting-head with the same landing run as the resume, never failed at input`, async () => {
+    const [, second] = await landing(async (lane) => [await runLane(lane, { branch: PRIMARY_CHECKOUT.branch }, noWait), await runLane(lane, { branch: WORKTREE_GONE, 'land-checkout': checkout }, noWait)])
+    assert.deepEqual([second.result.status, second.result.stage], ['awaiting-head', 'land'])
+    assert.match(second.result.reason, reason)
+    assert.deepEqual(second.result.resume, resumeOfTheLandingRun)
+    assert.equal(second.landCalls.length, 0)
+  })
+}
+
+test('a landing run that takes the kept checkout from a lane script older than the installed plugin\'s fails at input and lands nothing', async () => {
+  const [, second] = await landing(async (lane) => [await runLane(lane, { branch: PRIMARY_CHECKOUT.branch }, noWait), await runLane(lane, { branch: WORKTREE_GONE, 'land-checkout': { installed_build: '0123456789abcdef' } }, noWait)])
+  assert.deepEqual([second.result.status, second.result.stage], ['failed', 'input'])
+  assert.match(second.result.reason, /is build 0123456789abcdef/)
+  assert.deepEqual(second.launchedAgents, ['land-checkout'])
+  assert.equal(second.landCalls.length, 0)
 })
 
 test('a bound that ends before aco answers ends awaiting-head with the same landing run as the resume, never failed, and the next read finds aco\'s answer', async () => {

@@ -1,5 +1,5 @@
 // The landing run: the head approves the tip it looked at by starting the lane with land, pr and that tip. The run lands it through aco, appends the sentence to the parent and ends landed.
-// It starts no builder, fixer, reviewer or tester, begins no run on the claim and stores no record; its relay steps run in the primary checkout, never in the worktree after the merge, which aco removes with it.
+// It starts no builder, fixer, reviewer or tester, begins no run on the claim and stores no record; its land and aftermath steps run in the primary checkout, its checkout step in scratch and no step in the worktree after the merge, which aco removes with it.
 const LAND_STAGE = 'land'
 const LAND_BESIDE = ['build', 'fixFirst', 'foldIn', 'deltaFrom', 'answers']
 // aco item edit --now-append takes one line of at most this many characters (ITEM-92).
@@ -25,26 +25,33 @@ function parentSentence({ item, date, number, merge, freed }) {
   return `${opening}${cutTo(freed, room)}.`
 }
 
-// The primary checkout and run id of a landing run an earlier one began, or null: the first land step keeps the checkout beside aco's output, and a later run, whose worktree aco may have removed with the merge, takes it from there.
+// The primary checkout, run id and installed lane.js of a landing run an earlier one began, or null when none did: the first land step keeps the checkout beside aco's output, and a later run, whose worktree aco may have removed with the merge, takes it from there. A read that fails is a stop, never none: the worktree may be gone, so the run must not fall through to the branch step.
 async function keptCheckout() {
   const read = await relay(commandRequest({ label: 'land-checkout', phase: 'Worktree', step: 'checkout', relayArgs: [pr, tip, A.scratch, `checkout-${tip}`], nonce: `checkout-${tip}`, worktree: A.scratch }))
-  return read && !read.problem && read.values.kept ? { root: read.values.kept, run: read.values.run.out } : null
+  if (!read || read.problem) return { stop: landStepStop('checkout', read, "aco may have merged, so start the landing run again: it reads the checkout and aco's output the first run kept.") }
+  return read.values.kept ? { root: read.values.kept, run: read.values.run.out, installed: read.values.installed } : null
+}
+
+// The head starts the landing run again with the arguments in resume: aco's kept output and checkout make a repeat land nothing twice.
+function landStop(reason) {
+  const resume = resumeOf({ land: true })
+  return resultInOrder({ status: 'awaiting-head', stage: LAND_STAGE, pr, tip, reason, resume, requiredHeadActions: [goOnAction({ resume })], ...(claudeLimit && { claudeLimit }) })
+}
+
+// The stop for a landing step that gave no readable line: a usage limit, or its problem and what the head does next.
+function landStepStop(name, read, next) {
+  return landStop(claudeLimit ? `${claudeLimitReason(LAND_STAGE)} start a new run with the arguments in resume.` : `the ${name} step ${read ? read.problem : 'returned no result'}${printedLine(read)}; ${next}`)
 }
 
 async function landRun(primaryCheckout) {
   phase('Land')
-  const resume = resumeOf({ land: true })
-  const stop = (reason, extra = {}) => resultInOrder({ status: 'awaiting-head', stage: LAND_STAGE, pr, tip, reason, resume, requiredHeadActions: [goOnAction({ resume })], ...(claudeLimit && { claudeLimit }), ...extra })
   const step = (name, relayArgs) => relay(commandRequest({ label: name, phase: 'Land', step: name, relayArgs: [...relayArgs, `${name}-${tip}`], nonce: `${name}-${tip}`, worktree: primaryCheckout }))
   if (!primaryCheckout) return resultInOrder({ status: 'failed', stage: 'input', reason: 'the branch step did not name the primary checkout (git rev-parse --git-common-dir), which the landing runs in' })
   const read = await step('land', [pr, tip, A.scratch, A.repo || '', runId])
-  if (!read || read.problem) {
-    const cause = claudeLimit ? `${claudeLimitReason(LAND_STAGE)} start a new run with the arguments in resume.` : `the land step ${read ? read.problem : 'returned no result'}${printedLine(read)}; aco may have merged, so start the landing run again: it reads aco's kept output and never lands twice.`
-    return stop(cause)
-  }
+  if (!read || read.problem) return landStepStop('land', read, "aco may have merged, so start the landing run again: it reads aco's kept output and never lands twice.")
   const { landing, land } = read.values
-  if (!landing.finished) return stop(`aco land has not ended within the step's bound and keeps running on its own; start the landing run again to read what it ends with, which lands nothing twice.`)
-  if (!landing.merged) return stop(`aco did not merge pull request #${pr} at ${tip}: ${land.err || `it exited ${land.code} and printed no merged line`}. Remove the cause it names, then start the landing run again.`)
+  if (!landing.finished) return landStop(`aco land has not ended within the step's bound and keeps running on its own; start the landing run again to read what it ends with, which lands nothing twice.`)
+  if (!landing.merged) return landStop(`aco did not merge pull request #${pr} at ${tip}: ${land.err || `it exited ${land.code} and printed no merged line`}. Remove the cause it names, then start the landing run again.`)
   return await landed(step, read.values)
 }
 

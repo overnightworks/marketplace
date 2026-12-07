@@ -544,8 +544,14 @@ class KeptLanding:
         return kept if kept and os.path.isdir(kept) else None
 
     def clear(self) -> None:
-        for file in (self.code_file, self.output_file):
-            file.unlink(missing_ok=True)
+        """Removes a finished landing's files; the landing run whose rename of the code file succeeds is the one that clears, so two runs that read the same refusal never clear what the other one started afresh."""
+        claimed = self.code_file.with_name(f"{self.code_file.name}.{uuid.uuid4().hex}")
+        try:
+            self.code_file.rename(claimed)
+        except FileNotFoundError:
+            return
+        claimed.unlink()
+        self.output_file.unlink(missing_ok=True)
 
     def date(self) -> str:
         return time.strftime("%Y-%m-%d", time.localtime(self.code_file.stat().st_mtime))
@@ -598,7 +604,7 @@ def run_landing(command: Command, rest: list[str], commands: Commands) -> Outcom
 LANDING_COMMAND = ("land", "land")
 
 
-# The steps that name the lane run by a fresh id, which the land step keeps beside aco's output.
+# The steps that open a lane run: each names it by a fresh id, which the land step keeps beside aco's output, and reports the lane.js the plugin has installed.
 RUN_STEPS = ("branch", "checkout")
 
 
@@ -868,10 +874,11 @@ def landing_values(ran: Ran, landing: KeptLanding) -> dict[str, Json]:
 
 def aftermath_values(ran: Ran, item: str) -> dict[str, Json]:
     """The item's parent and state, and whether the parent's next line names the item."""
-    parent = parent_of(ran)
+    shown = parsed(ran, "item") or {}
+    parent = shown.get("parent")
     body = (parsed(ran, "parentbody") or {}).get("body", "") if parent else ""
     next_line = re.search(r'^next = "(.*)"$', body, re.MULTILINE)
-    return {"parent": parent, "state": (parsed(ran, "item") or {}).get("state"), "parent_next": bool(next_line and re.search(rf"#{item}(?!\d)", next_line[1]))}
+    return {"parent": parent, "state": shown.get("state"), "parent_next": bool(next_line and re.search(rf"#{item}(?!\d)", next_line[1]))}
 
 
 def finishing_values(step: str, ran: Ran, rest: list[str]) -> dict[str, Json]:
@@ -892,7 +899,7 @@ def printed_values(step: str, rest: list[str], word: str | None, nonce: str, com
         values.update(wait_values(ran, commands))
     if step == "open":
         values["number"] = number(ran)
-    if step == "branch":
+    if step in RUN_STEPS:
         values["installed"] = installed_lane()
     if step == "ci":
         values["uncovered"] = uncovered_paths(ran)

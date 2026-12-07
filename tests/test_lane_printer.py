@@ -253,6 +253,21 @@ def test_a_second_read_of_a_refused_landing_in_the_same_run_prints_the_kept_refu
     assert len(landing_calls(landing_tools)) == 1
 
 
+def test_a_landing_run_that_read_a_finished_refusal_before_another_run_cleared_it_leaves_that_run_landing(
+    tmp_path: Path, landing_tools: Path, scratch: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (landing_tools / "land-output").write_text("ERROR: the pull request has no green check\n")
+    (landing_tools / "land-code").write_text("2")
+    land_tip_values(tmp_path, capsys)
+    landing = printer.KeptLanding.of("1", LANDED_HEAD, str(scratch))
+
+    landing.clear()
+    landing.output_file.write_text("the landing the first run began")
+    landing.clear()
+
+    assert landing.output_file.read_text() == "the landing the first run began"
+
+
 def test_the_checkout_step_names_the_checkout_a_landing_kept_while_it_exists_and_nothing_before_or_after(
     tmp_path: Path, landing_tools: Path, scratch: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

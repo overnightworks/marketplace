@@ -92,6 +92,11 @@ claimed, reviewed and landed; this says *how*.
 - An open pull request without a claim (a dependency bot's, a fixer's): `aco start --pr <n>
   --no-item deps|fix|docs [--whole REASON]` makes it a claimed lane on its own branch; `deps`
   needs `dependency_paths` in `.aco/board.toml`. Then land as usual (`docs/specs/adopt.spec.md`).
+- Another head's open pull request that already carries an item's work and declares
+  `Work-Item: #<item>`: `aco start <item> --pr <n>` claims the item on that branch, in
+  `../<repo>-worktrees/pr-<n>` (`docs/specs/start.spec.md`, START-39 to START-43). Continue the lane
+  with `pr` and `tip`, not a fresh build; a pull request that declares another or no item gets its
+  classification line corrected first.
 - Bundled cards (`HEAD.md`: "Lanes", Bundles): before the claim, append each
   card's sentences, its `[[expectation]]` entries byte for byte (their
   `card_hash` holds) and its `Done when` to the lead body, and pipe it through

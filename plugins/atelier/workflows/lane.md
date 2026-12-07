@@ -112,7 +112,7 @@ The design skill is advice and never blocks a landing:
 - The script itself: `lane.js` carries a build mark (`LANE_BUILD`) that
   `scripts/build_lane.mjs` derives from `plugins/atelier/lane/`. In its first relay step the lane reads the mark
   of the installed plugin's `workflows/lane.js` (found through `installed_plugins.json`, which Claude Code keeps
-  under `CLAUDE_CONFIG_DIR` or `~/.claude`), and when the marks differ or that file cannot be read it fails at stage
+  under `CLAUDE_CONFIG_DIR` or `~/.claude`, and read only when it resolves beneath `CLAUDE_CONFIG_DIR/plugins`: a path or symlink that leads outside reads as unreadable), and when the marks differ or that file cannot be read it fails at stage
   `input`, naming both builds and the installed path. Start from the installed file; a copy pinned right after an
   install passes. A run resumed with `resumeFromRunId` keeps the script it began with and replays the mark its first
   run read, so a stale script resumed this way passes; start a fresh run from the installed file to leave a stale build. A script older than this check

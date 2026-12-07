@@ -20,6 +20,13 @@ test('the builder prompt asks for the owner extended or the search that found no
   await briefStates(agentCalls.build.prompt, 'BUILD_REUSE_FIELD')
 })
 
+test('the builder and the fixer are told the proof is public and names only repository-relative paths', async () => {
+  const { agentCalls: builderCalls } = await runLane(builtLane, { build: built })
+  const { agentCalls: fixerCalls } = await runLane({ ...resumeArgs, fixFirst: [blocking] }, { 'fix-1': unchangedFix, ...reachesTheEnd })
+  await briefStates(builderCalls.build.prompt, 'PROOF_PUBLIC')
+  await briefStates(fixerCalls['fix-1'].prompt, 'PROOF_PUBLIC')
+})
+
 test('neither the builder prompt nor the checkpoint prompt lets an agent open a pull request', async () => {
   const { agentCalls } = await runLane(builtLane, { build: null, 'checkpoint-build': { work: true, head: checkpointTip } })
   for (const label of ['build', 'checkpoint-build']) {

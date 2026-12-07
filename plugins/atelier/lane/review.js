@@ -3,7 +3,7 @@ const USAGE_LIMIT = 'hit your usage limit'
 // The line Codex prints, as its last line, when the account does not serve the routed model.
 const refusalStart = model => `ERROR: The '${model}' model is not supported`
 
-// A limit or a refusal counts only as the reason of a failed Codex run that exited above 0; a refusal only for the gate of a lane that names a stand-in for it;
+// A limit or a refusal counts only as the reason of a failed Codex run that exited above 0; a refusal only for a lane that names a stand-in for it (the gate and the review seat alike);
 // anywhere else it is a courier's mistake and dropped. Only the refusal line's start is checked: the courier read the last line, as it did for the limit.
 function guardCourierStop(answer, reviewer, gateStandIn) {
   if (!answer?.limit && !answer?.refusal) return answer
@@ -12,8 +12,8 @@ function guardCourierStop(answer, reviewer, gateStandIn) {
   if (failedCodexRun && typeof limit?.line === 'string' && limit.line.includes(USAGE_LIMIT)) {
     return { ...rest, limit: { role: reviewer.key, model: reviewer.routing.model, line: limit.line, resetsAt: limit.resetsAt ?? null } }
   }
-  const refused = failedCodexRun && reviewer.isGate && gateStandIn && typeof refusal?.line === 'string' && refusal.line.startsWith(refusalStart(reviewer.routing.model))
-  return refused ? { ...rest, refusal: { model: reviewer.routing.model, line: refusal.line } } : rest
+  const refused = failedCodexRun && gateStandIn && typeof refusal?.line === 'string' && refusal.line.startsWith(refusalStart(reviewer.routing.model))
+  return refused ? { ...rest, refusal: { seat: reviewer.key, model: reviewer.routing.model, line: refusal.line } } : rest
 }
 
 const TEST_LAYER_RULE_D1 = `D1 (one behaviour, one test, at the lowest layer that can prove it; a flow test proves a path once, its variants are parametrized unit or integration tests; a branch a flow test reaches gets no mirror unit test)`
@@ -204,11 +204,11 @@ export async function laneReview(A) {
       .then(v => (v && v.codexExit !== 0 && v.verdict !== 'failed') ? { ...v, verdict: 'failed', note: `courier returned a verdict without a clean Codex exit (${v.codexExit}): ${v.note || ''}` } : v)
   }
 
-  // The refused gate is replaced in its own round by a fresh Claude reviewer with the gate's brief, so the round's other results stay.
-  // gateRefusal tells the lane to hold the stand-in for the rest of the run.
+  // A refused Codex seat (the gate or the review) is replaced in its own round by a fresh Claude reviewer with the seat's brief, so the round's other results stay.
+  // seatRefusal names the seat and tells the lane to hold the stand-in for it for the rest of the run.
   async function standInForRefusal(reviewer, label, range, refusal) {
-    log(`${label}: Codex refuses ${refusal.model}; the gate runs on ${A.gateStandIn.model}/${A.gateStandIn.effort}`)
-    return { ...await claudeReview(`${label}-standin`, A.gateStandIn, reviewer.role, range), gateRefusal: refusal }
+    log(`${label}: Codex refuses ${refusal.model}; the ${reviewer.key} runs on ${A.gateStandIn.model}/${A.gateStandIn.effort}`)
+    return { ...await claudeReview(`${label}-standin`, A.gateStandIn, reviewer.role, range), seatRefusal: refusal }
   }
 
   const reviewBy = async (reviewer, range) => {

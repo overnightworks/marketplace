@@ -1,4 +1,4 @@
-// A material lane whose Codex gate is refused for its routed model runs the opus/high stand-in in the same round and keeps it for the run; nothing else that fails a gate counts as a refusal.
+// A material lane whose Codex gate or review seat is refused for its routed model runs the opus/high stand-in in the same round and keeps it for the run; nothing else that fails a gate counts as a refusal.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { runLane, storedLane, storedGateRun, storedOwnRun, olderTip, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, finding, materialLane, sampledLane, failedCourier } from './lane_workflow_harness.mjs'
@@ -96,8 +96,40 @@ for (const [name, answers] of notRefusals) {
   })
 }
 
-test('gate-refusal: a refused Codex review (reviewer codex) is no refusal of the gate and fails the lane', async () => {
-  const { result, launchedAgents } = await runLane({ ...materialLane, reviewer: 'codex' }, { 'r0-review': refused(), 'r0-gate': { ...APPROVE, codexExit: 0 } })
+const codexReviewLane = { ...materialLane, reviewer: 'codex' }
+const refusedReview = { 'r0-review': refused(), 'r0-review-standin': APPROVE, 'r0-gate': { ...APPROVE, codexExit: 0 }, ...reachesTheEnd }
+
+test('gate-refusal: a refused Codex review seat is replaced in its round by the opus/high stand-in with the review brief, beside the gate\'s own result', async () => {
+  const { result, agentCalls, launchedAgents } = await runLane(codexReviewLane, refusedReview)
+  assert.equal(result.status, 'ready-to-land')
+  const { model, effort } = agentCalls['r0-review-standin'].options
+  assert.deepEqual([model, effort], ['opus', 'high'])
+  assert.deepEqual(launchedAgents.filter(label => /^r0-/.test(label)), ['r0-review', 'r0-gate', 'r0-review-standin'])
+  assert.deepEqual(result.history.filter(entry => entry.after === 0 && ['review', 'gate'].includes(entry.by)).map(entry => [entry.by, entry.verdict]), [['review', 'APPROVE'], ['gate', 'APPROVE']])
+})
+
+test('gate-refusal: the result names the stand-in as the independent reviewer and holds it for a re-check, with no second Codex review courier', async () => {
+  const { result, agentCalls } = await runLane(codexReviewLane, { ...refusedReview, 'r0-review-standin': { verdict: 'REVISE', blocking: [gateFinding], followups: [] }, ...productionFix, 'r1-review': APPROVE, 'r1-gate': { ...APPROVE, codexExit: 0 }, 'ci-0': greenCi(resumeFixedTip) })
+  assert.equal(result.status, 'ready-to-land')
+  assert.equal(result.requiredHeadActions.filter(line => /stand-in as the independent reviewer.*Codex refused the review model/.test(line)).length, 1)
+  assert.ok(!isCodexCourier(agentCalls['r1-review']))
+})
+
+test('gate-refusal: both Codex seats refused in one round run both stand-ins and name both in the head actions', async () => {
+  const { result, launchedAgents } = await runLane(codexReviewLane, { 'r0-review': refused(), 'r0-review-standin': APPROVE, 'r0-gate': refused(), 'r0-gate-standin': APPROVE, ...reachesTheEnd })
+  assert.equal(result.status, 'ready-to-land')
+  assert.deepEqual(launchedAgents.filter(label => /standin$/.test(label)).sort(), ['r0-gate-standin', 'r0-review-standin'])
+  assert.equal(result.requiredHeadActions.filter(line => /stand-in as the independent reviewer.*Codex refused the review model/.test(line)).length, 1)
+  assert.equal(standInNamed(result).length, 1)
+})
+
+test('gate-refusal: a refused Codex review whose stand-in ends without a verdict fails the lane at review', async () => {
+  const { result } = await runLane(codexReviewLane, { 'r0-review': refused(), 'r0-review-standin': failedStandIn, 'r0-review-standin-retry': failedStandIn, 'r0-gate': { ...APPROVE, codexExit: 0 } })
+  assert.deepEqual([result.status, result.stage], ['failed', 'review'])
+})
+
+test('gate-refusal: an ordinary failed Codex review run is no refusal, the lane fails at review and starts no stand-in', async () => {
+  const { result, launchedAgents } = await runLane(codexReviewLane, { 'r0-review': ordinaryFailure, 'r0-gate': { ...APPROVE, codexExit: 0 } })
   assert.deepEqual([result.status, result.stage], ['failed', 'review'])
   assert.ok(!launchedAgents.some(label => label.includes('standin')))
 })

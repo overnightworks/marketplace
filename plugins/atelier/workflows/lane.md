@@ -253,8 +253,11 @@ The design skill is advice and never blocks a landing:
   The stand-in holds for the rest of the run: later gate rounds run on it with no new Codex
   courier, and the Routing line, the record, `routing` and the head actions name opus/high as
   the gate. The head names it in the pull request on every risk class. A new run tries Codex
-  first. A refused ordinary review, a login error, an unknown model, a capacity line, a usage
-  limit and any other failed run keep their ends.
+  first. A Codex review seat (`reviewer` codex) refused for its model is replaced the same way:
+  the opus/high stand-in runs with the review's brief in the same round and is held for the rest
+  of the run, and the head actions add naming the Opus 5.5 stand-in as the independent reviewer
+  in the pull request body. A login error, an unknown model, a capacity line, a usage limit and
+  any other failed run keep their ends.
 
 ## The same run again
 
@@ -326,8 +329,8 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   lane ends awaiting-head at `record` before any review and takes no sample: start a new run once
   the stored runs can be read. A sampled gate's re-check that gives no verdict ends awaiting-head at
   `review` with the resume arguments of the usage limit.
-- A refused Codex gate, the sample's included, never ends awaiting-head: its opus/high stand-in
-  runs in the same round and its verdict counts as the gate's. A stand-in that ends without a
+- A refused Codex gate or review seat, the sample's included, never ends awaiting-head: its
+  opus/high stand-in runs in the same round and its verdict counts as the seat's. A stand-in that ends without a
   verdict keeps today's ending: a first sample is skipped (`gate none`), any other gate fails the
   lane (`failed` at `review`).
 - A Codex courier that wrote a different brief than the script composed is

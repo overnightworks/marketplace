@@ -25,6 +25,7 @@ import uuid
 import zlib
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 # scripts/build_lane.mjs bakes this block into the lane script as RELAY_SHARED, so each value that the printer and the
 # lane script share has this one owner.
@@ -97,6 +98,10 @@ GATE_COMMANDS = ("body", "view", "start", "end", "begin", "list", "create")
 LANE_RECORD_WRITES = frozenset(("begin", "add"))
 # The commands whose output is not printed: their exit code and error text say what a decision needs.
 UNPRINTED_OUTPUT = frozenset(("brief", "view", "check", "checks", "rules", "runs", "log", "door", "changed", "headruns", "lane", "rate", "conflict", "merged", "item", "list", "descends", "behind", "body"))
+# The installed plugin's lane script and the line of it that names its build (scripts/build_lane.mjs writes it).
+INSTALLED_PLUGIN = "atelier@atelier"
+INSTALLED_LANE_SCRIPT = Path("workflows") / "lane.js"
+LANE_BUILD_LINE = re.compile(r"^const LANE_BUILD = '([0-9a-f]+)'$", re.MULTILINE)
 # The pairs of quotation marks an operator's word may stand between in an item body.
 QUOTATION_MARKS = (('"', '"'), ("„", "“"), ("“", "”"))
 
@@ -676,6 +681,21 @@ def refusal_values(ran: Ran, step: str, nonce: str) -> dict[str, Json]:
     return found
 
 
+def installed_lane() -> dict[str, Json]:
+    """The path and build mark of the installed plugin's lane.js, found through the plugin list Claude Code keeps; `err` says why they cannot be read."""
+    configuration = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    path = ""
+    try:
+        listed = json.loads((configuration / "plugins" / "installed_plugins.json").read_text(encoding="utf-8"))
+        path = str(Path(listed["plugins"][INSTALLED_PLUGIN][0]["installPath"]) / INSTALLED_LANE_SCRIPT)
+        found = LANE_BUILD_LINE.search(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError, LookupError, TypeError) as unreadable:
+        return {"mark": None, "path": path, "err": f"{type(unreadable).__name__}: {unreadable}"}
+    if not found:
+        return {"mark": None, "path": path, "err": "it holds no LANE_BUILD line"}
+    return {"mark": found.group(1), "path": path}
+
+
 def printed_values(step: str, rest: list[str], word: str | None, nonce: str, commands: Commands) -> dict[str, Json]:
     ran = run_step_commands(step, rest, commands)
     run_verdict_reads(ran, rest, commands)
@@ -685,6 +705,8 @@ def printed_values(step: str, rest: list[str], word: str | None, nonce: str, com
         values.update(wait_values(ran, commands))
     if step == "open":
         values["number"] = number(ran)
+    if step == "branch":
+        values["installed"] = installed_lane()
     if step == "ci":
         values["uncovered"] = uncovered_paths(ran)
     values.update(pull_values(ran, values, decoded_paths(rest[2]) if step == "ci" else []))

@@ -304,6 +304,9 @@ if (!checkedBranch) foundBranch = 'no answer from the check'
 else if (checkedBranch.problem) foundBranch = `no readable line (the check ${checkedBranch.problem}${printedLine(checkedBranch, { anyAbsolutePath: true })})`
 else if (branchRead.code !== 0) foundBranch = `git exited ${branchRead.code}: ${branchRead.err}`
 if (foundBranch !== A.branch) return await openResult('failed', 'input', { reason: `worktree ${A.worktree} must exist with branch ${A.branch} checked out; found ${foundBranch}` })
+// A script older than the installed plugin carries defects the plugin has fixed; a resumed run replays the installed build its first run read, so a run that began on an older build is refused too.
+const installedLane = checkedBranch.values.installed
+if (installedLane.mark !== LANE_BUILD) return await openResult('failed', 'input', { reason: installedLane.mark ? `this lane script is build ${LANE_BUILD}, the installed plugin's lane.js at ${installedLane.path} is build ${installedLane.mark}; start a new run from that file (a run resumed with resumeFromRunId replays the steps of the build its first run began on)` : `the installed plugin's lane.js could not be read${installedLane.path ? ` at ${installedLane.path}` : ''}: ${installedLane.err}; install the plugin, then start the lane again from its lane.js (this script is build ${LANE_BUILD})` })
 runId = checkedBranch.values.run.out
 carriedBatchRelative()
 if (OPERATOR_WORD) {

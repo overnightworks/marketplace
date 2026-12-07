@@ -321,6 +321,17 @@ export async function runLane(args, answers = {}, options = {}) {
     }
     return fakeBin
   }
+  // The plugin list Claude Code keeps, with the installed plugin's lane.js holding the build mark of the script under test; a branch answer's installed_build sets another mark, and installed_build: null lists no installed plugin.
+  const installedPluginEnvironment = (scenario) => {
+    const configuration = path.join(fakeCommands(), 'config')
+    const installed = path.join(fakeCommands(), 'installed')
+    fs.mkdirSync(path.join(configuration, 'plugins'), { recursive: true })
+    fs.mkdirSync(path.join(installed, 'workflows'), { recursive: true })
+    const mark = 'installed_build' in scenario ? scenario.installed_build : /^const LANE_BUILD = '([0-9a-f]+)'$/m.exec(source)[1]
+    fs.writeFileSync(path.join(installed, 'workflows/lane.js'), `const LANE_BUILD = '${mark}'\n`)
+    fs.writeFileSync(path.join(configuration, 'plugins/installed_plugins.json'), JSON.stringify({ plugins: mark === null ? {} : { 'atelier@atelier': [{ installPath: installed }] } }))
+    return { CLAUDE_CONFIG_DIR: configuration }
+  }
   // The gh side of a ci-read answer: pr_head, view_code/view_error, checks (the listing), checks_code/checks_error, required
   // (the contexts of the rules), rules_code/rules_error and base_runs (the base tip's check runs, one page each).
   const ghEnv = (scenario) => ({
@@ -365,7 +376,7 @@ export async function runLane(args, answers = {}, options = {}) {
     })
   }
   const printerEnvironment = (scenario, line) => ({
-    ...process.env, LC_ALL: 'de_DE.UTF-8', PATH: `${fakeCommands()}:${process.env.PATH}`, ...gitEnvironment(scenario, newestTip, args.branch), ...checkoutEnvironment(scenario), ...transportEnvironment(scenario), ...itemEnvironment(scenario), ...recordEnvironment(scenario),
+    ...process.env, LC_ALL: 'de_DE.UTF-8', PATH: `${fakeCommands()}:${process.env.PATH}`, ...gitEnvironment(scenario, newestTip, args.branch), ...checkoutEnvironment(scenario), ...transportEnvironment(scenario), ...itemEnvironment(scenario), ...recordEnvironment(scenario), ...installedPluginEnvironment(scenario),
     FAKE_SHOW_OUTPUT: showOutput(scenario, line, storedBefore), ...pullEnvironment(scenario), ...doorEnvironment(), FAKE_BRIEF_OUTPUT: briefOutput(scenario), ...ghEnv(scenario),
   })
   const printedBy = (prompt, scenario, reread, label) => {
@@ -390,7 +401,7 @@ export async function runLane(args, answers = {}, options = {}) {
     const printed = printedBy(prompt, answer, reread, label)
     if (/-wait-\d+$/.test(label)) rateLimitSleeps.push(JSON.parse(printed).v.slept)
     if (answer.head && !base.startsWith('scope-')) newestTip = answer.head
-    const { item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, open_pulls: _openPulls, list_code: _listCode, list_error: _listError, create_code: _createCode, create_error: _createError, created_pull: _createdPull, create_suffix: _createSuffix, patch_code: _patchCode, patch_error: _patchError, check_error: _checkError, check_output: _checkOutput, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, claim: _claim, rate_exhausted_calls: _rateExhaustedCalls, rate_exhausted_again_at: _rateExhaustedAgainAt, rate_reset_in: _rateResetIn, rate_error: _rateError, printed: _printed, ...report } = answer
+    const { installed_build: _installedBuild, item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, open_pulls: _openPulls, list_code: _listCode, list_error: _listError, create_code: _createCode, create_error: _createError, created_pull: _createdPull, create_suffix: _createSuffix, patch_code: _patchCode, patch_error: _patchError, check_error: _checkError, check_output: _checkOutput, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, claim: _claim, rate_exhausted_calls: _rateExhaustedCalls, rate_exhausted_again_at: _rateExhaustedAgainAt, rate_reset_in: _rateResetIn, rate_error: _rateError, printed: _printed, ...report } = answer
     return reread ? { printed } : { ...report, printed }
   }
   // The worktree check and the begin of the run come before every lane's work and the add and the record courier after every lane that leaves one, so the launch lists hold only the agents between them; agentCalls keeps both.

@@ -272,10 +272,7 @@ async function relayStep(A) {
     const kind = finding.kind
     if (proof.resolution === 'removed') return outsideAnswered || proof.removal?.size > 0 ? null : `the removal for ${finding.where} carried no diff; an answer written into the item body or the pull request body belongs in outside, never in removed`
     if (kind === 'docs') return null
-    if (proof.after === TEST_STATES.failed) {  // a test that ran and failed stops the fix, whatever else is not run
-      const gap = kind === 'test-gap' ? testGapProofGap(proof, finding) : 'a regression test did not pass after its fix'
-      return (proof.mutation || '').trim() ? `${gap}; the proof names a mutation, so the mutated run was probably reported as after, which is a run of the committed tree and never a mutated one` : gap
-    }
+    if (proof.after === TEST_STATES.failed) return failedAfterGap(proof, finding)  // a test that ran and failed stops the fix, whatever else is not run
     if (!needsProof(finding) && proof.after === TEST_STATES.passed) return null  // its diff is the proof: no failing test before the fix exists to report, so an unexplained not-run before is no gap
     if (isNotRun(proof) && !provenByMutation(proof, finding)) return proof.notRun?.trim() ? null : `a test for ${finding.where} was not run and names no reason in notRun`  // with a reason it reaches the delta re-check as a note, see notRunNote
     if (kind === 'test-gap') return testGapProofGap(proof, finding)
@@ -537,6 +534,12 @@ async function relayStep(A) {
 }
 
 const isNotRun = (proof) => proof.before === TEST_STATES.notRun || proof.after === TEST_STATES.notRun
+
+// A test that failed after the fix stops it. Beside a named mutation the reason leads with the likelier misreport: the mutated run reported as after.
+function failedAfterGap(proof, finding) {
+  const gap = finding.kind === 'test-gap' ? testGapProofGap(proof, finding) : 'a regression test did not pass after its fix'
+  return (proof.mutation || '').trim() ? `the proof names a mutation, so the mutated run was probably reported as after, which is a run of the committed tree and never a mutated one; ${gap}` : gap
+}
 
 function testGapProofGap(proof, finding) {
   if (proof.after !== TEST_STATES.passed) return `a test-gap test for ${finding.where} did not pass after the fix`

@@ -132,6 +132,24 @@ test('a test-gap proof with its mutation inside test reaches the delta re-check 
   assert.match(agentCalls['r1-review'].prompt, /named no mutation in the mutation field/)
 })
 
+test('the fixer is told that before and after are runs of the committed tree and a mutation run goes only in mutation', async () => {
+  const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [testGap] }, { 'fix-1': { ...resumeFix, regression: [proofOf(1, { mutation: 'm' })] } })
+  assert.match(agentCalls['fix-1'].prompt, /never before or after and goes only in mutation/)
+})
+
+test('the fixer is told never to add or widen a quality loosening and to block for the head instead', async () => {
+  const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [testGap] }, { 'fix-1': { ...resumeFix, regression: [proofOf(1, { mutation: 'm' })] } })
+  assert.match(agentCalls['fix-1'].prompt, /never add or widen a quality loosening.*goes in blockedReason for the head/)
+})
+
+for (const [kindName, findings] of [['a defect', [defectWithDraft]], ['a test-gap', [testGap]]]) {
+  test(`${kindName} proof failed after its fix with a named mutation is stopped as a mutated run reported as after`, async () => {
+    const { result } = await runLane({ ...resumeArgs, fixFirst: findings }, { 'fix-1': { ...resumeFix, regression: [proofOf(1, { before: 'failed', after: 'failed', mutation: 'drop the guard' })] } })
+    assert.deepEqual([result.status, result.stage], ['failed', 'fix'])
+    assert.match(result.reason, /mutated run was probably reported as after/)
+  })
+}
+
 test('the fixer is told to name the mutation in its own field', async () => {
   const { agentCalls } = await runLane({ ...resumeArgs, fixFirst: [testGap] }, { 'fix-1': { ...resumeFix, regression: [proofOf(1, { mutation: 'm' })] } })
   const { prompt, options } = agentCalls['fix-1']

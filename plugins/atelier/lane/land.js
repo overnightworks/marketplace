@@ -4,8 +4,9 @@ const LAND_STAGE = 'land'
 const LAND_BESIDE = ['build', 'fixFirst', 'foldIn', 'deltaFrom', 'answers']
 // aco item edit --now-append takes one line of at most this many characters (ITEM-92).
 const SENTENCE_LIMIT = 512
-// The lines of aco land the lane reports after a landing, each as an action for the head; aco prints `worktree: removed` on every normal landing, so only a kept worktree needs the head.
-const LAND_NOTE_PREFIXES = ['worktree: kept', 'trunk:', 'hint:', 'reinstall:']
+// The lines of aco land the lane reports after a landing, each as an action for the head; aco prints exactly `worktree: removed` on every clean landing, so every other worktree line (a kept worktree, a branch or section left behind) needs the head.
+const LAND_NOTE_PREFIXES = ['worktree:', 'trunk:', 'hint:', 'reinstall:']
+const LAND_NO_ACTION_LINE = 'worktree: removed'
 
 // Why the arguments cannot start a landing run, or null.
 function landInputProblem(args) {
@@ -54,7 +55,7 @@ async function landRun(primaryCheckout) {
   const { landing, land } = read.values
   if (!landing.finished) return landStop(`aco land has not ended within the step's bound and keeps running on its own; start the landing run again to read what it ends with, which lands nothing twice.`)
   if (!landing.merged) {
-    const cause = land.err ? `${land.err}. Remove the cause it names` : `it exited ${land.code} and printed no merged line. Find out why aco printed nothing`
+    const cause = land.err ? `${land.err}. Remove the cause it names` : `it exited ${land.code} and printed no merged line. Find out why aco printed no merged line`
     return landStop(`aco did not merge pull request #${pr} at ${tip}: ${cause}, then start the landing run again; when the pull request head moved, look at the new head first and start it with that tip, since a run at ${tip} is refused again.`)
   }
   return await landed(step, read.values)
@@ -68,7 +69,7 @@ async function landed(step, { landing, merged_head: mergedHead }) {
   const after = await step('aftermath', [A.item, sentence])
   const actions = [
     ...incomplete.map(line => `aco merged the pull request but its follow-up is incomplete: ${line}`),
-    ...LAND_NOTE_PREFIXES.flatMap(prefix => lines.filter(line => line.startsWith(prefix))).map(line => `aco printed after the landing: ${line}`),
+    ...LAND_NOTE_PREFIXES.flatMap(prefix => lines.filter(line => line.startsWith(prefix) && line !== LAND_NO_ACTION_LINE)).map(line => `aco printed after the landing: ${line}`),
     ...headActions(landing.head, mergedHead),
     ...aftermathActions(after, sentence),
   ]

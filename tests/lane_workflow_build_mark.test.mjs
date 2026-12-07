@@ -20,8 +20,15 @@ test('a run of the installed file goes on past the input check', async () => {
   assert.equal(result.status, 'ready-to-land', result.reason)
 })
 
-test('with no installed plugin listed the run fails at input and says why', async () => {
-  const { result } = await runLane(resumeArgs, { branch: { installed_build: null } })
-  assert.deepEqual([result.status, result.stage], ['failed', 'input'])
-  assert.match(result.reason, /installed plugin's lane\.js could not be read/)
-})
+const unreadableInstalledFiles = [
+  ['no installed plugin listed', null, /could not be read: /],
+  ['an installed lane.js without a build line', 'none', new RegExp(`could not be read at \\S+/installed/workflows/lane\\.js: it holds no LANE_BUILD line`)],
+]
+for (const [name, installedBuild, reason] of unreadableInstalledFiles) {
+  test(`with ${name} the run fails at input and says why`, async () => {
+    const { result } = await runLane(resumeArgs, { branch: { installed_build: installedBuild } })
+    assert.deepEqual([result.status, result.stage], ['failed', 'input'])
+    assert.match(result.reason, /installed plugin's lane\.js could not be read/)
+    assert.match(result.reason, reason)
+  })
+}

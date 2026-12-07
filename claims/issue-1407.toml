@@ -1,7 +1,0 @@
-claim_id = "e88b08df365c43c5ab4d40ce0f242591"
-agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
-role = "builder"
-base = "775ac99781dd6e0fab6abb8a48939ebd51aad03d"
-branch = "claude/issue-1407-a-lane-run-whose-agent-hits-the-usage-li"
-scope = ["plugins/atelier/workflows/lane.md"]
-opened_commit = "47012e2af2758f618d77bcffe76e63eef8834181"

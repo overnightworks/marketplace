@@ -11,7 +11,7 @@ const LAND_NOTE_PREFIXES = ['worktree:', 'trunk:', 'hint:', 'reinstall:']
 function landInputProblem(args) {
   if (args.land === undefined) return null
   if (args.land !== true) return 'land must be true'
-  if (!args.pr || !FULL_SHA.test(args.tip ?? '')) return 'land needs pr and tip, the full sha of the pull request head the head looked at: aco land pins it'
+  if (!args.pr || !FULL_SHA.test(args.tip)) return 'land needs pr and tip, the full sha of the pull request head the head looked at: aco land pins it'
   const beside = LAND_BESIDE.filter(key => args[key] !== undefined)
   return beside.length ? `land starts no builder, fixer or reviewer, so ${beside.join(', ')} cannot go with it` : null
 }

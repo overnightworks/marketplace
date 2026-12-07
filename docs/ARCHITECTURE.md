@@ -176,15 +176,15 @@ the check and the kill are outside it, as are a `VAR=1` prefix or
 
 A sixth hook, `plugins/atelier/hooks/trash_ask.py`, runs before each `Bash`
 call and makes the operator confirm each batch `/pc-tidy`'s trash script would
-move. A command that names the script's file is answered `ask`, with the count
-and every path one per line, when it is one simple command whose every word
-after the script is a literal absolute path, and `deny` in any other form (an
-expansion, a glob, a substitution, a redirect, a nested shell, a second command
-or text `shlex` cannot parse); any other call gets no answer. It names the
-script by its literal name, or by a quoted, escaped, glob, brace or expansion
-form of it that a simple command runs as its command word or as the file
-`python` runs; a name that has no literal character outside an expansion
-(`$A$B`) and a glob inside a nested shell's text are outside the hook.
+move. A command whose text contains the script's file name `trash_entries.py`
+literally is answered `ask`, with the count and every path one per line, when it
+is one simple command, `python3` or the script's path followed by the script's
+path and then only literal absolute paths, with no character the shell could
+expand or use to join a second command (`#` included); every other command
+containing the name gets `deny` (an expansion, a glob or substitution among the
+paths, a redirect, a wrapper, an interpreter option, a nested shell, a second
+command or text `shlex` cannot parse). A call without the name gets no answer:
+the hook does not find out which file a command would run.
 It parses the command with `command_words.py`, the parser `kill_scope.py` uses
 too. The
 script moves nothing unless it runs under Claude Code (`CLAUDECODE=1`), since
@@ -192,9 +192,11 @@ Codex and Antigravity run no hooks and so show no prompt. In a session that
 raises no prompts (`claude -p`), the host turns the `ask` into a refusal. The
 hook and the script's Claude Code check are a tripwire under `CONTRACT.md`,
 Reviews ('The exception is a **tripwire**'), with the same standing as
-`resume_cap.py`; their contract is the forms above. A copy of the script under
-another name and a forged or inherited `CLAUDECODE` (a Codex or Grok agent
-started from a Claude session) are outside it. The boundary that stops a
+`resume_cap.py`; their contract is the forms above. A spelling of the script's
+name that does not contain it literally (a glob, an escape, quotes or a
+substitution inside it), the script under another name and a forged or inherited
+`CLAUDECODE` (a Codex or Grok agent started from a Claude session) are outside
+it. The boundary that stops a
 non-cooperative agent is an OS user of its own for each agent; what the script
 itself refuses (an entry not listed, a platform host path, a key store, a
 browser profile, an unpushed commit, a mount point) holds for every caller.

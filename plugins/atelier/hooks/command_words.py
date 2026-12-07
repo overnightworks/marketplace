@@ -17,16 +17,11 @@ WRAPPER_ARGUMENT = re.compile(r"-.*|\d+[smhd]?|\w+=.*")
 SEGMENT_SEPARATORS = frozenset(";|&()")
 
 
-def segments_of(command: str, commenters: str = "#") -> list[list[str]] | None:
-    """Split a command into the word lists of its simple commands, or None when `shlex` cannot parse it.
-
-    `commenters` are the characters `shlex` starts a comment with, which drops the rest of the text; bash
-    starts one only at the start of a word, so a caller that must see every command passes none.
-    """
+def segments_of(command: str) -> list[list[str]] | None:
+    """Split a command into the word lists of its simple commands, or None when `shlex` cannot parse it."""
     unquoted = HEREDOC.sub(r"\1", command).replace("`", ";").replace("\n", ";")
     lexer = shlex.shlex(unquoted, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
-    lexer.commenters = commenters
     try:
         tokens = list(lexer)
     except ValueError:

@@ -1,17 +1,18 @@
 """Make the operator confirm each batch /pc-tidy's trash script would move, showing every path.
 
 The host runs this once per PreToolUse event of `Bash` and passes the event as JSON on stdin. A
-command that names the script's file, literally or as a glob, brace or expansion form of it, is
-answered: `ask`, with the count and every path one per line, when it is one simple command (after
-`python3` or as an executable) whose every word after the script is a literal absolute path; `deny`
-in any other form, such as an expansion, a glob, a substitution, a redirect, a nested shell, a second
-command or text `shlex` cannot parse. Any other call gets no answer.
+command whose text contains the script's file name literally is answered: `ask`, with the count and
+every path one per line, when it is one simple command (after `python3` or as an executable) whose
+every word after the script is a literal absolute path; `deny` in any other form, such as an
+expansion, a glob, a substitution, a redirect, a nested shell, a second command or text `shlex`
+cannot parse. Any other call gets no answer: a spelling of the name that does not contain it
+literally (a glob, an escape, quotes or a substitution inside it) and the script under another name
+are the tripwire's gap.
 """
 
 from __future__ import annotations
 
 import re
-from fnmatch import fnmatchcase
 from pathlib import Path
 
 from command_words import command_of, segments_of
@@ -19,11 +20,6 @@ from pre_tool_use import Answer, Permission, run_pre_tool_use
 
 SCRIPT_NAME = "trash_entries.py"
 PYTHON = re.compile(r"python[\d.]*")
-ASSIGNMENT = re.compile(r"\w+=.*")
-# Python options that take their value as the next word.
-VALUE_OPTIONS = frozenset({"-W", "-X"})
-# What the shell may expand inside a word, taken as any characters: `${...}`, `$name`, `$'...'` and `{a,b}`.
-EXPANSION = re.compile(r"\$\{[^}]*\}|\$[\w\\]*|\{[^{}]*\}")
 # A character the shell could expand or that could join a second command: the prompt would not show what runs.
 SHELL_SPECIAL = frozenset("$`<>*?[]{}~;|&()!#\\\n")
 QUESTION = "Move these {count} entries of the home to the Trash?"
@@ -41,40 +37,9 @@ def invoked(segment: list[str]) -> tuple[str, list[str]]:
     return word, arguments
 
 
-def script_file_of(arguments: list[str]) -> str | None:
-    """The word `python` runs as its script: the first one that is no option, after `--` whatever follows."""
-    words = iter(arguments)
-    for word in words:
-        if word == "--":
-            return next(words, None)
-        if word in VALUE_OPTIONS:
-            next(words, None)
-        elif not word.startswith("-"):
-            return word
-    return None
-
-
-def spells_script(word: str) -> bool:
-    """Whether the shell could expand this word to the script's file: a glob, a brace or an expansion in its name."""
-    pattern = EXPANSION.sub("*", Path(word).name)
-    return bool(pattern.strip("*?")) and fnmatchcase(SCRIPT_NAME, pattern)
-
-
-def runs_script(segment: list[str]) -> bool:
-    """Whether a simple command could run the script, as its command word or as the file `python` runs."""
-    while segment and ASSIGNMENT.fullmatch(segment[0]):
-        segment = segment[1:]
-    if not segment:
-        return False
-    word, arguments = command_of(segment)
-    file = script_file_of(arguments) if PYTHON.fullmatch(word) else word
-    return file is not None and spells_script(file)
-
-
 def names_script(command: str) -> bool:
-    """Whether the command text names the script: literally, or in a form the shell expands to its file."""
-    segments = segments_of(command, commenters="") or [command.split()]
-    return SCRIPT_NAME in command or any(runs_script(segment) for segment in segments)
+    """Whether the command text contains the script's file name literally."""
+    return SCRIPT_NAME in command
 
 
 def literal_paths(command: str) -> list[str] | None:

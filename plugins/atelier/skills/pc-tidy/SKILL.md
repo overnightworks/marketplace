@@ -42,8 +42,12 @@ claude.ai.
    ```
 
    A tool permission shows him every path and asks once for the batch; any
-   other form (a variable, a glob, a substitution, a redirect, a second command)
-   is refused. The script reads the listing anew, never the page, and refuses
+   other command that contains `trash_entries.py` (a variable, a glob, a
+   substitution, a redirect, a wrapper, an interpreter option, a second command)
+   is refused. Never spell the script's name so that it does not contain
+   `trash_entries.py`, and never copy it under another name: the permission
+   does not cover that, so it is a tripwire for a cooperative agent and not a
+   boundary. The script reads the listing anew, never the page, and refuses
    the whole batch, naming each path and its reason, when a path is not listed
    now; is, holds or lies under a path platform's `mise run host:paths` prints;
    is or holds a key store or a browser profile; holds a git commit no

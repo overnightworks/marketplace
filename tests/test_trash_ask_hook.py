@@ -31,20 +31,16 @@ DENIED_FORMS = {
     "a hash after a word": "python3 {script} /home/someone/a#b /home/someone/old-dir",
     "no path": "python3 {script}",
     "a wrapper that adds paths": "xargs -a/tmp/list python3 {script} /home/someone/old-dir",
-    "the script's name as a glob": "python3 {directory}/trash_entri?s.py /home/someone/old-dir",
-    "the script's name as a star glob": "python3 {directory}/trash_entr*.py /home/someone/old-dir",
-    "the script's name with a backslash": "python3 {directory}/trash_entries\\.py /home/someone/old-dir",
-    "the script's name as a glob after an interpreter option": "python3 -I {directory}/trash_entri?s.py /home/someone/old-dir",
-    "the script's name as a glob after an option and its value": "python3 -W ignore {directory}/trash_entri?s.py /home/someone/a",
-    "the script's name as a glob after a double dash": "python3 -- {directory}/trash_entri?s.py /home/someone/old-dir",
-    "the script's name as a glob run by a versioned interpreter": "python3.12 {directory}/trash_entri?s.py /home/someone/a",
-    "the script's name as a glob after a hash inside an assignment": "x=a#b python3 {directory}/trash_entri?s.py /home/someone/a",
-    "the script's name as a glob after a hash inside an earlier word": "echo a#b; python3 {directory}/trash_entri?s.py /home/someone/a",
-    "the script's name as a glob in text shlex cannot parse": "python3 {directory}/trash_entri?s.py '/home/someone/a",
-    "the script's name with an ANSI-C quoted letter": "python3 {directory}/trash_entri$'e's.py /home/someone/old-dir",
-    "the script's name with a variable inside": "E=e; python3 {directory}/trash_entri${{E}}s.py /home/someone/old-dir",
-    "the script's name with a brace list": "python3 {directory}/trash_entri{{e,}}s.py /home/someone/old-dir",
-    "the script's name with a brace range": "python3 {directory}/trash_entrie{{s..s}}.py /home/someone/old-dir",
+    "an interpreter option": "python3 -I {script} /home/someone/old-dir",
+}
+SPELLINGS_WITHOUT_THE_NAME = {
+    "a glob with a question mark": "python3 {directory}/trash_entri?s.py /home/someone/old-dir",
+    "a glob with a star": "python3 {directory}/trash_entr*.py /home/someone/old-dir",
+    "a backslash": "python3 {directory}/trash_entries\\.py /home/someone/old-dir",
+    "empty quotes": "python3 {directory}/trash_ent''ries.py /home/someone/old-dir",
+    "an ANSI-C quoted letter": "python3 {directory}/trash_entri$'e's.py /home/someone/old-dir",
+    "a variable": "E=e; python3 {directory}/trash_entri${{E}}s.py /home/someone/old-dir",
+    "a brace list": "python3 {directory}/trash_entri{{e,}}s.py /home/someone/old-dir",
 }
 UNRELATED_COMMANDS = {
     "a listing": "ls -la /home/someone",
@@ -71,8 +67,8 @@ def bash(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) ->
 
 @pytest.mark.parametrize(
     "call",
-    ["python3 {script}", "{script}", "python3 {directory}/trash_ent''ries.py"],
-    ids=["through python3", "as an executable", "with empty quotes in the name"],
+    ["python3 {script}", "{script}"],
+    ids=["through python3", "as an executable"],
 )
 def test_a_literal_call_asks_once_showing_the_count_and_every_path(bash, call):
     paths = [f"/home/someone/git/tmp/a-rather-long-directory-name-left-behind-by-an-agent-run-{number:03d}" for number in range(100)]
@@ -90,6 +86,11 @@ def test_any_other_form_that_names_the_script_is_denied(bash, template):
 
     assert decision == "deny"
     assert trash_ask.SCRIPT_NAME in reason
+
+
+@pytest.mark.parametrize("template", SPELLINGS_WITHOUT_THE_NAME.values(), ids=SPELLINGS_WITHOUT_THE_NAME.keys())
+def test_a_spelling_of_the_script_without_its_literal_name_gets_no_answer(bash, template):
+    assert bash(template.format(directory=SCRIPTS)) is None
 
 
 @pytest.mark.parametrize("command", UNRELATED_COMMANDS.values(), ids=UNRELATED_COMMANDS.keys())

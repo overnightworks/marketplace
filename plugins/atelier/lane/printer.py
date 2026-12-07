@@ -519,7 +519,7 @@ class KeptLanding:
 
     output_file: Path
     code_file: Path
-    checkout_file: Path
+    checkout_link: Path
     run_file: Path
 
     @classmethod
@@ -539,9 +539,8 @@ class KeptLanding:
         return self.run_file.read_text(encoding="utf-8") if self.run_file.exists() else ""
 
     def checkout(self) -> str | None:
-        """The checkout the landing ran in while it still exists."""
-        kept = self.checkout_file.read_text(encoding="utf-8") if self.checkout_file.exists() else ""
-        return kept if kept and os.path.isdir(kept) else None
+        """The checkout the landing ran in while it still exists: the kept link dangles once aco removed it."""
+        return os.readlink(self.checkout_link) if self.checkout_link.is_dir() else None
 
     def clear(self) -> None:
         """Removes a finished landing's files; the landing run whose rename of the code file succeeds is the one that clears, so two runs that read the same refusal never clear what the other one started afresh."""
@@ -562,9 +561,10 @@ class KeptLanding:
             os.close(os.open(self.output_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
         except FileExistsError:
             return
-        self.checkout_file.write_text(os.path.realpath(directory), encoding="utf-8")
+        self.checkout_link.unlink(missing_ok=True)
+        self.checkout_link.symlink_to(os.path.realpath(directory))
         self.run_file.write_text(run, encoding="utf-8")
-        subprocess.run(  # noqa: S603 - fixed words; the pull request and head are checked, the files are the lane's scratch
+        subprocess.run(  # noqa: S603 - fixed words, a checked pull request and head, and the lane's scratch files
             ["/bin/sh", "-c", DETACHED_LAND, "sh", pull, tip, str(self.output_file), str(self.code_file)],
             check=False,
             cwd=directory,
@@ -618,7 +618,10 @@ def run_step_commands(step: str, rest: list[str], commands: Commands) -> Ran:
             ran["body"] = screened_body(rest[BODY_FILE_ARGUMENT[step]], commands.worktree_names, tempfile.gettempdir())
         if failed_gate(ran):
             continue
-        ran[name] = run_landing(command, rest, commands) if (step, name) == LANDING_COMMAND else commands.run(*(command(ran) if callable(command) else command))
+        if (step, name) == LANDING_COMMAND:
+            ran[name] = run_landing(command, rest, commands)
+        else:
+            ran[name] = commands.run(*(command(ran) if callable(command) else command))
     return ran
 
 
@@ -856,6 +859,15 @@ def installed_lane() -> dict[str, Json]:
     return {"mark": found.group(1), "path": path}
 
 
+def merge_commit(lines: list[str]) -> str:
+    """The merge commit aco printed, or an empty string when it printed none."""
+    for line in lines:
+        found = MERGE_COMMIT.match(line)
+        if found:
+            return found[1] or found[2]
+    return ""
+
+
 def landing_values(ran: Ran, landing: KeptLanding) -> dict[str, Json]:
     """Whether aco land has ended and merged, the lines of its output the lane acts on in full, and once merged the day it ended, the head GitHub holds, the merge commit and the sentences of an incomplete follow-up."""
     output = ran["land"].stdout
@@ -866,7 +878,7 @@ def landing_values(ran: Ran, landing: KeptLanding) -> dict[str, Json]:
         found.update(
             date=landing.date(),
             head=ran["merged_head"].stdout.strip() if ran["merged_head"].returncode == 0 else "",
-            merge=next((found_commit[1] or found_commit[2] for line in lines if (found_commit := MERGE_COMMIT.match(line))), ""),
+            merge=merge_commit(lines),
             incomplete=[line for line in lines if line.startswith(INCOMPLETE_MERGE_PREFIX)],
         )
     return found

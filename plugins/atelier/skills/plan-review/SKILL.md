@@ -39,7 +39,8 @@ done-when and does not block.
   with `git grep`/`git ls-files` for files and symbols, `gh issue view <n>` or
   `gh pr view <n>` for items and pull requests; name any you could not check.
 - Architecture fit: the plan respects current boundaries or explicitly proposes
-  a justified boundary change.
+  a justified boundary change; check cross-repository ownership too and flag
+  app-local glue that belongs in a shared upstream library.
 - Reuse before invent: every new owner the plan creates (enum member, field,
   module, format, mechanism) is justified against a search for an existing one.
   An existing contract that already owns the concept means reuse or
@@ -58,13 +59,16 @@ done-when and does not block.
   mechanics) lives behind the adapter boundary; the concept and contract layer
   stays neutral. Flag any provider baked into the neutral contract layer.
 - Verification: tests, static checks, manual checks, or review gates prove the
-  requested behavior. For a material-risk plan (as the user-level contract
+  requested behavior, with each behaviour proven at one fitting layer (pure
+  logic as data-driven unit tests, user flows once in E2E — flag redundant
+  mirror tests). For a material-risk plan (as the user-level contract
   defines it; if none exists, say so and judge it as a public contract,
   persistent data, secrets, money, security, or irreversibility), the first gate needs a scenario matrix built from the plan's ruled
   sentences (see "Scenario matrix" in the explorative-testing skill) — flag
   its absence as a gap.
 - Deletion/simplification: the plan names what can be removed or simplified when
-  the work lands.
+  the work lands. A migration's second path sits behind one adapter with its
+  exit named; a new optional field is justified against a phase or sum type.
 
 ## Verdict
 

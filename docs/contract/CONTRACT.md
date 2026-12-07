@@ -384,8 +384,10 @@ before the work is called done.
   together; a branch an end-to-end test reaches gets no mirror unit test.
   Coverage serves deletion: a line no real flow and no logic rule reaches is
   dead or lacks a spec. Never buy the number with tests that only execute
-  lines. Until a repository measures all layers, its CI holds its measured
-  coverage as a floor that only rises.
+  lines. A branch no real input reaches is deleted or typed away, never covered
+  through a state the test fabricates nor turned into a silent fallback. Until
+  a repository measures all layers, its CI holds its measured coverage as a
+  floor that only rises.
 - Drive flows through real entry points against real state, never through
   production logic re-implemented in the test. What a person does at a surface
   is proven by driving the real interface, never by a unit test.

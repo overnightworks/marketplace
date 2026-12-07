@@ -1,8 +1,0 @@
-claim_id = "511f9869e7ad48c48ed008cdf171cabe"
-agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
-role = "builder"
-base = "541cee9ef67b5f9cd31fccb489471120ca3730e8"
-branch = "claude/issue-1469-the-builder-s-proof-names-no-local-path"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "7450cc66b55cb9bfe2bf948669e429f02576db65"
-whole_reason = "The builder brief, its regenerated script and its harness test change together."

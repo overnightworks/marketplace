@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -145,3 +147,128 @@ def test_the_untree_step_removes_only_the_worktrees_under_the_prefix(tmp_path: P
 
     assert sorted(path.name for path in tmp_path.iterdir()) == ["repo", "repo-e2e-1-other"]
     assert capsys.readouterr().out.count('"remove"') == 0  # a removal that succeeds prints only its defaults
+
+
+MERGE_SHA = "5" * 40
+LANDED_HEAD = "c" * 40
+LONG_HINT = "hint: " + "x" * 300
+
+
+@pytest.fixture
+def landing_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """An `aco` and a `gh` on PATH, steered by files in the returned directory.
+
+    `aco land` logs its call, sleeps `land-sleep` seconds, prints `land-output` and exits with `land-code`; `aco item show` prints `item-json` or, for the parent, `parent-json`; `aco item edit` logs its call; `gh api` prints the head sha.
+    """
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    aco = tools / "aco"
+    aco.write_text(
+        f"""#!/bin/sh
+here='{tools}'
+echo "$@" >> "$here/calls"
+case "$1 $2" in
+  "land "*) [ ! -f "$here/land-sleep" ] || sleep "$(cat "$here/land-sleep")"; cat "$here/land-output"; exit "$(cat "$here/land-code")" ;;
+  "item show") case "$3" in aco-parent) cat "$here/parent-json" ;; *) cat "$here/item-json" ;; esac ;;
+  "brief "*) echo '{{"claim": null}}' ;;
+esac
+"""
+    )
+    gh = tools / "gh"
+    gh.write_text(f"#!/bin/sh\necho '{LANDED_HEAD}'\n")
+    for fake in (aco, gh):
+        fake.chmod(0o755)
+    (tools / "land-output").write_text(f"freed: #7\nnext: #8\nmerged: {MERGE_SHA}\n{LONG_HINT}\n")
+    (tools / "land-code").write_text("0")
+    (tools / "item-json").write_text('{"state": "closed", "parent": "aco-parent"}')
+    (tools / "parent-json").write_text('{"body": "now = \\"x\\"\\nnext = \\"Land #7 and #9.\\""}')
+    monkeypatch.setenv("PATH", f"{tools}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setattr(printer, "LAND_POLL_INTERVAL_SECONDS", 0.01)
+    return tools
+
+
+def land_tip_values(tmp_path: Path, capsys: pytest.CaptureFixture[str], tip: str = LANDED_HEAD) -> dict[str, object]:
+    run_printer(tmp_path, "land", "1", tip, str(tmp_path / "scratch"), "")
+    return json.loads(capsys.readouterr().out)["v"]
+
+
+def landing_calls(tools: Path) -> list[str]:
+    return [line for line in (tools / "calls").read_text().splitlines() if line.startswith("land ")]
+
+
+@pytest.fixture
+def scratch(tmp_path: Path) -> Path:
+    (tmp_path / "scratch").mkdir()
+    return tmp_path / "scratch"
+
+
+def test_the_land_step_runs_aco_land_once_on_the_given_head_and_a_second_read_prints_the_kept_output(tmp_path: Path, landing_tools: Path, scratch: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    first = land_tip_values(tmp_path, capsys)
+    second = land_tip_values(tmp_path, capsys)
+
+    assert landing_calls(landing_tools) == [f"land 1 --head {LANDED_HEAD}"]
+    assert second == first
+    assert first["landing"]["merged"] is True
+    assert first["landing"]["head"] == LANDED_HEAD
+    assert first["landing"]["lines"] == ["freed: #7", "next: #8", f"merged: {MERGE_SHA}", LONG_HINT]
+
+
+@pytest.mark.parametrize(
+    ("output", "code", "merged"),
+    [
+        (f"merged: {MERGE_SHA}\n", "0", True),
+        (f"MERGED pull request #1 as {MERGE_SHA}; follow-up incomplete: release (held); re-run aco land 1 --head {MERGE_SHA}\n", "2", True),
+        ("ERROR: the pull request has no green check\nnext: wait for CI\n", "2", False),
+    ],
+    ids=["merged-line", "merged-with-an-incomplete-follow-up", "refusal-before-any-write"],
+)
+def test_the_land_step_reports_a_merge_by_its_merged_line_or_its_merged_sentence_and_lands_again_after_a_refusal(
+    tmp_path: Path, landing_tools: Path, scratch: Path, capsys: pytest.CaptureFixture[str], output: str, code: str, merged: bool
+) -> None:
+    (landing_tools / "land-output").write_text(output)
+    (landing_tools / "land-code").write_text(code)
+
+    first = land_tip_values(tmp_path, capsys)
+    land_tip_values(tmp_path, capsys)
+
+    assert first["landing"]["merged"] is merged
+    assert len(landing_calls(landing_tools)) == (1 if merged else 2)
+    assert first.get("land", {}).get("code", 0) == int(code)
+
+
+def test_the_land_step_names_a_landing_that_is_still_running_and_a_later_read_prints_what_it_finished_with(
+    tmp_path: Path, landing_tools: Path, scratch: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (landing_tools / "land-sleep").write_text("0.5")
+    monkeypatch.setitem(printer.SHARED, "LAND_POLL_SECONDS", 0)
+
+    running = land_tip_values(tmp_path, capsys)
+    monkeypatch.setitem(printer.SHARED, "LAND_POLL_SECONDS", 30)
+    finished = land_tip_values(tmp_path, capsys)
+
+    assert running["landing"]["finished"] is False
+    assert finished["landing"]["finished"] is True
+    assert finished["landing"]["merged"] is True
+    assert len(landing_calls(landing_tools)) == 1
+
+
+def test_the_aftermath_step_appends_the_sentence_to_the_parent_and_reads_the_item_state_and_the_parent_s_next(
+    tmp_path: Path, landing_tools: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sentence = "#7 landed on 2026-12-07 with PR #1 (5555555); freed: #8."
+
+    run_printer(tmp_path, "aftermath", "7", sentence)
+
+    values = json.loads(capsys.readouterr().out)["v"]
+    calls = (landing_tools / "calls").read_text().splitlines()
+    assert f"item edit aco-parent --now-append {sentence}" in calls
+    assert (values["parent"], values["state"], values["parent_next"], values["claimed"]) == ("aco-parent", "closed", True, False)
+
+
+def test_the_aftermath_step_of_an_item_without_a_parent_writes_nothing(tmp_path: Path, landing_tools: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (landing_tools / "item-json").write_text('{"state": "closed", "parent": null}')
+
+    run_printer(tmp_path, "aftermath", "7", "#7 landed on 2026-12-07 with PR #1 (5555555); freed: none.")
+
+    assert json.loads(capsys.readouterr().out)["v"]["parent"] is None
+    assert not [call for call in (landing_tools / "calls").read_text().splitlines() if call.startswith("item edit")]

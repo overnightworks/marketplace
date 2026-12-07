@@ -22,7 +22,6 @@ cannot run, or a move failed and the rest of the batch stayed in place.
 import os
 import re
 import stat
-import subprocess
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -30,6 +29,10 @@ from pathlib import Path
 
 import tidy_home
 from tidy_home import scan_home
+
+# The plugin lays its skills and hooks side by side; the hooks own how a child process starts.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "hooks"))
+import child_process
 
 MOUNTINFO = Path("/proc/self/mountinfo")
 MOUNT_POINT_FIELD = 4
@@ -62,7 +65,7 @@ class HostPathsUnknown(RuntimeError):
 
 def origin_name(checkout: Path) -> str | None:
     """The `owner/name` of a checkout's origin, https or ssh, with or without `.git`; None without an origin."""
-    result = subprocess.run(["git", "-C", str(checkout), "remote", "get-url", "origin"], capture_output=True, text=True, check=False)
+    result = child_process.run(["git", "-C", str(checkout), "remote", "get-url", "origin"])
     match = ORIGIN_NAME.search(result.stdout.strip())
     return match[1] if result.returncode == 0 and match else None
 
@@ -75,7 +78,7 @@ def host_paths(owners: dict[str, Path]) -> tuple[Path, ...]:
     if len(matches) > 1:
         raise HostPathsUnknown(SEVERAL_PLATFORMS.format(checkouts=", ".join(checkout.name for checkout in matches)))
     try:
-        result = subprocess.run(["mise", "run", "host:paths"], cwd=matches[0], capture_output=True, text=True, check=False)
+        result = child_process.run(["mise", "run", "host:paths"], cwd=matches[0])
     except FileNotFoundError:
         raise HostPathsUnknown(NO_MISE) from None
     if result.returncode:
@@ -127,10 +130,7 @@ def repository_refusal(git_path: Path) -> str | None:
             return None
     except OSError:
         return UNREADABLE_REPOSITORY.format(repository=repository)
-    result = subprocess.run(
-        ["git", "-C", str(repository), "-c", "core.fsmonitor=false", "rev-list", "--all", "--not", "--remotes"],
-        capture_output=True, text=True, check=False,
-    )
+    result = child_process.run(["git", "-C", str(repository), "-c", "core.fsmonitor=false", "rev-list", "--all", "--not", "--remotes"])
     if result.returncode:
         return UNREADABLE_REPOSITORY.format(repository=repository)
     return UNPUSHED.format(repository=repository) if result.stdout.strip() else None
@@ -195,7 +195,7 @@ def move(paths: Sequence[str]) -> int:
     status = 0
     for index, path in enumerate(paths):
         try:
-            result = subprocess.run(["gio", "trash", path], capture_output=True, text=True, check=False)
+            result = child_process.run(["gio", "trash", path])
             failure = (scan_home.escaped(result.stderr.strip()) or f"gio exited {result.returncode}") if result.returncode else None
         except FileNotFoundError:
             failure = "gio is not installed"

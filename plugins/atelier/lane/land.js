@@ -40,7 +40,9 @@ function landStop(reason) {
 
 // The stop for a landing step that gave no readable line: a usage limit, or its problem and what the head does next.
 function landStepStop(name, read, next) {
-  return landStop(claudeLimit ? `${claudeLimitReason(LAND_STAGE)} start a new run with the arguments in resume.` : `the ${name} step ${read ? read.problem : 'returned no result'}${printedLine(read)}; ${next}`)
+  if (claudeLimit) return landStop(`${claudeLimitReason(LAND_STAGE)} start a new run with the arguments in resume.`)
+  const problem = read ? read.problem : 'returned no result'
+  return landStop(`the ${name} step ${problem}${printedLine(read)}; ${next}`)
 }
 
 async function landRun(primaryCheckout) {
@@ -51,7 +53,10 @@ async function landRun(primaryCheckout) {
   if (!read || read.problem) return landStepStop('land', read, "aco may have merged, so start the landing run again: it reads aco's kept output and never lands twice.")
   const { landing, land } = read.values
   if (!landing.finished) return landStop(`aco land has not ended within the step's bound and keeps running on its own; start the landing run again to read what it ends with, which lands nothing twice.`)
-  if (!landing.merged) return landStop(`aco did not merge pull request #${pr} at ${tip}: ${land.err || `it exited ${land.code} and printed no merged line`}. Remove the cause it names, then start the landing run again; when the pull request head moved, look at the new head first and start it with that tip, since a run at ${tip} is refused again.`)
+  if (!landing.merged) {
+    const cause = land.err || `it exited ${land.code} and printed no merged line`
+    return landStop(`aco did not merge pull request #${pr} at ${tip}: ${cause}. Remove the cause it names, then start the landing run again; when the pull request head moved, look at the new head first and start it with that tip, since a run at ${tip} is refused again.`)
+  }
   return await landed(step, read.values)
 }
 

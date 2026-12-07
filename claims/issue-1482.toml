@@ -1,7 +1,0 @@
-claim_id = "fbb43c8de5014fb089289481a05bb986"
-agent = "Claude 2ab3a92a-60aa-4407-99f4-f56f333a7739"
-role = "builder"
-base = "ff8a0c230d593fe72a9bc759e1e511cb3ed6582a"
-branch = "claude/issue-1482-the-pc-tidy-page-never-proposes-the-tras"
-scope = ["plugins/atelier/skills/pc-tidy/SKILL.md", "plugins/atelier/skills/pc-tidy/scripts/tidy_home.py", "tests/test_pc_tidy_list.py"]
-opened_commit = "a501d92d6b778b2c644f9bfeb4266ff7de04b0fb"

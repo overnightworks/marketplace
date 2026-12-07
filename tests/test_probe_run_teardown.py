@@ -128,21 +128,25 @@ def test_a_first_process_killed_after_the_start_ends_probe_run_with_pastas_statu
     finally:
         end_probe_run(probe)
 
-    assert probe.returncode != 0
+    assert probe.returncode == KILLED_STATUS
     assert "pasta ended without the command's status" in error_output
     assert left_running == []
 
 
-def test_sends_one_term_however_many_stop_signals_arrive(real_machine, tmp_path):
+@pytest.mark.parametrize("to_process_group", [False, True], ids=["term-to-the-pid", "term-to-the-process-group"])
+def test_sends_one_term_however_many_stop_signals_arrive(real_machine, tmp_path, to_process_group):
     """A timeout forwards every TERM it gets, so the one it is sent must stay one."""
     stack = Stack(tmp_path, COUNTS_TERM_FOR_TWO_SECONDS)
     machine = with_system_tool_ahead(real_machine, tmp_path, "timeout", stack.script.read_text())
     probe = start_stack_under_probe_run(machine, stack)
 
     try:
-        probe.send_signal(signal.SIGINT)
-        wait_for(stack.terms.exists)
-        probe.send_signal(signal.SIGHUP)
+        if to_process_group:
+            os.killpg(probe.pid, signal.SIGTERM)
+        else:
+            probe.send_signal(signal.SIGINT)
+            wait_for(stack.terms.exists)
+            probe.send_signal(signal.SIGHUP)
         probe.communicate(timeout=20)
     finally:
         end_probe_run(probe)

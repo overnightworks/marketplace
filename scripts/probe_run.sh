@@ -132,7 +132,8 @@ stop_requested=""
 term_sent=""
 first_finished=""
 first_status=0
-# The namespace's first process once it has started the command, which proves its TERM trap is set.
+# The namespace's first process once it has started the command, which proves its TERM trap is
+# set.
 started_namespace_init() {
   local namespace_init
   namespace_init=$(pgrep -P "$child") && pgrep -P "$namespace_init" >/dev/null && echo "$namespace_init"
@@ -145,7 +146,8 @@ send_term_once() {
   local target=$child
   # pasta would end at once on TERM, and the namespace's first process, as the init of its pid
   # namespace, drops a TERM it has no handler for, so the TERM waits until that process has started
-  # the command and goes to it; once pasta or the status has ended there is nothing left to wait for.
+  # the command and goes to it; once pasta or the status has ended there is nothing left to wait
+  # for.
   if [[ -n $relay_through_pasta ]]; then
     until target=$(started_namespace_init); do
       kill -0 "$child" "$status_reader" 2>/dev/null || return 0

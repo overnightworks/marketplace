@@ -13,14 +13,13 @@ tripwire's gap.
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 from command_words import command_of, segments_of
 from pre_tool_use import Answer, Permission, run_pre_tool_use
 
 SCRIPT_NAME = "trash_entries.py"
-PYTHON = re.compile(r"python3")
+PYTHON = "python3"
 # A character the shell could expand or that could join a second command: the prompt would not show what runs.
 SHELL_SPECIAL = frozenset("$`<>*?[]{}~;|&()!#\\")
 QUESTION = "Move these {count} entries of the home to the Trash?"
@@ -33,7 +32,7 @@ REFUSAL = (
 def invoked(segment: list[str]) -> tuple[str, list[str]]:
     """The file name a simple command runs, after wrappers and `python3`, and the words after it."""
     word, arguments = command_of(segment)
-    if PYTHON.fullmatch(word) and arguments:
+    if word == PYTHON and arguments:
         word, arguments = Path(arguments[0]).name, arguments[1:]
     return word, arguments
 
@@ -52,7 +51,7 @@ def literal_paths(command: str) -> list[str] | None:
     if segments is None or len(segments) != 1:
         return None
     first = Path(segments[0][0]).name
-    if first != SCRIPT_NAME and not PYTHON.fullmatch(first):
+    if first != SCRIPT_NAME and first != PYTHON:
         return None
     word, arguments = invoked(segments[0])
     if word != SCRIPT_NAME or not arguments or not all(argument.startswith("/") for argument in arguments):

@@ -3,5 +3,6 @@ agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
 role = "builder"
 base = "e4fdb3b2d33ea15d209bb9c3f88cd41f01378085"
 branch = "claude/issue-1461-probe-run-s-term-edges-a-term-to-its-pro"
-scope = ["scripts/probe_run.sh", "tests/test_probe_run.py"]
+scope = ["scripts/probe_run.sh", "tests/probe_run_fixtures.py", "tests/test_probe_run.py", "tests/test_probe_run_forwarding.py", "tests/test_probe_run_teardown.py"]
 opened_commit = "26d89d372260447613fe0cbc14e6be64fa3d3606"
+whole_reason = "probe-run's script and its four test modules, which #1459 split by concern; the group-TERM test belongs beside the INT and HUP group tests."

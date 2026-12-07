@@ -13,8 +13,8 @@ outside a table may open with one. The script lists
 and every row that names a path which does not exist. Each listed entry gets its size,
 its last change, creator hints and a secrets scan through /pc-security's wrapper, and
 one proposal: keep, add to the README, or move to the Trash later (never for a hidden
-entry or one that is or holds a key store or a browser profile, or one not measured to the end). The page is private
-and lies beside /pc-security's, in its state directory.
+entry, one that is or holds a key store or a browser profile, or one not measured to
+the end). The page is private and lies beside /pc-security's, in its state directory.
 
     tidy_home.py [--home DIR] [--state DIR]
 

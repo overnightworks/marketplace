@@ -28,6 +28,10 @@ Licensed under the [MIT License](LICENSE).
   at an out-of-memory kill the session and what it started rank with the
   platform's BestEffort pods. `resume_cap.py` refuses a `SendMessage` resume
   of a finished subagent past the context limit of `HEAD.md`, Steps.
+  `kill_scope.py` refuses a kill by name or pattern that would reach another
+  session's process, and `trash_ask.py` makes the operator confirm each batch
+  `/pc-tidy`'s trash script would move, showing every path; both parse the
+  command with `command_words.py`.
   `child_process.py` is the shared starter of child processes that the hooks, session restart and the scripts import.
 - `plugins/atelier/.mcp.json` registers aco's MCP server (`aco mcp`) for Claude
   Code, Codex and Antigravity (the installer writes it as `mcp_config.json` in

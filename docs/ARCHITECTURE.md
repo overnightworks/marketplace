@@ -174,6 +174,26 @@ heads (which run no hooks), shells nested in a command and the race between
 the check and the kill are outside it, as are a `VAR=1` prefix or
 `sudo -u user` before the command word.
 
+A sixth hook, `plugins/atelier/hooks/trash_ask.py`, runs before each `Bash`
+call and makes the operator confirm each batch `/pc-tidy`'s trash script would
+move. A command that names the script's file is answered `ask`, with the count
+and every path one per line, when it is one simple command whose every word
+after the script is a literal absolute path, and `deny` in any other form (an
+expansion, a glob, a substitution, a redirect, a nested shell, a second command
+or text `shlex` cannot parse); any other call gets no answer. It parses the
+command with `command_words.py`, the parser `kill_scope.py` uses too. The
+script moves nothing unless it runs under Claude Code (`CLAUDECODE=1`), since
+Codex and Antigravity run no hooks and so show no prompt. In a session that
+raises no prompts (`claude -p`), the host turns the `ask` into a refusal. The
+hook and the script's Claude Code check are a tripwire under `CONTRACT.md`,
+Reviews ('The exception is a **tripwire**'), with the same standing as
+`resume_cap.py`; their contract is the forms above. A copy of the script under
+another name and a forged or inherited `CLAUDECODE` (a Codex or Grok agent
+started from a Claude session) are outside it. The boundary that stops a
+non-cooperative agent is an OS user of its own for each agent; what the script
+itself refuses (an entry not listed, a platform host path, a key store, a
+browser profile, an unpushed commit, a mount point) holds for every caller.
+
 Only Claude Code runs the hooks; their file, `hooks/claude-hooks.json`, is named
 in `.claude-plugin/plugin.json` alone, so Codex and Antigravity do not discover
 it. A head running on Codex, Antigravity or Grok is therefore not told of a

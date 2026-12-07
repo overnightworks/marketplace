@@ -1,0 +1,8 @@
+claim_id = "aaae50073bc94b57a7cc31804e46f48c"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "775ac99781dd6e0fab6abb8a48939ebd51aad03d"
+branch = "claude/issue-1415-a-refused-codex-review-seat-runs-the-sta"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "tests"]
+opened_commit = "b3c63fced85537510bd4b65307639c42e857dd35"
+whole_reason = "The refusal path through review.js and main.js, the regenerated script and its harness test change together."

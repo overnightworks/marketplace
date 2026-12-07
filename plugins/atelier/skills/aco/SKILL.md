@@ -92,7 +92,7 @@ claimed, reviewed and landed; this says *how*.
 - An open pull request without a claim (a dependency bot's, a fixer's): `aco start --pr <n>
   --no-item deps|fix|docs [--whole REASON]` makes it a claimed lane on its own branch; `deps`
   needs `dependency_paths` in `.aco/board.toml`. Then land as usual (`docs/specs/adopt.spec.md`).
-- An open pull request with no live claim on its branch (another head's, handed over) that already
+- An open pull request with no live claim on its branch (another head's, its claim ended) that already
   carries an item's work and declares `Work-Item: #<item>`: `aco start <item> --pr <n>` claims the item
   on that branch, in the worktree the command prints (`docs/specs/start.spec.md`, START-39 to START-43);
   a live claim on the branch refuses it, so its holder lands or releases first. Continue the lane with

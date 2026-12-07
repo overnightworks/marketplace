@@ -44,7 +44,6 @@ LONG_CAP = "120"
 DEATH_SIGNAL_WINDOW = 10
 
 
-# A TERM to the whole process group is left out: it hangs probe-run.
 @pytest.mark.parametrize(
     ("signal_number", "status", "to_process_group"),
     [
@@ -53,6 +52,7 @@ DEATH_SIGNAL_WINDOW = 10
         pytest.param(signal.SIGHUP, HUNG_UP_STATUS, False, id="hangup-to-the-pid"),
         pytest.param(signal.SIGHUP, HUNG_UP_STATUS, True, id="hangup-to-the-process-group"),
         pytest.param(signal.SIGTERM, TERMINATED_STATUS, False, id="term-to-the-pid-is-not-the-cap"),
+        pytest.param(signal.SIGTERM, TERMINATED_STATUS, True, id="term-to-the-process-group"),
     ],
 )
 def test_tears_the_stack_down_on_a_signal_and_reports_it(

@@ -33,8 +33,9 @@ claude.ai.
 3. Tell the operator the entries with their proposals. A creator hint is a best
    guess from names and dates and is told as one. The listing script changes
    nothing; the proposals wait for his word. Never edit or delete an entry.
-4. When he names entries to go, move exactly those, each as its absolute path
-   from the page, in one call and in this form only:
+4. When he names entries to go, move exactly those, each written as its
+   absolute path below the home (the page shows `~/<name>`; a `~` is refused), in
+   one call and in this form only:
 
    ```sh
    python3 ${CLAUDE_SKILL_DIR}/scripts/trash_entries.py /absolute/path ...

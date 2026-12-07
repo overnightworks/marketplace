@@ -197,8 +197,8 @@ launch_in_namespace() {
 
 # The reader runs in the background as the relay's child and ends with the status written, when the
 # namespace's first process dies (it holds the write end), or once the relay opens the FIFO itself.
-# It ignores HUP and TERM, which a signal to the process group
-# would otherwise end it before the status came.
+# It ignores HUP and TERM, which a signal to the process group would otherwise end it before the
+# status came.
 start_status_reader() {
   status_directory=$(mktemp -d)
   trap 'rm -rf "$status_directory"' EXIT

@@ -382,9 +382,11 @@ def test_a_failed_move_stops_the_batch_and_reports_moved_and_not_moved(scene, re
     printed = scene.streams()
     assert status == 2, printed
     assert scene.trashed == {"old-dir"}
-    assert read_only_kept_files.exists() and third.exists()
+    assert read_only_kept_files.exists()
+    assert third.exists()
     assert f"moved: {first}" in printed
-    assert f"not moved: {read_only_kept_files}" in printed and f"not moved: {third}" in printed
+    assert f"not moved: {read_only_kept_files}" in printed
+    assert f"not moved: {third}" in printed
 
 
 def test_a_missing_gio_moves_and_deletes_nothing(scene, stale):
@@ -406,7 +408,8 @@ def test_a_run_outside_claude_code_moves_nothing(scene, stale, monkeypatch):
 
     assert status == 2
     assert trash_entries.NOT_IN_CLAUDE_CODE in scene.streams()
-    assert stale.exists() and scene.trashed == set()
+    assert stale.exists()
+    assert scene.trashed == set()
 
 
 @pytest.mark.parametrize("missing", ["README.md", "mountinfo"], ids=["a-home-without-readme", "an-unreadable-mount-table"])
@@ -416,4 +419,5 @@ def test_a_batch_that_cannot_be_checked_moves_nothing(scene, stale, missing):
     status = scene.trash(stale)
 
     assert status == 2, scene.streams()
-    assert stale.exists() and scene.trashed == set()
+    assert stale.exists()
+    assert scene.trashed == set()

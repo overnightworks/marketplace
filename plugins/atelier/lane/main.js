@@ -182,8 +182,10 @@ const markProductionTouched = () => { productionSinceTest = true; productionSinc
 // A batch of CI findings only, every one disputed with counter-evidence and nothing committed, is a flake the lane re-runs once before the head sees it.
 let flakeRerunUsed = false
 let gateRefused = false  // a Codex gate refused its model in this run, so the stand-in ran for that reason
+let reviewRefused = false  // a Codex review seat refused its model in this run, so the stand-in ran for that reason
 let gateUnseen = null  // the range a stand-in reviewer re-checked for a gate at its usage limit: {seenTip, findings, limit}, and every result adds tip
-const REVIEW = { key: 'review', provider: REVIEWER_PROVIDER, role: 'independent reviewer' }
+// The provider is the lane's reviewer, which a refused Codex review seat changes to the stand-in for the rest of the run.
+const REVIEW = { key: 'review', get provider() { return reviewRefused ? 'claude' : REVIEWER_PROVIDER }, role: 'independent reviewer' }
 // The provider follows the routed gate, which a refused Codex gate changes to the stand-in for the rest of the run.
 const GATE = { key: 'gate', get provider() { return MODEL_PROVIDER[ROUTING.gate.model] }, role: 'final gate (architecture, data safety, public contract)' }
 const STANDIN = { key: 'standin', provider: 'claude', role: "stand-in reviewer (the final gate's provider is at its usage limit)" }
@@ -382,10 +384,12 @@ async function reviewRound(which, range, from, sampledLook) {
   const owedRange = takeOwedGateRange()
   const reviewers = which.map(r => reviewerRow(r, owedRange))
   const answer = await runPart('lane-review', laneReview, { item: A.item, pr, repo: A.repo, repoFlag: R, after, tip, delegatedLine: DELEGATED_LINE, noCheckout: NO_CHECKOUT, worktree: A.worktree, roots: checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, pullBody: pullRequestBody(), reuse: buildReuse, e2e: A.e2e, e2eNone: A.e2eNone, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
-  // A Codex gate that refused its model was replaced in its round by the stand-in; the run keeps it, so a re-check has the gate's row and the record names the one gate that ran.
+  // A Codex seat (gate or review) that refused its model was replaced in its round by the stand-in; the run keeps it, so a re-check has the seat's row and the record names the one reviewer that ran.
   // A skipped sampled look gave no verdict, so no gate ran and the stand-in is neither held nor named.
   const skippedLook = sampledLook && LOOK_WITHOUT_VERDICT.has(answer.verdict?.state)
-  if (!skippedLook && (answer.results ?? answer.finished?.results)?.some(result => result?.gateRefusal)) { gateRefused = true; ROUTING.gate = { ...GATE_STAND_IN } }
+  const refusedSeats = skippedLook ? [] : (answer.results ?? answer.finished?.results ?? []).map(result => result?.seatRefusal?.seat)
+  if (refusedSeats.includes('gate')) { gateRefused = true; ROUTING.gate = { ...GATE_STAND_IN } }
+  if (refusedSeats.includes('review')) { reviewRefused = true; ROUTING.review = { ...GATE_STAND_IN } }
   if (answer.problem) {
     // The reviewers that finished before a usage limit keep their records, so the resume carries their findings.
     const finished = answer.finished ?? { history: [], followups: [], gateRounds: [], results: [] }
@@ -783,6 +787,7 @@ return resultInOrder({
     `land with \`aco land ${pr} --head ${tip}\`, without --record since the runs are stored on the claim, only while the pull request head is still ${tip}${doorOpened ? '; the pull request is red only where quality\'s merge door accepts it, so aco land merges it through that door, which it runs itself and which needs the head to hold the base\'s tip' : ''}`,
     ...(OPERATOR_WORD ? [`quote the operatorWord with its source in the body of pull request #${pr}: the lane may have run above the effort cap or on fable on the operator's word`] : []),
     ...(gateRefused || (MATERIAL && isGateStandIn('gate', ROUTING.gate.model, ROUTING.gate.effort)) ? [`name the Opus 5.5 stand-in as the final gate in the body of pull request #${pr}: ${gateRefused ? 'Codex refused the gate model' : 'the lane ran no Codex gate'}`] : []),
+    ...(reviewRefused ? [`name the Opus 5.5 stand-in as the independent reviewer in the body of pull request #${pr}: Codex refused the review model`] : []),
     ...(gateUnseen ? [`name ${gateUnseen.seenTip}..${tip} in the body of pull request #${pr}: the final gate, at its usage limit, did not see that range`] : []),
     ...(gateMissedRange() ? [`name ${gateMissedRange()} in the body of pull request #${pr}: the final gate did not see that range, so confirm it holds only mechanical or test-only changes before landing, or start a run with pr and tip so the gate judges it`] : []),
     ...(uncoveredPaths === null ? [`the ci step's aco check read failed, so paths outside the claim of item #${A.item} are unknown: run \`aco check ${pr}\` before landing and revert each path that does not belong to the item`] : []),

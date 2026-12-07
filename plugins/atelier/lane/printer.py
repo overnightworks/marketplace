@@ -571,7 +571,7 @@ class KeptLanding:
         self.checkout_link.unlink(missing_ok=True)
         self.checkout_link.symlink_to(os.path.realpath(directory))
         self.run_file.write_text(run, encoding="utf-8")
-        subprocess.run(  # noqa: S603 - fixed words, a checked pull request and head, and the lane's scratch files
+        subprocess.run(  # noqa: S603 - the arguments are fixed words plus a checked pull request and head and the scratch files of the lane
             ["/bin/sh", "-c", DETACHED_LAND, "sh", pull, tip, str(self.output_file), str(self.code_file)],
             check=False,
             cwd=directory,

@@ -1,0 +1,8 @@
+claim_id = "c8d5dc22a25f409d9ba35d2340737d39"
+agent = "Claude 2ab3a92a-60aa-4407-99f4-f56f333a7739"
+role = "builder"
+base = "8096459a57baaea63b7e6c1eefcc80e454111c3a"
+branch = "claude/issue-1474-pc-tidy-move-named-entries-to-the-trash"
+scope = [".github/workflows/ci.yml", "README.md", "docs/ARCHITECTURE.md", "plugins/atelier/hooks/claude-hooks.json", "plugins/atelier/hooks/command_words.py", "plugins/atelier/hooks/kill_scope.py", "plugins/atelier/hooks/pre_tool_use.py", "plugins/atelier/hooks/trash_ask.py", "plugins/atelier/skills/pc-tidy/SKILL.md", "plugins/atelier/skills/pc-tidy/scripts/tidy_home.py", "plugins/atelier/skills/pc-tidy/scripts/trash_entries.py", "tests/hook_fixtures.py", "tests/quality_fixtures.py", "tests/test_entry_points.py", "tests/test_kill_scope_hook.py", "tests/test_pc_tidy_list.py", "tests/test_pc_tidy_trash.py", "tests/test_trash_ask_hook.py"]
+opened_commit = "b674edd19582a66b740ea936356801f60f1753ee"
+whole_reason = "One guarded move: the trash script, the hook that makes him confirm each batch with the parser it shares with kill_scope, their tests, the documents that declare them, and the CI install of gio."

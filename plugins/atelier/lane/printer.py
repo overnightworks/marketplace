@@ -565,7 +565,7 @@ class KeptLanding:
         self.checkout_file.write_text(os.path.realpath(directory), encoding="utf-8")
         self.run_file.write_text(run, encoding="utf-8")
         subprocess.run(  # noqa: S603 - fixed words; the pull request and head are checked, the files are the lane's scratch
-            ["sh", "-c", DETACHED_LAND, "sh", pull, tip, str(self.output_file), str(self.code_file)],
+            ["/bin/sh", "-c", DETACHED_LAND, "sh", pull, tip, str(self.output_file), str(self.code_file)],
             check=False,
             cwd=directory,
             env={**os.environ, "LC_ALL": "C"},

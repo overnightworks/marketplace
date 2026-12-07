@@ -27,7 +27,7 @@ claude.ai.
    Per listed entry it holds why it is listed, its size, its last change, creator
    hints, the secrets found as file, line and rule, and one proposal: keep, add
    to the README, or move to the Trash later (never for a hidden entry or one
-   that is or holds a key store or a browser profile). Last come the README rows that
+   that is or holds a key store or a browser profile, or one not measured to the end). Last come the README rows that
    name nothing that exists. Each unknown entry is scanned through
    `/pc-security`'s wrapper, which never shows a value.
 3. Tell the operator the entries with their proposals. A creator hint is a best

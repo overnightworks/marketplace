@@ -277,6 +277,15 @@ def test_the_page_says_when_a_size_is_not_measured_to_the_end(scene):
     assert "or more (not measured to the end);" in scene.entry("~/tree")
 
 
+def test_an_entry_not_measured_to_the_end_is_never_proposed_for_the_trash(scene):
+    scene.plant("README.md", README_TABLE)
+    scene.plant("old-notes/deep/a.txt")
+    scene.age(scene.home / "old-notes", STALE)
+    ticks = itertools.count(time.time(), 15)
+    scene.run(clock=lambda: next(ticks))
+    assert "- proposal: keep: not measured to the end" in scene.entry("~/old-notes")
+
+
 def test_an_unreadable_directory_makes_its_size_incomplete(scene):
     scene.plant("README.md", README_TABLE)
     scene.plant("closed/a.txt")

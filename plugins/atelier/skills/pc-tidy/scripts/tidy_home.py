@@ -13,7 +13,7 @@ outside a table may open with one. The script lists
 and every row that names a path which does not exist. Each listed entry gets its size,
 its last change, creator hints and a secrets scan through /pc-security's wrapper, and
 one proposal: keep, add to the README, or move to the Trash later (never for a hidden
-entry or one that is or holds a key store or a browser profile). The page is private
+entry or one that is or holds a key store or a browser profile, or one not measured to the end). The page is private
 and lies beside /pc-security's, in its state directory.
 
     tidy_home.py [--home DIR] [--state DIR]
@@ -202,6 +202,8 @@ def creator_hints(entry: Path, extent: Extent, owners: dict[str, Path]) -> list[
 def propose(entry: Entry, extent: Extent, now: float) -> str:
     if extent.holds_keys:
         return "keep: it is or holds a key store or a browser profile"
+    if not extent.complete:
+        return "keep: not measured to the end"
     if entry.path.name.startswith("."):
         return "add to the README: a tool keeps it, the README lacks its row"
     if entry.misplaced_kept_file:

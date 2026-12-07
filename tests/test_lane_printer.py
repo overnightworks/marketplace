@@ -220,9 +220,10 @@ def test_the_land_step_runs_aco_land_once_on_the_given_head_and_a_second_read_pr
     [
         (f"merged: {MERGE_SHA}\n", "0", True),
         (f"MERGED pull request #1 as {MERGE_SHA}; follow-up incomplete: release (held); re-run aco land 1 --head {MERGE_SHA}\n", "2", True),
+        (f"ERROR: MERGED pull request #1 as {MERGE_SHA}; follow-up incomplete: release (held); re-run aco land 1 --head {MERGE_SHA}\n", "2", True),
         ("ERROR: the pull request has no green check\nnext: wait for CI\n", "2", False),
     ],
-    ids=["merged-line", "merged-with-an-incomplete-follow-up", "refusal-before-any-write"],
+    ids=["merged-line", "merged-with-an-incomplete-follow-up", "merged-with-an-incomplete-follow-up-printed-as-an-error", "refusal-before-any-write"],
 )
 def test_the_land_step_reports_a_merge_by_its_merged_line_or_its_merged_sentence_and_lands_again_in_a_later_run_after_a_refusal(
     tmp_path: Path, landing_tools: Path, scratch: Path, capsys: pytest.CaptureFixture[str], output: str, code: str, merged: bool
@@ -237,7 +238,7 @@ def test_the_land_step_reports_a_merge_by_its_merged_line_or_its_merged_sentence
     assert len(landing_calls(landing_tools)) == (1 if merged else 2)
     assert first.get("land", {}).get("code", 0) == int(code)
     assert first["landing"].get("merge", "") == (MERGE_SHA if merged else "")
-    assert len(first["landing"].get("incomplete", [])) == output.startswith("MERGED")
+    assert len(first["landing"].get("incomplete", [])) == ("MERGED" in output)
 
 
 def test_a_second_read_of_a_refused_landing_in_the_same_run_prints_the_kept_refusal_without_landing_again(

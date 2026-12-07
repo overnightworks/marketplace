@@ -89,16 +89,18 @@ test('a landing run begins no run on the claim, stores no record and starts no a
   assert.ok(!('record' in result))
 })
 
-test('a merge whose follow-up is incomplete ends landed with aco\'s sentence among the actions, without a resume or an abandon', async () => {
-  const sentence = `MERGED pull request #1 as ${MERGE_SHA}; follow-up incomplete: release (the claim is held by another session); re-run aco land 1 --head ${MERGE_SHA}`
-  const { result, launchedAgents, nowAppended } = await landingRun({ land: { land_code: 2, land_output: sentence } })
-  assert.equal(result.status, 'landed')
-  assert.ok(result.requiredHeadActions.some(action => action.includes(sentence)), JSON.stringify(result.requiredHeadActions))
-  assert.ok(!('resume' in result) && !('noResume' in result))
-  assert.ok(!result.requiredHeadActions.some(action => /abandon|aco release/.test(action) || goOnLine.test(action)))
-  assert.deepEqual(launchedAgents, READS)
-  assert.match(nowAppended[0], /freed: unknown\.$/)
-})
+for (const [name, prefix] of [['plain', ''], ['printed as an error', 'ERROR: ']]) {
+  test(`a merge whose follow-up is incomplete, ${name}, ends landed with aco\'s sentence among the actions, without a resume or an abandon`, async () => {
+    const sentence = `${prefix}MERGED pull request #1 as ${MERGE_SHA}; follow-up incomplete: release (the claim is held by another session); re-run aco land 1 --head ${MERGE_SHA}`
+    const { result, launchedAgents, nowAppended } = await landingRun({ land: { land_code: 2, land_output: sentence } })
+    assert.equal(result.status, 'landed')
+    assert.ok(result.requiredHeadActions.some(action => action.includes(sentence.slice(prefix.length))), JSON.stringify(result.requiredHeadActions))
+    assert.ok(!('resume' in result) && !('noResume' in result))
+    assert.ok(!result.requiredHeadActions.some(action => /abandon|aco release/.test(action) || goOnLine.test(action)))
+    assert.deepEqual(launchedAgents, READS)
+    assert.match(nowAppended[0], /freed: unknown\.$/)
+  })
+}
 
 test('a parent write that fails after the merge leaves the run landed with the failure and the sentence among the actions', async () => {
   const error = 'ERROR: the parent is locked by another session'

@@ -97,7 +97,9 @@ LAND_POLL_INTERVAL_SECONDS = 2
 MERGED_PREFIX = "merged:"
 INCOMPLETE_MERGE_PREFIX = "MERGED "
 MERGE_LINE_PREFIXES = (MERGED_PREFIX, INCOMPLETE_MERGE_PREFIX)
-MERGE_COMMIT = re.compile(rf"{MERGED_PREFIX} (\S+)|{INCOMPLETE_MERGE_PREFIX}pull request #\d+ as (\S+?);")
+# aco prints the sentence of a merge whose follow-up failed as an error, with its CLI prefix.
+ERROR_PREFIX = "ERROR: "
+MERGE_COMMIT = re.compile(rf"^(?:{MERGED_PREFIX} |{INCOMPLETE_MERGE_PREFIX}pull request #\d+ as )([^\s;]+)", re.MULTILINE)
 RELAYED_LAND_PREFIXES = ("freed:", "next:", "trunk:", "worktree:", "hint:", "uncovered:", "reinstall:", *MERGE_LINE_PREFIXES)
 # aco land runs detached, in a session of its own, so a bound that ends the printer leaves it running; its output and then its exit code land in the kept files.
 DETACHED_LAND = '(aco land "$1" --head "$2" >"$3" 2>&1; echo $? >"$4.tmp"; mv "$4.tmp" "$4") </dev/null >/dev/null 2>&1 &'
@@ -505,7 +507,12 @@ def posts_screened_body(step: str, name: str, ran: Ran) -> bool:
 
 def holds_merge(output: str) -> bool:
     """Whether aco land's output says the pull request is merged: its `merged:` line, or the sentence of a merge whose follow-up failed."""
-    return any(line.startswith(MERGE_LINE_PREFIXES) for line in output.splitlines())
+    return any(line.startswith(MERGE_LINE_PREFIXES) for line in land_lines(output))
+
+
+def land_lines(output: str) -> list[str]:
+    """The lines of aco land's output without the prefix aco gives an error."""
+    return [line.removeprefix(ERROR_PREFIX) for line in output.splitlines()]
 
 
 def last_error_line(output: str) -> str:
@@ -859,26 +866,17 @@ def installed_lane() -> dict[str, Json]:
     return {"mark": found.group(1), "path": path}
 
 
-def merge_commit(lines: list[str]) -> str:
-    """The merge commit aco printed, or an empty string when it printed none."""
-    for line in lines:
-        found = MERGE_COMMIT.match(line)
-        if found:
-            return found[1] or found[2]
-    return ""
-
-
 def landing_values(ran: Ran, landing: KeptLanding) -> dict[str, Json]:
     """Whether aco land has ended and merged, the lines of its output the lane acts on in full, and once merged the day it ended, the head GitHub holds, the merge commit and the sentences of an incomplete follow-up."""
     output = ran["land"].stdout
     merged = landing.finished() and holds_merge(output)
-    lines = [line for line in output.splitlines() if line.startswith(RELAYED_LAND_PREFIXES)]
+    lines = [line for line in land_lines(output) if line.startswith(RELAYED_LAND_PREFIXES)]
     found: dict[str, Json] = {"finished": landing.finished(), "merged": merged, "lines": lines}
     if merged:
         found.update(
             date=landing.date(),
             head=ran["merged_head"].stdout.strip() if ran["merged_head"].returncode == 0 else "",
-            merge=merge_commit(lines),
+            merge=MERGE_COMMIT.findall("\n".join(lines))[0],
             incomplete=[line for line in lines if line.startswith(INCOMPLETE_MERGE_PREFIX)],
         )
     return found

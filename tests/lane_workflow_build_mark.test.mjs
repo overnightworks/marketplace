@@ -23,6 +23,7 @@ test('a run of the installed file goes on past the input check', async () => {
 const unreadableInstalledFiles = [
   ['no installed plugin listed', null, /could not be read: /],
   ['an installed lane.js without a build line', 'none', new RegExp(`could not be read at \\S+/installed/workflows/lane\\.js: it holds no LANE_BUILD line`)],
+  ['an installed lane.js beyond the plugin directory', 'outside', /could not be read at \S+\/installed\/workflows\/lane\.js: ValueError: the listed install path lies outside /],
 ]
 for (const [name, installedBuild, reason] of unreadableInstalledFiles) {
   test(`with ${name} the run fails at input and says why`, async () => {

@@ -682,12 +682,15 @@ def refusal_values(ran: Ran, step: str, nonce: str) -> dict[str, Json]:
 
 
 def installed_lane() -> dict[str, Json]:
-    """The path and build mark of the installed plugin's lane.js, found through the plugin list Claude Code keeps; `err` says why they cannot be read."""
+    """The path and build mark of the installed plugin's lane.js, found through the plugin list Claude Code keeps and read only from beneath Claude Code's plugin directory; `err` says why they cannot be read."""
     configuration = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    plugins = os.path.realpath(configuration / "plugins")
     path = ""
     try:
-        listed = json.loads((configuration / "plugins" / "installed_plugins.json").read_text(encoding="utf-8"))
-        path = str(Path(listed["plugins"][INSTALLED_PLUGIN][0]["installPath"]) / INSTALLED_LANE_SCRIPT)
+        listed = json.loads((Path(plugins) / "installed_plugins.json").read_text(encoding="utf-8"))
+        path = os.path.realpath(Path(listed["plugins"][INSTALLED_PLUGIN][0]["installPath"]) / INSTALLED_LANE_SCRIPT)
+        if not path.startswith(plugins + os.sep):
+            raise ValueError(f"the listed install path lies outside {plugins}")
         found = LANE_BUILD_LINE.search(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError, LookupError, TypeError) as unreadable:
         return {"mark": None, "path": path, "err": f"{type(unreadable).__name__}: {unreadable}"}

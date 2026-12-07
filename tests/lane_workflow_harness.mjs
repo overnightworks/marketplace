@@ -334,14 +334,14 @@ export async function runLane(args, answers = {}, options = {}) {
     }
     return fakeBin
   }
-  // The plugin list Claude Code keeps, with the installed plugin's lane.js holding the build mark of the script under test; a branch answer's installed_build sets another mark, and installed_build: null lists no installed plugin, and installed_build: 'none' lists one whose lane.js holds no build mark; FAKE_INSTALLED_BUILD makes each such scenario its own for the coverage measure.
+  // The plugin list Claude Code keeps, with the installed plugin's lane.js holding the build mark of the script under test; a branch answer's installed_build sets another mark, and installed_build: null lists no installed plugin, and installed_build: 'none' lists one whose lane.js holds no build mark, and installed_build: 'outside' lists one installed beyond the plugin directory; FAKE_INSTALLED_BUILD makes each such scenario its own for the coverage measure.
   const installedPluginEnvironment = (scenario) => {
     const configuration = path.join(fakeCommands(), 'config')
-    const installed = path.join(fakeCommands(), 'installed')
+    const installed = path.join(...(scenario.installed_build === 'outside' ? [fakeCommands()] : [configuration, 'plugins', 'cache']), 'installed')
     fs.mkdirSync(path.join(configuration, 'plugins'), { recursive: true })
     fs.mkdirSync(path.join(installed, 'workflows'), { recursive: true })
     const mark = 'installed_build' in scenario ? scenario.installed_build : /^const LANE_BUILD = '([0-9a-f]+)'$/m.exec(source)[1]
-    fs.writeFileSync(path.join(installed, 'workflows/lane.js'), mark === 'none' ? 'const NOTHING = 1\n' : `const LANE_BUILD = '${mark}'\n`)
+    fs.writeFileSync(path.join(installed, 'workflows/lane.js'), ['none', 'outside'].includes(mark) ? 'const NOTHING = 1\n' : `const LANE_BUILD = '${mark}'\n`)
     fs.writeFileSync(path.join(configuration, 'plugins/installed_plugins.json'), JSON.stringify({ plugins: mark === null ? {} : { 'atelier@atelier': [{ installPath: installed }] } }))
     return { CLAUDE_CONFIG_DIR: configuration, FAKE_INSTALLED_BUILD: String(mark) }
   }

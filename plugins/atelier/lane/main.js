@@ -306,7 +306,12 @@ else if (branchRead.code !== 0) foundBranch = `git exited ${branchRead.code}: ${
 if (foundBranch !== A.branch) return await openResult('failed', 'input', { reason: `worktree ${A.worktree} must exist with branch ${A.branch} checked out; found ${foundBranch}` })
 // A script older than the installed plugin carries defects the plugin has fixed; a resume keeps the script it began with, so a stale script resumed with resumeFromRunId passes this check, and only a fresh run from the installed file leaves a stale build.
 const installedLane = checkedBranch.values.installed
-if (installedLane.mark !== LANE_BUILD) return await openResult('failed', 'input', { reason: installedLane.mark ? `this lane script is build ${LANE_BUILD}, the installed plugin's lane.js at ${installedLane.path} is build ${installedLane.mark}; start a new run from that file (a run resumed with resumeFromRunId replays the steps of the build its first run began on)` : `the installed plugin's lane.js could not be read${installedLane.path ? ` at ${installedLane.path}` : ''}: ${installedLane.err}; install the plugin, then start the lane again from its lane.js (this script is build ${LANE_BUILD})` })
+if (installedLane.mark !== LANE_BUILD) {
+  const installedAt = installedLane.path ? ` at ${installedLane.path}` : ''
+  const staleReason = `this lane script is build ${LANE_BUILD}, the installed plugin's lane.js${installedAt} is build ${installedLane.mark}; start a new run from that file (a run resumed with resumeFromRunId replays the steps of the build its first run began on)`
+  const unreadableReason = `the installed plugin's lane.js could not be read${installedAt}: ${installedLane.err}; install the plugin, then start the lane again from its lane.js (this script is build ${LANE_BUILD})`
+  return await openResult('failed', 'input', { reason: installedLane.mark ? staleReason : unreadableReason })
+}
 runId = checkedBranch.values.run.out
 carriedBatchRelative()
 if (OPERATOR_WORD) {

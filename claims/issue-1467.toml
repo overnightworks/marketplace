@@ -1,0 +1,8 @@
+claim_id = "2ee6be91e542465d826105d61b5a6482"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "caa18231bf5886dceebc9e1a296021dfceeb888f"
+branch = "claude/issue-1467-a-lane-started-from-a-stale-copy-of-lane"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "scripts/build_lane.mjs", "tests"]
+opened_commit = "8f1a001059abeebee58ab50927b4f6e21606caac"
+whole_reason = "The lane's input check, the build script that marks the build, the regenerated script, its documentation and its tests change together."

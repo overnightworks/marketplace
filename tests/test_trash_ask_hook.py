@@ -37,6 +37,7 @@ DENIED_FORMS = {
     "no path": "python3 {script}",
     "a wrapper that adds paths": "xargs -a/tmp/list python3 {script} /home/someone/old-dir",
     "an interpreter option": "python3 -I {script} /home/someone/old-dir",
+    "another interpreter": "python3.12 {script} /home/someone/old-dir",
 }
 SPELLINGS_WITHOUT_THE_NAME = {
     "a glob with a question mark": "python3 {directory}/trash_entri?s.py /home/someone/old-dir",

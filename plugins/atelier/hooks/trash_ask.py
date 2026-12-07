@@ -20,7 +20,7 @@ from command_words import command_of, segments_of
 from pre_tool_use import Answer, Permission, run_pre_tool_use
 
 SCRIPT_NAME = "trash_entries.py"
-PYTHON = re.compile(r"python[\d.]*")
+PYTHON = re.compile(r"python3")
 # A character the shell could expand or that could join a second command: the prompt would not show what runs.
 SHELL_SPECIAL = frozenset("$`<>*?[]{}~;|&()!#\\")
 QUESTION = "Move these {count} entries of the home to the Trash?"

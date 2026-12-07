@@ -24,7 +24,7 @@
 "laneRouting" = 61
 
 [function_lines."tests/lane_workflow_harness.mjs"]
-"runLane" = 117
+"runLane" = 116
 
 [clones]
 

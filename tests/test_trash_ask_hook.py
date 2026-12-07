@@ -34,12 +34,27 @@ DENIED_FORMS = {
     "the script's name as a glob": "python3 {directory}/trash_entri?s.py /home/someone/old-dir",
     "the script's name as a star glob": "python3 {directory}/trash_entr*.py /home/someone/old-dir",
     "the script's name with a backslash": "python3 {directory}/trash_entries\\.py /home/someone/old-dir",
+    "the script's name as a glob after an interpreter option": "python3 -I {directory}/trash_entri?s.py /home/someone/old-dir",
+    "the script's name as a glob after an option and its value": "python3 -W ignore {directory}/trash_entri?s.py /home/someone/a",
+    "the script's name as a glob after a double dash": "python3 -- {directory}/trash_entri?s.py /home/someone/old-dir",
+    "the script's name as a glob run by a versioned interpreter": "python3.12 {directory}/trash_entri?s.py /home/someone/a",
+    "the script's name as a glob after a hash inside an assignment": "x=a#b python3 {directory}/trash_entri?s.py /home/someone/a",
+    "the script's name as a glob after a hash inside an earlier word": "echo a#b; python3 {directory}/trash_entri?s.py /home/someone/a",
+    "the script's name as a glob in text shlex cannot parse": "python3 {directory}/trash_entri?s.py '/home/someone/a",
+    "the script's name with an ANSI-C quoted letter": "python3 {directory}/trash_entri$'e's.py /home/someone/old-dir",
+    "the script's name with a variable inside": "E=e; python3 {directory}/trash_entri${{E}}s.py /home/someone/old-dir",
+    "the script's name with a brace list": "python3 {directory}/trash_entri{{e,}}s.py /home/someone/old-dir",
+    "the script's name with a brace range": "python3 {directory}/trash_entrie{{s..s}}.py /home/someone/old-dir",
 }
 UNRELATED_COMMANDS = {
     "a listing": "ls -la /home/someone",
     "the listing script of the same skill": f"python3 {SCRIPTS / 'tidy_home.py'}",
     "a glob and a substitution without the script": "rm -f $(ls /tmp/*.log)",
     "a listing of a glob matching the script's name": f"ls {SCRIPTS}/*.py",
+    "an interpreter given only options": "python3 -u",
+    "an interpreter given a glob only as an argument of another script": f"python3 {SCRIPTS / 'tidy_home.py'} {SCRIPTS}/*.py",
+    "a command word held wholly by a variable": "$EDITOR /tmp/notes",
+    "an assignment alone": "x=a#b",
 }
 
 

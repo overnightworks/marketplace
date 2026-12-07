@@ -272,3 +272,11 @@ def test_the_aftermath_step_of_an_item_without_a_parent_writes_nothing(tmp_path:
 
     assert json.loads(capsys.readouterr().out)["v"]["parent"] is None
     assert not [call for call in (landing_tools / "calls").read_text().splitlines() if call.startswith("item edit")]
+
+
+@pytest.mark.parametrize("tip", ["abcdef0", "g" * 40, "../" + "c" * 37], ids=["abbreviated", "not-hexadecimal", "a-path"])
+def test_the_land_step_refuses_a_head_that_is_not_a_full_sha_before_aco_runs(tmp_path: Path, landing_tools: Path, scratch: Path, tip: str) -> None:
+    with pytest.raises(SystemExit, match="a full head sha"):
+        run_printer(tmp_path, "land", "1", tip, str(scratch), "")
+
+    assert not (landing_tools / "calls").exists()

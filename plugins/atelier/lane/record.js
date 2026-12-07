@@ -273,12 +273,14 @@ const abandonActions = (item, written, began) => {
 
 const NO_BLOCKED_REASON = 'the agent reported blocked without a reason'
 const blockedReasonOf = (answered) => answered.blockedReason ?? NO_BLOCKED_REASON
-const GO_ON_LINE = 'to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst and foldIn are those in resume and no others, with every other argument as before; first do what the reason and the actions above ask'
+const GO_ON_LINE = 'to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst, foldIn and land are those in resume and no others, with every other argument as before; first do what the reason and the actions above ask'
 // A resume that is no build and has no tip is a blocked fixer's: its answer reads no tip, so the line asks for the branch's current head.
 const asksForTip = (resume) => !resume.build && !resume.tip
 // The run form that names a resume: a pull request exists only once the lane has opened one, so a run before that continues at its tip alone.
 const runForm = (resumeTip = tip) => pr ? `pr ${pr} and tip ${resumeTip}` : `tip ${resumeTip}`
 const runFormKeys = () => pr ? 'pr and tip' : 'tip'
+// The head's approval of the tip it looked at: the same arguments again with land, which lands it and ends the lane.
+const landingRunText = () => `land by starting the landing run: a new run with land true, pr ${pr} and tip ${tip} and every other argument as before, except build, fixFirst, foldIn, deltaFrom and answers`
 const goOnAction = ({ resume, noResume }) => {
   if (!resume) return `no new run continues this lane yet: ${noResume}`
   return asksForTip(resume) ? `${GO_ON_LINE}; add the branch's current head as tip, since a blocked answer reads none` : GO_ON_LINE

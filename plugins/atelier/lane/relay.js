@@ -34,6 +34,8 @@ const commandRequest = ({ facts, ...request }) => {
 }
 // The exit code the printer reports for a call it cut off at its time limit.
 export const RELAY_TIMEOUT_EXIT_CODE = RELAY_SHARED.RELAY_TIMEOUT_EXIT_CODE
+// The instruction to the relaying agent, with the Bash timeout of its step: the land step waits for aco land, which the printer's poll bound lies inside.
+const relayAsk = (step) => `run this one command line exactly as written with a Bash timeout of ${(step === 'land' ? RELAY_SHARED.LAND_ASK_TIMEOUT_SECONDS : RELAY_SHARED.RELAY_ASK_TIMEOUT_SECONDS) * 1000} ms, without changing it or its directory, and return the line it prints unchanged as printed; when it prints no line, return its error output as printed:`
 // Runs one relay step and, when GitHub's rate limit refused a call of a step that changes nothing the lane could not repeat, waits for the reset GitHub names and runs the step again, repeating until the RATE_LIMIT_WAIT_BOUND_SECONDS total wait or the 16 wait calls end it; the callers see only the final read.
 export async function laneRelay(A) {
   const relayed = await relayStep(A)
@@ -169,7 +171,7 @@ async function relayStep(A) {
   // The printer takes the worktree first and the CRC32 of every argument before it last, checks it before its first command and runs its commands in the worktree, so a retyped argument ends the command before any of the printer's commands ran.
   // A step may bring a command that must succeed first (the record step cuts its file from the transcript and compares its CRC32).
   const relayCommand = (...relayArgs) => { const received = [A.worktree, ...relayArgs.map(String)]; return `${before ? before + ' && ' : ''}${RELAY_LAUNCHER} ${PRINTER_BLOB} ${[...received.map((argument) => shellQuoted(argument)), crc32(received.join('\0'))].join(' ')}` }
-  const RELAY_ASK = `run this one command line exactly as written with a Bash timeout of ${RELAY_SHARED.RELAY_ASK_TIMEOUT_SECONDS * 1000} ms, without changing it or its directory, and return the line it prints unchanged as printed; when it prints no line, return its error output as printed:`
+  const RELAY_ASK = relayAsk(step)
   const RELAY_LINE = /^\{"crc":"([0-9a-f]{8})","v":(.*)\}$/
   // The printer sorts checks.open by name and bucket, because the order of the listing decides nothing and a model that
   // tidies it must not fail the check: a mismatching line is read again with the list in the printer's order, in the printer's JSON form.

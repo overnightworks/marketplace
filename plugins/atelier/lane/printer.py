@@ -37,6 +37,7 @@ from pathlib import Path
 # text can pass it).
 # PRINTER_BOUND_SECONDS is the time after which the printer stops retrying; it lies inside RELAY_ASK_TIMEOUT_SECONDS,
 # the Bash timeout the relay agent is asked to run the command with.
+# LAND_POLL_SECONDS is the time the land step waits for aco land, inside LAND_ASK_TIMEOUT_SECONDS, which is the Bash tool's maximum.
 # defaults holds, per step, the value a key has when it reports nothing: exit code 0 with no error text or output, an
 # empty list, no finding paths, a stored-runs view with nothing stored. A value with no declared default (`lane.follows`,
 # the scope step's `claimed`, the fix step's `diff` entries) is always printed.
@@ -56,6 +57,8 @@ SHARED = json.loads("""
   "BRIEF_MISMATCH": "brief file differs from the brief the script wrote",
   "PRINTER_BOUND_SECONDS": 240,
   "RELAY_ASK_TIMEOUT_SECONDS": 300,
+  "LAND_POLL_SECONDS": 570,
+  "LAND_ASK_TIMEOUT_SECONDS": 600,
   "defaults": {
     "wait": {"rate":{"code":0,"err":""},"exhausted":[],"slept":0},
     "open": {"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},
@@ -70,6 +73,8 @@ SHARED = json.loads("""
     "untree": {"remove":{"code":0,"err":"","out":""}},
     "sync": {"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},
     "fix": {"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},
+    "land": {"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},
+    "aftermath": {"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},
     "ci": {"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}
   }
 }
@@ -86,6 +91,13 @@ NETWORK_RETRIES = 2
 CALL_TIMEOUT_SECONDS = 60
 CALL_TIMEOUT_FLOOR_SECONDS = 5
 PRINTED_OUTPUT_LENGTH = 100
+LAND_POLL_INTERVAL_SECONDS = 2
+# The lines of aco land the land step relays in full: aco's notes, and the sentence of a merge whose follow-up failed.
+MERGE_LINE_PREFIXES = ("merged:", "MERGED ")
+RELAYED_LAND_PREFIXES = ("freed:", "next:", "trunk:", "worktree:", "hint:", "uncovered:", "reinstall:", *MERGE_LINE_PREFIXES)
+# aco land runs detached, in a session of its own, so a bound that ends the printer leaves it running; its output and then its exit code land in the kept files.
+DETACHED_LAND = '(aco land "$1" --head "$2" >"$3" 2>&1; echo $? >"$4.tmp"; mv "$4.tmp" "$4") </dev/null >/dev/null 2>&1 &'
+FULL_SHA = re.compile(r"[0-9a-f]{40}")
 REMOTE_PREFIX = "origin/"
 MAIN_REF = REMOTE_PREFIX + "main"
 NETWORK_REFUSAL = re.compile("Could not resolve host|Failed to connect to|check your internet connection or https://githubstatus.com")
@@ -97,7 +109,7 @@ GATE_COMMANDS = ("body", "view", "start", "end", "begin", "list", "create")
 # The steps whose command is an `aco lane-record` write, whose `--json` answer names its outcome by a `reason` token.
 LANE_RECORD_WRITES = frozenset(("begin", "add"))
 # The commands whose output is not printed: their exit code and error text say what a decision needs.
-UNPRINTED_OUTPUT = frozenset(("brief", "view", "check", "checks", "rules", "runs", "log", "door", "changed", "headruns", "lane", "rate", "conflict", "merged", "item", "list", "descends", "behind", "body"))
+UNPRINTED_OUTPUT = frozenset(("brief", "view", "check", "checks", "rules", "runs", "log", "door", "changed", "headruns", "lane", "rate", "conflict", "merged", "item", "list", "descends", "behind", "body", "land", "merged_head", "edit", "parentbody"))
 # The installed plugin's lane script and the line of it that names its build (scripts/build_lane.mjs writes it).
 INSTALLED_PLUGIN = "atelier@atelier"
 INSTALLED_LANE_SCRIPT = Path("workflows") / "lane.js"
@@ -173,6 +185,10 @@ class Commands:
 
     def elapsed(self) -> float:
         return time.monotonic() - self.started
+
+    def restart_clock(self) -> None:
+        """Starts the printer's bound again, for the commands that follow a wait of their own."""
+        self.started = time.monotonic()
 
     def call(self, command: Command) -> Outcome:
         while True:
@@ -362,6 +378,31 @@ def untree_commands(prefix: str) -> Plan:
     return (("remove", ("sh", "-c", REMOVE_TREES_SCRIPT, "sh", prefix)),)
 
 
+def land_commands(pull: str, tip: str, _scratch: str, repository: str) -> Plan:
+    """The landing, which `run_landing` runs through the kept files, and then the head of the pull request as GitHub holds it once aco merged it."""
+    merged_head = ("gh", "api", f"{api(repository)}/pulls/{pull}", "--jq", ".head.sha")
+    return (("land", ("aco", "land", pull, "--head", tip)), ("merged_head", lambda ran: merged_head if holds_merge(ran["land"].stdout) else ("true",)))
+
+
+def parent_of(ran: Ran) -> str | None:
+    item = json.loads(ran["item"].stdout) if ran["item"].returncode == 0 else {}
+    return item.get("parent")
+
+
+def aftermath_commands(item: str, sentence: str) -> Plan:
+    """The item's parent and state, the sentence appended to the parent's now, the parent's body (for its next) and the claim."""
+
+    def for_parent(command: Callable[[str], Command]) -> Callable[[Ran], Command]:
+        return lambda ran: command(parent) if (parent := parent_of(ran)) else ("true",)
+
+    return (
+        ("item", ("aco", "item", "show", item, "--json")),
+        ("edit", for_parent(lambda parent: ("aco", "item", "edit", parent, "--now-append", sentence))),
+        ("parentbody", for_parent(lambda parent: ("aco", "item", "show", parent, "--json"))),
+        ("brief", ("aco", "brief", item, "--json")),
+    )
+
+
 def record_commands(file: str) -> Plan:
     return (("check", ("aco", "lane-record", "check", file)),)
 
@@ -385,6 +426,8 @@ STEP_COMMANDS = {
     "sync": sync_commands,
     "fix": fix_commands,
     "ci": ci_commands,
+    "land": land_commands,
+    "aftermath": aftermath_commands,
 }
 
 
@@ -451,6 +494,86 @@ def posts_screened_body(step: str, name: str, ran: Ran) -> bool:
     return (step == "open" and name == "create" and posts_body(ran)) or (step == "patch" and name == "patch")
 
 
+def holds_merge(output: str) -> bool:
+    """Whether aco land's output says the pull request is merged: its `merged:` line, or the sentence of a merge whose follow-up failed."""
+    return any(line.startswith(MERGE_LINE_PREFIXES) for line in output.splitlines())
+
+
+def last_error_line(output: str) -> str:
+    lines = [line for line in output.splitlines() if line.strip()]
+    return next((line for line in reversed(lines) if line.startswith("ERROR")), lines[-1] if lines else "")
+
+
+@dataclass(frozen=True)
+class KeptLanding:
+    """aco land's output and, once it has ended, its exit code, kept under the lane's scratch directory by pull request and head, so every read of one landing sees the one run."""
+
+    output_file: Path
+    code_file: Path
+
+    @classmethod
+    def of(cls, pull: str, tip: str, scratch: str) -> KeptLanding:
+        if not pull.isdigit() or not FULL_SHA.fullmatch(tip):
+            sys.exit(f"a landing names a pull request number and a full head sha: {pull} {tip}")
+        name = Path(scratch) / f"land-{pull}-{tip}"
+        return cls(Path(f"{name}.out"), Path(f"{name}.code"))
+
+    def finished(self) -> bool:
+        return self.code_file.exists()
+
+    def output(self) -> str:
+        return self.output_file.read_text(encoding="utf-8", errors="replace") if self.output_file.exists() else ""
+
+    def date(self) -> str:
+        return time.strftime("%Y-%m-%d", time.localtime(self.code_file.stat().st_mtime))
+
+    def start(self, directory: str, pull: str, tip: str) -> None:
+        """Starts aco land unless this landing already has an output file: another read started it, or it ended and merged."""
+        try:
+            os.close(os.open(self.output_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        except FileExistsError:
+            return
+        subprocess.run(  # noqa: S603 - fixed words; the pull request and head are checked, the files are the lane's scratch
+            ["sh", "-c", DETACHED_LAND, "sh", pull, tip, str(self.output_file), str(self.code_file)],
+            check=False,
+            cwd=directory,
+            env={**os.environ, "LC_ALL": "C"},
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+
+    def wait(self, seconds: float) -> None:
+        deadline = time.monotonic() + seconds
+        while not self.finished() and time.monotonic() < deadline:
+            time.sleep(LAND_POLL_INTERVAL_SECONDS)
+
+    def outcome(self, command: Command) -> Outcome:
+        if not self.finished():
+            return Outcome(stand_in(command, SHARED["RELAY_TIMEOUT_EXIT_CODE"], f"still running: {command[0]} {command[1]}"))
+        code = int(self.code_file.read_text())
+        output = self.output()
+        return Outcome(subprocess.CompletedProcess(command, code, output, last_error_line(output) if code else ""))
+
+
+def run_landing(command: Command, rest: list[str], commands: Commands) -> Outcome:
+    """Reads the landing of the pull request at the head, starting aco land when this landing has none (or only a refusal, which wrote nothing), and waits for it up to the poll bound."""
+    pull, tip, _ = rest[:3]
+    landing = KeptLanding.of(*rest[:3])
+    if landing.finished() and not holds_merge(landing.output()):
+        landing.code_file.unlink()
+        landing.output_file.unlink()
+    landing.start(commands.directory, pull, tip)
+    landing.wait(SHARED["LAND_POLL_SECONDS"])
+    commands.restart_clock()
+    return landing.outcome(command)
+
+
+# The step and command that run through the kept files instead of the call that waits for one answer.
+LANDING_COMMAND = ("land", "land")
+
+
 def run_step_commands(step: str, rest: list[str], commands: Commands) -> Ran:
     """Runs the step's commands in order, each after the ones it reads from; a failed gate command ends the run."""
     ran: Ran = {}
@@ -461,7 +584,7 @@ def run_step_commands(step: str, rest: list[str], commands: Commands) -> Ran:
             ran["body"] = screened_body(rest[BODY_FILE_ARGUMENT[step]], commands.worktree_names, tempfile.gettempdir())
         if failed_gate(ran):
             continue
-        ran[name] = commands.run(*(command(ran) if callable(command) else command))
+        ran[name] = run_landing(command, rest, commands) if (step, name) == LANDING_COMMAND else commands.run(*(command(ran) if callable(command) else command))
     return ran
 
 
@@ -699,6 +822,31 @@ def installed_lane() -> dict[str, Json]:
     return {"mark": found.group(1), "path": path}
 
 
+def landing_values(ran: Ran, landing: KeptLanding) -> dict[str, Json]:
+    """Whether aco land has ended and merged, the lines of its output the lane acts on in full, and once merged the day it ended and the head GitHub holds."""
+    output = ran["land"].stdout
+    merged = landing.finished() and holds_merge(output)
+    found: dict[str, Json] = {"finished": landing.finished(), "merged": merged, "lines": [line for line in output.splitlines() if line.startswith(RELAYED_LAND_PREFIXES)]}
+    if merged:
+        found.update(date=landing.date(), head=ran["merged_head"].stdout.strip() if ran["merged_head"].returncode == 0 else "")
+    return found
+
+
+def aftermath_values(ran: Ran, item: str) -> dict[str, Json]:
+    """The item's parent and state, and whether the parent's next line names the item."""
+    shown = json.loads(ran["item"].stdout) if ran["item"].returncode == 0 else {}
+    body = (json.loads(ran["parentbody"].stdout) if ran["parentbody"].returncode == 0 and ran["parentbody"].stdout.strip() else {}).get("body", "")
+    next_line = re.search(r'^next = "(.*)"$', body, re.MULTILINE)
+    return {"parent": shown.get("parent"), "state": shown.get("state"), "parent_next": bool(next_line and re.search(rf"#{item}(?!\d)", next_line[1]))}
+
+
+def finishing_values(step: str, ran: Ran, rest: list[str]) -> dict[str, Json]:
+    """The values only the landing steps print."""
+    if step == "land":
+        return {"landing": landing_values(ran, KeptLanding.of(*rest[:3]))}
+    return aftermath_values(ran, rest[0]) if step == "aftermath" else {}
+
+
 def printed_values(step: str, rest: list[str], word: str | None, nonce: str, commands: Commands) -> dict[str, Json]:
     ran = run_step_commands(step, rest, commands)
     run_verdict_reads(ran, rest, commands)
@@ -712,6 +860,7 @@ def printed_values(step: str, rest: list[str], word: str | None, nonce: str, com
         values["installed"] = installed_lane()
     if step == "ci":
         values["uncovered"] = uncovered_paths(ran)
+    values.update(finishing_values(step, ran, rest))
     values.update(pull_values(ran, values, decoded_paths(rest[2]) if step == "ci" else []))
     if "lane" in ran and ran["lane"].returncode == 0:
         values["lane"] = {**values["lane"], **stored_runs_view(ran["lane"].stdout, rest[1])}

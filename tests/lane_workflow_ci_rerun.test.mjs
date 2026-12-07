@@ -162,7 +162,7 @@ test('ci-flake-rerun: a CI-only dispute with nothing committed names the REST la
   const unlisted = ciAnswer([check(required, 'pass'), check('Node: tests', 'fail')], { green: false, failing: [redOnHead('Node: tests')] })
   const { result } = await driveCi(unlisted, lane, undefined, { 'fix-2': flakeFix('Node: tests') })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
-  assert.ok(result.requiredHeadActions.some(action => /check-runs/.test(action) && /aco land/.test(action)), JSON.stringify(result.requiredHeadActions))
+  assert.ok(result.requiredHeadActions.some(action => /check-runs/.test(action) && /landing run/.test(action)), JSON.stringify(result.requiredHeadActions))
   assert.doesNotMatch(result.noResume, /no run form/)
 })
 

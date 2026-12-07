@@ -217,7 +217,7 @@ test('run-record: an add refused at a proven point ends the run awaiting-head at
   assert.deepEqual(result.resume, { pr: 1, tip: resumeTip })
   continuesBeforeAbandoning(result)
   assert.ok(!launchedAgents.includes('e2e-0'))
-  assert.deepEqual((result.requiredHeadActions ?? []).filter(action => action.includes('aco land')), [])
+  assert.deepEqual((result.requiredHeadActions ?? []).filter(action => action.includes('landing run')), [])
 })
 
 test('run-record: a record that aco lane-record check refuses at the first proven point ends the run awaiting-head at record before the tester and asks for a new run with pr and tip', async () => {
@@ -328,10 +328,10 @@ for (const [name, answer] of [
   })
 }
 
-test('run-record: the land action of a stored run says to land without --record because the runs are stored on the claim', async () => {
+test('run-record: the landing run action of a stored run says that aco land goes without --record because the runs are stored on the claim', async () => {
   const { result } = await runLane(resumeArgs, readyAnswers)
   assert.equal(result.status, 'ready-to-land')
-  assert.ok(result.requiredHeadActions.includes(`land with \`aco land 1 --head ${resumeTip}\`, without --record since the runs are stored on the claim, only while the pull request head is still ${resumeTip}`))
+  assert.ok(result.requiredHeadActions.some(action => action.startsWith(`land by starting the landing run: a new run with land true, pr 1 and tip ${resumeTip}`) && action.includes(`which runs \`aco land 1 --head ${resumeTip}\` without --record since the runs are stored on the claim, only while the pull request head is still ${resumeTip}`)))
 })
 
 test('run-record: the abandon action of a begun run goes without --record', async () => {
@@ -344,7 +344,7 @@ test('run-record: the check-run action of a CI that cannot be read goes without 
   const { result } = await runLane(resumeArgs, { ...readyAnswers, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip), 'ci-read-0': unreachable }, noWait)
   const action = result.requiredHeadActions.find(entry => entry.includes('check-runs'))
   assert.ok(action, JSON.stringify(result.requiredHeadActions))
-  assert.ok(action.includes(`aco land 1 --head ${resumeTip}`) && !action.includes('--record'))
+  assert.ok(action.includes(`land true, pr 1 and tip ${resumeTip}`) && !action.includes('--record'))
 })
 
 test('run-record: the minted run id is the one of the branch relay line in the first segment\'s begin and add, and the second segment\'s begin adds its number', async () => {

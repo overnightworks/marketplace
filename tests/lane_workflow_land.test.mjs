@@ -21,7 +21,8 @@ async function landing(body) {
     fs.rmSync(scratch, { recursive: true, force: true })
   }
 }
-const landingRun = (answers = {}, options = noWait) => landing((lane) => runLane(lane, { branch: PRIMARY_CHECKOUT.branch, ...answers }, options))
+// The claim aco released with the landing, unless a test says it is still held.
+const landingRun = (answers = {}, options = noWait) => landing((lane) => runLane(lane, { branch: PRIMARY_CHECKOUT.branch, ...answers, aftermath: { claim: null, ...answers.aftermath } }, options))
 const codeFileOf = (scratch) => path.join(scratch, `land-${resumedLane.pr}-${resumeTip}.code`)
 
 test('a landing run on the passed tip lands it, appends the sentence to the parent and ends landed with the approved tip as the landed head', async () => {
@@ -112,7 +113,7 @@ for (const [name, aftermath] of [['in another repository', { parent_error: 'ERRO
     const { result, nowAppended } = await landingRun({ aftermath })
     assert.equal(result.status, 'landed')
     assert.deepEqual(nowAppended, [])
-    assert.equal(result.requiredHeadActions.some(action => /#1 landed on/.test(action)), name !== 'of none')
+    assert.equal((result.requiredHeadActions ?? []).some(action => /#1 landed on/.test(action)), name !== 'of none')
   })
 }
 
@@ -120,6 +121,38 @@ test('an item still open after the merge leaves a line among the actions and no 
   const { result } = await landingRun({ aftermath: { item_state: 'open' } })
   assert.equal(result.status, 'landed')
   assert.ok(result.requiredHeadActions.some(action => /item #1 is still open/.test(action)), JSON.stringify(result.requiredHeadActions))
+})
+
+test('a pull request head GitHub cannot be asked after the merge leaves landedHead empty and a line among the actions', async () => {
+  const { result } = await landingRun({ land: { merged_head_error: 'HTTP 502' } })
+  assert.equal(result.status, 'landed')
+  assert.equal(result.landedHead, null)
+  assert.ok(result.requiredHeadActions.some(action => /could not be read after the merge.*HTTP 502/.test(action)), JSON.stringify(result.requiredHeadActions))
+})
+
+test('a landed head that is not the approved tip says to roll the merge back at once', async () => {
+  const other = 'b'.repeat(40)
+  const { result } = await landingRun({ land: { merged_head: other } })
+  assert.equal(result.landedHead, other)
+  assert.ok(result.requiredHeadActions.some(action => action.includes(`merged at ${other}, not the approved tip ${resumeTip}: roll the merge back at once`)), JSON.stringify(result.requiredHeadActions))
+})
+
+test('a claim still held after the landing leaves a line among the actions', async () => {
+  const { result } = await landingRun({ aftermath: { claim: { role: 'builder' } } })
+  assert.ok(result.requiredHeadActions.some(action => /claim of item #1 is still live/.test(action)), JSON.stringify(result.requiredHeadActions))
+})
+
+test('an item read that fails after the merge leaves the run landed with the failure and the sentence among the actions', async () => {
+  const { result } = await landingRun({ aftermath: { item_show_error: 'ERROR: the store is locked' } })
+  assert.equal(result.status, 'landed')
+  assert.ok(result.requiredHeadActions.some(action => action.includes('the store is locked') && /#1 landed on/.test(action)), JSON.stringify(result.requiredHeadActions))
+})
+
+test('an aftermath step whose line cannot be read twice leaves the run landed with the sentence among the actions', async () => {
+  const { result, nowAppended } = await landingRun({ aftermath: { printed: 'not a relay line' } })
+  assert.equal(result.status, 'landed')
+  assert.deepEqual(nowAppended, [])
+  assert.ok(result.requiredHeadActions.some(action => /aftermath step.*is not a relay line.*#1 landed on/.test(action)), JSON.stringify(result.requiredHeadActions))
 })
 
 test('a parent whose next still names the landed item says so among the actions', async () => {

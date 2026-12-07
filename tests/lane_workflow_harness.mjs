@@ -349,7 +349,7 @@ export async function runLane(args, answers = {}, options = {}) {
     }
     return fakeBin
   }
-  // The plugin list Claude Code keeps, with the installed plugin's lane.js holding the build mark of the script under test; a branch answer's installed_build sets another mark, and installed_build: null lists no installed plugin, and installed_build: 'none' lists one whose lane.js holds no build mark, and installed_build: 'outside' lists one installed beyond the plugin directory; FAKE_INSTALLED_BUILD makes each such scenario its own for the coverage measure.
+  // The plugin list Claude Code keeps, with the installed plugin's lane.js holding the build mark of the script under test; a branch or checkout answer's installed_build sets another mark, and installed_build: null lists no installed plugin, and installed_build: 'none' lists one whose lane.js holds no build mark, and installed_build: 'outside' lists one installed beyond the plugin directory; FAKE_INSTALLED_BUILD makes each such scenario its own for the coverage measure.
   const installedPluginEnvironment = (scenario) => {
     const configuration = path.join(fakeCommands(), 'config')
     const installed = path.join(...(scenario.installed_build === 'outside' ? [fakeCommands()] : [configuration, 'plugins', 'cache']), 'installed')

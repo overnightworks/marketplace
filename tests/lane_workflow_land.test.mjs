@@ -25,6 +25,11 @@ async function landing(body) {
 }
 // The claim aco released with the landing, unless a test says it is still held.
 const landingRun = (answers = {}, options = noWait) => landing((lane) => runLane(lane, { branch: PRIMARY_CHECKOUT.branch, ...answers, aftermath: { claim: null, ...answers.aftermath } }, options))
+// Two landing runs of one landing: the first lands from the worktree, the second runs after aco removed it and answers its checkout step as given.
+const afterTheMerge = (checkoutAnswer) => landing(async (lane) => [
+  await runLane(lane, { branch: PRIMARY_CHECKOUT.branch }, noWait),
+  await runLane(lane, { branch: WORKTREE_GONE, ...(checkoutAnswer && { 'land-checkout': checkoutAnswer }) }, noWait),
+])
 const codeFileOf = (scratch) => path.join(scratch, `land-${resumedLane.pr}-${resumeTip}.code`)
 
 test('a landing run on the passed tip lands it, appends the sentence to the parent and ends landed with the approved tip as the landed head', async () => {
@@ -191,7 +196,7 @@ test('a refused landing whose relay line cannot be read is read again from the k
 })
 
 test('a landing run whose worktree aco removed with the merge lands from the kept checkout, runs no step in the worktree, never lands twice and writes the very sentence the first run wrote', async () => {
-  const [first, second] = await landing(async (lane) => [await runLane(lane, { branch: PRIMARY_CHECKOUT.branch }, noWait), await runLane(lane, { branch: WORKTREE_GONE }, noWait)])
+  const [first, second] = await afterTheMerge()
   assert.equal(second.result.status, 'landed')
   assert.equal(first.landCalls.length + second.landCalls.length, 1)
   assert.deepEqual(second.launchedAgents, READS)
@@ -204,7 +209,7 @@ for (const [name, checkout, reason] of [
   ['a usage limit during the checkout step', { edit: () => { throw new Error(weeklyLimit) } }, /usage limit/],
 ]) {
   test(`a landing run after the merge with ${name} ends awaiting-head with the same landing run as the resume, never failed at input`, async () => {
-    const [, second] = await landing(async (lane) => [await runLane(lane, { branch: PRIMARY_CHECKOUT.branch }, noWait), await runLane(lane, { branch: WORKTREE_GONE, 'land-checkout': checkout }, noWait)])
+    const [, second] = await afterTheMerge(checkout)
     assert.deepEqual([second.result.status, second.result.stage], ['awaiting-head', 'land'])
     assert.match(second.result.reason, reason)
     assert.deepEqual(second.result.resume, resumeOfTheLandingRun)
@@ -213,7 +218,7 @@ for (const [name, checkout, reason] of [
 }
 
 test('a landing run that takes the kept checkout from a lane script older than the installed plugin\'s fails at input and lands nothing', async () => {
-  const [, second] = await landing(async (lane) => [await runLane(lane, { branch: PRIMARY_CHECKOUT.branch }, noWait), await runLane(lane, { branch: WORKTREE_GONE, 'land-checkout': { installed_build: '0123456789abcdef' } }, noWait)])
+  const [, second] = await afterTheMerge({ installed_build: '0123456789abcdef' })
   assert.deepEqual([second.result.status, second.result.stage], ['failed', 'input'])
   assert.match(second.result.reason, /is build 0123456789abcdef/)
   assert.deepEqual(second.launchedAgents, ['land-checkout'])

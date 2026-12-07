@@ -51,7 +51,7 @@ async function landRun(primaryCheckout) {
   if (!read || read.problem) return landStepStop('land', read, "aco may have merged, so start the landing run again: it reads aco's kept output and never lands twice.")
   const { landing, land } = read.values
   if (!landing.finished) return landStop(`aco land has not ended within the step's bound and keeps running on its own; start the landing run again to read what it ends with, which lands nothing twice.`)
-  if (!landing.merged) return landStop(`aco did not merge pull request #${pr} at ${tip}: ${land.err || `it exited ${land.code} and printed no merged line`}. Remove the cause it names, then start the landing run again.`)
+  if (!landing.merged) return landStop(`aco did not merge pull request #${pr} at ${tip}: ${land.err || `it exited ${land.code} and printed no merged line`}. Remove the cause it names, then start the landing run again; when the pull request head moved, look at the new head first and start it with that tip, since a run at ${tip} is refused again.`)
   return await landed(step, read.values)
 }
 

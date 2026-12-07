@@ -42,10 +42,12 @@
 # when the host listens on IPv4 only; with IPv4 only the client is refused at once and falls back to
 # 127.0.0.1. timeout runs inside the namespace. pasta ends at once on TERM, leaves its child running
 # and clears the death signal on its exec, so a relay between the supervisor and pasta keeps the
-# death signal and passes the TERM to timeout, which keeps the teardown within K.
+# death signal and has the namespace's first process pass one TERM to timeout, which keeps the
+# teardown within K.
 # A race in pasta's SIGCHLD handler can reap the command without its status, and pasta then never
 # exits. So the status travels past pasta: the namespace's first process runs the command, writes
-# its status into a FIFO the relay created and reads, and exits with it. A pasta that still runs
+# its status into a FIFO the relay created and reads, which it holds open from the start, and exits
+# with it. A pasta that still runs
 # 2 seconds after the status arrives gets a TERM. A pasta that ends without a status releases the
 # reader, and the relay reports pasta's own status and says so on stderr.
 # Gaps: a pasta that hangs before it starts the command is not capped, a relay that is KILLed
@@ -173,12 +175,13 @@ launch_relay() {
 readonly IN_NAMESPACE_START='fifo=$1 uid=$2 gid=$3; shift 3
 forward_term() { [[ -z ${command_process:-} || -n ${term_forwarded:-} ]] || { term_forwarded=1; kill -TERM "$command_process"; }; }
 trap "term_requested=1; forward_term" TERM
+exec 3>"$fifo"
 : >"$fifo.started"
-env --default-signal=INT,HUP,QUIT unshare --user --map-user="$uid" --map-group="$gid" timeout -k "$@" <&0 &
+env --default-signal=INT,HUP,QUIT unshare --user --map-user="$uid" --map-group="$gid" timeout -k "$@" <&0 3>&- &
 command_process=$!
 [[ -z ${term_requested:-} ]] || forward_term
 while status=0; wait "$command_process" || status=$?; kill -0 "$command_process" 2>/dev/null; do :; done
-echo "$status" >"$fifo"
+echo "$status" >&3
 exit "$status"'
 # pasta forwards inbound by default every port the namespace binds, from every address of the host,
 # and UDP ports follow the TCP ports named. So both lists are named: no port, or the ports given
@@ -216,17 +219,26 @@ wait_for_first_of() {
   done
 }
 
+# Prints the command's status once it came through the FIFO, else pasta's own, and says so.
+command_status() {
+  if [[ -s $status_directory/received ]]; then
+    cat "$status_directory/received"
+  else
+    echo "probe-run: pasta ended without the command's status" >&2
+    echo "$1"
+  fi
+}
+
 # Reports the command's status once it came through the FIFO, else pasta's own.
 await_command_status() {
   wait_for_first_of "$child" "$status_reader"
-  if [[ ${first_finished:-} == "$child" && -e $status_fifo.started ]]; then
+  local pasta_status=$first_status
+  if [[ ${first_finished:-} == "$child" ]]; then
+    # Once the first process has started it holds the FIFO open for writing, so its death ends the
+    # reader; before that nothing holds it and the relay opens it itself.
+    [[ -e $status_fifo.started ]] || : <>"$status_fifo"
     wait "$status_reader"
-    exit "${requested_status:-$(<"$status_directory/received")}"
-  elif [[ ${first_finished:-} == "$child" ]]; then
-    : <>"$status_fifo"
-    wait "$status_reader"
-    echo "probe-run: pasta ended without the command's status" >&2
-    exit "${requested_status:-$first_status}"
+    exit "${requested_status:-$(command_status "$pasta_status")}"
   fi
   sleep "$PASTA_GRACE_SECONDS" &
   local grace=$!
@@ -236,8 +248,8 @@ await_command_status() {
   else
     kill "$grace" 2>/dev/null || true
   fi
-  wait "$child" || true
-  exit "${requested_status:-$(<"$status_directory/received")}"
+  wait "$child" && pasta_status=0 || pasta_status=$?
+  exit "${requested_status:-$(command_status "$pasta_status")}"
 }
 
 supervise() {

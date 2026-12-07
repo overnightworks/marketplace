@@ -67,11 +67,14 @@ def test_tears_the_stack_down_on_a_signal_and_reports_it(
         else:
             probe.send_signal(signal_number)
         probe.communicate(timeout=10)
+        wait_for(lambda: not live_session_members(probe.pid), DEATH_SIGNAL_WINDOW)
+        left_running = live_session_members(probe.pid)
     finally:
         end_probe_run(probe)
 
     assert probe.returncode == status
     assert stack.torn_down.exists()
+    assert left_running == []
 
 
 HIDES_CHILDREN_UNTIL_VISIBLE = """#!/bin/sh
@@ -103,6 +106,31 @@ def test_a_term_before_pasta_has_a_visible_child_still_reaches_the_command(real_
 
     assert left_running == []
     assert stack.torn_down.exists()
+
+
+def namespace_first_process(session: int) -> int:
+    listing = subprocess.run(
+        ["ps", "-s", str(session), "-o", "pid=,ppid=,comm="], capture_output=True, text=True, check=False
+    )
+    rows = [line.split() for line in listing.stdout.splitlines()]
+    pasta = next(int(pid) for pid, _, name in rows if name.startswith("pasta"))
+    return next(int(pid) for pid, parent, _ in rows if int(parent) == pasta)
+
+
+def test_a_first_process_killed_after_the_start_ends_probe_run_with_pastas_status(real_machine, tmp_path):
+    stack = Stack(tmp_path, TEARS_DOWN_ON_EXIT_AND_TERM)
+    probe = start_stack_under_probe_run(real_machine, stack)
+
+    try:
+        os.kill(namespace_first_process(probe.pid), signal.SIGKILL)
+        _, error_output = probe.communicate(timeout=DEATH_SIGNAL_WINDOW)
+        left_running = live_session_members(probe.pid)
+    finally:
+        end_probe_run(probe)
+
+    assert probe.returncode != 0
+    assert "pasta ended without the command's status" in error_output
+    assert left_running == []
 
 
 def test_sends_one_term_however_many_stop_signals_arrive(real_machine, tmp_path):

@@ -1,8 +1,0 @@
-claim_id = "bd1724804a8b4b4597e61ad2a885bfbc"
-agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
-role = "builder"
-base = "51a31774f65631c50aa457d900283c0867d898cc"
-branch = "claude/issue-1465-the-fixer-reports-before-and-after-on-th"
-scope = ["plugins/atelier/.codex/agents", "plugins/atelier/agents/code-fixer.md", "plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "tests"]
-opened_commit = "0bbaf20bb728203f5dbf7507240d8f4756e595bb"
-whole_reason = "The fixer brief, its proof reader, the fixer's role file and its generated Codex copy change together."

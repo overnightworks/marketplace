@@ -219,7 +219,7 @@ async function relayStep(A) {
       },
       noBehaviourChange: { type: 'array', items: { type: 'integer', minimum: 1 }, description: 'the numbers of the blocking findings whose fix changes no behaviour of the code (formatting, lint, a ratchet baseline, a clone pair, a coverage floor, a code-smell rule, an ID marker); leave out a finding whose fix changes behaviour, and list none when unsure' },
       briefMet: { type: 'boolean', description: `true only when the one finding is the unfinished checkpoint of the build brief (where "${CHECKPOINT_FINDING_WHERE}") and the checkpoint already meets the brief with its checks green, so you changed nothing` },
-      body: { type: 'string', description: 'only when your fix changes what the pull request body says: the whole amended proof text, which the lane screens for local paths and posts; never patch the body yourself' },
+      body: { type: 'string', description: 'only when your fix changes what the pull request body says: the whole amended proof text, which the lane screens for local paths and posts, so it names only repository-relative paths; never patch the body yourself' },
       summary: { type: 'string' }, blocked: { type: 'boolean' }, blockedReason: { type: 'string' },
     },
   }

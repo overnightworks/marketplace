@@ -57,5 +57,5 @@ test('a fixer on a resumed pull request reads the live body and is not shown the
   const { agentCalls } = await runLane({ ...resumeArgs, foldIn: [tidy] }, { ...fixerReturns(undefined), 'fix-1': { ...resumeFix, ...alreadySatisfied, body: undefined } })
   const { prompt } = agentCalls['fix-1']
   assert.match(prompt, /gh pr view 1 --json body --jq \.body/)
-  assert.doesNotMatch(prompt, /The text now:|lane record/)
+  assert.doesNotMatch(prompt, /The text now:|The proof of this change lives/)
 })

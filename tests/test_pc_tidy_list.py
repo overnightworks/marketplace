@@ -197,6 +197,24 @@ def test_each_entry_gets_one_proposal(furnished, name, proposal):
     assert f"- proposal: {proposal}" in furnished.entry(name)
 
 
+@pytest.mark.parametrize(("planted", "name", "proposal"), [
+    (".gitconfig", "~/.gitconfig", "add to the README"),
+    (".ssh/id_demo", "~/.ssh", "keep"),
+    (".config/gh/hosts.yml", "~/.config", "keep"),
+    (".docker/config.json", "~/.docker", "keep"),
+    ("browser-data/Default/Cookies", "~/browser-data", "keep"),
+    ("old-notes/a.txt", "~/old-notes", "move to the Trash later"),
+], ids=["hidden-file", "key-store", "holds-key-store", "tool-state-holding-key-store", "browser-profile", "plain-visible"])
+def test_a_stale_entry_is_proposed_for_the_trash_only_when_it_is_visible_and_holds_no_key_store_or_profile(
+    scene, planted, name, proposal,
+):
+    scene.plant("README.md", README_TABLE)
+    path = scene.plant(planted)
+    scene.age(scene.home / path.relative_to(scene.home).parts[0], STALE)
+    assert scene.run() == 0
+    assert f"- proposal: {proposal}" in scene.entry(name)
+
+
 def test_an_unknown_entry_is_scanned_through_the_wrapper_and_a_secret_shows_as_file_line_and_rule_only(furnished):
     assert furnished.run() == 1
     assert "~/secret-dir/key.txt:1  aws-access-token" in furnished.entry("~/secret-dir")
@@ -257,6 +275,15 @@ def test_the_page_says_when_a_size_is_not_measured_to_the_end(scene):
     ticks = itertools.count(0, 15)
     scene.run(clock=lambda: next(ticks))
     assert "or more (not measured to the end);" in scene.entry("~/tree")
+
+
+def test_an_entry_not_measured_to_the_end_is_never_proposed_for_the_trash(scene):
+    scene.plant("README.md", README_TABLE)
+    scene.plant("old-notes/deep/a.txt")
+    scene.age(scene.home / "old-notes", STALE)
+    ticks = itertools.count(time.time(), 15)
+    scene.run(clock=lambda: next(ticks))
+    assert "- proposal: keep: not measured to the end" in scene.entry("~/old-notes")
 
 
 def test_an_unreadable_directory_makes_its_size_incomplete(scene):

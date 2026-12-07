@@ -12,8 +12,9 @@ outside a table may open with one. The script lists
 
 and every row that names a path which does not exist. Each listed entry gets its size,
 its last change, creator hints and a secrets scan through /pc-security's wrapper, and
-one proposal: keep, add to the README, or move to the Trash later. The page is private
-and lies beside /pc-security's, in its state directory.
+one proposal: keep, add to the README, or move to the Trash later (never for a hidden
+entry, one that is or holds a key store or a browser profile, or one not measured to
+the end). The page is private and lies beside /pc-security's, in its state directory.
 
     tidy_home.py [--home DIR] [--state DIR]
 
@@ -67,6 +68,7 @@ class Extent:
     size: int
     newest: float
     complete: bool
+    holds_keys: bool = False
 
 
 @dataclass(frozen=True)
@@ -155,16 +157,19 @@ def misplaced_kept_files(home: Path, owners: dict[str, Path]) -> list[Entry]:
 
 
 def measure(root: Path, home: Path, clock: Callable[[], float]) -> Extent:
-    """Size on disk and newest change of a tree, links never followed, bounded in time; platform-cleaned paths do not count."""
+    """Size on disk, newest change and whether a key store or browser profile lies in a tree, links never followed,
+    bounded in time; platform-cleaned paths do not count."""
     deadline = clock() + MEASURE_SECONDS
-    size, newest, complete = 0, 0.0, True
+    size, newest, complete, holds_keys = 0, 0.0, True, False
     pending = [root]
     while pending:
         if clock() > deadline:
-            return Extent(size, newest, False)
+            return Extent(size, newest, False, holds_keys)
         path = pending.pop()
-        if path.relative_to(home).as_posix() in PLATFORM_CLEANED:
+        relative = path.relative_to(home).as_posix()
+        if relative in PLATFORM_CLEANED:
             continue
+        holds_keys |= relative in scan_home.STORE_PATHS or path.name in scan_home.PROFILE_MARKERS
         try:
             info = path.lstat()
             children = [Path(child.path) for child in scan_home.listing(path)] if stat.S_ISDIR(info.st_mode) else []
@@ -174,7 +179,7 @@ def measure(root: Path, home: Path, clock: Callable[[], float]) -> Extent:
         size += info.st_blocks * 512
         newest = max(newest, info.st_mtime)
         pending.extend(children)
-    return Extent(size, newest, complete)
+    return Extent(size, newest, complete, holds_keys)
 
 
 def activity(checkout: Path) -> float:
@@ -195,7 +200,11 @@ def creator_hints(entry: Path, extent: Extent, owners: dict[str, Path]) -> list[
 
 
 def propose(entry: Entry, extent: Extent, now: float) -> str:
-    if entry.path.name in TOOL_STATE:
+    if extent.holds_keys:
+        return "keep: it is or holds a key store or a browser profile"
+    if not extent.complete:
+        return "keep: not measured to the end"
+    if entry.path.name.startswith("."):
         return "add to the README: a tool keeps it, the README lacks its row"
     if entry.misplaced_kept_file:
         return "move to the Trash later: kept files belong in `<repository>/<item>`"

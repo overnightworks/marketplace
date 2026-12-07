@@ -14,8 +14,8 @@ export const meta = {
 }
 
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"rate":{"code":0,"err":""},"exhausted":[],"slept":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"record":{"check":{"code":0,"err":""}},"begin":{"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},"add":{"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}}}
-const PRINTER_BLOB = '47482a7c6100931084c9f10da503b94c7aa13d24'
-const LANE_BUILD = '44af22896b15b949'
+const PRINTER_BLOB = 'ebb33f08e1dba89f39e54aae14cbfef8c34a2ebc'
+const LANE_BUILD = '62cc72469abf4cac'
 // For the agents that may run a drive (the builder and the fixer); the tester already writes under its own scratch directory.
 const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
 
@@ -436,14 +436,14 @@ const LAND_STAGE = 'land'
 const LAND_BESIDE = ['build', 'fixFirst', 'foldIn', 'deltaFrom', 'answers']
 // aco item edit --now-append takes one line of at most this many characters (ITEM-92).
 const SENTENCE_LIMIT = 512
-// The lines of aco land the lane reports after a landing, each as an action for the head.
-const LAND_NOTE_PREFIXES = ['worktree:', 'trunk:', 'hint:', 'reinstall:']
+// The lines of aco land the lane reports after a landing, each as an action for the head; aco prints `worktree: removed` on every normal landing, so only a kept worktree needs the head.
+const LAND_NOTE_PREFIXES = ['worktree: kept', 'trunk:', 'hint:', 'reinstall:']
 
 // Why the arguments cannot start a landing run, or null.
 function landInputProblem(args) {
   if (args.land === undefined) return null
   if (args.land !== true) return 'land must be true'
-  if (!args.pr || !FULL_SHA.test(args.tip)) return 'land needs pr and tip, the full sha of the pull request head the head looked at: aco land pins it'
+  if (!/^[1-9]\d*$/.test(args.pr) || !FULL_SHA.test(args.tip)) return 'land needs pr, a positive number, and tip, the full sha of the pull request head the head looked at: aco land pins it'
   const beside = LAND_BESIDE.filter(key => args[key] !== undefined)
   return beside.length ? `land starts no builder, fixer or reviewer, so ${beside.join(', ')} cannot go with it` : null
 }
@@ -486,8 +486,8 @@ async function landRun(primaryCheckout) {
   const { landing, land } = read.values
   if (!landing.finished) return landStop(`aco land has not ended within the step's bound and keeps running on its own; start the landing run again to read what it ends with, which lands nothing twice.`)
   if (!landing.merged) {
-    const cause = land.err || `it exited ${land.code} and printed no merged line`
-    return landStop(`aco did not merge pull request #${pr} at ${tip}: ${cause}. Remove the cause it names, then start the landing run again; when the pull request head moved, look at the new head first and start it with that tip, since a run at ${tip} is refused again.`)
+    const cause = land.err ? `${land.err}. Remove the cause it names` : `it exited ${land.code} and printed no merged line. Find out why aco printed nothing`
+    return landStop(`aco did not merge pull request #${pr} at ${tip}: ${cause}, then start the landing run again; when the pull request head moved, look at the new head first and start it with that tip, since a run at ${tip} is refused again.`)
   }
   return await landed(step, read.values)
 }

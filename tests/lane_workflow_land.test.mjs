@@ -170,12 +170,25 @@ test('a missing freed line reads unknown in the sentence and the result, never n
 
 test('the worktree, hint, trunk, uncovered and reinstall lines of aco reach the result in full, beyond the printed output length', async () => {
   const long = (label) => `${label}: ${'x'.repeat(300)}`
-  const lines = ['hint', 'worktree', 'trunk', 'uncovered', 'reinstall'].map(long)
+  const lines = ['hint', 'worktree: kept', 'trunk', 'uncovered', 'reinstall'].map(long)
   const { result } = await landingRun({ land: { land_output: ['freed: none', 'next: #9', `merged: ${MERGE_SHA}`, ...lines].join('\n') } })
   const reported = JSON.stringify(result)
   for (const line of lines) assert.ok(reported.includes(line), `${line.slice(0, 20)} is relayed in full`)
   assert.equal(result.freed, 'none')
   assert.equal(result.next, '#9')
+})
+
+test('the worktree line of a normal landing is no action for the head', async () => {
+  const { result } = await landingRun({ land: { land_output: `freed: none\nworktree: removed\nmerged: ${MERGE_SHA}` } })
+  assert.equal(result.status, 'landed')
+  assert.ok(!('requiredHeadActions' in result), JSON.stringify(result.requiredHeadActions))
+})
+
+test('an aco that exits without a merged line or any output ends awaiting-head with a reason that names no cause to remove', async () => {
+  const { result } = await landingRun({ land: { land_code: 0, land_output: '' } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'land'])
+  assert.match(result.reason, /printed no merged line\. Find out why aco printed nothing, then start the landing run again/)
+  assert.doesNotMatch(result.reason, /cause it names/)
 })
 
 test('a relay line of the land step that cannot be read is read again from the kept output and aco land runs once', async () => {
@@ -275,6 +288,8 @@ for (const [name, extra] of [
   ['deltaFrom', { deltaFrom: 'abcdef0' }],
   ['answers', { answers: ['settled'] }],
   ['no pr', { pr: undefined }],
+  ['a pr that is not a number', { pr: '1x' }],
+  ['a pr of zero', { pr: 0 }],
   ['no tip', { tip: undefined }],
   ['a tip that is not the full sha', { tip: 'abcdef0' }],
   ['a land that is not true', { land: 'yes' }],

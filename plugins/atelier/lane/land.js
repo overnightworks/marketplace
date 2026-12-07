@@ -4,14 +4,14 @@ const LAND_STAGE = 'land'
 const LAND_BESIDE = ['build', 'fixFirst', 'foldIn', 'deltaFrom', 'answers']
 // aco item edit --now-append takes one line of at most this many characters (ITEM-92).
 const SENTENCE_LIMIT = 512
-// The lines of aco land the lane reports after a landing, each as an action for the head.
-const LAND_NOTE_PREFIXES = ['worktree:', 'trunk:', 'hint:', 'reinstall:']
+// The lines of aco land the lane reports after a landing, each as an action for the head; aco prints `worktree: removed` on every normal landing, so only a kept worktree needs the head.
+const LAND_NOTE_PREFIXES = ['worktree: kept', 'trunk:', 'hint:', 'reinstall:']
 
 // Why the arguments cannot start a landing run, or null.
 function landInputProblem(args) {
   if (args.land === undefined) return null
   if (args.land !== true) return 'land must be true'
-  if (!args.pr || !FULL_SHA.test(args.tip)) return 'land needs pr and tip, the full sha of the pull request head the head looked at: aco land pins it'
+  if (!/^[1-9]\d*$/.test(args.pr) || !FULL_SHA.test(args.tip)) return 'land needs pr, a positive number, and tip, the full sha of the pull request head the head looked at: aco land pins it'
   const beside = LAND_BESIDE.filter(key => args[key] !== undefined)
   return beside.length ? `land starts no builder, fixer or reviewer, so ${beside.join(', ')} cannot go with it` : null
 }
@@ -54,8 +54,8 @@ async function landRun(primaryCheckout) {
   const { landing, land } = read.values
   if (!landing.finished) return landStop(`aco land has not ended within the step's bound and keeps running on its own; start the landing run again to read what it ends with, which lands nothing twice.`)
   if (!landing.merged) {
-    const cause = land.err || `it exited ${land.code} and printed no merged line`
-    return landStop(`aco did not merge pull request #${pr} at ${tip}: ${cause}. Remove the cause it names, then start the landing run again; when the pull request head moved, look at the new head first and start it with that tip, since a run at ${tip} is refused again.`)
+    const cause = land.err ? `${land.err}. Remove the cause it names` : `it exited ${land.code} and printed no merged line. Find out why aco printed nothing`
+    return landStop(`aco did not merge pull request #${pr} at ${tip}: ${cause}, then start the landing run again; when the pull request head moved, look at the new head first and start it with that tip, since a run at ${tip} is refused again.`)
   }
   return await landed(step, read.values)
 }

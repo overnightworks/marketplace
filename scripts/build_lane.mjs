@@ -44,7 +44,7 @@ export function printerConstants() {
 /** The build mark: a hash of every source module's name and bytes, so a change to any module changes the mark and the bundle's own text never enters it. */
 export function buildMark() {
   const hash = crypto.createHash('sha256')
-  for (const name of fs.readdirSync(SOURCES).sort()) hash.update(`${name}\0${read(name).length}\0${read(name)}`)
+  for (const name of fs.readdirSync(SOURCES, { withFileTypes: true }).filter(entry => entry.isFile()).map(entry => entry.name).sort()) hash.update(`${name}\0${read(name).length}\0${read(name)}`)
   return hash.digest('hex').slice(0, 16)
 }
 

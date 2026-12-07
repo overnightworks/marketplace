@@ -1,0 +1,8 @@
+claim_id = "dd27d6090a7240829d2e2f84b51604b8"
+agent = "Claude 2ab3a92a-60aa-4407-99f4-f56f333a7739"
+role = "builder"
+base = "4b3aa863e11a138b21c57c66f3e5e9918d78d671"
+branch = "claude/issue-1475-agents-delete-or-type-away-an-unreachabl"
+scope = ["docs/contract/CONTRACT.md", "plugins/atelier/.codex/agents", "plugins/atelier/agents", "plugins/atelier/skills/audit/references", "plugins/atelier/skills/plan-review/SKILL.md"]
+opened_commit = "a9665cf44a727293f470cf84ea252cbedf035306"
+whole_reason = "One rule told to every role that meets an unreachable branch: the contract sentence, the worker, reviewer and planner prompts with their generated Codex copies, and the audit and plan-review text that judge by it."

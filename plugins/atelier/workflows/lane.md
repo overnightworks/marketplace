@@ -280,6 +280,11 @@ new run's arguments, here the stopped run itself continues.
 
 A new run is only for when that cannot work.
 
+A run that neither ends nor returns, whose journal ends in a started line for an agent whose transcript ends in the
+usage-limit message and in which no limit-probe agent started, is stalled by the runtime: its agent call never settled
+(reported upstream), so no lane script can observe it. Stop the run and, after the limit's reset, resume it as the same
+run with `resumeFromRunId`, as the steps above give.
+
 A resumed run replays its first `aco lane-record begin` from the cache, so it goes on under the stopped run's id. When
 the stopped run had stored an entry under that id and the resumed run's record differs, aco refuses the add with the
 `--json` reason `entry_conflict` (its `docs/specs/lane-record.spec.md` takes an identical entry again as `already_added`).

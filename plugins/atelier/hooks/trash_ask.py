@@ -23,6 +23,7 @@ PYTHON = "python3"
 # A character the shell could expand or that could join a second command: the prompt would not show what runs.
 SHELL_SPECIAL = frozenset("$`<>*?[]{}~;|&()!#\\")
 QUESTION = "Move these {count} entries of the home to the Trash?"
+QUESTION_FOR_ONE = "Move this entry of the home to the Trash?"
 REFUSAL = (
     f"Trash call refused: call {SCRIPT_NAME} only as one command, `python3 <its path> /absolute/path ...`, "
     "every word after it a literal absolute path, so the permission prompt shows each path that would move."
@@ -67,7 +68,8 @@ def decide(payload: dict[str, object]) -> Answer | None:
     paths = literal_paths(command)
     if paths is None:
         return Answer(Permission.DENY, REFUSAL)
-    return Answer(Permission.ASK, "\n".join([QUESTION.format(count=len(paths)), *paths]))
+    question = QUESTION_FOR_ONE if len(paths) == 1 else QUESTION.format(count=len(paths))
+    return Answer(Permission.ASK, "\n".join([question, *paths]))
 
 
 def main() -> None:

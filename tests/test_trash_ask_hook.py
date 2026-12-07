@@ -86,6 +86,13 @@ def test_a_literal_call_asks_once_showing_the_count_and_every_path(bash, call):
     assert reason.splitlines()[1:] == paths
 
 
+def test_a_call_with_one_path_asks_about_that_one_entry(bash):
+    decision, reason = bash(f"python3 {SCRIPT} /home/someone/old-dir")
+
+    assert decision == "ask"
+    assert reason.splitlines() == [trash_ask.QUESTION_FOR_ONE, "/home/someone/old-dir"]
+
+
 @pytest.mark.parametrize("template", DENIED_FORMS.values(), ids=DENIED_FORMS.keys())
 def test_any_other_form_that_names_the_script_is_denied(bash, template):
     decision, reason = bash(template.format(script=SCRIPT, directory=SCRIPTS))

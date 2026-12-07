@@ -1,0 +1,8 @@
+claim_id = "b1280553dab24decb5dab8c5548f73a7"
+agent = "Claude 2ab3a92a-60aa-4407-99f4-f56f333a7739"
+role = "builder"
+base = "deccf74f0fdf4d23aa0ebdf9a6ece66cd7f714ae"
+branch = "claude/issue-1490-a-refused-pc-security-self-check-names-h"
+scope = ["plugins/atelier/skills/pc-security/SKILL.md", "plugins/atelier/skills/pc-security/scripts/scan_home.py", "plugins/atelier/skills/pc-security/scripts/system_facts.py", "tests/quality_fixtures.py", "tests/test_pc_security_facts.py", "tests/test_pc_security_scan.py"]
+opened_commit = "4c96a5afcdb689809c9ffd07b8826d175070c7be"
+whole_reason = "One failure path of the pc-security scan: its refusal, what it keeps, and the cause of the first refusal, across the scanner, its facts, its skill text and their tests."

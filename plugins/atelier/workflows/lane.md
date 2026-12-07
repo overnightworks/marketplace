@@ -114,8 +114,8 @@ The design skill is advice and never blocks a landing:
   of the installed plugin's `workflows/lane.js` (found through `installed_plugins.json`, which Claude Code keeps
   under `CLAUDE_CONFIG_DIR` or `~/.claude`), and when the marks differ or that file cannot be read it fails at stage
   `input`, naming both builds and the installed path. Start from the installed file; a copy pinned right after an
-  install passes. A run resumed with `resumeFromRunId` replays the mark its first run read, so a run that began on
-  an older build is refused too: start a new run from the installed file. A script older than this check
+  install passes. A run resumed with `resumeFromRunId` keeps the script it began with and replays the mark its first
+  run read, so a stale script resumed this way passes; start a fresh run from the installed file to leave a stale build. A script older than this check
   carries no such check, so a head restarts from the installed file after every plugin update.
 - `build` (a builder brief) starts a new lane; `tip` alone (the branch's head
   sha) continues a lane whose pull request is not open yet, and the open step

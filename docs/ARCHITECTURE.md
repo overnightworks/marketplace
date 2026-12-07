@@ -178,8 +178,8 @@ A sixth hook, `plugins/atelier/hooks/trash_ask.py`, runs before each `Bash`
 call and makes the operator confirm each batch `/pc-tidy`'s trash script would
 move. A command whose text contains the script's file name `trash_entries.py`
 literally is answered `ask`, with the count and every path one per line, when it
-is one simple command, `python3` or the script's path followed by the script's
-path and then only literal absolute paths, with no character the shell could
+is one simple command, `python3` followed by the script's path, or the script's
+path alone, then only literal absolute paths, with no character the shell could
 expand or use to join a second command (`#` included) and none that is not
 printable; every other command
 containing the name gets `deny` (an expansion, a glob or substitution among the

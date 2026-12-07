@@ -44,7 +44,6 @@ LONG_CAP = "120"
 DEATH_SIGNAL_WINDOW = 10
 
 
-# A TERM to the whole process group is left out: it hangs probe-run.
 @pytest.mark.parametrize(
     ("signal_number", "status", "to_process_group"),
     [
@@ -53,6 +52,7 @@ DEATH_SIGNAL_WINDOW = 10
         pytest.param(signal.SIGHUP, HUNG_UP_STATUS, False, id="hangup-to-the-pid"),
         pytest.param(signal.SIGHUP, HUNG_UP_STATUS, True, id="hangup-to-the-process-group"),
         pytest.param(signal.SIGTERM, TERMINATED_STATUS, False, id="term-to-the-pid-is-not-the-cap"),
+        pytest.param(signal.SIGTERM, TERMINATED_STATUS, True, id="term-to-the-process-group"),
     ],
 )
 def test_tears_the_stack_down_on_a_signal_and_reports_it(
@@ -67,11 +67,14 @@ def test_tears_the_stack_down_on_a_signal_and_reports_it(
         else:
             probe.send_signal(signal_number)
         probe.communicate(timeout=10)
+        wait_for(lambda: not live_session_members(probe.pid), DEATH_SIGNAL_WINDOW)
+        left_running = live_session_members(probe.pid)
     finally:
         end_probe_run(probe)
 
     assert probe.returncode == status
     assert stack.torn_down.exists()
+    assert left_running == []
 
 
 HIDES_CHILDREN_UNTIL_VISIBLE = """#!/bin/sh
@@ -105,16 +108,50 @@ def test_a_term_before_pasta_has_a_visible_child_still_reaches_the_command(real_
     assert stack.torn_down.exists()
 
 
-def test_sends_one_term_however_many_stop_signals_arrive(real_machine, tmp_path):
+def namespace_first_process(session: int) -> int:
+    listing = subprocess.run(
+        ["ps", "-s", str(session), "-o", "pid=,ppid=,comm="], capture_output=True, text=True, check=False
+    )
+    rows = [line.split() for line in listing.stdout.splitlines()]
+    pasta = next(int(pid) for pid, _, name in rows if name.startswith("pasta"))
+    return next(int(pid) for pid, parent, _ in rows if int(parent) == pasta)
+
+
+def test_a_first_process_killed_after_the_start_ends_probe_run_with_pastas_status(real_machine, tmp_path):
+    stack = Stack(tmp_path, TEARS_DOWN_ON_EXIT_AND_TERM)
+    probe = start_stack_under_probe_run(real_machine, stack)
+
+    try:
+        os.kill(namespace_first_process(probe.pid), signal.SIGKILL)
+        _, error_output = probe.communicate(timeout=DEATH_SIGNAL_WINDOW)
+        left_running = live_session_members(probe.pid)
+    finally:
+        end_probe_run(probe)
+
+    assert probe.returncode == KILLED_STATUS
+    assert "pasta ended without the command's status" in error_output
+    assert left_running == []
+
+
+@pytest.mark.parametrize("stop", ["pid-then-hangup", "process-group", "pid-then-first-process"])
+def test_sends_one_term_however_many_stop_signals_arrive(real_machine, tmp_path, stop):
     """A timeout forwards every TERM it gets, so the one it is sent must stay one."""
     stack = Stack(tmp_path, COUNTS_TERM_FOR_TWO_SECONDS)
     machine = with_system_tool_ahead(real_machine, tmp_path, "timeout", stack.script.read_text())
     probe = start_stack_under_probe_run(machine, stack)
 
     try:
-        probe.send_signal(signal.SIGINT)
-        wait_for(stack.terms.exists)
-        probe.send_signal(signal.SIGHUP)
+        if stop == "process-group":
+            os.killpg(probe.pid, signal.SIGTERM)
+        elif stop == "pid-then-hangup":
+            probe.send_signal(signal.SIGINT)
+            wait_for(stack.terms.exists)
+            probe.send_signal(signal.SIGHUP)
+        else:
+            first_process = namespace_first_process(probe.pid)
+            probe.send_signal(signal.SIGTERM)
+            wait_for(stack.terms.exists)
+            os.kill(first_process, signal.SIGTERM)
         probe.communicate(timeout=20)
     finally:
         end_probe_run(probe)

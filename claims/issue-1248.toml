@@ -1,0 +1,8 @@
+claim_id = "e44d036a2ac040e4a04b0b45dd3a589c"
+agent = "Claude c6e48187-7b8a-4be2-8ad6-f9b2c97b4dfe"
+role = "builder"
+base = "e4fdb3b2d33ea15d209bb9c3f88cd41f01378085"
+branch = "claude/issue-1248-after-the-head-s-approval-the-lane-lands"
+scope = ["plugins/atelier/lane", "plugins/atelier/skills/aco/SKILL.md", "plugins/atelier/workflows", "tests"]
+opened_commit = "81fbfce38eb4424dda63dbe24e6bf27a93b95592"
+whole_reason = "The landing run, its printer step, its argument, its documentation and the aco skill's Land section state one handoff and change together."

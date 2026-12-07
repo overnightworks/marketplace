@@ -226,10 +226,11 @@ test('a landing run that takes the kept checkout from a lane script older than t
 })
 
 test('a land step whose agent returned no result ends awaiting-head with the same landing run and lands nothing', async () => {
-  const { result } = await landingRun({ land: null })
+  const { result, landCalls } = await landingRun({ land: null })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'land'])
   assert.match(result.reason, /the land step returned no result/)
   assert.deepEqual(result.resume, resumeOfTheLandingRun)
+  assert.equal(landCalls.length, 0)
 })
 
 test('a bound that ends before aco answers ends awaiting-head with the same landing run as the resume, never failed, and the next read finds aco\'s answer', async () => {

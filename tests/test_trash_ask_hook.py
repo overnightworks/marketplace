@@ -27,11 +27,19 @@ DENIED_FORMS = {
     "a tilde path": "python3 {script} ~/old-dir",
     "text shlex cannot parse": "python3 {script} '/home/someone/old-dir",
     "the script's name inside a variable": "SCRIPT={script}; python3 $SCRIPT /home/someone/old-dir",
+    "a hash inside a path": "python3 {script} /home/someone/#draft# /home/someone/old-dir",
+    "a hash after a word": "python3 {script} /home/someone/a#b /home/someone/old-dir",
+    "no path": "python3 {script}",
+    "a wrapper that adds paths": "xargs -a/tmp/list python3 {script} /home/someone/old-dir",
+    "the script's name as a glob": "python3 {directory}/trash_entri?s.py /home/someone/old-dir",
+    "the script's name as a star glob": "python3 {directory}/trash_entr*.py /home/someone/old-dir",
+    "the script's name with a backslash": "python3 {directory}/trash_entries\\.py /home/someone/old-dir",
 }
 UNRELATED_COMMANDS = {
     "a listing": "ls -la /home/someone",
     "the listing script of the same skill": f"python3 {SCRIPTS / 'tidy_home.py'}",
     "a glob and a substitution without the script": "rm -f $(ls /tmp/*.log)",
+    "a listing of a glob matching the script's name": f"ls {SCRIPTS}/*.py",
 }
 
 
@@ -46,11 +54,15 @@ def bash(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) ->
     return run
 
 
-@pytest.mark.parametrize("call", ["python3 {script}", "{script}"], ids=["through python3", "as an executable"])
+@pytest.mark.parametrize(
+    "call",
+    ["python3 {script}", "{script}", "python3 {directory}/trash_ent''ries.py"],
+    ids=["through python3", "as an executable", "with empty quotes in the name"],
+)
 def test_a_literal_call_asks_once_showing_the_count_and_every_path(bash, call):
     paths = [f"/home/someone/git/tmp/a-rather-long-directory-name-left-behind-by-an-agent-run-{number:03d}" for number in range(100)]
 
-    decision, reason = bash(" ".join([call.format(script=SCRIPT), *paths]))
+    decision, reason = bash(" ".join([call.format(script=SCRIPT, directory=SCRIPTS), *paths]))
 
     assert decision == "ask"
     assert "100" in reason.splitlines()[0]
@@ -59,7 +71,7 @@ def test_a_literal_call_asks_once_showing_the_count_and_every_path(bash, call):
 
 @pytest.mark.parametrize("template", DENIED_FORMS.values(), ids=DENIED_FORMS.keys())
 def test_any_other_form_that_names_the_script_is_denied(bash, template):
-    decision, reason = bash(template.format(script=SCRIPT))
+    decision, reason = bash(template.format(script=SCRIPT, directory=SCRIPTS))
 
     assert decision == "deny"
     assert trash_ask.SCRIPT_NAME in reason

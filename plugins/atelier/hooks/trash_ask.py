@@ -9,6 +9,7 @@ a redirect, a nested shell, a second command or text `shlex` cannot parse. Any o
 
 from __future__ import annotations
 
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 from command_words import command_of, segments_of
@@ -17,7 +18,7 @@ from pre_tool_use import Answer, Permission, run_pre_tool_use
 SCRIPT_NAME = "trash_entries.py"
 INTERPRETERS = frozenset({"python3", "python"})
 # A character the shell could expand or that could join a second command: the prompt would not show what runs.
-SHELL_SPECIAL = frozenset("$`<>*?[]{}~;|&()!\\\n")
+SHELL_SPECIAL = frozenset("$`<>*?[]{}~;|&()!#\\\n")
 QUESTION = "Move these {count} entries of the home to the Trash?"
 REFUSAL = (
     f"Trash call refused: call {SCRIPT_NAME} only as one command, `python3 <its path> /absolute/path ...`, "
@@ -25,17 +26,29 @@ REFUSAL = (
 )
 
 
+def invoked(segment: list[str]) -> tuple[str, list[str]]:
+    """The file name a simple command runs, after wrappers and `python3`, and the words after it."""
+    word, arguments = command_of(segment)
+    if word in INTERPRETERS and arguments:
+        word, arguments = Path(arguments[0]).name, arguments[1:]
+    return word, arguments
+
+
+def names_script(command: str) -> bool:
+    """Whether the command text names the script, literally or as a glob or quoted form that runs it."""
+    segments = segments_of(command) or []
+    return SCRIPT_NAME in command or any(fnmatchcase(SCRIPT_NAME, invoked(segment)[0]) for segment in segments)
+
+
 def literal_paths(command: str) -> list[str] | None:
     """Return the paths of a literal call of the trash script, or None when the command is no such call."""
     if set(command) & SHELL_SPECIAL:
         return None
     segments = segments_of(command)
-    if segments is None or len(segments) != 1:
+    if segments is None or len(segments) != 1 or Path(segments[0][0]).name not in INTERPRETERS | {SCRIPT_NAME}:
         return None
-    word, arguments = command_of(segments[0])
-    if word in INTERPRETERS and arguments:
-        word, arguments = Path(arguments[0]).name, arguments[1:]
-    if word != SCRIPT_NAME or not all(argument.startswith("/") for argument in arguments):
+    word, arguments = invoked(segments[0])
+    if word != SCRIPT_NAME or not arguments or not all(argument.startswith("/") for argument in arguments):
         return None
     return arguments
 
@@ -43,7 +56,7 @@ def literal_paths(command: str) -> list[str] | None:
 def decide(payload: dict[str, object]) -> Answer | None:
     """Return the answer for one Bash event, or None when it does not name the trash script."""
     command = str(payload["tool_input"].get("command", ""))
-    if SCRIPT_NAME not in command:
+    if not names_script(command):
         return None
     paths = literal_paths(command)
     if paths is None:

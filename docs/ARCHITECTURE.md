@@ -180,8 +180,11 @@ move. A command that names the script's file is answered `ask`, with the count
 and every path one per line, when it is one simple command whose every word
 after the script is a literal absolute path, and `deny` in any other form (an
 expansion, a glob, a substitution, a redirect, a nested shell, a second command
-or text `shlex` cannot parse); any other call gets no answer. It parses the
-command with `command_words.py`, the parser `kill_scope.py` uses too. The
+or text `shlex` cannot parse); any other call gets no answer. It names the
+script by its literal name or by a quoted, escaped or glob form of it that a
+simple command runs; a glob inside a nested shell's text is outside the hook.
+It parses the command with `command_words.py`, the parser `kill_scope.py` uses
+too. The
 script moves nothing unless it runs under Claude Code (`CLAUDECODE=1`), since
 Codex and Antigravity run no hooks and so show no prompt. In a session that
 raises no prompts (`claude -p`), the host turns the `ask` into a refusal. The

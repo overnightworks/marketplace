@@ -1,0 +1,7 @@
+claim_id = "715d680dee37473785b95b71b4ca3b35"
+agent = "Claude 2ab3a92a-60aa-4407-99f4-f56f333a7739"
+role = "builder"
+base = "ff8a0c230d593fe72a9bc759e1e511cb3ed6582a"
+branch = "docs/aco-start-item-pr"
+scope = ["plugins/atelier/skills/aco/SKILL.md"]
+opened_commit = "0effed911a3c6f3e6d67f3aa5e9d8839822ab3f9"

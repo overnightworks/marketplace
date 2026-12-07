@@ -297,6 +297,17 @@ def test_an_entry_holding_a_repository_git_cannot_read_refuses_the_whole_batch(s
     assert_refused(scene, status, [refusal(broken, trash_entries.UNREADABLE_REPOSITORY.format(repository=broken))], [stale])
 
 
+def test_a_repository_git_cannot_read_inside_a_pushed_clone_refuses_the_whole_batch(scene, stale):
+    clone = scene.pushed_clone("old-clone")
+    broken = clone / "vendor" / "broken"
+    (broken / ".git").mkdir(parents=True)
+    (broken / ".git" / "HEAD").write_text("not a ref\n")
+
+    status = scene.trash(stale, clone)
+
+    assert_refused(scene, status, [refusal(clone, trash_entries.UNREADABLE_REPOSITORY.format(repository=broken))], [stale])
+
+
 def test_a_pushed_clone_and_a_worktree_whose_git_directory_is_gone_are_moved(scene):
     clone = scene.pushed_clone("old-clone")
     orphan = scene.plant("old-worktree/.git", f"gitdir: {scene.root / 'gone' / 'worktrees' / 'old'}\n").parent

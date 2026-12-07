@@ -177,6 +177,11 @@ def listed_entries(home: Path) -> Listing:
     })
 
 
+def is_key_store_or_profile(path: Path, home: Path) -> bool:
+    """Whether the path is a /pc-security key store or carries a browser profile's marker name."""
+    return path.relative_to(home).as_posix() in scan_home.STORE_PATHS or path.name in scan_home.PROFILE_MARKERS
+
+
 def measure(root: Path, home: Path, clock: Callable[[], float]) -> Extent:
     """Size on disk, newest change and whether a key store or browser profile lies in a tree, links never followed,
     bounded in time; platform-cleaned paths do not count."""
@@ -190,7 +195,7 @@ def measure(root: Path, home: Path, clock: Callable[[], float]) -> Extent:
         relative = path.relative_to(home).as_posix()
         if relative in PLATFORM_CLEANED:
             continue
-        holds_keys |= relative in scan_home.STORE_PATHS or path.name in scan_home.PROFILE_MARKERS
+        holds_keys |= is_key_store_or_profile(path, home)
         try:
             info = path.lstat()
             children = [Path(child.path) for child in scan_home.listing(path)] if stat.S_ISDIR(info.st_mode) else []

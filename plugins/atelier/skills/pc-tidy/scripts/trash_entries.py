@@ -127,7 +127,8 @@ def repository_refusal(git_path: Path) -> str | None:
     repository = git_path.parent
     if is_dangling_worktree(git_path):
         return None
-    result = child_process.run(["git", "-C", str(repository), "-c", "core.fsmonitor=false", "rev-list", "--all", "--not", "--remotes"])
+    # --git-dir reads exactly the found `.git`; `-C` would search upward from a broken one into an enclosing repository.
+    result = child_process.run(["git", "--git-dir", str(git_path), "-c", "core.fsmonitor=false", "rev-list", "--all", "--not", "--remotes"])
     if result.returncode:
         return UNREADABLE_REPOSITORY.format(repository=repository)
     return UNPUSHED.format(repository=repository) if result.stdout.strip() else None
@@ -139,7 +140,7 @@ def walk_refusal(entry: Path, home: Path) -> str | None:
     pending, repositories = [entry], []
     while pending:
         path = pending.pop()
-        if path.relative_to(home).as_posix() in scan_home.STORE_PATHS or path.name in scan_home.PROFILE_MARKERS:
+        if tidy_home.is_key_store_or_profile(path, home):
             return HOLDS_KEYS
         if path.name == ".git":
             repositories.append(path)

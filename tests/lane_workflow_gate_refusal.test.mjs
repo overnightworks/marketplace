@@ -115,6 +115,14 @@ test('gate-refusal: the result names the stand-in as the independent reviewer an
   assert.ok(!isCodexCourier(agentCalls['r1-review']))
 })
 
+test('gate-refusal: both Codex seats refused in one round run both stand-ins and name both in the head actions', async () => {
+  const { result, launchedAgents } = await runLane(codexReviewLane, { 'r0-review': refused(), 'r0-review-standin': APPROVE, 'r0-gate': refused(), 'r0-gate-standin': APPROVE, ...reachesTheEnd })
+  assert.equal(result.status, 'ready-to-land')
+  assert.deepEqual(launchedAgents.filter(label => /standin$/.test(label)).sort(), ['r0-gate-standin', 'r0-review-standin'])
+  assert.equal(result.requiredHeadActions.filter(line => /stand-in as the independent reviewer.*Codex refused the review model/.test(line)).length, 1)
+  assert.equal(standInNamed(result).length, 1)
+})
+
 test('gate-refusal: a refused Codex review whose stand-in ends without a verdict fails the lane at review', async () => {
   const { result } = await runLane(codexReviewLane, { 'r0-review': refused(), 'r0-review-standin': failedStandIn, 'r0-review-standin-retry': failedStandIn, 'r0-gate': { ...APPROVE, codexExit: 0 } })
   assert.deepEqual([result.status, result.stage], ['failed', 'review'])

@@ -23,6 +23,10 @@ PEM_BODY_LINE = "MIIEowIBAAKCAQEA7bq3" + "x" * 44
 HOSTILE_NAME = "k\x1b\u202e.txt"
 SEGMENT_LENGTH = 8
 SPARSE_MEGABYTES = 40
+# What a refusal of the kept files may say: fixed words, digits and rule, section or field names, never a value.
+REFUSED_AT = r"(?:hit at line \d+ in (?:section|field) [a-z0-9-]+ by rule [a-z0-9-]+|hit by rule [a-z0-9-]+|unchecked)"
+REFUSED_FILE = rf"(?:{re.escape(scan_home.PAGE_FILE)}|{re.escape(scan_home.STATE_FILE)}) \({REFUSED_AT}(?:, {REFUSED_AT})*\)"
+REFUSAL = re.compile(rf"error: the self-check refused {REFUSED_FILE}(?:, {REFUSED_FILE})*; [a-z ,]+\n")
 
 def pem_key() -> str:
     return "-----BEGIN " + "RSA PRIVATE KEY-----\n" + (PEM_BODY_LINE + "\n") * 6 + "-----END " + "RSA PRIVATE KEY-----\n"
@@ -38,11 +42,13 @@ class Scene(HomeScene):
     def __init__(self, root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
         super().__init__(root, monkeypatch, capsys)
         self.clock_offset = scan_home.MARK_SLACK_SECONDS  # the mark is then the real moment the run starts
+        self.facts: tuple[scan_home.Fact, ...] = ()
 
     def run(self, *arguments: str, state: Path | None = None) -> int:
         self.log.write_text("")
+        self.capsys.readouterr()  # the streams then hold only this run's output
         code = scan_home.main(["--home", str(self.home), "--state", str(state or self.state), *arguments],
-                              clock=lambda: time.time() + self.clock_offset, collect_facts=lambda home: ())
+                              clock=lambda: time.time() + self.clock_offset, collect_facts=lambda home: self.facts)
         return code
 
     def calls(self) -> list[dict]:
@@ -59,6 +65,15 @@ class Scene(HomeScene):
 
     def written(self) -> str:
         return "".join(path.read_text(errors="replace") for path in self.state.rglob("*") if path.is_file())
+
+    def kept(self) -> tuple[str, str]:
+        return self.page, (self.state / scan_home.STATE_FILE).read_text()
+
+    def refusal(self) -> str:
+        """The one line a refused keep prints on stderr, held to the words a refusal may use."""
+        captured = self.capsys.readouterr()
+        assert (captured.out, bool(REFUSAL.fullmatch(captured.err))) == ("", True), captured.err
+        return captured.err
 
 
 @pytest.fixture
@@ -352,12 +367,63 @@ def test_quality_runs_with_its_scratch_in_a_private_directory_the_script_empties
     assert stat.S_IMODE((scene.state / scan_home.PAGE_FILE).stat().st_mode) == 0o600
 
 
-def test_the_script_scans_its_own_page_and_state_before_keeping_them(scene):
+def test_a_page_refused_for_a_key_in_a_fact_line_names_its_section_and_the_kept_state_makes_the_next_run_short(scene):
+    scene.plant("a.txt")
+    assert scene.run() == 0
+    earlier_page = scene.page
+    scene.plant("b.txt")
+    scene.facts = (scan_home.Fact("Listening ports", (f"tcp {FAKE_KEY}",)),)
+    assert scene.run() == 2
+    refusal = scene.refusal()
+    assert re.search(r"refused page\.md \(hit at line \d+ in section listening-ports by rule aws-access-token\); "
+                     r"the state was kept, the earlier page was not replaced\n", refusal)
+    assert scene.page == earlier_page
+    assert_value_free(FAKE_KEY, refusal, scene.written())
+    scene.facts = ()
+    scene.plant("c.txt")
+    assert scene.run() == 0
+    assert scene.handed() == ["c.txt"]
+
+
+def test_a_file_named_with_a_key_refuses_page_and_state_by_section_and_field_and_keeps_nothing(scene):
+    scene.plant("a.txt")
+    assert scene.run() == 0
+    earlier = scene.kept()
     scene.plant(f"{FAKE_KEY}.txt", f"token = {FAKE_KEY}\n")
     assert scene.run() == 2
-    assert "nothing was kept" in scene.streams()
-    assert not (scene.state / scan_home.PAGE_FILE).exists()
-    assert_value_free(FAKE_KEY, scene.written())
+    refusal = scene.refusal()
+    assert re.search(r"page\.md \(hit at line \d+ in section findings-[a-z0-9-]+ by rule aws-access-token\)", refusal)
+    assert re.search(r"state\.json \(hit at line \d+ in field path by rule aws-access-token\)", refusal)
+    assert refusal.endswith("; nothing was kept, the next run repeats the scan\n")
+    assert scene.kept() == earlier
+    assert_value_free(FAKE_KEY, refusal, scene.written())
+
+
+@pytest.mark.parametrize(
+    ("unchecked", "outcome", "handed_next"),
+    [
+        (scan_home.PAGE_FILE, "the state was kept, the earlier page was not replaced", ["c.txt"]),
+        (scan_home.STATE_FILE, "nothing was kept, the next run repeats the scan", ["b.txt", "c.txt"]),
+    ],
+    ids=["an unchecked page keeps the state", "an unchecked state keeps nothing"],
+)
+def test_a_kept_file_quality_could_not_check_is_named_unchecked_and_the_earlier_page_stays(
+    scene, monkeypatch, unchecked, outcome, handed_next,
+):
+    scene.plant("a.txt")
+    assert scene.run() == 0
+    earlier_page = scene.page
+    scene.plant("b.txt", f"token = {FAKE_KEY}\n")
+    monkeypatch.setenv("FAKE_MODE", f"unchecked:{unchecked}")
+    assert scene.run() == 2
+    refusal = scene.refusal()
+    assert refusal.endswith(f"refused {unchecked} (unchecked); {outcome}\n")
+    assert scene.page == earlier_page
+    assert_value_free(FAKE_KEY, refusal, scene.written())
+    monkeypatch.delenv("FAKE_MODE")
+    scene.plant("c.txt")
+    assert scene.run() == 1
+    assert sorted(scene.handed()) == handed_next
 
 
 def test_the_state_directory_inside_the_home_is_not_scanned(scene):

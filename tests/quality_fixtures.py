@@ -13,7 +13,8 @@ from hook_fixtures import install_fake
 FAKE_KEY = "AK" + "IAQYLPMTYX3QZ5ABCD"  # assembled so this repository's own secret scan stays green
 
 # A stand-in for quality that follows the handed-files contract: it reads the names on stdin, judges each file by
-# content, prints rows by position and logs what it was handed. FAKE_MODE makes it hostile or old.
+# content, prints rows by position and logs what it was handed. FAKE_MODE makes it hostile or old, and
+# `unchecked:NAME` reports every handed file of that name as not checked.
 FAKE_QUALITY_BODY = '''
 import json, os, re, signal, sys, time
 arguments = sys.argv[1:]
@@ -41,7 +42,7 @@ if mode == "interrupt":
     time.sleep(30)
 hits, gone, contents = [], [], []
 for position, name in enumerate(names, 1):
-    if name.endswith("vanishing.txt"):
+    if name.endswith("vanishing.txt") or mode == "unchecked:" + os.path.basename(name):
         gone.append(position)
         continue
     text = open(name, "rb").read().decode("utf-8", "replace")

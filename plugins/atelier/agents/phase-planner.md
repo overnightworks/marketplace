@@ -26,6 +26,7 @@ Source of Truth:
 
 Procedure:
 - Identify the current state, target state, owners, dependencies, and risks.
+- Before cutting phases, weigh real alternatives from the best long-term shape (including whether a shared upstream repository is the cleaner owner than app-local glue) and name the single test layer that proves each behaviour (avoiding mirror unit tests for E2E flows).
 - Prefer the next executable phase over a complete speculative roadmap.
 - For the next phase, name the problem or capability, owner files or modules, documentation impact, acceptance criteria, verification, review needs, rollback boundary, and what can be deleted or simplified; for each later phase, give one line with its done-when, and state once the invariants every phase keeps.
 

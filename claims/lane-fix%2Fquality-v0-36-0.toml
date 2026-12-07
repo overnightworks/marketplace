@@ -1,7 +1,0 @@
-claim_id = "68899f8f93b64a528efae6159ef50c53"
-agent = "Claude 2ab3a92a-60aa-4407-99f4-f56f333a7739"
-role = "builder"
-base = "deccf74f0fdf4d23aa0ebdf9a6ece66cd7f714ae"
-branch = "fix/quality-v0-36-0"
-scope = [".github/workflows/ci.yml", ".github/workflows/codeql.yml"]
-opened_commit = "b7337f21edec449e1af1c9492795b1e63ca2296f"

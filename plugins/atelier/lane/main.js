@@ -387,7 +387,7 @@ async function reviewRound(which, range, from, sampledLook) {
   // A Codex seat (gate or review) that refused its model was replaced in its round by the stand-in; the run keeps it, so a re-check has the seat's row and the record names the one reviewer that ran.
   // A skipped sampled look gave no verdict, so no gate ran and the stand-in is neither held nor named.
   const skippedLook = sampledLook && LOOK_WITHOUT_VERDICT.has(answer.verdict?.state)
-  const refusedSeats = skippedLook ? [] : (answer.results ?? answer.finished?.results ?? []).map(result => result?.seatRefusal?.seat)
+  const refusedSeats = skippedLook ? [] : [answer.results, answer.finished?.results].flat().filter(Boolean).map(result => result.seatRefusal?.seat)
   if (refusedSeats.includes('gate')) { gateRefused = true; ROUTING.gate = { ...GATE_STAND_IN } }
   if (refusedSeats.includes('review')) { reviewRefused = true; ROUTING.review = { ...GATE_STAND_IN } }
   if (answer.problem) {

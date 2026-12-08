@@ -538,6 +538,7 @@ def state_field(lines: Sequence[str], number: int) -> str:
 # How a refusal places a hit in each kept file.
 PLACES: dict[str, tuple[str, Callable[[Sequence[str], int], str]]] = {
     PAGE_FILE: ("section", page_section),
+    TIDY_PAGE_FILE: ("section", page_section),
     STATE_FILE: ("field", state_field),
 }
 

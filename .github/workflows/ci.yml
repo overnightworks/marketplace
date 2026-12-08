@@ -120,10 +120,11 @@ jobs:
           check-jsonschema --schemafile https://json.schemastore.org/claude-code-settings.json
           scripts/claude-managed.json .claude/settings.json
       # probe-run runs its command in a network namespace that pasta forms, and
-      # its tests drive that namespace on this runner.
-      - name: Install passt
-        # runtime-install: passt is the userspace network helper the probe-run tests drive, and the runner image does not ship it
-        run: sudo apt-get install --yes --no-install-recommends passt
+      # its tests drive that namespace on this runner. The pc-tidy trash tests
+      # move entries with the real gio.
+      - name: Install passt and gio
+        # runtime-install: passt is the userspace network helper the probe-run tests drive and gio (libglib2.0-bin) the trash tool the pc-tidy tests drive; the runner image may ship neither
+        run: sudo apt-get install --yes --no-install-recommends passt libglib2.0-bin
       # The pc-security scan test runs the real quality; the install action puts it and its scanners on PATH at the gate's release.
       - name: Install quality at the gate's release
         uses: overnightworks/quality/.github/actions/install@245a9706a9d652ede10faac16aeab15e30c95712 # v0.36.0

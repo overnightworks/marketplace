@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from hook_fixtures import fire_hook
+from hook_fixtures import fire_hook, permission_answer
 from script_under_test import HOOKS_DIRECTORY, load_script
 
 kill_scope = load_script("kill_scope", HOOKS_DIRECTORY)
@@ -99,11 +99,11 @@ def bash(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) ->
 
 
 def denial(output: dict[str, object]) -> str | None:
-    if not output:
+    answer = permission_answer(output)
+    if answer is None:
         return None
-    specific = output["hookSpecificOutput"]
-    assert specific["permissionDecision"] == "deny"
-    return specific["permissionDecisionReason"]
+    assert answer[0] == "deny"
+    return answer[1]
 
 
 @pytest.mark.parametrize("template", REFUSED_FORMS.values(), ids=REFUSED_FORMS.keys())

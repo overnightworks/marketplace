@@ -86,6 +86,15 @@ def fire_hook(
     return json.loads(printed) if printed else {}
 
 
+def permission_answer(output: dict[str, object]) -> tuple[str, str] | None:
+    """Return the permission decision and reason a `PreToolUse` hook printed, or None when it printed nothing."""
+    if not output:
+        return None
+    specific = output["hookSpecificOutput"]
+    assert specific["hookEventName"] == "PreToolUse"
+    return specific["permissionDecision"], specific["permissionDecisionReason"]
+
+
 def injected_context(output: dict[str, object], event: str) -> str:
     """Return the `additionalContext` of a hook's output, or an empty string when it printed nothing."""
     if not output:

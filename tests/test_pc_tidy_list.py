@@ -187,9 +187,9 @@ def test_creator_hints_come_from_the_name_the_date_and_the_nearby_repositories(f
 
 @pytest.mark.parametrize(("name", "proposal"), [
     ("~/.npm", "add to the README"),
-    ("~/old-dir", "move to the Trash later: nothing in it changed for 90 days"),
+    ("~/old-dir", "move to the Trash: nothing in it changed for 90 days"),
     ("~/fresh-dir", "keep"),
-    ("~/git/tmp/wanderer", "move to the Trash later: kept files belong in `<repository>/<item>`"),
+    ("~/git/tmp/wanderer", "move to the Trash: kept files belong in `<repository>/<item>`"),
     ("~/secret-dir", "keep: it changed within 90 days; a secret stands in it: rotate the key first"),
 ])
 def test_each_entry_gets_one_proposal(furnished, name, proposal):
@@ -203,7 +203,7 @@ def test_each_entry_gets_one_proposal(furnished, name, proposal):
     (".config/gh/hosts.yml", "~/.config", "keep"),
     (".docker/config.json", "~/.docker", "keep"),
     ("browser-data/Default/Cookies", "~/browser-data", "keep"),
-    ("old-notes/a.txt", "~/old-notes", "move to the Trash later"),
+    ("old-notes/a.txt", "~/old-notes", "move to the Trash"),
 ], ids=["hidden-file", "key-store", "holds-key-store", "tool-state-holding-key-store", "browser-profile", "plain-visible"])
 def test_a_stale_entry_is_proposed_for_the_trash_only_when_it_is_visible_and_holds_no_key_store_or_profile(
     scene, planted, name, proposal,

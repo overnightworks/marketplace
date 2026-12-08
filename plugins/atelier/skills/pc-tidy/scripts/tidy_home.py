@@ -12,7 +12,7 @@ outside a table may open with one. The script lists
 
 and every row that names a path which does not exist. Each listed entry gets its size,
 its last change, creator hints and a secrets scan through /pc-security's wrapper, and
-one proposal: keep, add to the README, or move to the Trash later (never for a hidden
+one proposal: keep, add to the README, or move to the Trash (never for a hidden
 entry, one that is or holds a key store or a browser profile, or one not measured to
 the end). The page is private and lies beside /pc-security's, in its state directory.
 
@@ -156,6 +156,32 @@ def misplaced_kept_files(home: Path, owners: dict[str, Path]) -> list[Entry]:
     return misplaced
 
 
+@dataclass(frozen=True)
+class Listing:
+    places: tuple[str, ...]
+    owners: dict[str, Path]
+    sections: dict[str, list[Entry]]
+
+    @property
+    def entries(self) -> list[Entry]:
+        return [entry for entries in self.sections.values() for entry in entries]
+
+
+def listed_entries(home: Path) -> Listing:
+    """The README's places, the checkouts of ~/git and the entries listed under each page heading, read now."""
+    places = readme_places(home)
+    owners = checkouts(home / GIT)
+    return Listing(places, owners, {
+        "Entries no row of the README names": unplaced(home, places, owners),
+        f"Misplaced in ~/{GIT}/{KEPT_FILES}": misplaced_kept_files(home, owners),
+    })
+
+
+def is_key_store_or_profile(path: Path, home: Path) -> bool:
+    """Whether the path is a /pc-security key store or carries a browser profile's marker name."""
+    return path.relative_to(home).as_posix() in scan_home.STORE_PATHS or path.name in scan_home.PROFILE_MARKERS
+
+
 def measure(root: Path, home: Path, clock: Callable[[], float]) -> Extent:
     """Size on disk, newest change and whether a key store or browser profile lies in a tree, links never followed,
     bounded in time; platform-cleaned paths do not count."""
@@ -169,7 +195,7 @@ def measure(root: Path, home: Path, clock: Callable[[], float]) -> Extent:
         relative = path.relative_to(home).as_posix()
         if relative in PLATFORM_CLEANED:
             continue
-        holds_keys |= relative in scan_home.STORE_PATHS or path.name in scan_home.PROFILE_MARKERS
+        holds_keys |= is_key_store_or_profile(path, home)
         try:
             info = path.lstat()
             children = [Path(child.path) for child in scan_home.listing(path)] if stat.S_ISDIR(info.st_mode) else []
@@ -207,9 +233,9 @@ def propose(entry: Entry, extent: Extent, now: float) -> str:
     if entry.path.name.startswith("."):
         return "add to the README: a tool keeps it, the README lacks its row"
     if entry.misplaced_kept_file:
-        return "move to the Trash later: kept files belong in `<repository>/<item>`"
+        return "move to the Trash: kept files belong in `<repository>/<item>`"
     if now - extent.newest > STALE_SECONDS:
-        return "move to the Trash later: nothing in it changed for 90 days"
+        return "move to the Trash: nothing in it changed for 90 days"
     return "keep: it changed within 90 days"
 
 
@@ -249,28 +275,22 @@ def tidy(home: Path, state_directory: Path, clock: Callable[[], float]) -> int:
     scan_home.probe_quality()
     scratch = scan_home.prepare(state_directory)
     try:
-        places = readme_places(home)
-        owners = checkouts(home / GIT)
-        sections = {
-            "Entries no row of the README names": unplaced(home, places, owners),
-            f"Misplaced in ~/{GIT}/{KEPT_FILES}": misplaced_kept_files(home, owners),
-        }
+        listing = listed_entries(home)
         standing = 0
         lines = ["# pc-tidy", "", "Nothing was moved, deleted or changed; the proposals wait for your word.", ""]
-        for heading, entries in sections.items():
+        for heading, entries in listing.sections.items():
             lines += [f"## {heading}", "", *([] if entries else ["- none", ""])]
             for entry in entries:
-                described, secrets = describe(home, entry, owners, state_directory, scratch, clock)
+                described, secrets = describe(home, entry, listing.owners, state_directory, scratch, clock)
                 lines += described
                 standing += secrets
-        stale = [place for place in places if not os.path.lexists(home / place)]
+        stale = [place for place in listing.places if not os.path.lexists(home / place)]
         lines += ["## Rows that name nothing that exists", ""]
         lines += [f"- {scan_home.escaped(place)}: remove the row or correct its path" for place in stale] or ["- none"]
         scan_home.keep(state_directory, scratch, {scan_home.TIDY_PAGE_FILE: "\n".join(lines) + "\n"})
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
-    listed = sum(len(entries) for entries in sections.values())
-    print(f"tidy: {listed} entries listed, {len(stale)} stale rows; secrets standing: {standing}; page: {state_directory / scan_home.TIDY_PAGE_FILE}")
+    print(f"tidy: {len(listing.entries)} entries listed, {len(stale)} stale rows; secrets standing: {standing}; page: {state_directory / scan_home.TIDY_PAGE_FILE}")
     return 1 if standing else 0
 
 

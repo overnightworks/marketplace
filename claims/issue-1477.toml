@@ -1,0 +1,7 @@
+claim_id = "b1218a93dd184b4993186d979eb3b771"
+agent = "Claude 2ab3a92a-60aa-4407-99f4-f56f333a7739"
+role = "builder"
+base = "9c429d43f57cc5cc10c51ae7fffd8edd69f2f2d2"
+branch = "claude/issue-1477-the-aco-skill-and-heads-talk-take-up-aco"
+scope = ["plugins/atelier/skills/aco/SKILL.md"]
+opened_commit = "16750922451cd2cf6287e0f0ea70fc095d13e6e0"

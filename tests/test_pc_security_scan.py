@@ -392,7 +392,7 @@ def test_a_file_named_with_a_key_refuses_page_and_state_by_section_and_field_and
     scene.plant(f"{FAKE_KEY}.txt", f"token = {FAKE_KEY}\n")
     assert scene.run() == 2
     refusal = scene.refusal()
-    assert re.search(r"page\.md \(hit at line \d+ in section findings-[a-z0-9-]+ by rule aws-access-token\)", refusal)
+    assert re.search(r"page\.md \(hit at line \d+ in section findings by rule aws-access-token\)", refusal)
     assert re.search(r"state\.json \(hit at line \d+ in field path by rule aws-access-token\)", refusal)
     assert refusal.endswith("; nothing was kept, the next run repeats the scan\n")
     assert scene.kept() == earlier

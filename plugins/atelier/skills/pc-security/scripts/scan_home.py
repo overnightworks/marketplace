@@ -99,8 +99,8 @@ FIX_ROW = re.compile(r" +fix: rotate it, then remove it from the file")
 CLEAN_ROW = re.compile(r"✓ clean · (\d+) files? · \S.*")
 FINDINGS_ROW = re.compile(r"! \d+ findings? in (\d+) files?(?: · (\d+) files? clean)? · \S.*")
 VERSION_LINE = re.compile(r"quality (\S+)")
-PAGE_HEADING = re.compile(r"## (.+)")
-STATE_KEY = re.compile(r'( *)"([a-z_]+)": ')
+PAGE_HEADING = re.compile(r"## ([^(]+?)(?: \(.*)?")  # the heading's words before any parenthesis
+STATE_KEY = re.compile(r' *"([a-z_]+)": ')
 NOT_A_NAME = re.compile(r"[^a-z0-9]+")
 # What a refused keep leaves behind, by the files it kept.
 KEEP_OUTCOMES = {
@@ -522,17 +522,9 @@ def page_section(lines: Sequence[str], number: int) -> str:
     )
 
 
-def indentation(line: str) -> int:
-    return len(line) - len(line.lstrip(" "))
-
-
 def state_field(lines: Sequence[str], number: int) -> str:
-    """The name of the state field that holds line `number`: the nearest key above it at its depth or shallower."""
-    depth = indentation(lines[number - 1])
-    return next(
-        (name_of(key[2]) for line in reversed(lines[:number]) if (key := STATE_KEY.match(line)) and len(key[1]) <= depth),
-        "record",
-    )
+    """The name of the state field that holds line `number`: the nearest key at or above it."""
+    return next((name_of(key[1]) for line in reversed(lines[:number]) if (key := STATE_KEY.match(line))), "record")
 
 
 # How a refusal places a hit in each kept file.
@@ -569,7 +561,7 @@ def keep(state_directory: Path, scratch: Path, files: dict[str, str]) -> None:
         if position in rows.unchecked or position in rows.hits
     }
     kept = () if STATE_FILE in refused else tuple(name for name in files if name not in refused)
-    for name in kept:
+    for name in reversed(kept):  # the state before the page: a failed replace leaves the state kept and the page not
         os.replace(scratch / name, state_directory / name)
     if refused:
         raise ScanFailed(f"the self-check refused {', '.join(refused.values())}; {KEEP_OUTCOMES[kept]}")

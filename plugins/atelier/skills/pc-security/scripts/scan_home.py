@@ -94,7 +94,7 @@ PRUNED_DIRECTORIES = {
 }
 
 FINDING_ROW = re.compile(r" +! (\d+)(?::(\d+))? +secret +gitleaks rule ([a-z0-9-]+) · value not shown")
-UNCHECKED_ROW = re.compile(r" +✗ (\d+) +not checked +\S.*")
+UNCHECKED_ROW = re.compile(r" +✗ (\d+) +not checked +(\S.*)")
 FIX_ROW = re.compile(r" +fix: rotate it, then remove it from the file")
 CLEAN_ROW = re.compile(r"✓ clean · (\d+) files? · \S.*")
 FINDINGS_ROW = re.compile(r"! \d+ findings? in (\d+) files?(?: · (\d+) files? clean)? · \S.*")
@@ -159,10 +159,10 @@ class Store:
 
 @dataclass(frozen=True)
 class Rows:
-    """What quality judged of one batch: findings and unchecked files by position, counted from 1."""
+    """What quality judged of one batch by position, counted from 1: findings, and each unchecked file's reason as a name."""
 
     hits: dict[int, tuple[Hit, ...]]
-    unchecked: frozenset[int]
+    unchecked: dict[int, str]
 
 
 def escaped(text: str) -> str:
@@ -318,10 +318,10 @@ def ask_quality(arguments: Sequence[str], names: bytes = b"", scratch: Path | No
         raise ScanFailed("quality did not finish a batch in time") from None
 
 
-def parse_rows(lines: Sequence[str], handed: int) -> tuple[dict[int, list[Hit]], set[int], int | None]:
-    """Findings and unchecked files by position, and the file count of the closing row, from quality's output lines."""
+def parse_rows(lines: Sequence[str], handed: int) -> tuple[dict[int, list[Hit]], dict[int, str], int | None]:
+    """Findings and unchecked files with their reasons by position, and the closing row's file count, from quality's lines."""
     hits: dict[int, list[Hit]] = {}
-    unchecked: set[int] = set()
+    unchecked: dict[int, str] = {}
     closed: int | None = None
     for line in lines:
         if row := FINDING_ROW.fullmatch(line):
@@ -329,7 +329,7 @@ def parse_rows(lines: Sequence[str], handed: int) -> tuple[dict[int, list[Hit]],
             hits.setdefault(position, []).append(Hit(int(row[2]) if row[2] else None, row[3]))
         elif row := UNCHECKED_ROW.fullmatch(line):
             position = int(row[1])
-            unchecked.add(position)
+            unchecked[position] = name_of(row[2])
         elif row := CLEAN_ROW.fullmatch(line):
             closed = int(row[1])
             continue
@@ -345,7 +345,7 @@ def parse_rows(lines: Sequence[str], handed: int) -> tuple[dict[int, list[Hit]],
     return hits, unchecked, closed
 
 
-def expected_exit(hits: dict[int, list[Hit]], unchecked: set[int]) -> int:
+def expected_exit(hits: dict[int, list[Hit]], unchecked: dict[int, str]) -> int:
     if unchecked:
         return 2
     return 1 if hits else 0
@@ -363,7 +363,7 @@ def read_rows(completed: subprocess.CompletedProcess[bytes], handed: int) -> Row
         raise ScanFailed(DISAGREEMENT)
     if closed not in (None, handed):
         raise ScanFailed("quality's closing row counts other files than were handed over, so nothing was judged")
-    return Rows({position: tuple(found) for position, found in hits.items()}, frozenset(unchecked))
+    return Rows({position: tuple(found) for position, found in hits.items()}, unchecked)
 
 
 def probe_quality() -> str:
@@ -549,9 +549,9 @@ def hit_text(name: str, lines: Sequence[str], hit: Hit) -> str:
 
 
 def refused_text(name: str, text: str, position: int, rows: Rows) -> str:
-    """One refused file: unchecked, or its hits by line, place and rule; built from rows and this script's own names."""
+    """One refused file: unchecked with quality's reason, or its hits by line, place and rule; built from rows and this script's own names."""
     lines = text.splitlines()
-    problems = ["unchecked"] if position in rows.unchecked else []
+    problems = [f"unchecked: {rows.unchecked[position]}"] if position in rows.unchecked else []
     problems += [hit_text(name, lines, hit) for hit in rows.hits.get(position, ())]
     return f"{name} ({', '.join(problems)})"
 

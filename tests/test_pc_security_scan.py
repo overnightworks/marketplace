@@ -24,7 +24,7 @@ HOSTILE_NAME = "k\x1b\u202e.txt"
 SEGMENT_LENGTH = 8
 SPARSE_MEGABYTES = 40
 # What a refusal of the kept files may say: fixed words, digits and rule, section or field names, never a value.
-REFUSED_AT = r"(?:hit at line \d+ in (?:section|field) [a-z0-9-]+ by rule [a-z0-9-]+|hit by rule [a-z0-9-]+|unchecked)"
+REFUSED_AT = r"(?:hit at line \d+ in (?:section|field) [a-z0-9-]+ by rule [a-z0-9-]+|hit by rule [a-z0-9-]+|unchecked: [a-z0-9-]+)"
 REFUSED_FILE = rf"(?:{re.escape(scan_home.PAGE_FILE)}|{re.escape(scan_home.STATE_FILE)}) \({REFUSED_AT}(?:, {REFUSED_AT})*\)"
 REFUSAL = re.compile(rf"error: the self-check refused {REFUSED_FILE}(?:, {REFUSED_FILE})*; [a-z ,]+\n")
 
@@ -417,13 +417,30 @@ def test_a_kept_file_quality_could_not_check_is_named_unchecked_and_the_earlier_
     monkeypatch.setenv("FAKE_MODE", f"unchecked:{unchecked}")
     assert scene.run() == 2
     refusal = scene.refusal()
-    assert refusal.endswith(f"refused {unchecked} (unchecked); {outcome}\n")
+    assert refusal.endswith(f"refused {unchecked} (unchecked: gone); {outcome}\n")
     assert scene.page == earlier_page
     assert_value_free(FAKE_KEY, refusal, scene.written())
     monkeypatch.delenv("FAKE_MODE")
     scene.plant("c.txt")
     assert scene.run() == 1
     assert sorted(scene.handed()) == handed_next
+
+
+@pytest.mark.parametrize(
+    ("reason", "name"),
+    [
+        ("larger than 64 MiB", "larger-than-64-mib"),
+        ("cannot be copied · ENOSPC", "cannot-be-copied-enospc"),
+        ("a link, never followed", "a-link-never-followed"),
+    ],
+    ids=["too large", "an errno", "a link"],
+)
+def test_the_refusal_names_the_reason_quality_gave_for_an_unchecked_file_as_a_name(scene, monkeypatch, reason, name):
+    scene.plant("a.txt")
+    monkeypatch.setenv("FAKE_MODE", f"unchecked:{scan_home.PAGE_FILE}")
+    monkeypatch.setenv("FAKE_REASON", reason)
+    assert scene.run() == 2
+    assert f"refused page.md (unchecked: {name}); " in scene.refusal()
 
 
 def test_the_state_directory_inside_the_home_is_not_scanned(scene):

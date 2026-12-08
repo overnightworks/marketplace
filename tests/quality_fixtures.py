@@ -14,7 +14,7 @@ FAKE_KEY = "AK" + "IAQYLPMTYX3QZ5ABCD"  # assembled so this repository's own sec
 
 # A stand-in for quality that follows the handed-files contract: it reads the names on stdin, judges each file by
 # content, prints rows by position and logs what it was handed. FAKE_MODE makes it hostile or old, and
-# `unchecked:NAME` reports every handed file of that name as not checked.
+# `unchecked:NAME` reports every handed file of that name as not checked, with the reason FAKE_REASON (default `gone`).
 FAKE_QUALITY_BODY = '''
 import json, os, re, signal, sys, time
 arguments = sys.argv[1:]
@@ -88,7 +88,7 @@ for position, number, rule in hits:
 if hits:
     print("      fix: rotate it, then remove it from the file")
 for position in gone:
-    print("  ✗ %d  not checked    gone" % position)
+    print("  ✗ %d  not checked    %s" % (position, os.environ.get("FAKE_REASON", "gone")))
 if gone:
     sys.stderr.write("error: %d of %d files could not be checked\\n" % (len(gone), len(names)))
     sys.exit(2)

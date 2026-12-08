@@ -263,7 +263,7 @@ contract and this skill.
 - `aco peer send <address>` sends the body from stdin; `aco peer read` prints this
   session's messages and removes them (`docs/specs/peer.spec.md` in the aco checkout).
   A Claude head's address is its main checkout's `owner/name`; a lane worktree has none.
-  A head that sets `ACO_AGENT` has that name as its address.
+  A head that sets `ACO_AGENT` has that name as its address: the `from` of its message, or the holder `aco status` shows on its claims.
 - A background bare `aco wait` in the main checkout also ends on mail, and
   `aco wait --peer` waits on mail alone (WAIT-32..WAIT-46, section Peer mail of
   `docs/specs/wait.spec.md`). Start it again after a restart or a compaction.

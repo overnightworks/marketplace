@@ -13,11 +13,10 @@ from __future__ import annotations
 
 import os
 import re
-import shlex
 from collections.abc import Callable
-from pathlib import Path
 
 import child_process
+from command_words import command_of, segments_of
 from oom_first import PROC_ROOT, session_pid
 from pre_tool_use import run_pre_tool_use
 
@@ -26,11 +25,7 @@ KILLALL_SIGNAL_OPTIONS = frozenset({"-s", "--signal"})
 PKILL_SIGNAL_OPTIONS = frozenset({"--signal"})
 PGREP_VALUE_OPTIONS = frozenset({"-d", "--delimiter"})
 PGREP_OUTPUT_OPTION = re.compile(r"-e|--echo|-c|--count")
-HEREDOC = re.compile(r"(?<!<)(<<-?\s*(['\"]?)(\w+)\2[^\n]*)\n.*?^[ \t]*\3$", re.DOTALL | re.MULTILINE)
-WRAPPER_WORDS = frozenset({"sudo", "env", "nohup", "setsid", "timeout", "xargs", "exec", "command", "time"})
-WRAPPER_ARGUMENT = re.compile(r"-.*|\d+[smhd]?|\w+=.*")
 KILL_WORD = "kill"
-SEGMENT_SEPARATORS = frozenset(";|&()")
 REFUSAL = (
     "Kill refused: this command kills by name or pattern and would reach processes of another session "
     "(or of none): {processes}. Stop only what you started, by the pid you kept (`kill <pid>`)."
@@ -75,41 +70,6 @@ KILL_FORMS: dict[str, tuple[bool, Callable[[list[str]], list[list[str]]]]] = {
     "pgrep": (False, lambda arguments: [without_options(arguments, PGREP_VALUE_OPTIONS, PGREP_OUTPUT_OPTION)]),
     "pidof": (False, lambda arguments: [["-x", name] for name in arguments if not name.startswith("-")]),
 }
-
-
-def segments_of(command: str) -> list[list[str]] | None:
-    """Split a command into the word lists of its simple commands, or None when `shlex` cannot parse it."""
-    unquoted = HEREDOC.sub(r"\1", command).replace("`", ";").replace("\n", ";")
-    lexer = shlex.shlex(unquoted, posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
-    try:
-        tokens = list(lexer)
-    except ValueError:
-        return None
-    segments: list[list[str]] = [[]]
-    skip_target = False
-    for token in tokens:
-        if skip_target:
-            skip_target = False
-        elif set(token) <= set("<>&") and set(token) & set("<>"):
-            skip_target = True
-            if segments[-1] and segments[-1][-1].isdigit():
-                segments[-1].pop()
-        elif set(token) <= SEGMENT_SEPARATORS:
-            segments.append([])
-        else:
-            segments[-1].append(token)
-    return [segment for segment in segments if segment]
-
-
-def command_of(segment: list[str]) -> tuple[str, list[str]]:
-    """Return the command word of a segment, after wrappers like `sudo` and `xargs`, and its arguments."""
-    position = 0
-    while position < len(segment) - 1 and (
-        segment[position] in WRAPPER_WORDS or position and WRAPPER_ARGUMENT.fullmatch(segment[position])
-    ):
-        position += 1
-    return Path(segment[position]).name, segment[position + 1 :]
 
 
 def is_no_pattern_kill(arguments: list[str]) -> bool:

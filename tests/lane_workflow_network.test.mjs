@@ -96,7 +96,7 @@ for (const message of rateLimitMessages) {
     const { result } = await runLane(resumeArgs, { 'ci-read-0': { network_error: message, network_fails: 'always' }, ...throughCi }, noWait)
     assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'], result.reason)
     assert.match(result.reason, /GitHub is unreachable: view[\s\S]*rate limit refused/)
-    assert.ok(result.requiredHeadActions.some(action => /check-runs/.test(action) && action.includes(result.tip) && /aco land/.test(action)), result.requiredHeadActions.join('\n'))
+    assert.ok(result.requiredHeadActions.some(action => /check-runs/.test(action) && action.includes(result.tip) && /landing run/.test(action)), result.requiredHeadActions.join('\n'))
   })
 
   test(`AC-rate-limit-retry: a scope read refused on every try ends awaiting-head at scope (${message.slice(0, 30)})`, async () => {
@@ -116,7 +116,7 @@ test('AC-rate-limit-retry: the head action names no landing when a clean merge o
   const testFailure = { where: 'mergeable', kind: 'defect', text: 't', rule: 'r', evidence: 'e' }
   const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': { verdict: 'FAIL', blocking: [testFailure], followups: [] }, 'ci-0': greenCi(resumeTip), 'fix-1': mergeOnlyFix, 'e2e-1': PASS, 'ci-1': greenCi(mergedOnlyTip), 'ci-read-1': { network_error: rateLimitMessages[0], network_fails: 'always' } }, noWait)
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'], result.reason)
-  assert.ok(!(result.requiredHeadActions ?? []).some(action => /check-runs|aco land/.test(action)))
+  assert.ok(!(result.requiredHeadActions ?? []).some(action => /check-runs|landing run/.test(action)))
 })
 
 test('AC-rate-limit-retry: a pull request read that fails with another error ends the lane failed after one call', async () => {

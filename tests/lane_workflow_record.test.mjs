@@ -31,7 +31,7 @@ test('lane-record: a lane that is ready to land writes the stages it ran, no fin
     sample: 'none',
     recut: false,
   })
-  assert.ok(result.requiredHeadActions.some(action => action.includes(`aco land 1 --head ${resumeTip}`) && action.includes('without --record')))
+  assert.ok(result.requiredHeadActions.some(action => action.includes(`land true, pr 1 and tip ${resumeTip}`) && action.includes(`aco land 1 --head ${resumeTip}`) && action.includes('without --record')))
   assert.match(result.routingLine, /^Routing: /)
 })
 

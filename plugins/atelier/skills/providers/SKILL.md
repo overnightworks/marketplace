@@ -161,17 +161,18 @@ cd "$WT" && bwrap --ro-bind / / --dev-bind /dev /dev --bind "$AGY_DIR" "$AGY_DIR
   read-only filesystem error and agy still reaches its model. Only `$AGY_DIR`
   is writable; `--tmpfs /tmp` hides the schema and scratch files, so do not add
   it.
-- The prompt is an argument (`-p "$(cat "$BRIEF")"`, at most 128 KiB, the kernel's
-  limit for one argument); stdin is ignored when `-p` has a value, and `-p` before
-  another flag swallows the flag. There is no `--agent code-reviewer`
-  (`unknown agent`, no custom agents exist), so `$BRIEF` carries the delegated line
-  and the body of `plugins/atelier/agents/code-reviewer.md` inline, and the diff.
+- The prompt is an argument (`-p "$(cat "$BRIEF")"`, at most 128 KiB, the
+  kernel's limit for one argument); stdin is ignored when `-p` has a value, and
+  `-p` before another flag swallows the flag. There is no `--agent
+  code-reviewer` (`unknown agent`, no custom agents exist), so `$BRIEF` carries
+  the delegated line and the body of `plugins/atelier/agents/code-reviewer.md`
+  inline, and the diff.
 - The session settings file replaces nothing the operator allows, it adds a deny:
   a denied MCP call returns a tool error to the model and the run continues. A
   tool the headless mode would have to prompt for and no rule covers (an unlisted
   MCP server, `read_file` outside the working directory) is auto-denied and
-  ends the run: exit 0, status `SUCCESS`, no `structured_output`, the tool in `denied_actions`,
-  one stderr line.
+  ends the run: exit 0, status `SUCCESS`, no `structured_output`, the tool in
+  `denied_actions`, one stderr line.
 - The JSON envelope is printed once, at the end; a text run prints nothing while
   working. `--output-format stream-json` prints one `step_update` line per step,
   then a `result` line. `--print-timeout 5s` returns exit 3 with status `ERROR`
@@ -184,8 +185,8 @@ cd "$WT" && bwrap --ro-bind / / --dev-bind /dev /dev --bind "$AGY_DIR" "$AGY_DIR
 **Judge rule (fail closed):** only a run with exit 0, status `SUCCESS`, no
 `denied_actions` and a non-empty `structured_output` that the head has checked
 against `$SCHEMA` (for example with `check-jsonschema`) counts; nothing shown
-says agy rejects an invalid one itself. Anything
-else (error status, timeout, refusal, denial, empty answer) is a failed step.
+says agy rejects an invalid one itself. Anything else (error status, timeout,
+refusal, denial, empty answer) is a failed step.
 
 **Cleanup by conversation id**, never an age sweep (the agy home also holds the
 operator's own conversations): take `conversation_id` from the envelope, then
@@ -204,8 +205,8 @@ finishes it. Run `agy conversations clean --dry-run <id>` first.
   at 1.5.30, the operator's own included) until cleaned.
 - A run costs about 30,000 tokens and moved the Gemini weekly quota by under one
   percentage point over about 15 runs; `agy usage` shows it.
-- A URL read is not a tool in agy 1.5.30's toolset (`search_web` is, and the shell
-  reaches the network), so `read_url(*)` in the deny list is untested.
+- A URL read is not a tool in agy 1.5.30's toolset (`search_web` is), so
+  `read_url(*)` in the deny list is untested.
 
 ## Waiting, capturing, judging
 
@@ -235,8 +236,10 @@ finishes it. Run `agy conversations clean --dry-run <id>` first.
 - `~/.grok/sandbox.toml` as the profile home.
 - `aco` commands from inside either sandbox.
 - agy: usage-limit and auth-failure shapes of the envelope.
-- agy: whether the seat follows the inlined `code-reviewer` rules as a named agent would.
-- agy: plan files (`implementation_plan.md` under `brain/<id>`) appeared in agy 1.5.25
-  and did not in 1.5.30's plan-mode runs here; whether `brain/<id>` removal covers
-  every file a run leaves.
-- agy: that `$AGY_DIR` is the only path agy writes; a run that needs another fails loud under the bind.
+- agy: whether the seat follows the inlined `code-reviewer` rules as a named
+  agent would.
+- agy: plan files (`implementation_plan.md` under `brain/<id>`) appeared in agy
+  1.5.25 and did not in 1.5.30's plan-mode runs here; whether `brain/<id>`
+  removal covers every file a run leaves.
+- agy: that `$AGY_DIR` is the only path agy writes; a run that needs another
+  fails loud under the bind.

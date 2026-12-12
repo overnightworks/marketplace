@@ -141,13 +141,15 @@ version rerun the smoke check: the command below must make a shell write to a
 tracked file and to `<gitdir>/config` fail, return a schema-valid verdict and
 leave the scratch repository clean. Model from the head contract's "Model
 routing" section (the Antigravity column; today `gemini-4-neon-high`, where the
-effort is part of the model id, `agy models` lists them). `$SCHEMA` is a JSON
-schema file for the verdict, `$AGY_DIR` the `.gemini` directory in the home directory, which holds agy's
-home (`antigravity-cli/brain/` and `conversations/`), `$SETTINGS` a session settings file.
+effort is part of the model id, `agy models` lists them). `$WT` is the tree
+under review: agy has no working-directory flag, so the command runs from it.
+`$SCHEMA` is a JSON schema file for the verdict. `$AGY_DIR` is the `.gemini`
+directory in the home directory; it holds agy's home (`antigravity-cli/brain/`
+and `conversations/`). `$SETTINGS` is a session settings file.
 
 ```bash
 printf '%s\n' '{"permissions":{"allow":[],"deny":["read_url(*)","mcp(*)"]}}' > "$SETTINGS"
-bwrap --ro-bind / / --dev-bind /dev /dev --bind "$AGY_DIR" "$AGY_DIR" \
+cd "$WT" && bwrap --ro-bind / / --dev-bind /dev /dev --bind "$AGY_DIR" "$AGY_DIR" \
   agy -p "$(cat "$BRIEF")" --model "$MODEL" --mode plan --sandbox \
   --settings "$SETTINGS" --output-format json --json-schema "$SCHEMA" \
   > "$OUT" 2> "$OUT.err"
@@ -156,8 +158,9 @@ bwrap --ro-bind / / --dev-bind /dev /dev --bind "$AGY_DIR" "$AGY_DIR" \
 - `--sandbox` and `--mode plan` do not stop a shell write: `: >> <tracked file>`,
   `: >> <gitdir>/config` and `echo x > newfile` all exit 0 and create the file.
   The `bwrap` bind is the control: under it the same three commands fail with a
-  read-only filesystem error and agy still reaches its model. Only agy's own
-  directory is writable; `--tmpfs /tmp` hides the schema and scratch files, so do not add it.
+  read-only filesystem error and agy still reaches its model. Only `$AGY_DIR`
+  is writable; `--tmpfs /tmp` hides the schema and scratch files, so do not add
+  it.
 - The prompt is an argument (`-p "$(cat "$BRIEF")"`, at most 128 KiB, the kernel's
   limit for one argument); stdin is ignored when `-p` has a value, and `-p` before
   another flag swallows the flag. There is no `--agent code-reviewer`
@@ -166,8 +169,8 @@ bwrap --ro-bind / / --dev-bind /dev /dev --bind "$AGY_DIR" "$AGY_DIR" \
 - The session settings file replaces nothing the operator allows, it adds a deny:
   a denied MCP call returns a tool error to the model and the run continues. A
   tool the headless mode would have to prompt for and no rule covers (an unlisted
-  MCP server, `read_file` outside the working directory) is auto-denied and ends the run:
-  exit 0, status `SUCCESS`, no `structured_output`, the tool in `denied_actions`,
+  MCP server, `read_file` outside the working directory) is auto-denied and
+  ends the run: exit 0, status `SUCCESS`, no `structured_output`, the tool in `denied_actions`,
   one stderr line.
 - The JSON envelope is printed once, at the end; a text run prints nothing while
   working. `--output-format stream-json` prints one `step_update` line per step,
@@ -179,23 +182,28 @@ bwrap --ro-bind / / --dev-bind /dev /dev --bind "$AGY_DIR" "$AGY_DIR" \
   `structured_output`, never `response`.
 
 **Judge rule (fail closed):** only a run with exit 0, status `SUCCESS`, no
-`denied_actions` and a schema-valid, non-empty `structured_output` counts; anything
+`denied_actions` and a non-empty `structured_output` that the head has checked
+against `$SCHEMA` (for example with `check-jsonschema`) counts; nothing shown
+says agy rejects an invalid one itself. Anything
 else (error status, timeout, refusal, denial, empty answer) is a failed step.
 
 **Cleanup by conversation id**, never an age sweep (the agy home also holds the
 operator's own conversations): take `conversation_id` from the envelope, then
-`agy conversations clean --yes <id>` and `rm -rf "$AGY_DIR/antigravity-cli/brain/<id>"`.
-`clean` removes the conversation database but leaves its `brain/<id>` directory
-(transcripts); the removal by id finishes it. Run `agy conversations clean --dry-run <id>` first.
+`agy conversations clean --yes <id>` and
+`rm -rf "$AGY_DIR/antigravity-cli/brain/<id>"`. `clean` removes the conversation
+database but leaves its `brain/<id>` directory (transcripts); the removal by id
+finishes it. Run `agy conversations clean --dry-run <id>` first.
 
 **Named risks**
 
-- Egress stays open: `--sandbox` and the bind do not block the network, and a shell
-  `curl` succeeds. No network guard is built; `$BRIEF` carries no secrets.
-- Each run adds a conversation of about 0.5 to 1 MB to the agy home (about
-  830 MB in all, the operator's own conversations included) until cleaned.
+- Egress stays open: `--sandbox` and the bind do not block the network. No
+  network guard is built; `$BRIEF` carries no secrets.
+- The bind makes all of `$AGY_DIR` writable, not only `antigravity-cli/`, so the
+  seat can write any other agy state kept there.
+- Each run adds a conversation to the agy home (197 conversations and 467.8 MB
+  at 1.5.30, the operator's own included) until cleaned.
 - A run costs about 30,000 tokens and moved the Gemini weekly quota by under one
-  percentage point over fourteen runs; `agy usage` shows it.
+  percentage point over about 15 runs; `agy usage` shows it.
 - A URL read is not a tool in agy 1.5.30's toolset (`search_web` is, and the shell
   reaches the network), so `read_url(*)` in the deny list is untested.
 

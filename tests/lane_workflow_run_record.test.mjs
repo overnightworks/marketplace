@@ -220,6 +220,13 @@ test('run-record: an add refused at a proven point ends the run awaiting-head at
   assert.deepEqual((result.requiredHeadActions ?? []).filter(action => action.includes('aco land')), [])
 })
 
+test('run-record: a build run whose add is refused after the lane opened its pull request hands back pr and tip', async () => {
+  const { result } = await runLane(builtLane, { ...readyAnswers, build: built, add: { add_error: holderRefusal('add a run to'), adds_before_add_refusal: 1 } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.deepEqual(result.resume, { pr: result.pr, tip: result.tip })
+  assert.ok(Number.isInteger(result.pr), 'the lane opened a pull request')
+})
+
 test('run-record: a record that aco lane-record check refuses at the first proven point ends the run awaiting-head at record before the tester and asks for a new run with pr and tip', async () => {
   const refusal = 'lane record is invalid: version 2 is unknown'
   const { result, launchedAgents } = await runLane(resumeArgs, { ...readyAnswers, 'record-1': { record_error: refusal } })
@@ -589,6 +596,15 @@ test('run-record: an add refused because the run id holds another entry begins t
   assert.deepEqual(optionValues(stored, '--ran'), optionValues(refused, '--ran'))
 })
 
+test('run-record: an add refused for an entry conflict while the newest stored run was begun and never added begins the next segment at that run\'s start tip', async () => {
+  const lostRun = { ...storedOwnRun(false), start_tip: olderTip }
+  const { result, laneRecordCalls } = await runLane(resumeArgs, { ...readyAnswers, add: entryConflict, 'begin-resume-show': { stored_runs: [lostRun] } })
+  assert.notEqual(result.stage, 'record', result.reason)
+  const [, secondBegin] = callsOf(laneRecordCalls, 'begin')
+  assert.deepEqual(optionValues(secondBegin, '--start-tip'), [olderTip])
+  assert.equal(optionValues(callsOf(laneRecordCalls, 'add')[1], '--run')[0], optionValues(secondBegin, '--run')[0])
+})
+
 test('run-record: an add refused with the runs_changed reason ends the run awaiting-head at record and says the run needs a resume', async () => {
   const { result } = await runLane(resumeArgs, { ...readyAnswers, add: { add_error: 'the stored runs of #1 were written since this command read them', refusal_reason: 'runs_changed' } })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
@@ -619,7 +635,6 @@ const loudEndings = {
   'the read of the stored runs after the refusal fails': { answer: { add: entryConflict, 'begin-resume-show': { show_code: 2, show_error: 'aco: boom' } }, reason: /the read of the stored runs failed: aco lane-record show exited 2/ },
   'the read of the stored runs ends without a result': { answer: { add: entryConflict, 'begin-resume-show': null }, reason: /the read of the stored runs ended without a result/ },
   'the read of the stored runs prints no relay line': { answer: { add: entryConflict, 'begin-resume-show': () => ({ printed: 'aco shows nothing' }) }, reason: /the read of the stored runs is not a relay line/ },
-  'the newest stored run has no end tip': { answer: { add: entryConflict, 'begin-resume-show': { stored_runs: [storedOwnRun()] } }, reason: /no end tip/ },
 }
 for (const [name, { answer, reason }] of Object.entries(loudEndings)) {
   test(`run-record: a resume whose record differs stops awaiting-head at record when ${name}`, async () => {

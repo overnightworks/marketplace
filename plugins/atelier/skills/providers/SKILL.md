@@ -1,9 +1,9 @@
 ---
 name: providers
-description: Start a Codex or Grok agent from Bash as a head. Use before running `codex exec`, `codex` or `grok` yourself outside the lane workflow, and whenever a sandbox, a linked worktree or its gitdir blocks a commit, fetch or merge.
+description: Start a Codex, Grok or Antigravity (`agy`) agent from Bash as a head. Use before running `codex exec`, `codex`, `grok` or `agy` yourself outside the lane workflow, and whenever a sandbox, a linked worktree or its gitdir blocks a commit, fetch or merge.
 ---
 
-# Starting Codex and Grok from a head
+# Starting Codex, Grok and Antigravity from a head
 
 This skill owns the command lines, sandbox modes and output capture for the CLI
 versions below. The lane workflow's own Codex gate is not covered here. Never
@@ -11,14 +11,14 @@ read auth files. `$WT` is the agent's worktree, `$BRIEF` its brief, `$OUT` its
 output file; `$BRIEF` and `$OUT` are absolute paths, because Grok resolves a
 relative `--prompt-file` against `--cwd`.
 
-Every `$BRIEF` a head writes for Codex or Grok opens with the delegated line
+Every `$BRIEF` a head writes for Codex, Grok or Antigravity opens with the delegated line
 the global contract gives (`docs/contract/CONTRACT.md`, "Head or helper"), so the
 agent does not take itself for a head and run the session-start routine.
 
 ## Version check and smoke check
 
-Proven with codex-cli 0.163.0 and grok 1.0.60; read the installed versions with
-`codex --version` and `grok --version`. On any other version, run the smoke
+Proven with codex-cli 0.163.0, grok 1.0.60 and agy 1.5.30; read the installed
+versions with `codex --version`, `grok --version` and `agy --version`. On any other version, run the smoke
 check before relying on a command; do not guess. Create the scratch repo with
 its linked worktree outside `/tmp` and the profile's default-writable paths, for
 example under `~/.cache`; under `/tmp` a write to `<commondir>/hooks` succeeds
@@ -134,6 +134,71 @@ Run with `--sandbox worktree-writer`, the read-only command's other flags and a 
 resolve host". The head fetches before starting the writer and pushes after it;
 the writer merges the already-present `origin/<trunk>`.
 
+## Antigravity reviewer (read-only)
+
+Proven with agy 1.5.30; the installed version moves between days, so on any other
+version rerun the smoke check: the command below must make a shell write to a
+tracked file and to `<gitdir>/config` fail, return a schema-valid verdict and
+leave the scratch repository clean. Model from the head contract's "Model
+routing" section (the Antigravity column; today `gemini-4-neon-high`, where the
+effort is part of the model id, `agy models` lists them). `$SCHEMA` is a JSON
+schema file for the verdict, `$AGY_DIR` the `.gemini` directory in the home directory, which holds agy's
+home (`antigravity-cli/brain/` and `conversations/`), `$SETTINGS` a session settings file.
+
+```bash
+printf '%s\n' '{"permissions":{"allow":[],"deny":["read_url(*)","mcp(*)"]}}' > "$SETTINGS"
+bwrap --ro-bind / / --dev-bind /dev /dev --bind "$AGY_DIR" "$AGY_DIR" \
+  agy -p "$(cat "$BRIEF")" --model "$MODEL" --mode plan --sandbox \
+  --settings "$SETTINGS" --output-format json --json-schema "$SCHEMA" \
+  > "$OUT" 2> "$OUT.err"
+```
+
+- `--sandbox` and `--mode plan` do not stop a shell write: `: >> <tracked file>`,
+  `: >> <gitdir>/config` and `echo x > newfile` all exit 0 and create the file.
+  The `bwrap` bind is the control: under it the same three commands fail with a
+  read-only filesystem error and agy still reaches its model. Only agy's own
+  directory is writable; `--tmpfs /tmp` hides the schema and scratch files, so do not add it.
+- The prompt is an argument (`-p "$(cat "$BRIEF")"`, at most 128 KiB, the kernel's
+  limit for one argument); stdin is ignored when `-p` has a value, and `-p` before
+  another flag swallows the flag. There is no `--agent code-reviewer`
+  (`unknown agent`, no custom agents exist), so `$BRIEF` carries the delegated line
+  and the body of `plugins/atelier/agents/code-reviewer.md` inline, and the diff.
+- The session settings file replaces nothing the operator allows, it adds a deny:
+  a denied MCP call returns a tool error to the model and the run continues. A
+  tool the headless mode would have to prompt for and no rule covers (an unlisted
+  MCP server, `read_file` outside the working directory) is auto-denied and ends the run:
+  exit 0, status `SUCCESS`, no `structured_output`, the tool in `denied_actions`,
+  one stderr line.
+- The JSON envelope is printed once, at the end; a text run prints nothing while
+  working. `--output-format stream-json` prints one `step_update` line per step,
+  then a `result` line. `--print-timeout 5s` returns exit 3 with status `ERROR`
+  and a partial envelope; a TERM (such as `timeout`) returns status `ERROR`,
+  error `interrupted` and still prints the envelope. A cold run takes 20 to 90
+  seconds under load.
+- `--json-schema` needs `--output-format json` or `stream-json`. Read
+  `structured_output`, never `response`.
+
+**Judge rule (fail closed):** only a run with exit 0, status `SUCCESS`, no
+`denied_actions` and a schema-valid, non-empty `structured_output` counts; anything
+else (error status, timeout, refusal, denial, empty answer) is a failed step.
+
+**Cleanup by conversation id**, never an age sweep (the agy home also holds the
+operator's own conversations): take `conversation_id` from the envelope, then
+`agy conversations clean --yes <id>` and `rm -rf "$AGY_DIR/antigravity-cli/brain/<id>"`.
+`clean` removes the conversation database but leaves its `brain/<id>` directory
+(transcripts); the removal by id finishes it. Run `agy conversations clean --dry-run <id>` first.
+
+**Named risks**
+
+- Egress stays open: `--sandbox` and the bind do not block the network, and a shell
+  `curl` succeeds. No network guard is built; `$BRIEF` carries no secrets.
+- Each run adds a conversation of about 0.5 to 1 MB to the agy home (about
+  830 MB in all, the operator's own conversations included) until cleaned.
+- A run costs about 30,000 tokens and moved the Gemini weekly quota by under one
+  percentage point over fourteen runs; `agy usage` shows it.
+- A URL read is not a tool in agy 1.5.30's toolset (`search_web` is, and the shell
+  reaches the network), so `read_url(*)` in the deny list is untested.
+
 ## Waiting, capturing, judging
 
 - Judge completion by the process exit status (or an exit-status marker file
@@ -161,3 +226,9 @@ the writer merges the already-present `origin/<trunk>`.
 - `--effort high` on grok-4.6 (the default this skill gives).
 - `~/.grok/sandbox.toml` as the profile home.
 - `aco` commands from inside either sandbox.
+- agy: usage-limit and auth-failure shapes of the envelope.
+- agy: whether the seat follows the inlined `code-reviewer` rules as a named agent would.
+- agy: plan files (`implementation_plan.md` under `brain/<id>`) appeared in agy 1.5.25
+  and did not in 1.5.30's plan-mode runs here; whether `brain/<id>` removal covers
+  every file a run leaves.
+- agy: that `$AGY_DIR` is the only path agy writes; a run that needs another fails loud under the bind.

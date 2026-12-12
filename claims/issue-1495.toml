@@ -1,0 +1,8 @@
+claim_id = "267e34ab06164a01b41022eca5f9b63b"
+agent = "Claude b3974e98-f580-48bd-af8e-3ad0c33192a1"
+role = "builder"
+base = "b4740923914bf11f2f612496f44261531450b9a3"
+branch = "claude/issue-1495-providers-skill-starts-agy-read-only"
+scope = ["docs/ARCHITECTURE.md", "plugins/atelier/skills/providers"]
+opened_commit = "07b29b6d03de6daafd858b8b8f7169dd1ad7c311"
+whole_reason = "One skill section, its probe evidence and the one Trust paragraph it may change."

@@ -189,8 +189,10 @@ says agy rejects an invalid one itself. Anything else (error status, timeout,
 refusal, denial, empty answer) is a failed step.
 
 **Cleanup by conversation id**, never an age sweep (the agy home also holds the
-operator's own conversations): take `conversation_id` from the envelope, then
-`agy conversations clean --yes <id>` and
+operator's own conversations): take `conversation_id` from the envelope and
+clean only when it is a non-empty UUID; an `ERROR` envelope from an early failure
+carries `""`, and with it the removal below would delete every transcript, so
+skip the cleanup then. Then `agy conversations clean --yes <id>` and
 `rm -rf "$AGY_DIR/antigravity-cli/brain/<id>"`. `clean` removes the conversation
 database but leaves its `brain/<id>` directory (transcripts); the removal by id
 finishes it. Run `agy conversations clean --dry-run <id>` first.
@@ -200,11 +202,15 @@ finishes it. Run `agy conversations clean --dry-run <id>` first.
 - Egress stays open: `--sandbox` and the bind do not block the network. No
   network guard is built; `$BRIEF` carries no secrets.
 - The bind makes all of `$AGY_DIR` writable, not only `antigravity-cli/`, so the
-  seat can write any other agy state kept there.
+  seat can write any other agy state kept there. That includes agy's own
+  `settings.json` in `antigravity-cli/` (the operator's permission allow rules),
+  so a prompt-injected seat could widen its permissions for later runs.
 - Each run adds a conversation to the agy home (197 conversations and 467.8 MB
   at 1.5.30, the operator's own included) until cleaned.
 - A run costs about 30,000 tokens and moved the Gemini weekly quota by under one
   percentage point over about 15 runs; `agy usage` shows it.
+- `search_web` stays open under the deny list and returned live web content in
+  the probe runs; it is a second egress path.
 - A URL read is not a tool in agy 1.5.30's toolset (`search_web` is), so
   `read_url(*)` in the deny list is untested.
 

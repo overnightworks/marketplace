@@ -167,12 +167,12 @@ cd "$WT" && bwrap --ro-bind / / --dev-bind /dev /dev --bind "$AGY_DIR" "$AGY_DIR
   code-reviewer` (`unknown agent`, no custom agents exist), so `$BRIEF` carries
   the delegated line and the body of `plugins/atelier/agents/code-reviewer.md`
   inline, and the diff.
-- The session settings file replaces nothing the operator allows, it adds a deny:
-  a denied MCP call returns a tool error to the model and the run continues. A
-  tool the headless mode would have to prompt for and no rule covers (an unlisted
-  MCP server, `read_file` outside the working directory) is auto-denied and
-  ends the run: exit 0, status `SUCCESS`, no `structured_output`, the tool in
-  `denied_actions`, one stderr line.
+- The session settings file replaces nothing the operator allows, it adds a
+  deny: a denied MCP call returns a tool error to the model and the run
+  continues. A tool the headless mode would have to prompt for and no rule
+  covers (an unlisted MCP server, `read_file` outside the working directory) is
+  auto-denied and ends the run: exit 0, status `SUCCESS`, no
+  `structured_output`, the tool in `denied_actions`, one stderr line.
 - The JSON envelope is printed once, at the end; a text run prints nothing while
   working. `--output-format stream-json` prints one `step_update` line per step,
   then a `result` line. `--print-timeout 5s` returns exit 3 with status `ERROR`

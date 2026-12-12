@@ -1,5 +1,5 @@
 claim_id = "e44d036a2ac040e4a04b0b45dd3a589c"
-agent = "Claude 2ab3a92a-60aa-4407-99f4-f56f333a7739"
+agent = "Claude b3974e98-f580-48bd-af8e-3ad0c33192a1"
 role = "builder"
 base = "e4fdb3b2d33ea15d209bb9c3f88cd41f01378085"
 branch = "claude/issue-1248-after-the-head-s-approval-the-lane-lands"

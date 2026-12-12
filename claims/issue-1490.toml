@@ -1,5 +1,5 @@
 claim_id = "b1280553dab24decb5dab8c5548f73a7"
-agent = "Claude 2ab3a92a-60aa-4407-99f4-f56f333a7739"
+agent = "Claude b3974e98-f580-48bd-af8e-3ad0c33192a1"
 role = "builder"
 base = "deccf74f0fdf4d23aa0ebdf9a6ece66cd7f714ae"
 branch = "claude/issue-1490-a-refused-pc-security-self-check-names-h"

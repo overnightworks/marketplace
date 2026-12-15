@@ -1,0 +1,8 @@
+claim_id = "c89f9df1474c4317b4a1fb02f902c023"
+agent = "Claude 5729936b-8725-4ad9-8576-049321af85a4"
+role = "builder"
+base = "2bb110fff591858769978e5d2be3e987d6c38a23"
+branch = "claude/issue-1444-standing-audits-in-head-md"
+scope = [".aco/board.toml", "docs/contract/HEAD.md", "plugins/atelier/skills/audit/SKILL.md", "plugins/atelier/skills/audit/references/architecture.md", "plugins/atelier/skills/audit/references/deadweight.md", "plugins/atelier/skills/audit/references/tests.md"]
+opened_commit = "ba8e182376b1527147bdbb18327857a26ebc22bb"
+whole_reason = "One ruled wording change: the head's audit order, the audit skill's checks and cadence, and this board's copy of that cadence move together."

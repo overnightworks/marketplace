@@ -38,3 +38,15 @@ test('a removal with no diff that the fixer also lists as resolved with evidence
   const { result } = await runLane({ ...resumeArgs, fixFirst: [docsFinding], deltaFrom: resumeTip }, { 'fix-1': fixed, ...reachesTheEnd })
   assert.equal(result.status, 'ready-to-land')
 })
+
+test('a blocked fixer whose proof for a finding failed or was not run without a reason leaves it in the resume', async () => {
+  for (const proof of [proofOf(1, { after: 'failed' }), proofOf(1, { after: 'not run' })]) {
+    const { result } = await runLane({ ...resumeArgs, fixFirst: batch, deltaFrom: olderTip }, { 'fix-1': blockedFix({ regression: [proof, proofOf(2)] }) })
+    assert.deepEqual(result.resume.fixFirst, [defectWithoutDraft])
+  }
+})
+
+test('a blocked fixer whose resolved entry has no evidence leaves the finding in the resume', async () => {
+  const { result } = await runLane({ ...resumeArgs, fixFirst: batch, deltaFrom: olderTip }, { 'fix-1': blockedFix({ resolved: [{ finding: 1, text: 'met', where: 'x', evidence: '' }] }) })
+  assert.deepEqual(result.resume.fixFirst, batch)
+})

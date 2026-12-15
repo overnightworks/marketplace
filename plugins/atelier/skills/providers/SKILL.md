@@ -17,7 +17,7 @@ agent does not take itself for a head and run the session-start routine.
 
 ## Version check and smoke check
 
-Proven with codex-cli 0.163.0, grok 1.0.60 and agy 1.5.30; read the installed
+Proven with codex-cli 0.163.0, grok 1.0.60 and agy 1.5.31; read the installed
 versions with `codex --version`, `grok --version` and `agy --version`. On any other version, run the smoke
 check before relying on a command; do not guess. Create the scratch repo with
 its linked worktree outside `/tmp` and the profile's default-writable paths, for
@@ -136,7 +136,7 @@ the writer merges the already-present `origin/<trunk>`.
 
 ## Antigravity reviewer (read-only)
 
-Proven with agy 1.5.30; the installed version moves between days, so on any other
+Proven with agy 1.5.31; the installed version moves between days, so on any other
 version rerun the smoke check: the command below must make a shell write to a
 tracked file and to `<gitdir>/config` fail, return a schema-valid verdict and
 leave the scratch repository clean. Model from the head contract's "Model

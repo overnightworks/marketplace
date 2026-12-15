@@ -14,12 +14,12 @@ lists `requiredHeadActions`.
    has none and says so to the reviewer. The builder pushes the branch and opens
    no pull request, though a repository's build RULES say to: the lane opens it
    after the review approves (the open step, below). Until then the lane quotes `body` to every
-   reviewer, the Codex courier's brief and the fixer in place of the pull request
+   reviewer, the courier's brief and the fixer in place of the pull request
    body, and a fixer whose fix changes the proof returns an amended `body`, which the lane posts; a
    run with no builder `body` quotes a pointer to the lane record. An answer
    without a `tip` ends like a builder without a result (checkpoint, below).
 2. Review: a fresh Claude reviewer (model and effort from `DEFAULT_ROUTING`). A
-   material lane adds a Codex final gate, or a Claude gate through `routing.gate`. One normal lane in
+   material lane adds a Codex final gate, or an Antigravity or Claude gate through `routing.gate`. One normal lane in
    ten, the one whose item number is divisible by ten, gets the gate once, after its review approved
    a tip and before the tester and CI start: it reads the whole lane (`git diff origin/main...HEAD`,
    also on a run started with `deltaFrom`) on its own, in the round of that approval, so every
@@ -125,7 +125,7 @@ The design skill is advice and never blocks a landing:
 
 ## Optional args
 
-- `risk`: `"normal"` (default) or `"material"`, which adds a Codex final gate.
+- `risk`: `"normal"` (default) or `"material"`, which adds a Codex final gate (`gate` in `routing` may name Antigravity or the Opus stand-in instead).
 - `reviewer`: `"claude"` (default) or `"codex"`, which routes the review to Codex
   (model and effort from `DEFAULT_ROUTING`).
 - `routing`: none by default. Per-role overrides `{role: {model, effort}}` of the
@@ -245,6 +245,19 @@ The design skill is advice and never blocks a landing:
 - The gate runs on another provider than the builder, except the one Claude gate
   opus/high, which `routing.gate` may name while Codex is at its usage limit and
   which runs as a fresh Claude reviewer. Any other Claude gate is refused at input.
+- `routing.gate` may name `gemini-4-neon` at `high`, the Antigravity gate, the only effort the
+  model accepts and only for the gate (a review, build or fix on it is refused at input). Its
+  courier is the Codex courier with the Antigravity row: the providers skill's read-only `agy`
+  command inside the `bwrap` bind, with the composed model id `gemini-4-neon-high`, the rules of
+  the `code-reviewer` agent inlined in the brief, and a deny list for MCP tools and URL reads. The
+  seat runs no command, so the start line appends the whole lane's `git diff` and its numstat to the
+  brief outside the bind, and a brief at the 128 KiB argument limit of agy is a failed start. A
+  judge step in the start line reads the one JSON envelope fail closed: only an agy exit 0, status
+  `SUCCESS`, no denied action and a `structured_output` valid against the verdict schema write the out file, so any other
+  run ends with a non-zero marker or no valid out file and is a failed round. A failed Antigravity
+  seat carries no usage limit and no refusal (their shapes are unobserved) and never reaches the
+  stand-in. agy writes nothing until it ends, so its run log stays unchanged from the start and
+  `SILENCE_LIMIT_SECONDS` bounds its whole run. The network stays open.
 - A Codex gate run that exits above 0 and whose last non-empty run-log line starts with
   `ERROR: The '<the routed gate model>' model is not supported` is refused for its model;
   the script re-checks that line as it does the usage limit's. On every risk class, the sampled
@@ -332,15 +345,15 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   lane ends awaiting-head at `record` before any review and takes no sample: start a new run once
   the stored runs can be read. A sampled gate's re-check that gives no verdict ends awaiting-head at
   `review` with the resume arguments of the usage limit.
-- A refused Codex gate or review seat, the sample's included, never ends awaiting-head: its
+- A refused Codex gate or review seat, the sample's included, never ends awaiting-head (an Antigravity seat is never refused, only failed): its
   opus/high stand-in runs in the same round and its verdict counts as the seat's. A stand-in that ends without a
   verdict keeps today's ending: a first sample is skipped (`gate none`), any other gate fails the
   lane (`failed` at `review`).
-- A Codex courier that wrote a different brief than the script composed is
+- A courier that wrote a different brief than the script composed is
   started once more. A second mismatch returns awaiting-head at stage `review`
   with a `resume` of the usage limit's form (`pr` once open, `tip`, and on a delta round
   `deltaFrom` with the round's range as `answers`, otherwise the head's answers where he gave them) instead of failed.
-- A Codex courier kills the detached run when its run log stays unchanged for
+- A courier kills the detached run (Codex or Antigravity) when its run log stays unchanged for
   `SILENCE_LIMIT_SECONDS`, and the review
   starts the courier once more with the same model. A second silent run returns
   awaiting-head at stage `review` with a `resume` of the usage limit's form

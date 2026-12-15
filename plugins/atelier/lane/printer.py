@@ -91,10 +91,11 @@ MAIN_REF = REMOTE_PREFIX + "main"
 NETWORK_REFUSAL = re.compile("Could not resolve host|Failed to connect to|check your internet connection or https://githubstatus.com")
 RATE_LIMIT_REFUSAL = re.compile("API rate limit already exceeded|API rate limit exceeded|secondary rate limit|rate limit is reached")
 PLAIN_ARGUMENT = r"(?!-)[\s\S]*"
+# A failed-test line of a log, and what follows the test name on it: pytest's message, node's TAP comment and spec duration.
 FAILED_TEST_LINES = (
-    re.compile(r"FAILED (.+?)(?: - .*)?$"),
-    re.compile(r"not ok \d+ - (.+?)(?: # .*)?$"),
-    re.compile("\u2716 (.+?)(?: \\(\\d[\\d.]*ms\\))?$"),
+    (re.compile(r"FAILED (.+)"), re.compile(" - ")),
+    (re.compile(r"not ok \d+ - (.+)"), re.compile(" # ")),
+    (re.compile("\u2716 (.+)"), re.compile(r" \(\d[\d.]*ms\)$")),
 )
 ANSI_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 # A command whose failure ends the commands after it: the commands that follow read what these produced.
@@ -614,7 +615,7 @@ def log_lines(log: str) -> list[str]:
 def failed_tests(log: str) -> list[str]:
     """The names of the tests a job log reports as failed: pytest's `FAILED` lines and node's `not ok` and `\u2716` lines."""
     lines = (line.strip() for line in log_lines(log))
-    return sorted({found[1] for line in lines for pattern in FAILED_TEST_LINES if (found := pattern.match(line))})
+    return sorted({trailer.split(found[1], maxsplit=1)[0] for line in lines for pattern, trailer in FAILED_TEST_LINES if (found := pattern.match(line))})
 
 
 def base_failed_tests(shared: list[str], failed: dict[str, dict[str, Json]], repository: str, commands: Commands) -> dict[str, Json]:

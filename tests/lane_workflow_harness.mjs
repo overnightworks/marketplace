@@ -291,11 +291,12 @@ const namingItsTip = (label, prompt, answer) => {
   return label.startsWith('e2e-') ? Promise.resolve(answer).then(named) : answer
 }
 
-// The file the fake `gh run view --log` prints: the log of a red job on the base tip.
-const baseLogFile = (text) => {
+// What the fake `gh run view --log` prints: the log of a red job on the base tip, none without a scenario log.
+const baseLogEnv = (text) => {
+  if (text === undefined) return {}
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lane-base-log-')), 'log')
   fs.writeFileSync(file, text)
-  return file
+  return { FAKE_RUN_VIEW_CODE: 0, FAKE_RUN_LOG: file }
 }
 
 // The gh side of a ci-read answer: pr_head, view_code/view_error, checks (the listing), checks_code/checks_error, required
@@ -309,7 +310,7 @@ const ghEnv = (scenario, tip) => ({
   FAKE_CHANGED_CODE: scenario.changed_code ?? 0, FAKE_CHANGED_ERROR: scenario.changed_error ?? '',
   FAKE_RUNLIST: JSON.stringify(scenario.head_runs ?? []), FAKE_RUNLIST_CODE: scenario.runlist_code ?? 0, FAKE_RUNLIST_ERROR: scenario.runlist_error ?? '',
   FAKE_BASE_RUNS: JSON.stringify((scenario.base_runs ?? []).map(run => ({ check_runs: [run] }))),
-  ...(scenario.base_log === undefined ? {} : { FAKE_RUN_VIEW_CODE: 0, FAKE_RUN_LOG: baseLogFile(scenario.base_log) }),
+  ...baseLogEnv(scenario.base_log),
 })
 
 // answers holds each agent's result by its label; an agent without one ends without a result. Without answers only

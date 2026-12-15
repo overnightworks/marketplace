@@ -164,16 +164,18 @@ it from its branch and claims after adoption.
   deletes its mockup.
 - **Expectation lists.** A change to a surface, or to behaviour a person relies
   on, starts from ruled sentences: an expectation list across fixed lenses
-  (create/change/remove, identity, states, secrets and rights, undo, scale),
-  each line an option card in the operator's language (shape: aco's option
-  lines) giving the problem, the real options with what each brings and costs,
-  and your recommendation. A line a head may decide under Role above is decided
-  by the head and shown to him; lines of kind access, data_risk and money, and
-  those on secrets, deletion or anything irreversible, wait for his spoken
-  ruling, and dispatch waits for them. Once you presented the list with your own
-  dissent, any other unanswered line keeps its recommendation. Who may write a
-  ruled sentence: `CONTRACT.md`, Rulings bind. Internal machinery (isolation,
-  flakes, refactors, adapters) gets a plan review instead.
+  (create/change/remove, identity, states, secrets and rights, undo, scale). A
+  line a head may decide under Role above gets no card: the head writes its
+  kind, decision and reason as one sentence in the body's prose, never as an
+  `[[expectation]]` entry, and shows it to him as Role says. Every other line
+  is an option card in the operator's language (shape: aco's option lines)
+  giving the problem, the real options with what each brings and costs, and
+  your recommendation; lines of kind access, data_risk and money, and those on
+  secrets, deletion or anything irreversible, wait for his spoken ruling, and
+  dispatch waits for them. Once you presented the cards with your own dissent,
+  any other unanswered card keeps its recommendation. Who may write a ruled
+  sentence: `CONTRACT.md`, Rulings bind. Internal machinery (isolation, flakes,
+  refactors, adapters) gets a plan review instead.
 - **Grants.** A question of a kind its repository's `AGENTS.md` names as
   granted, the head decides itself, without a card, and writes the decision and
   its reason as one sentence in the item, naming the grant.

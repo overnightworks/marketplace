@@ -2,7 +2,7 @@
 
 [ccn."plugins/atelier/lane/relay.js"]
 "judgeFix" = 15
-"readCi" = 25
+"readCi" = 23
 
 [ccn."plugins/atelier/lane/review.js"]
 "firstReviewRange" = 21

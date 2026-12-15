@@ -47,6 +47,7 @@ function scene({ bulkBytes } = {}) {
   installFake(bin, 'agy', fakeAgy(root))
   const environment = { ...process.env, PATH: `${bin}:${process.env.PATH}`, HOME: home }
   // The courier's own steps, run for real: the brief file, the start line, the wait for the exit marker and the answer its step 6 gives.
+  const startFailures = []
   const seat = (printed, exit = 0) => {
     const stdout = path.join(root, `stdout-${fs.readdirSync(root).length}`)
     fs.writeFileSync(stdout, typeof printed === 'string' ? printed : JSON.stringify(printed))
@@ -55,7 +56,10 @@ function scene({ bulkBytes } = {}) {
       fs.writeFileSync(`${base}-brief.md`, courierBriefOf(prompt).brief)
       const startLine = prompt.split('\n').find(line => line.includes('setsid nohup bash -c')).trim()
       const started = spawnSync('sh', ['-c', startLine], { cwd: root, env: { ...environment, FAKE_AGY_STDOUT: stdout, FAKE_AGY_EXIT: String(exit) }, encoding: 'utf8' })
-      if (started.status !== 0) return failedCourier({ codexExit: -1, note: started.stderr })
+      if (started.status !== 0) {
+        startFailures.push(started.stderr)
+        return failedCourier({ codexExit: -1, note: started.stderr })
+      }
       spawnSync('sh', ['-c', 'until [ -f "$0" ]; do sleep 0.05; done', `${base}-out.json.exit`], { timeout: 10000 })
       const code = Number(fs.readFileSync(`${base}-out.json.exit`, 'utf8'))
       if (code !== 0) return failedCourier({ codexExit: code, note: fs.readFileSync(`${base}-run.log`, 'utf8') })
@@ -64,7 +68,7 @@ function scene({ bulkBytes } = {}) {
     }
   }
   const lane = { ...antigravityLane, scratch, worktree }
-  return { lane, seat, fileAtStart: (name) => fs.readFileSync(path.join(root, name), 'utf8') }
+  return { lane, seat, startFailures, fileAtStart: (name) => fs.readFileSync(path.join(root, name), 'utf8') }
 }
 
 const gatedBy = (courier) => ({ 'r0-review': APPROVE, 'r0-gate': courier, ...reachesTheEnd })
@@ -108,9 +112,11 @@ test('antigravity-gate: the brief agy receives carries the diff and the numstat 
 })
 
 test('antigravity-gate-fail-closed: a diff that would take the brief past the 128 KiB argument limit is a failed start and agy never runs', async () => {
-  const { lane, seat, fileAtStart } = scene({ bulkBytes: 200 * 1024 })
+  const { lane, seat, startFailures, fileAtStart } = scene({ bulkBytes: 200 * 1024 })
   const { result, launchedAgents } = await runLane(lane, gatedBy(seat(successEnvelope(approvedVerdict))))
   failedAtReview(result)
+  assert.equal(startFailures.length, 1)
+  assert.match(startFailures[0], /passes the 128 KiB argument limit/)
   assert.throws(() => fileAtStart('brief-at-start'), { code: 'ENOENT' })
   assert.ok(!launchedAgents.some(label => label.endsWith('standin')))
 })

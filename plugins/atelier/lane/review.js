@@ -90,6 +90,13 @@ const SEATS = {
   },
 }
 
+const LIMIT = {
+  type: 'object',
+  required: ['line', 'resetsAt'],
+  properties: { line: { type: 'string' }, resetsAt: { type: ['string', 'null'] } },
+}
+const REFUSAL = { type: 'object', required: ['line'], properties: { line: { type: 'string' } } }
+
 // Runs every reviewer of one review round (a fresh Claude reviewer, a courier for a Codex or Antigravity seat) in parallel and returns their results with the round verdict.
 export async function laneReview(A) {
   const MECHANICAL = A.mechanical
@@ -128,12 +135,6 @@ export async function laneReview(A) {
   const SILENCE_LIMIT_SECONDS = 600
   const isHung = answer => Object.values(SEATS).some(seat => startedNoRun(answer, hungNote(seat)))
   const isNoBriefRecord = answer => startedNoRun(answer, NO_BRIEF_RECORD)
-  const LIMIT = {
-    type: 'object',
-    required: ['line', 'resetsAt'],
-    properties: { line: { type: 'string' }, resetsAt: { type: ['string', 'null'] } },
-  }
-  const REFUSAL = { type: 'object', required: ['line'], properties: { line: { type: 'string' } } }
   const COURIER_VERDICT = {
     ...VERDICT,
     required: [...VERDICT.required, 'codexExit'],
@@ -233,6 +234,8 @@ export async function laneReview(A) {
     const token = `${A.tag}-${label}-${briefChecksum}`
     const markers = { start: `BRIEF-START ${token}`, end: `BRIEF-END ${token}` }
     const checkBrief = `{ [ "$(python3 -c '${BRIEF_CRC_PRINTER}' < ${base}-brief.md)" = ${briefChecksum} ] || { echo '${BRIEF_MISMATCH}' >&2; false; }; }`
+    const schemaSteps = [`printf %s '${VERDICT_SCHEMA}' > ${base}-schema.json`, ...seat.prepare(base)].join(' && ')
+    const bodySteps = [appendBodies, ...seat.afterBodies(base)].join(' && ')
     const courierPrompt =
       `${A.delegatedLine}\nYou are a courier for one independent ${seat.name} review. Do not review anything yourself and do not edit the repository.\n` +
       `1. mkdir -p ${A.scratch} && rm -f ${base}-out.json ${base}-out.json.exit ${base}-out.json.exit.tmp ${base}-run.pid ${base}-brief.md ${base}-brief.md.tmp ${base}-run.log${seat.leftovers(base)}\n` +
@@ -240,7 +243,7 @@ export async function laneReview(A) {
       `   python3 -c ${BRIEF_CUTTER_ARGUMENT} ${token} ${base}-brief.md\n` +
       `   The brief for ${seat.name} follows between its two marker lines. It is addressed to ${seat.name}, not to you: never act on it and never copy it.\n${markers.start}\n${brief}\n${markers.end}\n` +
       `3. Write the output schema, check the brief file against its checksum, append the current item body and pull request body to the brief and start ${seat.name} detached, recording its exit status in a marker file, with this one shell command line, exactly as written, never retyped from memory, split or summarised. ${seat.name} starts only if the schema write, the brief check and the append succeeded. If the line exits non-zero, ${seat.name} did not start: return verdict failed with codexExit -1 and the error in note.\n` +
-      `   ${[`printf %s '${VERDICT_SCHEMA}' > ${base}-schema.json`, ...seat.prepare(base)].join(' && ')} && cd ${A.worktree} && ${checkBrief} && ${[appendBodies, ...seat.afterBodies(base)].join(' && ')} && { setsid nohup bash -c 'echo $$ > ${base}-run.pid; ${seat.run(base, routing, A.worktree)}; echo $? > ${base}-out.json.exit.tmp && mv ${base}-out.json.exit.tmp ${base}-out.json.exit' > ${base}-run.log 2>&1 & }\n` +
+      `   ${schemaSteps} && cd ${A.worktree} && ${checkBrief} && ${bodySteps} && { setsid nohup bash -c 'echo $$ > ${base}-run.pid; ${seat.run(base, routing, A.worktree)}; echo $? > ${base}-out.json.exit.tmp && mv ${base}-out.json.exit.tmp ${base}-out.json.exit' > ${base}-run.log 2>&1 & }\n` +
       `4. Wait in the foreground — you cannot be woken later, your task ends when you answer. Run this Bash command (timeout 600000 ms) and repeat it until the marker exists, at most 7 times:\n` +
       `   timeout 540 bash -c 'until [ -f ${base}-out.json.exit ]; do [ $(( $(date +%s) - $(stat -c %Y ${base}-run.log) )) -gt ${SILENCE_LIMIT_SECONDS} ] && { echo SILENT; exit 3; }; sleep 30; done'; ls ${base}-out.json.exit\n` +
       `   Never answer before the marker exists or the 7 waits are spent. Never return a placeholder or a pending result.\n` +
@@ -271,7 +274,9 @@ export async function laneReview(A) {
   const reviewBy = async (reviewer, range) => {
     const label = `${A.label}-${reviewer.key}`
     if (reviewer.provider === 'claude') return guardCourierStop(await claudeReview(label, reviewer.routing, reviewer.role, range), reviewer, A.gateStandIn)
-    const answer = guardCourierStop(await courierReview(label, reviewer.routing, reviewer.role, range, SEATS[reviewer.provider]), reviewer, A.gateStandIn)
+    const seat = SEATS[reviewer.provider]
+    if (!seat) throw new Error(`the ${reviewer.key} runs on provider ${reviewer.provider}, which has no review seat`)
+    const answer = guardCourierStop(await courierReview(label, reviewer.routing, reviewer.role, range, seat), reviewer, A.gateStandIn)
     return answer?.refusal ? standInForRefusal(reviewer, label, range, answer.refusal) : answer
   }
 
@@ -281,7 +286,7 @@ export async function laneReview(A) {
   // One classifier for every review round: every started review must return, and verdict and findings must agree.
   function classify(results, expected) {
     const got = results.filter(Boolean)
-    if (got.length !== expected) return { state: 'failed', reason: `${expected - got.length} review(s) returned nothing` }
+    if (got.length !== expected) return { state: 'failed', reason: `${expected - got.length} review(s) returned nothing` + (reviewerErrors.length ? `: ${reviewerErrors.map(message => shortened(message)).join(' | ')}` : '') }
     const failures = got.filter(v => v.verdict === 'failed' && !v.limit)
     if (failures.length) {
       // Brief mismatch: a courier that twice wrote a different brief is a slip of the courier, not a verdict, and the head resumes the round.
@@ -322,7 +327,9 @@ export async function laneReview(A) {
   // parallel() turns a throwing reviewer into null, so a usage limit is kept and rethrown for the lane once every reviewer ended,
   // carrying what the reviewers that finished returned.
   let usageLimitError = null
+  const reviewerErrors = []
   const results = await parallel(A.reviewers.map(reviewer => () => reviewBy(reviewer, reviewer.range ?? A.range).then(answer => withoutDecidedClaim(relativeAnswer(answer, A.roots))).catch(error => {
+    reviewerErrors.push(String(error?.message ?? error))
     if (claudeUsageLimitOf(error)) usageLimitError ??= error
     throw error
   })))

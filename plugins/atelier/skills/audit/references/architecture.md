@@ -14,8 +14,9 @@ system's own story.
 
 Hand-offs: depth.md, ownership.md, deadweight.md, frontend.md.
 
-Also: (a) three or more same-shaped functions a data table would shrink; (b)
-predict the owning files of ten likely changes from the tree and
+Also, run by the coordinator before dispatch and reported with the findings: (a)
+report the families of three or more same-shaped functions a data table would
+shrink; (b) predict the owning files of ten likely changes from the tree and
 `docs/ARCHITECTURE.md` before reading code; report the hit rate.
 
 ## Lenses
@@ -48,8 +49,9 @@ predict the owning files of ten likely changes from the tree and
    commits touching production files (`git log --no-merges -n 30 --numstat`):
    report median and p90 production files touched per commit and the top
    co-changing pairs across different modules (shotgun surgery). Read the three
-   widest recent feature commits for a missing owner or leaked contract. Inspect `quality/baseline.toml` (or the
-   repository's ratchet baselines) and list production files from 800 lines:
+   widest recent feature commits for a missing owner or leaked contract.
+   Inspect `quality/baseline.toml` (or the repository's ratchet baselines) and
+   list production files from 800 lines:
    each is a lead (see Large files below), never a finding by itself. Hunt
    adapter/translation tax (modules that translate near-identical
    record shapes back and forth across layers or sibling packages) and

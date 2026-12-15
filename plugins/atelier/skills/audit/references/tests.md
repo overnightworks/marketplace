@@ -11,8 +11,9 @@ viewport its app has set up is no finding.
 
 Hand-offs: depth.md (Test size shape check), deadweight.md.
 
-Count first-party patch sites as a lead (no ratio); each finding records
-`introduced_by`, its introducing commit.
+Count `patch` and `monkeypatch` sites that target this repository's own modules
+as a lead in the report (no ratio); each finding records `introduced_by`, its
+introducing commit.
 
 ## Procedure
 

@@ -1,7 +1,0 @@
-claim_id = "1202e17a8166468c9ec99f936d56e12d"
-agent = "Claude 5729936b-8725-4ad9-8576-049321af85a4"
-role = "builder"
-base = "ecb96df974a1c3108e1f14d4e1875b71a30dd0e2"
-branch = "claude/issue-1484-head-decided-lines-are-prose"
-scope = ["docs/contract/HEAD.md"]
-opened_commit = "1aef6ca05af7a031a3c43baedce562fc77277d11"

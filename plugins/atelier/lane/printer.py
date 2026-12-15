@@ -60,11 +60,11 @@ SHARED = json.loads("""
     "wait": {"rate":{"code":0,"err":""},"exhausted":[],"slept":0},
     "open": {"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},
     "patch": {"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},
-    "branch": {"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},
+    "branch": {"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},
     "scope": {"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},
     "record": {"check":{"code":0,"err":""}},
-    "begin": {"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},
-    "show": {"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},
+    "begin": {"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
+    "show": {"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
     "add": {"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},
     "recording": {"add":{"code":0,"err":"","out":""}},
     "untree": {"remove":{"code":0,"err":"","out":""}},
@@ -242,6 +242,10 @@ def patch_commands(pull: str, repository: str, file: str) -> Plan:
     return (("patch", ("gh", "api", "--method", "PATCH", f"{api(repository)}/pulls/{pull}", "--field", f"body=@{file}", "--jq", ".number")),)
 
 
+def open_pulls_command(branch: str, repository: str) -> Command:
+    return ("gh", "pr", "list", "--head", branch, "--state", "open", "--json", "number", *target(repository))
+
+
 def open_commands(item: str, branch: str, repository: str, file: str) -> Plan:
     def create(ran: Ran) -> Command:
         if not posts_body(ran):
@@ -249,22 +253,27 @@ def open_commands(item: str, branch: str, repository: str, file: str) -> Plan:
         return ("gh", "pr", "create", "--head", branch, "--title", ran["item"].stdout.strip(), "--body-file", file, *target(repository))
 
     return (
-        ("list", ("gh", "pr", "list", "--head", branch, "--state", "open", "--json", "number", *target(repository))),
+        ("list", open_pulls_command(branch, repository)),
         ("item", ("gh", "api", api(repository) + "/issues/" + item, "--jq", ".title")),
         ("create", create),
         ("check", lambda ran: ("aco", "check", str(number(ran))) if number(ran) else ("true",)),
     )
 
 
-def branch_commands(*word: str) -> Plan:
+def branch_commands(item: str, repository: str, word: str) -> Plan:
+    def list_pulls(ran: Ran) -> Command:
+        branch = ran["branch"].stdout.strip()
+        return open_pulls_command(branch, repository) if branch else ("true",)
+
     commands = (
         ("branch", ("git", "branch", "--show-current")),
         ("top", ("git", "rev-parse", "--show-toplevel")),
         ("common", ("git", "rev-parse", "--path-format=absolute", "--git-common-dir")),
+        ("list", list_pulls),
     )
     if not word:
         return commands
-    return (*commands, ("item", ("gh", "api", api(word[1]) + "/issues/" + word[0], "--jq", ".body")))
+    return (*commands, ("item", ("gh", "api", api(repository) + "/issues/" + item, "--jq", ".body")))
 
 
 def scope_commands(item: str, branch: str) -> Plan:
@@ -643,6 +652,7 @@ def stored_runs_view(listing: str, run: str) -> dict[str, Json]:
             "lastGate": gates[-1]["verdict"] if gates else None,
             "lost": lost_runs(others),
             "ended": runs[-1]["end_tip"],
+            "started": runs[-1]["start_tip"],
         }
     except (ValueError, LookupError, TypeError, AttributeError, StopIteration):
         return {}
@@ -709,6 +719,7 @@ def printed_values(step: str, rest: list[str], word: str | None, nonce: str, com
     if step == "open":
         values["number"] = number(ran)
     if step == "branch":
+        values["number"] = next((pull["number"] for pull in opened(ran)), None)
         values["installed"] = installed_lane()
     if step == "ci":
         values["uncovered"] = uncovered_paths(ran)
@@ -775,8 +786,8 @@ def main(arguments: list[str]) -> None:
     if step not in STEP_COMMANDS:
         sys.exit(f"no such step: {step}")
     # A branch step's quoted word is only searched for in the item body and reaches no command.
-    word = urllib.parse.unquote(rest[2]) if step == "branch" and len(rest) > 2 else None
-    command_arguments = [command_argument(argument) for argument in (rest[:2] if step == "branch" else rest)]
+    word = urllib.parse.unquote(rest[2]) if step == "branch" else None
+    command_arguments = [command_argument(argument) for argument in (rest[:3] if step == "branch" else rest)]
     values = cut_errors(printed_values(step, command_arguments, word, nonce, Commands(existing_directory(worktree), worktree)))
     print(relay_line(without_defaults(values, SHARED["defaults"][step])))
 

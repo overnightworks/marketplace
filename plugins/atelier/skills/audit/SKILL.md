@@ -167,27 +167,26 @@ names the call and its reason.
   (aco anchors on the newest issue with the label, so the old sha would keep the
   entry due), and folds the still-open rows of the previous one into it or names
   it; a run outside a standing entry still sharpens the one that exists. Its
-  distributor text, also when the run closes it at once, names the repository's largest baseline entry (the one with
-  the most debt in the ratchet baselines of quality's `size` and `clone` rules,
-  or the repository's own baseline) and its owner, so the head can cut it as an
-  owned slice; a run with no baseline says so in one line. The
+  distributor text, even when closed at once, names the repository's largest baseline entry (the one with
+  the most debt in quality's `size` and `clone` ratchet baselines or the
+  repository's own) and its owner, so the head can cut it as an
+  owned slice; a run with no baseline says so. The
   `tests` and `ownership` lenses run together as one audit; these starting
-  numbers are stated here once, and the other lenses' references give the
-  numbers a repository puts into its own entry:
+  numbers are stated here once; `platform.md` and `standards.md` give their own:
 
   ```toml
   [[audit]]
   name = "tests-and-ownership"
   label = "audit-tests-ownership"
-  landings = 50
-  days = 7
+  landings = 100
+  days = 30
   run = "Run the atelier audit skill with the tests and ownership lenses."
 
   [[audit]]
   name = "architecture"
   label = "audit-architecture"
-  landings = 100
-  days = 7
+  landings = 200
+  days = 30
   run = "Run the atelier audit skill with the architecture check goal."
   ```
 - **Prevention check.** A lens whose reference names one closes its report

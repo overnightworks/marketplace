@@ -11,6 +11,9 @@ viewport its app has set up is no finding.
 
 Hand-offs: depth.md (Test size shape check), deadweight.md.
 
+Report the count of `patch` sites on this repository's own modules as a lead (no
+ratio); each finding records `introduced_by`, its commit.
+
 ## Procedure
 
 1. Mode: a change audit inspects changed source and tests; a full audit

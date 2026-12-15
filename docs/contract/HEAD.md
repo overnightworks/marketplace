@@ -91,7 +91,8 @@ An explicit operator request wins. Otherwise:
    worktree and branch go. Check the fleet standards covering the repository
    for a due adoption trigger.
 2. Resume an unfinished lane you own. Otherwise production, security, data
-   loss and red CI come first, then the item `aco next` names; an item it ranks lower
+   loss and red CI come first, then a due audit, run by a fresh read-only agent,
+   then the item `aco next` names; an item it ranks lower
    needs `--out-of-order REASON`. Prefer the smallest coherent item that
    unlocks later work.
 3. With nothing actionable, compare the repository with its vision and with the
@@ -217,7 +218,10 @@ it from its branch and claims after adoption.
   to their owning item, never into fresh issues. Items born from one review
   share a label naming it; the distributor closes once every finding is landed,
   folded into an owner or retired. No finding lives only in chat or task output;
-  no review floods the board.
+  no review floods the board. `HIGH` is cut at once, as a bug or under its
+  security, data or CI label; `MEDIUM` that breaks a ruled sentence runs like a
+  release, ahead of new feature work and behind the operator's wishes; `LOW`
+  stays text in its distributor and never takes `priority:first`.
 
 ## Other repositories
 

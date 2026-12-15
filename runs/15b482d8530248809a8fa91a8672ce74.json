@@ -528,6 +528,11 @@
         "sample": "none",
         "recut": false
       }
+    },
+    {
+      "run": "61e3744dd44946bca0a42eeff4b710d7-3",
+      "start_tip": "ca95ba06acf1d4596b40ec3b07d42564a84504e7",
+      "follows": true
     }
   ]
 }

@@ -1,0 +1,8 @@
+claim_id = "6b396f0a1eff48e1b4249cd013c4301c"
+agent = "Claude 5729936b-8725-4ad9-8576-049321af85a4"
+role = "builder"
+base = "3a2465b896572308db9f5e043b2e09ed17a005bd"
+branch = "claude/issue-1509-named-lane-runs-installed-build"
+scope = ["README.md", "plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "scripts/install_marketplace.py", "tests"]
+opened_commit = "5972e906ed73521d58d78cb4726c6b2923763706"
+whole_reason = "The lane's input check, its generated lane.js, the installer and the README's Layout describe one resolution path and change together."

@@ -233,6 +233,12 @@ test('run-record: a build run that stops at record before its open step names th
   assert.deepEqual(result.resume, { pr: 3788, tip: result.tip })
 })
 
+test('run-record: a build run whose pull request list cannot be read hands back tip alone', async () => {
+  const { result } = await runLane(builtLane, { ...readyAnswers, build: built, branch: { open_pulls: [3788], list_code: 1, list_error: 'HTTP 500' }, add: { add_error: holderRefusal('add a run to') } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.deepEqual(result.resume, { tip: result.tip })
+})
+
 test('run-record: a record that aco lane-record check refuses at the first proven point ends the run awaiting-head at record before the tester and asks for a new run with pr and tip', async () => {
   const refusal = 'lane record is invalid: version 2 is unknown'
   const { result, launchedAgents } = await runLane(resumeArgs, { ...readyAnswers, 'record-1': { record_error: refusal } })

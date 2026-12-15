@@ -63,7 +63,9 @@ before reading code.
    contracts), and whether the right fix belongs in the shared upstream owner
    instead of per-consumer glue. Run `quality twins scan` for cross-repository
    function and shape families.
-   A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.
+   A miss proves nothing; a hit is a lead to read, and once reading confirms
+   it, it is existing code repeated and ranks HIGH. A refusal for a sibling
+   clone that is behind: follow its `next:` line or add `--offline`.
 6. **First-principles shape and growth forensics.** Step outside the existing
    architecture and judge whether the system itself is the cleanest shape for
    its declared capability. First measure 30-day net line growth

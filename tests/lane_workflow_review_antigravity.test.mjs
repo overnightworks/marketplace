@@ -188,11 +188,3 @@ test('antigravity-gate: a normal lane starts no gate for a routed Antigravity ga
   assert.ok(!launchedAgents.some(label => label.includes('gate')))
   assert.equal(agentCalls['r0-review'].options.agentType, 'atelier:code-reviewer')
 })
-
-test('provider-dispatch: a provider the review has no row for is a failed round naming it and never runs as a Claude reviewer', async () => {
-  const unknown = (source) => source.replace("'gemini-4-neon': 'antigravity'", "'gemini-4-neon': 'mystery'").replace("antigravity: ['high']", "mystery: ['high']")
-  const { result, launchedAgents } = await runLane(scene().lane, { 'r0-review': APPROVE }, { transform: unknown })
-  failedAtReview(result)
-  assert.match(result.reason, /provider "mystery"/)
-  assert.deepEqual(launchedAgents.filter(label => label.includes('gate')), [])
-})

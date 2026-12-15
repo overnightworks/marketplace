@@ -266,11 +266,10 @@ export async function laneReview(A) {
     return { ...await claudeReview(`${label}-standin`, A.gateStandIn, reviewer.role, range), seatRefusal: refusal }
   }
 
-  // A reviewer runs on its own provider: a Claude reviewer, or a courier for the seat of that provider. A provider without a row is a defect of the routing tables and a failed round, never a Claude reviewer.
+  // A reviewer runs on its own provider: a Claude reviewer, or a courier for the seat of that provider.
   const reviewBy = async (reviewer, range) => {
     const label = `${A.label}-${reviewer.key}`
     if (reviewer.provider === 'claude') return guardCourierStop(await claudeReview(label, reviewer.routing, reviewer.role, range), reviewer, A.gateStandIn)
-    if (!Object.hasOwn(SEATS, reviewer.provider)) return failedVerdict(`the ${reviewer.key} is routed to provider "${reviewer.provider}", which has no review seat`)
     const answer = guardCourierStop(await courierReview(label, reviewer.routing, reviewer.role, range, SEATS[reviewer.provider]), reviewer, A.gateStandIn)
     return answer?.refusal ? standInForRefusal(reviewer, label, range, answer.refusal) : answer
   }

@@ -30,6 +30,11 @@ trap 'echo term >> {terms}' TERM
 touch {ready}
 for _ in $(seq 40); do /bin/sleep 0.05; done
 """
+# The real timeout leaves the process group it was started in, so a TERM to probe-run's group never
+# reaches it; the stand-in does the same before it counts.
+LEAVES_ITS_PROCESS_GROUP = """#!/bin/sh
+[ -n "$IN_OWN_GROUP" ] || IN_OWN_GROUP=1 exec python3 -c 'import os, sys; os.setpgid(0, 0); os.execv(sys.argv[1], sys.argv[1:])' "$0" "$@"
+"""
 IGNORES_TERM = """#!/bin/sh
 trap '' TERM
 touch {ready}
@@ -137,7 +142,9 @@ def test_a_first_process_killed_after_the_start_ends_probe_run_with_pastas_statu
 def test_sends_one_term_however_many_stop_signals_arrive(real_machine, tmp_path, stop):
     """A timeout forwards every TERM it gets, so the one it is sent must stay one."""
     stack = Stack(tmp_path, COUNTS_TERM_FOR_TWO_SECONDS)
-    machine = with_system_tool_ahead(real_machine, tmp_path, "timeout", stack.script.read_text())
+    machine = with_system_tool_ahead(
+        real_machine, tmp_path, "timeout", LEAVES_ITS_PROCESS_GROUP + stack.script.read_text().removeprefix("#!/bin/sh\n")
+    )
     probe = start_stack_under_probe_run(machine, stack)
 
     try:

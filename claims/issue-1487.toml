@@ -1,0 +1,8 @@
+claim_id = "3c17e6faba5d4dcaa65473ec5396b1d7"
+agent = "Claude 5729936b-8725-4ad9-8576-049321af85a4"
+role = "builder"
+base = "ef0211b52593cd3c4844e4013fdc5c899e465b34"
+branch = "claude/issue-1487-escalated-resume-carries-open-findings"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
+opened_commit = "505e419d918f1ca2e4fd70a9f5ea9af9053854ac"
+whole_reason = "One behaviour, the resume of an escalated fix round and the judgement of a fixer that finds every carried finding met or settled, across the lane modules, the generated lane.js, lane.md and the harness tests."

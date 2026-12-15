@@ -249,9 +249,11 @@ The design skill is advice and never blocks a landing:
   model accepts and only for the gate (a review, build or fix on it is refused at input). Its
   courier is the Codex courier with the Antigravity row: the providers skill's read-only `agy`
   command inside the `bwrap` bind, with the composed model id `gemini-4-neon-high`, the rules of
-  the `code-reviewer` agent inlined in the brief, and a deny list for MCP tools and URL reads. A
+  the `code-reviewer` agent inlined in the brief, and a deny list for MCP tools and URL reads. The
+  seat runs no command, so the start line appends the whole lane's `git diff` and its numstat to the
+  brief outside the bind, and a brief at the 128 KiB argument limit of agy is a failed start. A
   judge step in the start line reads the one JSON envelope fail closed: only an agy exit 0, status
-  `SUCCESS`, no denied action and a verdict of the schema's shape write the out file, so any other
+  `SUCCESS`, no denied action and a `structured_output` valid against the verdict schema write the out file, so any other
   run ends with a non-zero marker or no valid out file and is a failed round. A failed Antigravity
   seat carries no usage limit and no refusal (their shapes are unobserved) and never reaches the
   stand-in. agy writes nothing until it ends, so its run log stays unchanged from the start and

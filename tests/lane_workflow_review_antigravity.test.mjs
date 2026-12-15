@@ -10,23 +10,38 @@ import { runLane, courierBriefOf, installFake, storedLane, APPROVE, PASS, greenC
 const antigravityGate = { model: 'gemini-4-neon', effort: 'high' }
 const antigravityLane = { ...materialLane, routing: { gate: antigravityGate } }
 const reachesTheEnd = { 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
+const schemaFinding = { ...gateFinding, kind: 'defect' }
 const approvedVerdict = { verdict: 'APPROVE', blocking: [], followups: [], checked_correct: 'everything' }
 const successEnvelope = (structuredOutput) => ({ conversation_id: 'c1', status: 'SUCCESS', response: '', denied_actions: [], structured_output: structuredOutput })
 
 // A stand-in for `bwrap` that runs the command after its flags, and for `agy` that records how it was called and prints one scripted envelope.
 const FAKE_BWRAP = '#!/bin/sh\nwhile [ "$1" != agy ]; do shift; done\nexec "$@"\n'
 const fakeAgy = (root) => `#!/bin/sh
-while [ $# -gt 0 ]; do [ "$1" = --settings ] && cp "$2" ${root}/settings-at-start; [ "$1" = --model ] && printf '%s' "$2" > ${root}/model-at-start; shift; done
+while [ $# -gt 0 ]; do [ "$1" = --settings ] && cp "$2" ${root}/settings-at-start; [ "$1" = --model ] && printf '%s' "$2" > ${root}/model-at-start; [ "$1" = -p ] && printf '%s' "$2" > ${root}/brief-at-start; shift; done
 cat "$FAKE_AGY_STDOUT"
 exit "$FAKE_AGY_EXIT"
 `
 
+// The lane's worktree as a repository: origin/main holds one file, the lane's commit changes it and adds another.
+const LANE_DIFF = { changedLine: 'let answer = 42', addedFile: 'lane-added.txt' }
+function laneRepository(worktree, bulkBytes = 0) {
+  const git = (...args) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: worktree, encoding: 'utf8' })
+  git('init', '-q', '-b', 'main')
+  fs.writeFileSync(path.join(worktree, 'src.txt'), 'let answer = 1\n')
+  git('add', '.'); git('commit', '-q', '-m', 'base')
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  fs.writeFileSync(path.join(worktree, 'src.txt'), `${LANE_DIFF.changedLine}\n`)
+  fs.writeFileSync(path.join(worktree, LANE_DIFF.addedFile), `added\n${'x'.repeat(bulkBytes)}`)
+  git('add', '.'); git('commit', '-q', '-m', 'lane')
+}
+
 // One lane's scratch tree with stub gh, bwrap and agy on the PATH of the courier's start command.
-function scene() {
+function scene({ bulkBytes } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-review-agy-'))
   process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }))
   const [scratch, worktree, bin, home] = ['scratch', 'worktree', 'bin', 'home'].map(name => fs.mkdirSync(path.join(root, name)) ?? path.join(root, name))
   fs.mkdirSync(path.join(home, '.gemini'))
+  laneRepository(worktree, bulkBytes)
   installFake(bin, 'gh', `#!/bin/sh\ncase "$1" in issue) printf 'ITEM BODY' ;; pr) printf 'PR BODY' ;; esac\n`)
   installFake(bin, 'bwrap', FAKE_BWRAP)
   installFake(bin, 'agy', fakeAgy(root))
@@ -39,7 +54,8 @@ function scene() {
       const base = prompt.match(/(\/\S+)-run\.pid/)[1]
       fs.writeFileSync(`${base}-brief.md`, courierBriefOf(prompt).brief)
       const startLine = prompt.split('\n').find(line => line.includes('setsid nohup bash -c')).trim()
-      spawnSync('sh', ['-c', startLine], { cwd: root, env: { ...environment, FAKE_AGY_STDOUT: stdout, FAKE_AGY_EXIT: String(exit) } })
+      const started = spawnSync('sh', ['-c', startLine], { cwd: root, env: { ...environment, FAKE_AGY_STDOUT: stdout, FAKE_AGY_EXIT: String(exit) }, encoding: 'utf8' })
+      if (started.status !== 0) return failedCourier({ codexExit: -1, note: started.stderr })
       spawnSync('sh', ['-c', 'until [ -f "$0" ]; do sleep 0.05; done', `${base}-out.json.exit`], { timeout: 10000 })
       const code = Number(fs.readFileSync(`${base}-out.json.exit`, 'utf8'))
       if (code !== 0) return failedCourier({ codexExit: code, note: fs.readFileSync(`${base}-run.log`, 'utf8') })
@@ -77,13 +93,31 @@ test('antigravity-gate: the seat starts agy under the read-only bind with the co
 test('antigravity-gate: the seat\'s brief carries the rules of the code-reviewer agent', async () => {
   const { lane, seat } = scene()
   const { agentCalls } = await runLane(lane, gatedBy(seat(successEnvelope(approvedVerdict))))
-  const rules = fs.readFileSync(new URL('../plugins/atelier/agents/code-reviewer.md', import.meta.url), 'utf8').replace(/^---\n[\s\S]*?\n---\n/, '').trim()
-  assert.ok(courierBriefOf(agentCalls['r0-gate'].prompt).brief.includes(rules))
+  const { brief } = courierBriefOf(agentCalls['r0-gate'].prompt)
+  assert.ok(brief.includes('Judge one bounded diff like a repository owner.'))
+  assert.ok(brief.includes('Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.'))
+})
+
+test('antigravity-gate: the brief agy receives carries the diff and the numstat of the reviewed range, which the seat cannot produce itself', async () => {
+  const { lane, seat, fileAtStart } = scene()
+  await runLane(lane, gatedBy(seat(successEnvelope(approvedVerdict))))
+  const brief = fileAtStart('brief-at-start')
+  assert.ok(brief.includes(`+${LANE_DIFF.changedLine}`))
+  assert.ok(brief.includes(`b/${LANE_DIFF.addedFile}`))
+  assert.match(brief, new RegExp(`\\t${LANE_DIFF.addedFile}\\n`))
+})
+
+test('antigravity-gate-fail-closed: a diff that would take the brief past the 128 KiB argument limit is a failed start and agy never runs', async () => {
+  const { lane, seat, fileAtStart } = scene({ bulkBytes: 200 * 1024 })
+  const { result, launchedAgents } = await runLane(lane, gatedBy(seat(successEnvelope(approvedVerdict))))
+  failedAtReview(result)
+  assert.throws(() => fileAtStart('brief-at-start'), { code: 'ENOENT' })
+  assert.ok(!launchedAgents.some(label => label.endsWith('standin')))
 })
 
 test('antigravity-gate: a REVISE envelope sends its findings to the fix round verbatim', async () => {
   const { lane, seat } = scene()
-  const revise = successEnvelope({ ...approvedVerdict, verdict: 'REVISE', blocking: [gateFinding] })
+  const revise = successEnvelope({ ...approvedVerdict, verdict: 'REVISE', blocking: [schemaFinding] })
   const { result, agentCalls } = await runLane(lane, {
     'r0-review': APPROVE, 'r0-gate': seat(revise), 'fix-1': { ...resumeFix, files: ['src/x.py'] }, 'r1-review': APPROVE, 'r1-gate': seat(successEnvelope(approvedVerdict)), 'e2e-0': PASS, 'ci-0': greenCi(resumeFixedTip),
   })
@@ -98,6 +132,10 @@ const failedShapes = [
   ['a status other than SUCCESS', () => [{ ...successEnvelope(approvedVerdict), status: 'ERROR' }]],
   ['an envelope without structured_output', () => [{ conversation_id: 'c1', status: 'SUCCESS', response: '', denied_actions: [] }]],
   ['an empty structured_output', () => [successEnvelope({})]],
+  ['an APPROVE without checked_correct', () => [successEnvelope({ verdict: 'APPROVE', blocking: [], followups: [] })]],
+  ['an APPROVE with an unknown extra key', () => [successEnvelope({ ...approvedVerdict, confidence: 1 })]],
+  ['a REVISE whose finding lacks its evidence', () => [successEnvelope({ ...approvedVerdict, verdict: 'REVISE', blocking: [{ ...schemaFinding, evidence: undefined }] })]],
+  ['a REVISE whose finding is no object', () => [successEnvelope({ ...approvedVerdict, verdict: 'REVISE', blocking: ['see notes'] })]],
   ['a structured_output that is no verdict', () => [successEnvelope({ verdict: 'approved', blocking: [], followups: [] })]],
   ['a denied action beside an APPROVE', () => [{ ...successEnvelope(approvedVerdict), denied_actions: [{ action: 'command', display_name: 'Bash' }] }]],
 ]

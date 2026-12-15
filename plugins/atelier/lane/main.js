@@ -159,6 +159,8 @@ const history = []
 const followups = []
 const disputed = []
 let pr = A.pr || null
+// The pull request the branch has when the run starts: a stop before the open step names it in the resume, since the stopped run may have opened it.
+let branchPull
 let tip = A.tip || null
 const moveTip = (next) => { tip = next }
 let buildReuse = null
@@ -205,8 +207,6 @@ const routingLine = () => laneRouting({ routing: ROUTING, history, fixRole: fixR
 // The one owner of the next run's form: the arguments that replace this run's build, pr, tip, deltaFrom, answers, fixFirst and foldIn as a whole (lane.md, Awaiting-head results).
 // A stop names only what its next review would have been told: its batch as fixFirst or foldIn, its delta as deltaFrom with the answers that go with it; without them the next run reviews the whole lane.
 // A deltaFrom at the tip with no batch is dropped, since the lane's input check refuses it; a blocked fixer's answer reads no tip, so its resume has none.
-// The pull request the branch has when the run starts: a stop before the open step names it in the resume, since the stopped run may have opened it.
-let branchPull
 function resumeOf(next) {
   if (!tip) return { build: A.build }
   const resumeTip = next.tip ?? tip

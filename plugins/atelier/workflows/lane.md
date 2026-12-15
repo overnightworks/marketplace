@@ -519,8 +519,9 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   the lane writes (`Work-Item: #<n>` and `Closes #<n>` on their own lines, then
   the builder's `body`), and runs `aco check <pr>` once. A failed or unreachable
   call, or an `aco check` refusal, ends awaiting-head at stage `open` with the
-  command the head runs, and the resume is `tip`, which adopts the pull request
-  that exists. A run with `pr` and `tip` opens nothing.
+  command the head runs, and the resume is `tip` (`pr` and `tip` when the branch
+  already has a pull request; a pull request list that cannot be read leaves `pr`
+  out), which adopts the pull request that exists. A run with `pr` and `tip` opens nothing.
 - The local-path check: before `gh pr create` and before a patch the printer rewrites an absolute
   path under the worktree in the body file to its repository-relative form and
   refuses a body that names another path under HOME, the scratch directory or the

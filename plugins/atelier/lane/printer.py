@@ -242,6 +242,10 @@ def patch_commands(pull: str, repository: str, file: str) -> Plan:
     return (("patch", ("gh", "api", "--method", "PATCH", f"{api(repository)}/pulls/{pull}", "--field", f"body=@{file}", "--jq", ".number")),)
 
 
+def open_pulls_command(branch: str, repository: str) -> Command:
+    return ("gh", "pr", "list", "--head", branch, "--state", "open", "--json", "number", *target(repository))
+
+
 def open_commands(item: str, branch: str, repository: str, file: str) -> Plan:
     def create(ran: Ran) -> Command:
         if not posts_body(ran):
@@ -249,7 +253,7 @@ def open_commands(item: str, branch: str, repository: str, file: str) -> Plan:
         return ("gh", "pr", "create", "--head", branch, "--title", ran["item"].stdout.strip(), "--body-file", file, *target(repository))
 
     return (
-        ("list", ("gh", "pr", "list", "--head", branch, "--state", "open", "--json", "number", *target(repository))),
+        ("list", open_pulls_command(branch, repository)),
         ("item", ("gh", "api", api(repository) + "/issues/" + item, "--jq", ".title")),
         ("create", create),
         ("check", lambda ran: ("aco", "check", str(number(ran))) if number(ran) else ("true",)),
@@ -259,7 +263,7 @@ def open_commands(item: str, branch: str, repository: str, file: str) -> Plan:
 def branch_commands(item: str, repository: str, word: str) -> Plan:
     def list_pulls(ran: Ran) -> Command:
         branch = ran["branch"].stdout.strip()
-        return ("gh", "pr", "list", "--head", branch, "--state", "open", "--json", "number", *target(repository)) if branch else ("true",)
+        return open_pulls_command(branch, repository) if branch else ("true",)
 
     commands = (
         ("branch", ("git", "branch", "--show-current")),

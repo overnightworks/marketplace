@@ -48,14 +48,10 @@ const proofCases = [
   ['a not-run proof with a reason counts the finding fixed', { regression: [proofOf(1, { after: 'not run', notRun: 'no room on this machine' }), proofOf(2)] }, undefined],
   ['a removal counts the finding fixed', { regression: [proofOf(1, { before: 'not run', after: 'not run', resolution: 'removed' }), proofOf(2)] }, undefined],
   ['a resolved entry with evidence counts the finding fixed', { resolved: [satisfied(defectWithoutDraft, 'u.py already pins it', 1), satisfied(second, 'u.py already pins it', 2)] }, undefined],
+  ['a resolved entry without evidence leaves every finding open', { resolved: [{ finding: 1, text: 'met', where: 'x', evidence: '' }] }, batch],
 ]
 for (const [name, fixed, left] of proofCases) {
   test(`a blocked fixer's resume: ${name}`, async () => {
     assert.deepEqual(await resumeOf(fixed), left)
   })
 }
-
-test('a blocked fixer whose resolved entry has no evidence leaves the finding in the resume', async () => {
-  const { result } = await runLane({ ...resumeArgs, fixFirst: batch, deltaFrom: olderTip }, { 'fix-1': blockedFix({ resolved: [{ finding: 1, text: 'met', where: 'x', evidence: '' }] }) })
-  assert.deepEqual(result.resume.fixFirst, batch)
-})

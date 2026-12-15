@@ -358,7 +358,7 @@ async function relayStep(A) {
   const outsideAnswers = (fixed) => (fixed.outside || []).filter(o => o.where.trim())
   // A removal the same answer also lists in outside, on an unchanged tip, is that outside answer.
   const answeredOutsideFinding = (fixed, index) => fixed.unchanged && outsideAnswers(fixed).some(o => o.finding === index + 1)
-  // A carried round's blocking finding the lane tip already meets: the fixer's resolved entry with its evidence, which also answers a removal of that finding that carried no diff.
+  // A carried round's blocking finding the lane tip already meets (an earlier fixer's commits): the fixer's resolved entry with its evidence, which also answers a removal of that finding that carried no diff. An unchanged tip is a fix too when every blocking finding is so met; only that round's answer reaches a review.
   const metAtCarriedTip = (fixed, index) => Boolean(A.carried) && Boolean(fixed.unchanged) && (fixed.resolved || []).some(r => proves(r, index) && (r.evidence || '').trim())
   const answeredOutside = (fixed, blocking, foldIn) => {
     const answers = outsideAnswers(fixed)
@@ -367,14 +367,12 @@ async function relayStep(A) {
     const anyAnswer = answers.length > 0
     return anyAnswer && blockingAnswered && foldInAnswered
   }
-  // An unchanged tip is a fix too when the fixer proves every blocking finding of the carried round already met by the lane tip (an earlier fixer's commits); only that round's answer reaches a review.
-  const everyBlockingResolved = (fixed, blocking) => blocking.length > 0 && blocking.every((_, index) => metAtCarriedTip(fixed, index))
   // Why a fixer's answer does not count as a fix, or null when it does.
   function fixRejection(fixed, blocking, foldIn) {
     const { findingNumbers, ...rejection } = fixed.proofRejection ?? {}
     if (findingNumbers) return { ...rejection, lastBlocking: findingNumbers.map(number => blocking[number - 1]) }
     // Settled fold-ins leave the lane at the held tip; a round without blocking findings asks for no merge of main, so a merge there is unasked work.
-    if (fixed.unchanged) return everyFoldInSettled(fixed, blocking, foldIn) || answeredOutside(fixed, blocking, foldIn) || everyBlockingResolved(fixed, blocking) || checkpointMet(fixed, blocking) ? null : { reason: 'the fixer changed nothing', lastBlocking: blocking }
+    if (fixed.unchanged) return everyFoldInSettled(fixed, blocking, foldIn) || answeredOutside(fixed, blocking, foldIn) || (blocking.length > 0 && blocking.every((_, index) => metAtCarriedTip(fixed, index))) || checkpointMet(fixed, blocking) ? null : { reason: 'the fixer changed nothing', lastBlocking: blocking }
     const mergeWasTheFinding = blocking.length === 1 && blocking[0].where === MERGEABLE_WHERE
     if (fixed.mergeOnly && !mergeWasTheFinding) return { reason: 'the fixer only merged main and fixed nothing', lastBlocking: blocking }
     return null

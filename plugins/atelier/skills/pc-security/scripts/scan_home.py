@@ -17,9 +17,10 @@ Exit 0: no finding stands. Exit 1: a finding stands. Exit 2: the scan failed; th
 line says why. Exit 130: interrupted, nothing kept.
 
 Before keeping the page and the state, quality scans both. A refusal names each
-refused file with its hits by line, page section or state field and rule, or as
-unchecked. The state is kept whenever its own check passed, so the next run hands
-quality only the changed files; the page is kept only when both passed.
+refused file with its hits by line, page section or state field and rule, or with
+quality's reason it was not checked; it quotes only rule ids and fixed reason words,
+reduced to names. The state is kept whenever its own check passed, so the next run
+hands quality only the changed files; the page is kept only when both passed.
 
 The page also holds the facts system_facts collects: ports, updates, disk
 encryption, apps and rights, each under its own heading.
@@ -112,7 +113,7 @@ Key = tuple[int, int]
 
 
 class ScanFailed(RuntimeError):
-    """The scan could not be judged; the message is the script's own text and quotes nothing quality wrote."""
+    """The scan could not be judged; the message is the script's own text and quotes quality only as rule ids and fixed reason words, reduced to names."""
 
 
 @dataclass(frozen=True)
@@ -561,7 +562,8 @@ def keep(state_directory: Path, scratch: Path, files: dict[str, str]) -> None:
         if position in rows.unchecked or position in rows.hits
     }
     kept = () if STATE_FILE in refused else tuple(name for name in files if name not in refused)
-    for name in reversed(kept):  # the state before the page: a failed replace leaves the state kept and the page not
+    # the state before the page: a failed replace leaves the state kept and the page not
+    for name in sorted(kept, key=lambda name: name != STATE_FILE):
         os.replace(scratch / name, state_directory / name)
     if refused:
         raise ScanFailed(f"the self-check refused {', '.join(refused.values())}; {KEEP_OUTCOMES[kept]}")

@@ -181,7 +181,7 @@ export async function laneReview(A) {
     // The command of the providers skill's Antigravity reviewer (read-only): a write is stopped by the bind, a seat's usage limit and refusal shapes are unobserved, so a failed run is only failed.
     antigravity: {
       name: 'Antigravity',
-      sandboxIntro: 'Read-only sandbox: read the files of the worktree with your file tools and do not run tests; a tool call that needs a permission no rule grants is denied and ends your run, so run no shell command, git included: the git commands of the range below are given as their output, which follows this brief.',
+      sandboxIntro: 'Read-only sandbox: read the files of the worktree with your file tools and do not run tests; a tool call that needs a permission no rule grants is denied and ends your run, so run no shell command, git included: the whole lane\'s diff follows this brief as the output of the git commands its header names, and the range below names the part to judge closely.',
       sandboxLimits: 'The filesystem is read-only and you must use no network; report a check you cannot make as not verified, never as a blocking finding.',
       rules: `The rules you apply, from the code-reviewer agent:\n${REVIEWER_RULES}\n\n`,
       leftovers: base => ` ${base}-envelope.json ${base}-settings.json ${base}-judge.py`,

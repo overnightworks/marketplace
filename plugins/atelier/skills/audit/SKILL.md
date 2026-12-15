@@ -172,8 +172,7 @@ names the call and its reason.
   repository's own) and its owner, so the head can cut it as an
   owned slice; a run with no baseline says so. The
   `tests` and `ownership` lenses run together as one audit; these starting
-  numbers are stated here once, and the other lenses' references give the
-  numbers a repository puts into its own entry:
+  numbers are stated here once; `platform.md` and `standards.md` give their own:
 
   ```toml
   [[audit]]

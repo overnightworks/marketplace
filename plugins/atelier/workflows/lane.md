@@ -394,9 +394,12 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   script built, the worktree (the first after the blob id) and the step's own arguments
   included. The printer checks it before its first command, runs its commands in the
   worktree and ends before any command on an argument that starts with a dash, so an agent that retypes a path, a run id, a sha or the
-  worktree gets none of the printer's commands run with the mistyped value (a step's
-  `before` prefix runs ahead of the launcher and is not under the CRC): the printer prints no
-  relay line, the reader fails the line, and the one reread follows.
+  worktree gets none of the printer's commands run with the mistyped value: the printer prints no
+  relay line, the reader fails the line, and the one reread follows. No command of a relay step or
+  courier types Python source: a courier cuts its brief out of its own workflow transcript and
+  compares its checksum through the printer's `cut` and `verify` steps, which are launcher calls under the
+  CRC of their own, print no line and end the command chain with `NO_BRIEF_RECORD` or `BRIEF_MISMATCH`
+  (a retyped brief path or token fails the CRC before anything is cut).
 - A relay line carries no value equal to its default (an exit code 0 with no error text, an empty list, a null that
   reports nothing, a stored-runs view with nothing stored): one declaration per relay step in the shared block of `lane/printer.py` (the script carries it as `RELAY_SHARED`) names the
   defaults, the printer leaves them off, and the script puts them back only after the line's CRC32 passed. The reader
@@ -605,7 +608,7 @@ approval of an earlier run counts as one of this run, with both exemptions kept:
 earlier review approved is no miss either. A run that does not follow counts only its own approvals (aco shows
 the lane's misses as unknown then). When the read fails, the record leaves `misses` out, aco shows the lane's
 misses as unknown, and the result names the gap in `missesGap`; the status stays. After a successful read the result shows `storedRuns`: the run's `follows` and the shas it read. The record also holds each review and gate verdict with the full sha it judged, the approving one last. No model retypes it: a
-courier cuts it out of its own transcript into the file, compares its CRC32 with the script's, and only
+courier's `cut` printer call cuts it out of its own transcript into the file and compares its CRC32 with the script's, and only
 then runs `aco lane-record check`, whose exit comes back on a CRC-signed printer line. Every status
 a release can follow carries `record`. At `ready-to-land` the lane writes a record only for a segment begun since its last proven point; a run whose last proven point was stored writes none, and `record` keeps the last file written. A record that fails the check turns `ready-to-land` into
 `awaiting-head` at `record`, with `recordProblem` quoting aco; so does a tip no verdict judged (a clean merge of main after the last review), since aco lands only the head the last verdict judged, and `reason` names both shas; a run refused at input writes none, and a lane that hit the Claude usage limit at any point

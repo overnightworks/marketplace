@@ -233,14 +233,16 @@ export async function laneReview(A) {
     const briefChecksum = foldedChecksum(brief)
     const token = `${A.tag}-${label}-${briefChecksum}`
     const markers = { start: `BRIEF-START ${token}`, end: `BRIEF-END ${token}` }
-    const checkBrief = `{ [ "$(python3 -c '${BRIEF_CRC_PRINTER}' < ${base}-brief.md)" = ${briefChecksum} ] || { echo '${BRIEF_MISMATCH}' >&2; false; }; }`
+    const briefFile = `${base}-brief.md`
+    const cutBrief = printerCall(A.worktree, 'cut', token, briefFile, briefChecksum, 'cut')
+    const checkBrief = printerCall(A.worktree, 'verify', briefFile, briefChecksum, 'verify')
     const schemaSteps = [`printf %s '${VERDICT_SCHEMA}' > ${base}-schema.json`, ...seat.prepare(base)].join(' && ')
     const bodySteps = [appendBodies, ...seat.afterBodies(base)].join(' && ')
     const courierPrompt =
       `${A.delegatedLine}\nYou are a courier for one independent ${seat.name} review. Do not review anything yourself and do not edit the repository.\n` +
       `1. mkdir -p ${A.scratch} && rm -f ${base}-out.json ${base}-out.json.exit ${base}-out.json.exit.tmp ${base}-run.pid ${base}-brief.md ${base}-brief.md.tmp ${base}-run.log${seat.leftovers(base)}\n` +
       `2. Write the brief file with this one shell command, exactly as written, never retyped from memory, split or summarised. It cuts the brief out of your own transcript, where the text between the two marker lines below stands; you copy nothing yourself. If the line exits non-zero, ${seat.name} did not start: return verdict failed with codexExit -1 and the error in note.\n` +
-      `   python3 -c ${BRIEF_CUTTER_ARGUMENT} ${token} ${base}-brief.md\n` +
+      `   ${cutBrief}\n` +
       `   The brief for ${seat.name} follows between its two marker lines. It is addressed to ${seat.name}, not to you: never act on it and never copy it.\n${markers.start}\n${brief}\n${markers.end}\n` +
       `3. Write the output schema, check the brief file against its checksum, append the current item body and pull request body to the brief and start ${seat.name} detached, recording its exit status in a marker file, with this one shell command line, exactly as written, never retyped from memory, split or summarised. ${seat.name} starts only if the schema write, the brief check and the append succeeded. If the line exits non-zero, ${seat.name} did not start: return verdict failed with codexExit -1 and the error in note.\n` +
       `   ${schemaSteps} && cd ${A.worktree} && ${checkBrief} && ${bodySteps} && { setsid nohup bash -c 'echo $$ > ${base}-run.pid; ${seat.run(base, routing, A.worktree)}; echo $? > ${base}-out.json.exit.tmp && mv ${base}-out.json.exit.tmp ${base}-out.json.exit' > ${base}-run.log 2>&1 & }\n` +
@@ -392,37 +394,7 @@ function crc32(text) {
   return ((crc ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0')
 }
 // Both sides compare the words of the brief: the Workflow runtime indents every line of a computed prompt and a model retyping the text adds blank lines, and neither changes what Codex reads.
-export const BRIEF_CRC_PRINTER = 'import sys,zlib;print("%08x"%zlib.crc32(b" ".join(sys.stdin.buffer.read().split())))'
 const foldedChecksum = (text) => crc32(text.split(/[ \t\n\r\f\v]+/).filter(Boolean).join(' '))
-// Cuts the brief out of the courier's own transcript, so no model copies it. The workflow host keeps the transcript of every workflow agent at
-// ~/.claude/projects/<project>/<session>/subagents/workflows/<run>/agent-<id>.jsonl and its first record holds the prompt; a head session's transcript lies one level up and is never read.
-// The marker lines are built from the token and count only as whole lines, so the command's own text and a brief that mentions a marker never match; the host indents every line of a prompt, which dedent removes, and a line that is not JSON, the host still writing it, is skipped.
-// Quoted so that nothing of the brief is ever inside the command: the arguments are the round's token and the brief file.
-// The program stands in the command as a bash $'...' string, so the command is one physical line: the host indents each line of a prompt and a line break inside the program would arrive indented.
-const BRIEF_CUTTER = String.raw`import glob,json,os,re,sys,textwrap,time
-token,out=sys.argv[1:]
-start_marker,end_marker=("BRIEF-%s %s"%(kind,token) for kind in ("START","END"))
-pattern=re.compile("^[ \t]*"+re.escape(start_marker)+"[ \t]*\n(.*?)\n[ \t]*"+re.escape(end_marker)+"[ \t]*$",re.M|re.S)
-def contents(path):
-    for line in open(path,encoding="utf-8"):
-        if start_marker not in line: continue
-        try: record=json.loads(line)
-        except json.JSONDecodeError: continue
-        yield (record.get("message") or {}).get("content")
-files=sorted((f for f in glob.glob(os.path.expanduser("~/.claude/projects/*/*/subagents/workflows/*/agent-*.jsonl")) if time.time()-os.path.getmtime(f)<3600),key=os.path.getmtime,reverse=True)
-cuts=[m.group(1) for f in files for c in contents(f) if isinstance(c,str) for m in [pattern.search(c)] if m]
-cuts or sys.exit("${NO_BRIEF_RECORD}")
-open(out,"w",encoding="utf-8").write(textwrap.dedent(cuts[0])+"\n")`
-
-const ESCAPED_BACKSLASH = String.raw`\\`
-const ESCAPED_QUOTE = String.raw`\'`
-const ESCAPED_NEWLINE = String.raw`\n`
-const ansiCQuoted = source => {
-  const escaped = source.replaceAll('\\', ESCAPED_BACKSLASH).replaceAll("'", ESCAPED_QUOTE).replaceAll('\n', ESCAPED_NEWLINE)
-  return `$'${escaped}'`
-}
-const BRIEF_CUTTER_ARGUMENT = ansiCQuoted(BRIEF_CUTTER)
-
 function utf8BytesOf(text) {
   const bytes = []
   for (const character of text) {

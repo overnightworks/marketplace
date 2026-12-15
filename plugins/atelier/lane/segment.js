@@ -27,7 +27,7 @@ async function writeRecord() {
   const record = laneRecord({ routing: ROUTING, ...segmentSlice(), history, since: segmentFrom.history, fixRounds: fixRoundsSince(fixRoundsByStage, segmentFrom.fixRounds), risk: MATERIAL ? 'material' : 'normal', experiment: A.experiment, sample: recordedSample(), recut: A.recut === true, earlier: firstBegan })
   const label = `record-${++recordsWritten}`
   const nonce = label
-  const { brief, before } = recordCourier({ record, file, scratch: A.scratch, label })
+  const { brief, before } = recordCourier({ record, file, worktree: A.worktree, label })
   const relayed = await relay({ label, phase: 'Record', step: 'record', relayArgs: [file, nonce], nonce, brief, before })
   if (!relayed || relayed.problem) return { problem: `the record courier ${relayed?.problem ?? 'ended without a result'}${relayed ? printedLine(relayed) : ''}` }
   const { code, err } = relayed.values.check

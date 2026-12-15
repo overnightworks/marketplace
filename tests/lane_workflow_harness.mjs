@@ -128,13 +128,15 @@ export const withoutEmptyEntries = (values) => Object.fromEntries(Object.entries
 export const withoutEmpty = copiedWith(withoutEmptyEntries)
 // A relay command line whose arguments a harness rewrites on purpose (the scratch directory of the record courier, the nonce a scenario prints), signed again with the CRC32 of the new arguments: only a scenario's typedCommand leaves its line unsigned.
 const SHELL_WORD = /'(?:[^']|'\\'')*'|[^\s']+/g
-const LAUNCHER_CALL = /atelier_relay\.py [0-9a-f]{40}/
-export const resigned = (line) => {
-  const [, command, tail] = /^(.*atelier_relay\.py [0-9a-f]{40} )(.*)$/s.exec(line)
+const LAUNCHER_CALL = /atelier_relay\.py [0-9a-f]{40}/g
+const resignedCall = (call) => {
+  const [, command, tail] = /^(.*atelier_relay\.py [0-9a-f]{40} )(.*)$/s.exec(call)
   const words = tail.match(SHELL_WORD)
   const values = words.slice(0, -1).map(word => word.startsWith("'") ? word.slice(1, -1).replaceAll("'\\''", "'") : word)
   return `${command}${words.slice(0, -1).join(' ')} ${zlib.crc32(values.join('\0')).toString(16).padStart(8, '0')}`
 }
+// A line may chain launcher calls (the record courier's brief cut, then the record step), each under a CRC of its own.
+export const resigned = (line) => line.split(' && ').map(resignedCall).join(' && ')
 
 // The relay command runs the plugin's launcher, which finds the printer by its git blob id in the launcher's own plugin root. A test runs the real launcher in a temporary root of its own, whose printer.py is a transformed copy of
 // the real one: the lane's worktree is absent in a test and the printer's sleeps would hold the run, so the copy skips both (a line-keeping edit, so a coverage run still attributes to the true lines), and a test may change the copy further
@@ -168,7 +170,7 @@ export const realRelayCommandOf = (line) => line.replace('atelier_relay.py', fil
 // The relay command line of a lane step as it runs against the temporary root.
 export const relayCommandOf = (line, printerTransform = (text) => text) => {
   const { directory, blob } = printerRootOf(printerTransform)
-  assert.match(line, LAUNCHER_CALL, 'the command line calls the launcher')
+  assert.ok(line.match(LAUNCHER_CALL), 'the command line calls the launcher')
   return line.replace(LAUNCHER_CALL, `python3 ${directory}/bin/atelier_relay.py ${blob}`)
 }
 

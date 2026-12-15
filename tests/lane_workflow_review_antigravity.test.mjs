@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, courierBriefOf, installFake, storedLane, APPROVE, PASS, greenCi, resumeFix, resumeFixedTip, resumeTip, materialLane, failedAtReview, failedCourier, gateFinding } from './lane_workflow_harness.mjs'
+import { runLane, courierBriefOf, relayCommandOf, installFake, storedLane, APPROVE, PASS, greenCi, resumeFix, resumeFixedTip, resumeTip, materialLane, failedAtReview, failedCourier, gateFinding } from './lane_workflow_harness.mjs'
 
 const antigravityGate = { model: 'gemini-4-neon', effort: 'high' }
 const antigravityLane = { ...materialLane, routing: { gate: antigravityGate } }
@@ -55,7 +55,7 @@ function scene({ bulkBytes } = {}) {
       const base = prompt.match(/(\/\S+)-run\.pid/)[1]
       fs.writeFileSync(`${base}-brief.md`, courierBriefOf(prompt).brief)
       const startLine = prompt.split('\n').find(line => line.includes('setsid nohup bash -c')).trim()
-      const started = spawnSync('sh', ['-c', startLine], { cwd: root, env: { ...environment, FAKE_AGY_STDOUT: stdout, FAKE_AGY_EXIT: String(exit) }, encoding: 'utf8' })
+      const started = spawnSync('sh', ['-c', relayCommandOf(startLine)], { cwd: root, env: { ...environment, FAKE_AGY_STDOUT: stdout, FAKE_AGY_EXIT: String(exit) }, encoding: 'utf8' })
       if (started.status !== 0) {
         startFailures.push(started.stderr)
         return failedCourier({ codexExit: -1, note: started.stderr })

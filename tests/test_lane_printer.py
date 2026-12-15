@@ -145,3 +145,10 @@ def test_the_untree_step_removes_only_the_worktrees_under_the_prefix(tmp_path: P
 
     assert sorted(path.name for path in tmp_path.iterdir()) == ["repo", "repo-e2e-1-other"]
     assert capsys.readouterr().out.count('"remove"') == 0  # a removal that succeeds prints only its defaults
+
+
+def test_verifying_a_brief_file_that_is_missing_ends_with_the_mismatch_refusal(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit) as refusal:
+        printer.verify_brief(str(tmp_path / "missing" / "brief.md"), "deadbeef")
+
+    assert refusal.value.code == printer.SHARED["BRIEF_MISMATCH"]

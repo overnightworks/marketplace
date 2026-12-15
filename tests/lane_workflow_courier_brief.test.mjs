@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, courierBriefOf, resumedLane, APPROVE } from './lane_workflow_harness.mjs'
+import { runLane, courierBriefOf, relayCommandOf, resumedLane, APPROVE } from './lane_workflow_harness.mjs'
 
 const roots = []
 after(() => roots.forEach(root => fs.rmSync(root, { recursive: true, force: true })))
@@ -15,7 +15,7 @@ const HOST_FRAME = '[Workflow harness — computed task] The task text below was
 const indented = (text) => `${HOST_FRAME}\n${text.split('\n').map(line => (line ? `  ${line}` : line)).join('\n')}`
 // The commands of a prompt as the courier runs them: one physical line each, however the host indents the line.
 const commandLinesOf = (hostPrompt) => hostPrompt.split('\n').map(line => line.trim())
-  .map(line => line.match(/^(?:\d+\. )?((?:mkdir|rm|python3|printf|timeout) .*)$/)?.[1] ?? line.match(/also run: (grep .*)$/)?.[1])
+  .map(line => line.match(/^(?:\d+\. )?((?:mkdir|rm|atelier_relay\.py|printf|timeout) .*)$/)?.[1] ?? line.match(/also run: (grep .*)$/)?.[1])
   .filter(Boolean)
 const record = (content) => `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`
 
@@ -26,10 +26,9 @@ async function courierRound(contract = 'a contract\n    an indented line\n\t- a 
   const [home, scratch] = ['home', 'scratch'].map(name => fs.mkdirSync(path.join(root, name)) ?? path.join(root, name))
   const { agentCalls } = await runLane({ ...resumedLane, contract, scratch, risk: 'material' }, { 'r0-review': APPROVE })
   const prompt = agentCalls['r0-gate'].prompt
-  const command = commandLinesOf(indented(prompt)).find(line => line.startsWith('python3 -c '))
-  const { start, brief } = courierBriefOf(prompt)
-  const token = start.replace('BRIEF-START ', '')
-  const briefFile = command.split(' ').at(-1)
+  const command = commandLinesOf(indented(prompt)).find(line => line.startsWith('atelier_relay.py '))
+  const { brief } = courierBriefOf(prompt)
+  const [, , token, briefFile] = [...command.matchAll(/'([^']*)'/g)].map(quoted => quoted[1])
   const place = (relative, content, { ageSeconds = 0 } = {}) => {
     const file = path.join(home, '.claude', relative)
     fs.mkdirSync(path.dirname(file), { recursive: true })
@@ -37,9 +36,9 @@ async function courierRound(contract = 'a contract\n    an indented line\n\t- a 
     const moment = new Date(Date.now() - ageSeconds * 1000)
     fs.utimesSync(file, moment, moment)
   }
-  const cut = () => {
-    const ran = spawnSync('bash', ['-c', command], { env: { ...process.env, HOME: home }, encoding: 'utf8' })
-    return { ...ran, written: fs.existsSync(briefFile) ? fs.readFileSync(briefFile, 'utf8') : null }
+  const cut = (line = command) => {
+    const ran = spawnSync('bash', ['-c', relayCommandOf(line)], { env: { ...process.env, HOME: home }, encoding: 'utf8' })
+    return { ...ran, briefFile, written: fs.existsSync(briefFile) ? fs.readFileSync(briefFile, 'utf8') : null }
   }
   return { prompt, command, token, brief, place, cut }
 }
@@ -63,7 +62,7 @@ for (const [name, hostText] of [
 test('courier-cuts-brief: every command line of the prompt the host indents is one complete shell command', async () => {
   const { prompt } = await courierRound()
   const commands = commandLinesOf(indented(prompt))
-  assert.deepEqual(commands.map(command => command.split(' ')[0]), ['mkdir', 'python3', 'printf', 'timeout', 'grep'])
+  assert.deepEqual(commands.map(command => command.split(' ')[0]), ['mkdir', 'atelier_relay.py', 'printf', 'timeout', 'grep'])
   for (const command of commands) {
     const checked = spawnSync('bash', ['-n', '-c', command], { encoding: 'utf8' })
     assert.equal(checked.status, 0, `${command.slice(0, 60)}: ${checked.stderr}`)
@@ -77,6 +76,21 @@ test('courier-cuts-brief: two records of one text, the courier and its retry, gi
   const ran = cut()
   assert.equal(ran.status, 0, ran.stderr)
   assert.equal(ran.written, `${brief}\n`)
+})
+
+test('courier-cuts-brief: no command of the prompt types Python source', async () => {
+  const { prompt } = await courierRound()
+  assert.doesNotMatch(prompt, /python3 -c/)
+})
+
+test('courier-cuts-brief: a brief path the courier retyped is refused before any cut, so no file is written', async () => {
+  const { prompt, command, place, cut } = await courierRound()
+  place(AGENT_TRANSCRIPT, record(indented(prompt)))
+  const ran = cut(command.replace('-brief.md', '-brief-retyped.md'))
+  assert.notEqual(ran.status, 0)
+  assert.match(ran.stderr, /the arguments are not those the lane built/)
+  assert.equal(ran.written, null)
+  assert.equal(fs.existsSync(ran.briefFile.replace('-brief.md', '-brief-retyped.md')), false)
 })
 
 test('courier-cuts-brief: the later records of the transcript, even a tool call holding the command, do not disturb the cut', async () => {

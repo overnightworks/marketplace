@@ -4,10 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { spawnSync } from 'node:child_process'
-import { reachesToCi, runLane, storedLane, APPROVE, PASS, resumeFixedTip, greenCi, finding, webauthReplay, answersWith, resumeTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, reachesTheEnd, secondFix, noWait, gateRaises, bundleConstant } from './lane_workflow_harness.mjs'
-
-const BRIEF_CRC_PRINTER = await bundleConstant('BRIEF_CRC_PRINTER')
+import { reachesToCi, runLane, storedLane, APPROVE, PASS, resumeFixedTip, greenCi, finding, webauthReplay, answersWith, resumeTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, reachesTheEnd, secondFix, noWait, gateRaises } from './lane_workflow_harness.mjs'
 
 // The lane record is the file aco reads at the landing and at an abandoned release; aco's docs/specs/lane-record.spec.md owns its schema.
 const recordFile = `${resumeArgs.scratch}/lane-record.json`
@@ -40,8 +37,8 @@ test('lane-record: a record whose CRC32 ends in cd still reaches the file throug
   const run = await runLane({ ...resumeArgs, experiment: 'trial-454' }, { ...reachesTheEnd, 'r0-review': APPROVE })
   assert.equal(run.result.status, 'ready-to-land', run.result.reason)
   assert.equal(writtenRecord(run).experiment, 'trial-454')
-  const checksums = run.writtenRecords.map(text => spawnSync('python3', ['-c', BRIEF_CRC_PRINTER], { input: text, encoding: 'utf8' }).stdout.trim())
-  assert.ok(checksums.some(checksum => checksum.endsWith('cd')), `no written record has a checksum ending in cd: ${checksums}`)
+  const checksums = Object.entries(run.agentCalls).filter(([label]) => label.startsWith('record-')).map(([, call]) => call.prompt.match(/^BRIEF-START \S+-([0-9a-f]{8})$/m)[1])
+  assert.ok(checksums.some(checksum => checksum.endsWith('cd')), `no record courier carries a checksum ending in cd: ${checksums}`)
 })
 
 test('lane-record: the experiment tag of the run is written to the record', async () => {
@@ -186,12 +183,28 @@ test('lane-record: a record that aco lane-record check refuses leaves the lane a
   assert.match(result.recordProblem, /version 2 is unknown/)
 })
 
-test('lane-record: a file whose CRC32 differs from the record stops at the comparison, before aco lane-record check runs', async () => {
-  const differing = { ...refusedRecord, record_command: (command) => command.replace(/= [0-9a-f]{8} \]/, '= 00000000 ]') }
+// The cut brief differs from the one the script wrote when the transcript's text was changed after the script built it.
+const TRANSCRIPT = '"$HOME"/.claude/projects/p/s/subagents/workflows/w/agent-courier.jsonl'
+
+test('lane-record: a brief whose CRC32 differs from the record stops at the comparison, before aco lane-record check runs', async () => {
+  const differing = { ...refusedRecord, record_command: (command) => `sed -i 's/version/versioN/g' ${TRANSCRIPT} && ${command}` }
   const { result } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, 'record-1': differing, 'record-2': differing })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
   assert.match(result.recordProblem, /brief file differs from the brief the script wrote/)
   assert.doesNotMatch(result.recordProblem, /invalid/)
+})
+
+test('lane-record: the record courier types no Python source', async () => {
+  const { agentCalls } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE })
+  assert.doesNotMatch(agentCalls['record-1'].prompt, /python3 -c/)
+})
+
+test('lane-record: a record file path the courier retyped is refused before any command runs, so aco lane-record check never sees it', async () => {
+  const retyped = { ...refusedRecord, record_command: (command) => command.replaceAll('lane-record.json', 'lane-record-retyped.json') }
+  const { result, laneRecordCalls } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, 'record-1': retyped, 'record-2': retyped })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
+  assert.match(result.recordProblem, /the arguments are not those the lane built/)
+  assert.equal(laneRecordCalls.some(call => call[1] === 'check'), false)
 })
 
 test('lane-record: the relayed line of the record step carries no stdout and no exit code 0 of aco lane-record check', async (t) => {

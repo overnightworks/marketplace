@@ -11,6 +11,9 @@ viewport its app has set up is no finding.
 
 Hand-offs: depth.md (Test size shape check), deadweight.md.
 
+Count first-party patch sites as a lead (no ratio); each finding records
+`introduced_by`, its introducing commit.
+
 ## Procedure
 
 1. Mode: a change audit inspects changed source and tests; a full audit

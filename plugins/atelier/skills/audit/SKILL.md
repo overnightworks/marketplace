@@ -179,15 +179,15 @@ names the call and its reason.
   [[audit]]
   name = "tests-and-ownership"
   label = "audit-tests-ownership"
-  landings = 50
-  days = 7
+  landings = 100
+  days = 30
   run = "Run the atelier audit skill with the tests and ownership lenses."
 
   [[audit]]
   name = "architecture"
   label = "audit-architecture"
-  landings = 100
-  days = 7
+  landings = 200
+  days = 30
   run = "Run the atelier audit skill with the architecture check goal."
   ```
 - **Prevention check.** A lens whose reference names one closes its report

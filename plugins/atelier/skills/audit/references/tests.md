@@ -96,7 +96,8 @@ One owner for judging whether tests are too large:
   `*-testing` package beside the upstream library that owns the contract.
   `quality twins scan` clusters them.
   A miss proves nothing; a hit is a lead to read, and once reading confirms
-  it, it is existing code repeated and ranks HIGH. A refusal for a sibling
+  it, it is new code repeating existing code, blocking under the code
+  policy. A refusal for a sibling
   clone that is behind: follow its `next:` line or add `--offline`.
 
 Severity: `HIGH` missing behavior coverage, live dependencies in pure tests,

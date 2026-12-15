@@ -52,7 +52,7 @@ const AGY_ARGUMENT_LIMIT = 131072
 // The diff of the whole lane and its numstat as text for a seat that runs no git: a delta round gets it too, its range text names what to look at closely.
 // The commands run in the worktree outside the seat's sandbox and fail the start line when the brief would pass the argument limit.
 const diffAfterBodies = base => [
-  `{ printf '\\n\\n-----\\nThe diff of the whole lane, as git prints it, since you run no command: git diff --numstat origin/main...HEAD, then git diff origin/main...HEAD:\\n' && git diff --numstat origin/main...HEAD && git diff origin/main...HEAD; } >> ${base}-brief.md`,
+  String.raw`{ printf '\n\n-----\nThe diff of the whole lane, as git prints it, since you run no command: git diff --numstat origin/main...HEAD, then git diff origin/main...HEAD:\n' && git diff --numstat origin/main...HEAD && git diff origin/main...HEAD; } >> ${base}-brief.md`,
   `{ [ "$(wc -c < ${base}-brief.md)" -lt ${AGY_ARGUMENT_LIMIT} ] || { echo 'the brief with the diff passes the 128 KiB argument limit of agy' >&2; false; }; }`,
 ]
 
@@ -225,7 +225,8 @@ export async function laneReview(A) {
     const base = `${A.scratch}/${A.tag}-${label}`
     const appendBodies = String.raw`{ cat ${base}-brief.md && printf '\n\n-----\nThe current item body (gh issue view):\n' && gh issue view ${A.item}${R} --json body --jq .body${appendedPullBody(A.pr, R)}; } > ${base}-brief.md.tmp && mv ${base}-brief.md.tmp ${base}-brief.md`
     const killRun = `pgid=$(cat ${base}-run.pid) && kill -TERM -- -$pgid; sleep 5; kill -KILL -- -$pgid 2>/dev/null; sleep 1; if ps -eo pgid= | awk -v g=$pgid '$1==g' | grep -q .; then echo 'run still alive'; else echo 'run gone'; fi`
-    const brief = `${A.delegatedLine}\n${seat.sandboxIntro} ${A.pr ? 'The item body and the pull request body follow this brief' : 'The item body follows this brief and the pull request body stands inside it'}: they are the contract core and the verification evidence. ${seat.sandboxLimits}\n` + seat.rules + reviewerBrief(role, range) + (A.pr ? '' : `\n\n${pullBodyReading({ pr: A.pr, repoFlag: R, pullBody: A.pullBody })}`) +
+    const pullBodyBlock = A.pr ? '' : '\n\n' + pullBodyReading({ pr: A.pr, repoFlag: R, pullBody: A.pullBody })
+    const brief = `${A.delegatedLine}\n${seat.sandboxIntro} ${A.pr ? 'The item body and the pull request body follow this brief' : 'The item body follows this brief and the pull request body stands inside it'}: they are the contract core and the verification evidence. ${seat.sandboxLimits}\n` + seat.rules + reviewerBrief(role, range) + pullBodyBlock +
       `\nGive every finding its file:line in "where".`
     // The token carries the brief's checksum, so one marker pair names one text. The courier prompt holds the brief between the two marker lines and the courier's command cuts it out of the courier's own transcript.
     const briefChecksum = foldedChecksum(brief)

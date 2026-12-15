@@ -1,0 +1,7 @@
+claim_id = "2e1ce67e186040efa3293e15cd5f74e3"
+agent = "Claude 5729936b-8725-4ad9-8576-049321af85a4"
+role = "builder"
+base = "c4a832a9982a112bf84ca3e6056e62d0dd4fc2ea"
+branch = "claude/issue-1513-contract-names-operator-trust"
+scope = ["docs/contract/CONTRACT.md"]
+opened_commit = "6ad4e24e13602a178006ab8ef3c2544eed3bc3d1"

@@ -90,6 +90,8 @@ const SEATS = {
   },
 }
 
+// The error Codex prints when the courier started it without writing the output schema first.
+const SCHEMA_READ_ERROR = 'Failed to read output schema file'
 const LIMIT = {
   type: 'object',
   required: ['line', 'resetsAt'],
@@ -124,8 +126,6 @@ export async function laneReview(A) {
       codexExit: { type: 'number', description: 'the exit status the seat\'s run wrote to the marker file (couriers only; the name is kept for every provider)' },
     },
   }
-  // The error Codex prints when the courier started it without writing the output schema first.
-  const SCHEMA_READ_ERROR = 'Failed to read output schema file'
   // A courier whose seat never produced a verdict: it started none (its brief file is not the brief the script wrote, or no brief could be cut out of its transcript), or its run was killed.
   const startedNoRun = (answer, reason) => answer?.verdict === 'failed' && answer.codexExit === -1 && String(answer.note ?? '').includes(reason)
   const isBriefMismatch = answer => startedNoRun(answer, BRIEF_MISMATCH)

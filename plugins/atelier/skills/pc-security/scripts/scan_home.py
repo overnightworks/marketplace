@@ -100,7 +100,7 @@ FIX_ROW = re.compile(r" +fix: rotate it, then remove it from the file")
 CLEAN_ROW = re.compile(r"✓ clean · (\d+) files? · \S.*")
 FINDINGS_ROW = re.compile(r"! \d+ findings? in (\d+) files?(?: · (\d+) files? clean)? · \S.*")
 VERSION_LINE = re.compile(r"quality (\S+)")
-PAGE_HEADING = re.compile(r"## ([^(]+?)(?: \(.*)?")  # the heading's words before any parenthesis
+PAGE_HEADING = re.compile(r"## ([^(]+)(?: \(.*)?")  # the heading's words before any parenthesis
 STATE_KEY = re.compile(r' *"([a-z_]+)": ')
 NOT_A_NAME = re.compile(r"[^a-z0-9]+")
 # What a refused keep leaves behind, by the files it kept.

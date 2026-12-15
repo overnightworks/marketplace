@@ -224,6 +224,19 @@ def test_an_unknown_entry_is_scanned_through_the_wrapper_and_a_secret_shows_as_f
     assert FAKE_KEY not in furnished.page + streams
 
 
+def test_a_key_in_an_entry_name_refuses_the_tidy_page_by_line_section_and_rule_and_keeps_nothing(scene):
+    scene.plant("README.md", README_TABLE)
+    scene.plant(f"{FAKE_KEY}.txt")
+    assert scene.run() == 2
+    streams = scene.streams()
+    assert re.search(
+        r"error: the self-check refused tidy\.md \(hit at line \d+ in section entries-no-row-of-the-readme-names "
+        r"by rule aws-access-token\); nothing was kept, the next run repeats the scan\n", streams,
+    ), streams
+    written = "".join(path.read_text(errors="replace") for path in scene.state.rglob("*") if path.is_file())
+    assert (FAKE_KEY in streams + written, (scene.state / scan_home.TIDY_PAGE_FILE).exists()) == (False, False)
+
+
 def test_only_the_unknown_entries_are_handed_to_the_scanner(furnished):
     furnished.run()
     handed = {Path(name).relative_to(furnished.home).parts[0] for name in furnished.handed()}

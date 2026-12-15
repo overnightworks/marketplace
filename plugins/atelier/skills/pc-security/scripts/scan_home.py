@@ -13,8 +13,14 @@ first run, on request, after quality changed and once a month.
 
     scan_home.py [--home DIR] [--state DIR] [--full]
 
-Exit 0: no finding stands. Exit 1: a finding stands. Exit 2: the scan failed and
-nothing was kept. Exit 130: interrupted, nothing kept.
+Exit 0: no finding stands. Exit 1: a finding stands. Exit 2: the scan failed; the
+line says why. Exit 130: interrupted, nothing kept.
+
+Before keeping the page and the state, quality scans both. A refusal names each
+refused file with its hits by line, page section or state field and rule, or with
+quality's reason it was not checked; it quotes only rule ids and fixed reason words,
+reduced to names. The state is kept whenever its own check passed, so the next run
+hands quality only the changed files; the page is kept only when both passed.
 
 The page also holds the facts system_facts collects: ports, updates, disk
 encryption, apps and rights, each under its own heading.
@@ -89,17 +95,25 @@ PRUNED_DIRECTORIES = {
 }
 
 FINDING_ROW = re.compile(r" +! (\d+)(?::(\d+))? +secret +gitleaks rule ([a-z0-9-]+) · value not shown")
-UNCHECKED_ROW = re.compile(r" +✗ (\d+) +not checked +\S.*")
+UNCHECKED_ROW = re.compile(r" +✗ (\d+) +not checked +(\S.*)")
 FIX_ROW = re.compile(r" +fix: rotate it, then remove it from the file")
 CLEAN_ROW = re.compile(r"✓ clean · (\d+) files? · \S.*")
 FINDINGS_ROW = re.compile(r"! \d+ findings? in (\d+) files?(?: · (\d+) files? clean)? · \S.*")
 VERSION_LINE = re.compile(r"quality (\S+)")
+PAGE_HEADING = re.compile(r"## ([^(]+)(?: \(.*)?")  # the heading's words before any parenthesis
+STATE_KEY = re.compile(r' *"([a-z_]+)": ')
+NOT_A_NAME = re.compile(r"[^a-z0-9]+")
+# What a refused keep leaves behind, by the files it kept.
+KEEP_OUTCOMES = {
+    (): "nothing was kept, the next run repeats the scan",
+    (STATE_FILE,): "the state was kept, the earlier page was not replaced",
+}
 
 Key = tuple[int, int]
 
 
 class ScanFailed(RuntimeError):
-    """The scan could not be judged; the message is the script's own text and quotes nothing quality wrote."""
+    """The scan could not be judged; the message is the script's own text and quotes quality only as rule ids and fixed reason words, reduced to names."""
 
 
 @dataclass(frozen=True)
@@ -146,10 +160,10 @@ class Store:
 
 @dataclass(frozen=True)
 class Rows:
-    """What quality judged of one batch: findings and unchecked files by position, counted from 1."""
+    """What quality judged of one batch by position, counted from 1: findings, and each unchecked file's reason as a name."""
 
     hits: dict[int, tuple[Hit, ...]]
-    unchecked: frozenset[int]
+    unchecked: dict[int, str]
 
 
 def escaped(text: str) -> str:
@@ -305,10 +319,10 @@ def ask_quality(arguments: Sequence[str], names: bytes = b"", scratch: Path | No
         raise ScanFailed("quality did not finish a batch in time") from None
 
 
-def parse_rows(lines: Sequence[str], handed: int) -> tuple[dict[int, list[Hit]], set[int], int | None]:
-    """Findings and unchecked files by position, and the file count of the closing row, from quality's output lines."""
+def parse_rows(lines: Sequence[str], handed: int) -> tuple[dict[int, list[Hit]], dict[int, str], int | None]:
+    """Findings and unchecked files with their reasons by position, and the closing row's file count, from quality's lines."""
     hits: dict[int, list[Hit]] = {}
-    unchecked: set[int] = set()
+    unchecked: dict[int, str] = {}
     closed: int | None = None
     for line in lines:
         if row := FINDING_ROW.fullmatch(line):
@@ -316,7 +330,7 @@ def parse_rows(lines: Sequence[str], handed: int) -> tuple[dict[int, list[Hit]],
             hits.setdefault(position, []).append(Hit(int(row[2]) if row[2] else None, row[3]))
         elif row := UNCHECKED_ROW.fullmatch(line):
             position = int(row[1])
-            unchecked.add(position)
+            unchecked[position] = name_of(row[2])
         elif row := CLEAN_ROW.fullmatch(line):
             closed = int(row[1])
             continue
@@ -332,7 +346,7 @@ def parse_rows(lines: Sequence[str], handed: int) -> tuple[dict[int, list[Hit]],
     return hits, unchecked, closed
 
 
-def expected_exit(hits: dict[int, list[Hit]], unchecked: set[int]) -> int:
+def expected_exit(hits: dict[int, list[Hit]], unchecked: dict[int, str]) -> int:
     if unchecked:
         return 2
     return 1 if hits else 0
@@ -350,7 +364,7 @@ def read_rows(completed: subprocess.CompletedProcess[bytes], handed: int) -> Row
         raise ScanFailed(DISAGREEMENT)
     if closed not in (None, handed):
         raise ScanFailed("quality's closing row counts other files than were handed over, so nothing was judged")
-    return Rows({position: tuple(found) for position, found in hits.items()}, frozenset(unchecked))
+    return Rows({position: tuple(found) for position, found in hits.items()}, unchecked)
 
 
 def probe_quality() -> str:
@@ -415,12 +429,13 @@ def load_state(path: Path) -> State:
 
 
 def dump_state(state: State) -> str:
+    """The state, one field per line, so a line quality flags names one field."""
     return json.dumps({
         "version": STATE_VERSION, "scanner": state.scanner, "last_full": state.last_full, "mark": state.mark,
         "found": [{"device": device, "inode": inode, "path": str(found.path), "hits": [[hit.line, hit.rule] for hit in found.hits]}
                   for (device, inode), found in state.found.items()],
         "unread": sorted(state.unread),
-    })
+    }, indent=2)
 
 
 def next_found(previous: State, survey: Survey, judged: dict[Candidate, tuple[Hit, ...] | None]) -> dict[Key, Found]:
@@ -495,17 +510,63 @@ def write_private(path: Path, text: str) -> None:
         handle.write(text)
 
 
+def name_of(text: str) -> str:
+    """A heading, key or quality reason word as a name of lowercase letters, digits and hyphens."""
+    return NOT_A_NAME.sub("-", text.lower()).strip("-")
+
+
+def page_section(lines: Sequence[str], number: int) -> str:
+    """The name of the page section that holds line `number`: the nearest heading above it."""
+    return next(
+        (name_of(heading[1]) for line in reversed(lines[:number]) if (heading := PAGE_HEADING.fullmatch(line))),
+        "title",
+    )
+
+
+def state_field(lines: Sequence[str], number: int) -> str:
+    """The name of the state field that holds line `number`: the nearest key at or above it."""
+    return next((name_of(key[1]) for line in reversed(lines[:number]) if (key := STATE_KEY.match(line))), "record")
+
+
+# How a refusal places a hit in each kept file.
+PLACES: dict[str, tuple[str, Callable[[Sequence[str], int], str]]] = {
+    PAGE_FILE: ("section", page_section),
+    TIDY_PAGE_FILE: ("section", page_section),
+    STATE_FILE: ("field", state_field),
+}
+
+
+def hit_text(name: str, lines: Sequence[str], hit: Hit) -> str:
+    kind, place = PLACES[name]
+    where = f"at line {hit.line} in {kind} {place(lines, hit.line)} " if hit.line else ""
+    return f"hit {where}by rule {hit.rule}"
+
+
+def refused_text(name: str, text: str, position: int, rows: Rows) -> str:
+    """One refused file: unchecked with quality's reason, or its hits by line, place and rule; built from rows and this script's own names."""
+    lines = text.splitlines()
+    problems = [f"unchecked: {rows.unchecked[position]}"] if position in rows.unchecked else []
+    problems += [hit_text(name, lines, hit) for hit in rows.hits.get(position, ())]
+    return f"{name} ({', '.join(problems)})"
+
+
 def keep(state_directory: Path, scratch: Path, files: dict[str, str]) -> None:
-    """Scans the page and the state with quality before replacing the kept ones."""
-    staged = []
-    for name, text in files.items():
-        write_private(scratch / name, text)
-        staged.append(scratch / name)
+    """Scans the page and the state with quality; keeps the state when its check passed and the page when both did."""
+    staged = [scratch / name for name in files]
+    for path, text in zip(staged, files.values(), strict=True):
+        write_private(path, text)
     rows = scan_files(staged, scratch)
-    if rows.hits or rows.unchecked:
-        raise ScanFailed("the page or the state would hold a secret or could not be checked; nothing was kept")
-    for path in staged:
-        os.replace(path, state_directory / path.name)
+    refused = {
+        name: refused_text(name, text, position, rows)
+        for position, (name, text) in enumerate(files.items(), start=1)
+        if position in rows.unchecked or position in rows.hits
+    }
+    kept = () if STATE_FILE in refused else tuple(name for name in files if name not in refused)
+    # the state before the page: a failed replace leaves the state kept and the page not
+    for name in sorted(kept, key=lambda name: name != STATE_FILE):
+        os.replace(scratch / name, state_directory / name)
+    if refused:
+        raise ScanFailed(f"the self-check refused {', '.join(refused.values())}; {KEEP_OUTCOMES[kept]}")
 
 
 def prepare(state_directory: Path) -> Path:

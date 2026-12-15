@@ -14,6 +14,7 @@ from probe_run_fixtures import (
     SHORT_KILL_AFTER,
     Stack,
     end_probe_run,
+    in_own_process_group,
     live_session_members,
     start_stack_under_probe_run,
     wait_for,
@@ -29,11 +30,6 @@ COUNTS_TERM_FOR_TWO_SECONDS = """#!/bin/sh
 trap 'echo term >> {terms}' TERM
 touch {ready}
 for _ in $(seq 40); do /bin/sleep 0.05; done
-"""
-# The real timeout leaves the process group it was started in, so a TERM to probe-run's group never
-# reaches it; the stand-in does the same before it counts.
-LEAVES_ITS_PROCESS_GROUP = """#!/bin/sh
-[ -n "$IN_OWN_GROUP" ] || IN_OWN_GROUP=1 exec python3 -c 'import os, sys; os.setpgid(0, 0); os.execv(sys.argv[1], sys.argv[1:])' "$0" "$@"
 """
 IGNORES_TERM = """#!/bin/sh
 trap '' TERM
@@ -143,7 +139,7 @@ def test_sends_one_term_however_many_stop_signals_arrive(real_machine, tmp_path,
     """A timeout forwards every TERM it gets, so the one it is sent must stay one."""
     stack = Stack(tmp_path, COUNTS_TERM_FOR_TWO_SECONDS)
     machine = with_system_tool_ahead(
-        real_machine, tmp_path, "timeout", LEAVES_ITS_PROCESS_GROUP + stack.script.read_text().removeprefix("#!/bin/sh\n")
+        real_machine, tmp_path, "timeout", in_own_process_group(stack.script.read_text())
     )
     probe = start_stack_under_probe_run(machine, stack)
 

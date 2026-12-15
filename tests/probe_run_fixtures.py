@@ -83,3 +83,14 @@ def with_system_tool_ahead(real_machine: dict[str, str], tmp_path: Path, name: s
     bin_directory.mkdir()
     install_fake(bin_directory, name, script)
     return {**real_machine, "PATH": f"{bin_directory}:{real_machine['PATH']}"}
+
+
+def in_own_process_group(script: str) -> str:
+    """The real timeout leaves the process group it was started in, so a TERM to probe-run's group
+    never reaches it; the script given does the same before it runs."""
+    shebang, body = script.split("\n", 1)
+    relaunch = (
+        '[ -n "$IN_OWN_GROUP" ] || IN_OWN_GROUP=1 exec python3 -c '
+        "'import os, sys; os.setpgid(0, 0); os.execv(sys.argv[1], sys.argv[1:])' \"$0\" \"$@\"\n"
+    )
+    return f"{shebang}\n{relaunch}{body}"

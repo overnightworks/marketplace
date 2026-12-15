@@ -61,7 +61,11 @@ before reading code.
    consumer rebuilds, re-implements or heavily wraps what a sibling repository
    already owns or publishes (artifacts, shared cores, auth/design/logging
    contracts), and whether the right fix belongs in the shared upstream owner
-   instead of per-consumer glue.
+   instead of per-consumer glue. Run `quality twins scan` for cross-repository
+   function and shape families. A miss proves nothing; a hit is a lead to read,
+   and once reading confirms it, it is new code repeating existing code,
+   blocking under the code policy. When the scan refuses because a sibling
+   clone is behind, follow its `next:` line or add `--offline`.
 6. **First-principles shape and growth forensics.** Step outside the existing
    architecture and judge whether the system itself is the cleanest shape for
    its declared capability. First measure 30-day net line growth

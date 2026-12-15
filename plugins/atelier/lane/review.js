@@ -284,7 +284,7 @@ export async function laneReview(A) {
   const shortened = (note, limit = 300) => { const text = String(note || 'no note').trim(); return text.length > limit ? `${text.slice(0, limit)}…` : text }
 
   // One classifier for every review round: every started review must return, and verdict and findings must agree.
-  function classify(results, expected) {
+  function classify(results, expected, reviewerErrors) {
     const got = results.filter(Boolean)
     if (got.length !== expected) return { state: 'failed', reason: `${expected - got.length} review(s) returned nothing` + (reviewerErrors.length ? `: ${reviewerErrors.map(message => shortened(message)).join(' | ')}` : '') }
     const failures = got.filter(v => v.verdict === 'failed' && !v.limit)
@@ -341,7 +341,7 @@ export async function laneReview(A) {
     followups: records.flatMap(record => record.followups),
   }
   if (usageLimitError) throw Object.assign(usageLimitError, { finished: outcome })
-  return { ...outcome, verdict: classify(results, A.reviewers.length) }
+  return { ...outcome, verdict: classify(results, A.reviewers.length, reviewerErrors) }
 }
 
 // The brief paragraph on the claim: aco's scope check decides it, and a lane-shared path counts as inside it.

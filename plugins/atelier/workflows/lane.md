@@ -116,7 +116,7 @@ The design skill is advice and never blocks a landing:
   `input`, naming both builds and the installed file's absolute path, and says the step that works in a running session: copy that file into the session's scratchpad (the Workflow tool refuses a `scriptPath` elsewhere outside the working directory, and the file is too large to pass inline) and start it with `scriptPath` and the same arguments. A copy pinned right after an
   install passes. A run resumed with `resumeFromRunId` keeps the script it began with and replays the mark its first
   run read, so a stale script resumed this way passes; start a fresh run from the installed file to leave a stale build. A script older than this check
-  carries no such check, so a head restarts from the installed file after every plugin update.
+  carries no such check, so after every plugin update a head starts a copy of the installed file, the scratchpad-copy step above.
 - `build` (a builder brief) starts a new lane; `tip` alone (the branch's head
   sha) continues a lane whose pull request is not open yet, and the open step
   adopts a pull request that exists for the branch; `pr` and `tip` (an open pull

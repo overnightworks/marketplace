@@ -14,6 +14,7 @@ from probe_run_fixtures import (
     SHORT_KILL_AFTER,
     Stack,
     end_probe_run,
+    in_own_process_group,
     live_session_members,
     start_stack_under_probe_run,
     wait_for,
@@ -137,7 +138,9 @@ def test_a_first_process_killed_after_the_start_ends_probe_run_with_pastas_statu
 def test_sends_one_term_however_many_stop_signals_arrive(real_machine, tmp_path, stop):
     """A timeout forwards every TERM it gets, so the one it is sent must stay one."""
     stack = Stack(tmp_path, COUNTS_TERM_FOR_TWO_SECONDS)
-    machine = with_system_tool_ahead(real_machine, tmp_path, "timeout", stack.script.read_text())
+    machine = with_system_tool_ahead(
+        real_machine, tmp_path, "timeout", in_own_process_group(stack.script.read_text())
+    )
     probe = start_stack_under_probe_run(machine, stack)
 
     try:

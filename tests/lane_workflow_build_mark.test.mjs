@@ -12,6 +12,7 @@ test('a run whose build differs from the installed plugin\'s lane.js fails at in
   assert.match(result.reason, new RegExp(`is build ${staleBuild}`))
   assert.match(result.reason, /this lane script is build [0-9a-f]{16}/)
   assert.match(result.reason, installedAt)
+  assert.match(result.reason, /copy that file into this session's scratchpad and start it there with scriptPath and the same arguments/)
   assert.deepEqual(launchedAgents, [])
 })
 

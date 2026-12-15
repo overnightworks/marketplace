@@ -312,8 +312,8 @@ if (foundBranch !== A.branch) return await openResult('failed', 'input', { reaso
 const installedLane = checkedBranch.values.installed
 if (installedLane.mark !== LANE_BUILD) {
   const installedAt = installedLane.path ? ` at ${installedLane.path}` : ''
-  const staleReason = `this lane script is build ${LANE_BUILD}, the installed plugin's lane.js${installedAt} is build ${installedLane.mark}; start a new run from that file (a run resumed with resumeFromRunId replays the steps of the build its first run began on)`
-  const unreadableReason = `the installed plugin's lane.js could not be read${installedAt}: ${installedLane.err}; install the plugin, then start the lane again from its lane.js (this script is build ${LANE_BUILD})`
+  const staleReason = `this lane script is build ${LANE_BUILD}, the installed plugin's lane.js${installedAt} is build ${installedLane.mark}; copy that file into this session's scratchpad and start it there with scriptPath and the same arguments, since the Workflow tool accepts a scriptPath only inside the working directory or the scratchpad and the file is too large to pass inline (a run resumed with resumeFromRunId replays the steps of the build its first run began on)`
+  const unreadableReason = `the installed plugin's lane.js could not be read${installedAt}: ${installedLane.err}; install the plugin, then copy its lane.js into this session's scratchpad and start it there with scriptPath and the same arguments (this script is build ${LANE_BUILD})`
   return await openResult('failed', 'input', { reason: installedLane.mark ? staleReason : unreadableReason })
 }
 runId = checkedBranch.values.run.out

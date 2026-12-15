@@ -275,7 +275,6 @@ export async function laneReview(A) {
     const label = `${A.label}-${reviewer.key}`
     if (reviewer.provider === 'claude') return guardCourierStop(await claudeReview(label, reviewer.routing, reviewer.role, range), reviewer, A.gateStandIn)
     const seat = SEATS[reviewer.provider]
-    if (!seat) throw new Error(`the ${reviewer.key} runs on provider ${reviewer.provider}, which has no review seat`)
     const answer = guardCourierStop(await courierReview(label, reviewer.routing, reviewer.role, range, seat), reviewer, A.gateStandIn)
     return answer?.refusal ? standInForRefusal(reviewer, label, range, answer.refusal) : answer
   }

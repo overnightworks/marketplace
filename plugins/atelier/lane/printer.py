@@ -70,7 +70,7 @@ SHARED = json.loads("""
     "untree": {"remove":{"code":0,"err":"","out":""}},
     "sync": {"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},
     "fix": {"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},
-    "ci": {"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}
+    "ci": {"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[]}
   }
 }
 """)
@@ -91,6 +91,11 @@ MAIN_REF = REMOTE_PREFIX + "main"
 NETWORK_REFUSAL = re.compile("Could not resolve host|Failed to connect to|check your internet connection or https://githubstatus.com")
 RATE_LIMIT_REFUSAL = re.compile("API rate limit already exceeded|API rate limit exceeded|secondary rate limit|rate limit is reached")
 PLAIN_ARGUMENT = r"(?!-)[\s\S]*"
+FAILED_TEST_LINES = (
+    re.compile(r"FAILED (\S+)"),
+    re.compile(r"not ok \d+ - (.+?)(?: # .*)?$"),
+    re.compile("\u2716 (.+?)(?: \\(\\d[\\d.]*ms\\))?$"),
+)
 ANSI_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 # A command whose failure ends the commands after it: the commands that follow read what these produced.
 GATE_COMMANDS = ("body", "view", "start", "end", "begin", "list", "create")
@@ -594,11 +599,23 @@ def check_values(ran: Ran, values: dict[str, Json], listing: list[dict[str, Json
     return {name: {**values[name], **value} for name, value in found if value is not None}
 
 
-def failed_on_base(ran: Ran) -> set[str]:
-    """The checks whose latest completed run on the base tip failed."""
+def failed_on_base(ran: Ran) -> dict[str, dict[str, Json]]:
+    """The latest completed run on the base tip of each check that failed, by check name."""
     runs = (check_run for page in parsed(ran, "runs") or [] for check_run in page["check_runs"] if check_run["status"] == "completed")
     latest = {check_run["name"]: check_run for check_run in sorted(runs, key=lambda check_run: (check_run.get("completed_at") or "", check_run["id"]))}
-    return {name for name, check_run in latest.items() if check_run["conclusion"] == "failure"}
+    return {name: check_run for name, check_run in latest.items() if check_run["conclusion"] == "failure"}
+
+
+def failed_tests(log: str) -> list[str]:
+    """The names of the tests a job log reports as failed: pytest's `FAILED` lines and node's `not ok` and `\u2716` lines."""
+    lines = (re.sub(r"^[^\t]*\t[^\t]*\t\S+ ", "", plain(line)).strip() for line in log.splitlines())
+    return sorted({found[1] for line in lines for pattern in FAILED_TEST_LINES if (found := pattern.match(line))})
+
+
+def base_failed_tests(shared: list[str], failed: dict[str, dict[str, Json]], repository: str, commands: Commands) -> dict[str, Json]:
+    """Per red shared check, the tests its job on the base tip failed: one log read each, so a branch failing another test shows."""
+    reads = {name: commands.run("gh", "run", "view", "--job", str(failed[name]["id"]), *target(repository), "--log") for name in shared}
+    return {name: failed_tests(read.stdout) for name, read in reads.items() if read.returncode == 0}
 
 
 def uncovered_paths(ran: Ran) -> str | None:
@@ -724,6 +741,8 @@ def printed_values(step: str, rest: list[str], word: str | None, nonce: str, com
     if step == "ci":
         values["uncovered"] = uncovered_paths(ran)
     values.update(pull_values(ran, values, decoded_paths(rest[2]) if step == "ci" else []))
+    if step == "ci" and values.get("shared"):
+        values["base_failed"] = base_failed_tests(values["shared"], failed_on_base(ran), rest[1], commands)
     if "lane" in ran and ran["lane"].returncode == 0:
         values["lane"] = {**values["lane"], **stored_runs_view(ran["lane"].stdout, rest[1])}
     if "log" in ran:

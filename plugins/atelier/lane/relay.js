@@ -430,6 +430,9 @@ async function relayStep(A) {
   const answerSchema = answerKind?.schema || {}
   const brief = answerKind ? answerKind.brief(A) : A.brief
 
+  // A shared check is the lane's own red when its job fails a test the same check's job on the base tip did not; a job that names no failing test stays shared by its name.
+  const failsOtherTests = (red = [], name, baseFailed) => (red.find(job => job.name === name)?.failedTests ?? []).some(test => !(baseFailed[name] ?? []).includes(test))
+
   // The failing findings of checks main does not share, and every finding that names a file the lane changed: a shared check's red entries and findings named by it are left out otherwise.
   function ownFailing({ shared, red = [], failing = [], files = [] }) {
     const sharedFindingKeys = new Set(red.filter(job => shared.includes(job.name)).flatMap(job => job.findings.map(entry => `${entry.where}\n${entry.rule}`)))
@@ -455,10 +458,11 @@ async function relayStep(A) {
   ].find(Boolean)
 
   // What the lane reads from the ci step: the head, the paths aco check names outside the claim, the red shared with main, the red a fixer may not remove, why the listing does not prove green, and the watcher's verdict corrected by the printed listing.
-  function readCi({ checks, rules, headruns, changed, head, uncovered, shared: sharedByName, files, log: jobLog, door }) {
+  function readCi({ checks, rules, headruns, changed, head, uncovered, shared: sharedByName, base_failed: baseFailed = {}, files, log: jobLog, door }) {
     // The verdict collects many causes under one name: a pull-request-only cause in its closing line is the lane's own, whatever main's red.
     const sharedGate = sharedByName?.includes(VERDICT_CHECK)
-    const shared = sharedGate && jobLog?.pull_only ? sharedByName.filter(name => name !== VERDICT_CHECK) : sharedByName
+    const sameCause = (name) => !failsOtherTests(A.watched.red, name, baseFailed)
+    const shared = (sharedGate && jobLog?.pull_only ? sharedByName.filter(name => name !== VERDICT_CHECK) : sharedByName).filter(sameCause)
     // The printer reads a job log only for the red verdict check; its values name the red a fixer may not remove and the cause only a pull request has.
     const listed = unprovenGreen({ checks, rules })
     const open = checks.open

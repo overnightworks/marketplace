@@ -205,12 +205,14 @@ const routingLine = () => laneRouting({ routing: ROUTING, history, fixRole: fixR
 // The one owner of the next run's form: the arguments that replace this run's build, pr, tip, deltaFrom, answers, fixFirst and foldIn as a whole (lane.md, Awaiting-head results).
 // A stop names only what its next review would have been told: its batch as fixFirst or foldIn, its delta as deltaFrom with the answers that go with it; without them the next run reviews the whole lane.
 // A deltaFrom at the tip with no batch is dropped, since the lane's input check refuses it; a blocked fixer's answer reads no tip, so its resume has none.
+// The pull request the branch has when the run starts: a stop before the open step names it in the resume, since the stopped run may have opened it.
+let branchPull
 function resumeOf(next) {
   if (!tip) return { build: A.build }
   const resumeTip = next.tip ?? tip
   const hasBatch = Boolean(next.fixFirst?.length || next.foldIn?.length)
   const deltaFrom = hasBatch || !sameCommit(next.deltaFrom, resumeTip) ? next.deltaFrom : undefined
-  return Object.fromEntries(Object.entries({ pr, tip: next.withoutTip ? undefined : resumeTip, fixFirst: next.fixFirst, foldIn: next.foldIn, deltaFrom, answers: next.answers }).filter(([, value]) => value && value.length !== 0))
+  return Object.fromEntries(Object.entries({ pr: pr ?? branchPull, tip: next.withoutTip ? undefined : resumeTip, fixFirst: next.fixFirst, foldIn: next.foldIn, deltaFrom, answers: next.answers }).filter(([, value]) => value && value.length !== 0))
 }
 // What a stop before any work hands back: the run's own arguments again. A build run has run its builder by every stop that calls it, so it resumes at tip, and at pr and tip once the pull request is open.
 const headsRunForm = () => A.build ? {} : { tip: A.tip, deltaFrom: A.deltaFrom, answers: A.answers, fixFirst: A.fixFirst, foldIn: A.foldIn }
@@ -296,7 +298,7 @@ function checkpointNext(fixer, origin) {
 // A worktree that is missing or holds another branch costs a whole builder run before the scope step notices, so the relay reads it first.
 phase('Worktree')
 // With the operator's word the same printer run reads the item body, so a forgotten or mistyped quote stops the lane before any builder or reviewer starts.
-const wordRelay = OPERATOR_WORD ? { relayArgs: [A.item, A.repo || '', wordArgument(OPERATOR_WORD), 'branch'] } : { relayArgs: ['branch'] }
+const wordRelay = OPERATOR_WORD ? { relayArgs: [A.item, A.repo || '', wordArgument(OPERATOR_WORD), 'branch'] } : { relayArgs: [A.item, A.repo || '', '', 'branch'] }
 const checkedBranch = await relay(commandRequest({ label: 'branch', phase: 'Worktree', step: 'branch', nonce: 'branch', ...wordRelay, facts: laneFacts }))
 const printedRoot = (read) => (read?.code === 0 ? read.out : '')
 checkoutRoots.push(printedRoot(checkedBranch?.values?.top), printedRoot(checkedBranch?.values?.common).replace(/\/\.git$/, ''))
@@ -315,6 +317,7 @@ if (installedLane.mark !== LANE_BUILD) {
   return await openResult('failed', 'input', { reason: installedLane.mark ? staleReason : unreadableReason })
 }
 runId = checkedBranch.values.run.out
+if (Number.isInteger(checkedBranch.values.number)) branchPull = checkedBranch.values.number
 carriedBatchRelative()
 if (OPERATOR_WORD) {
   const itemRead = checkedBranch.values.item

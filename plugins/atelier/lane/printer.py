@@ -60,7 +60,7 @@ SHARED = json.loads("""
     "wait": {"rate":{"code":0,"err":""},"exhausted":[],"slept":0},
     "open": {"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},
     "patch": {"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},
-    "branch": {"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},
+    "branch": {"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},
     "scope": {"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},
     "record": {"check":{"code":0,"err":""}},
     "begin": {"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
@@ -256,15 +256,20 @@ def open_commands(item: str, branch: str, repository: str, file: str) -> Plan:
     )
 
 
-def branch_commands(*word: str) -> Plan:
+def branch_commands(item: str, repository: str, word: str) -> Plan:
+    def list_pulls(ran: Ran) -> Command:
+        branch = ran["branch"].stdout.strip()
+        return ("gh", "pr", "list", "--head", branch, "--state", "open", "--json", "number", *target(repository)) if branch else ("true",)
+
     commands = (
         ("branch", ("git", "branch", "--show-current")),
         ("top", ("git", "rev-parse", "--show-toplevel")),
         ("common", ("git", "rev-parse", "--path-format=absolute", "--git-common-dir")),
+        ("list", list_pulls),
     )
     if not word:
         return commands
-    return (*commands, ("item", ("gh", "api", api(word[1]) + "/issues/" + word[0], "--jq", ".body")))
+    return (*commands, ("item", ("gh", "api", api(repository) + "/issues/" + item, "--jq", ".body")))
 
 
 def scope_commands(item: str, branch: str) -> Plan:
@@ -710,6 +715,7 @@ def printed_values(step: str, rest: list[str], word: str | None, nonce: str, com
     if step == "open":
         values["number"] = number(ran)
     if step == "branch":
+        values["number"] = next((pull["number"] for pull in opened(ran)), None)
         values["installed"] = installed_lane()
     if step == "ci":
         values["uncovered"] = uncovered_paths(ran)
@@ -776,8 +782,8 @@ def main(arguments: list[str]) -> None:
     if step not in STEP_COMMANDS:
         sys.exit(f"no such step: {step}")
     # A branch step's quoted word is only searched for in the item body and reaches no command.
-    word = urllib.parse.unquote(rest[2]) if step == "branch" and len(rest) > 2 else None
-    command_arguments = [command_argument(argument) for argument in (rest[:2] if step == "branch" else rest)]
+    word = urllib.parse.unquote(rest[2]) if step == "branch" else None
+    command_arguments = [command_argument(argument) for argument in (rest[:3] if step == "branch" else rest)]
     values = cut_errors(printed_values(step, command_arguments, word, nonce, Commands(existing_directory(worktree), worktree)))
     print(relay_line(without_defaults(values, SHARED["defaults"][step])))
 

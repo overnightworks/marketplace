@@ -1,8 +1,0 @@
-claim_id = "15b482d8530248809a8fa91a8672ce74"
-agent = "Claude 5729936b-8725-4ad9-8576-049321af85a4"
-role = "builder"
-base = "2bb110fff591858769978e5d2be3e987d6c38a23"
-branch = "claude/issue-1499-the-final-gate-can-be-routed-to-antigrav"
-scope = ["plugins/atelier/lane/choice.js", "plugins/atelier/lane/main.js", "plugins/atelier/lane/review.js", "plugins/atelier/skills/providers/SKILL.md", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "0cf36c1a824d7d0fd104e73e44f58547fd5cfecd"
-whole_reason = "One provider row: the routing tables, the courier row, the generated lane.js, lane.md and the harness tests change together."

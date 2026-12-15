@@ -14,10 +14,10 @@ system's own story.
 
 Hand-offs: depth.md, ownership.md, deadweight.md, frontend.md.
 
-Also, run by the coordinator before dispatch and reported with the findings: (a)
-report the families of three or more same-shaped functions a data table would
-shrink; (b) predict the owning files of ten likely changes from the tree and
-`docs/ARCHITECTURE.md` before reading code; report the hit rate.
+The coordinator runs before dispatch and reports: (a) families of three or more
+same-shaped functions a data table would shrink; (b) the hit rate of predicting
+the owning files of ten likely changes from the tree and `docs/ARCHITECTURE.md`
+before reading code.
 
 ## Lenses
 

@@ -61,16 +61,18 @@ Licensed under the [MIT License](LICENSE).
 - A head starts the lane by its name, `atelier:lane`, with the Workflow tool.
   The name resolves to the plugin version the session loaded at its start: after
   an install, a running session runs the new version only once the operator types
-  `/reload-plugins`, or in a new session. When the marketplace is registered as a
-  directory source (a `--from-checkout` install does this, and a later install
-  keeps the source), the name follows that checkout's `plugins/atelier/` in place
-  and not the plugin cache; the lane's input check reads the same copy, so a
-  landing that fast-forwards the checkout needs no reinstall. The lane runs as one script, bundled
+  `/reload-plugins`, or in a new session, whatever the checkout or the plugin
+  cache holds meanwhile. The lane's input check compares its script with the
+  installed build the cache names, so a head in a long-lived session whose named
+  lane is refused copies the installed `workflows/lane.js` the refusal names into
+  its scratchpad and starts that copy with `scriptPath` and the same arguments.
+  The lane runs as one script, bundled
   from `plugins/atelier/lane/` into `plugins/atelier/workflows/lane.js` by
   `node scripts/build_lane.mjs` and snapshotted when a run starts, so a
   `/reload-plugins` cannot swap a part of a running lane. A run from a checkout
-  first installs the checkout with `python3 scripts/install_marketplace.py --from-checkout`;
-  without that flag the published copy runs, unless the marketplace is already a directory source.
+  first installs the checkout with `python3 scripts/install_marketplace.py --from-checkout`.
+  An install keeps a marketplace's existing source, so a marketplace added with
+  that flag stays the checkout.
 
 ## Install And Update
 

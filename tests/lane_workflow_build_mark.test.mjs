@@ -12,6 +12,7 @@ test('a run whose build differs from the installed plugin\'s lane.js fails at in
   assert.match(result.reason, new RegExp(`is build ${staleBuild}`))
   assert.match(result.reason, /this lane script is build [0-9a-f]{16}/)
   assert.match(result.reason, installedAt)
+  assert.match(result.reason, /copy that file into this session's scratchpad and start it there with scriptPath and the same arguments/)
   assert.deepEqual(launchedAgents, [])
 })
 
@@ -33,16 +34,3 @@ for (const [name, installedBuild, reason] of unreadableInstalledFiles) {
     assert.match(result.reason, reason)
   })
 }
-
-// With a directory marketplace the name resolves to the checkout's plugin directory, not to the cache.
-test('a run of the checkout\'s lane.js passes while the cache holds an older build', async () => {
-  const { result } = await runLane(resumeArgs, { ...reachesTheEnd, branch: { ...reachesTheEnd.branch, directory_build: 'current', installed_build: staleBuild }, 'r0-review': APPROVE })
-  assert.equal(result.status, 'ready-to-land', result.reason)
-})
-
-test('a run older than the checkout\'s lane.js fails at input naming the checkout\'s file, whatever the cache holds', async () => {
-  const { result } = await runLane(builtLane, { branch: { directory_build: staleBuild } })
-  assert.deepEqual([result.status, result.stage], ['failed', 'input'])
-  assert.match(result.reason, new RegExp(`is build ${staleBuild}`))
-  assert.match(result.reason, /installed plugin's lane\.js at \S+\/checkout\/plugins\/atelier\/workflows\/lane\.js/)
-})

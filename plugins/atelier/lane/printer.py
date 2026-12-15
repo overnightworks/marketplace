@@ -105,8 +105,7 @@ LANE_RECORD_WRITES = frozenset(("begin", "add"))
 # The commands whose output is not printed: their exit code and error text say what a decision needs.
 UNPRINTED_OUTPUT = frozenset(("brief", "view", "check", "checks", "rules", "runs", "log", "door", "changed", "headruns", "lane", "rate", "conflict", "merged", "item", "list", "descends", "behind", "body"))
 # The installed plugin's lane script and the line of it that names its build (scripts/build_lane.mjs writes it).
-INSTALLED_MARKETPLACE = "atelier"
-INSTALLED_PLUGIN = f"atelier@{INSTALLED_MARKETPLACE}"
+INSTALLED_PLUGIN = "atelier@atelier"
 INSTALLED_LANE_SCRIPT = Path("workflows") / "lane.js"
 LANE_BUILD_LINE = re.compile(r"^const LANE_BUILD = '([0-9a-f]+)'$", re.MULTILINE)
 # The pairs of quotation marks an operator's word may stand between in an item body.
@@ -715,17 +714,14 @@ def refusal_values(ran: Ran, step: str, nonce: str) -> dict[str, Json]:
 
 
 def installed_lane() -> dict[str, Json]:
-    """The path and build mark of the lane.js the plugin's name resolves to; `err` says why they cannot be read. With a directory marketplace Claude Code loads the plugin from that directory in place; otherwise from its cache, which the plugin list names and which must lie beneath Claude Code's plugin directory."""
+    """The path and build mark of the installed plugin's lane.js, found through the plugin list Claude Code keeps and read only from beneath Claude Code's plugin directory; `err` says why they cannot be read."""
     configuration = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     plugins = os.path.realpath(configuration / "plugins")
     path = ""
     try:
-        entry = json.loads((Path(plugins) / "installed_plugins.json").read_text(encoding="utf-8"))["plugins"][INSTALLED_PLUGIN][0]
-        marketplace = json.loads((Path(plugins) / "known_marketplaces.json").read_text(encoding="utf-8")).get(INSTALLED_MARKETPLACE, {})
-        in_place = marketplace.get("source", {}).get("source") == "directory"
-        plugin_directory = Path(marketplace["installLocation"]) / entry["entryDeclarations"]["relativeSource"] if in_place else Path(entry["installPath"])
-        path = os.path.realpath(plugin_directory / INSTALLED_LANE_SCRIPT)
-        if not in_place and not path.startswith(plugins + os.sep):
+        listed = json.loads((Path(plugins) / "installed_plugins.json").read_text(encoding="utf-8"))
+        path = os.path.realpath(Path(listed["plugins"][INSTALLED_PLUGIN][0]["installPath"]) / INSTALLED_LANE_SCRIPT)
+        if not path.startswith(plugins + os.sep):
             raise ValueError(f"the listed install path lies outside {plugins}")
         found = LANE_BUILD_LINE.search(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError, LookupError, TypeError) as unreadable:

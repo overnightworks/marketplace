@@ -395,11 +395,14 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   included. The printer checks it before its first command, runs its commands in the
   worktree and ends before any command on an argument that starts with a dash, so an agent that retypes a path, a run id, a sha or the
   worktree gets none of the printer's commands run with the mistyped value: the printer prints no
-  relay line, the reader fails the line, and the one reread follows. No command of a relay step or
-  courier types Python source: a courier cuts its brief out of its own workflow transcript and
+  relay line, the reader fails the line, and the one reread follows. A courier's brief cut and
+  brief check type no Python source: a courier cuts its brief out of its own workflow transcript and
   compares its checksum through the printer's `cut` and `verify` steps, which are launcher calls under the
   CRC of their own, print no line and end the command chain with `NO_BRIEF_RECORD` or `BRIEF_MISMATCH`
-  (a retyped brief path or token fails the CRC before anything is cut).
+  (a retyped brief path or token fails the CRC before anything is cut). No courier command is `python3 -c`.
+  The one Python source a relay step still types is the Antigravity judge script: the review step's seat
+  writes it with `printf` into its scratch directory and runs it with `python3`, outside any argument CRC;
+  its owner is `plugins/atelier/lane/review.js` (`AGY_JUDGE`).
 - A relay line carries no value equal to its default (an exit code 0 with no error text, an empty list, a null that
   reports nothing, a stored-runs view with nothing stored): one declaration per relay step in the shared block of `lane/printer.py` (the script carries it as `RELAY_SHARED`) names the
   defaults, the printer leaves them off, and the script puts them back only after the line's CRC32 passed. The reader

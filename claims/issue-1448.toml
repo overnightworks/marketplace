@@ -1,8 +1,0 @@
-claim_id = "58296a9329554821a31b54c04b6841c2"
-agent = "Claude 5729936b-8725-4ad9-8576-049321af85a4"
-role = "builder"
-base = "1b9243163cfdfdd7d8fbbcdbeb2ac560a2be81ef"
-branch = "claude/issue-1448-agents-call-quality-twins"
-scope = ["plugins/atelier/.codex/agents", "plugins/atelier/agents/code-reviewer.md", "plugins/atelier/agents/code-worker.md", "plugins/atelier/agents/phase-planner.md", "plugins/atelier/skills/audit/references/architecture.md", "plugins/atelier/skills/audit/references/tests.md", "plugins/atelier/skills/plan-review/SKILL.md"]
-opened_commit = "c552d6c1f62d4c7a63ff232dc0b3c3b07484770b"
-whole_reason = "One wording change: the same quality twins line reaches every agent and skill that plans, builds, reviews or audits, with the generated Codex copies."

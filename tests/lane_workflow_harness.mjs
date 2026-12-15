@@ -291,8 +291,16 @@ const namingItsTip = (label, prompt, answer) => {
   return label.startsWith('e2e-') ? Promise.resolve(answer).then(named) : answer
 }
 
+// What the fake `gh run view --log` prints: the log of a red job on the base tip, none without a scenario log.
+const baseLogEnv = (text) => {
+  if (text === undefined) return {}
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lane-base-log-')), 'log')
+  fs.writeFileSync(file, text)
+  return { FAKE_RUN_VIEW_CODE: 0, FAKE_RUN_LOG: file }
+}
+
 // The gh side of a ci-read answer: pr_head, view_code/view_error, checks (the listing), checks_code/checks_error, required
-// (the contexts of the rules), rules_code/rules_error and base_runs (the base tip's check runs, one page each).
+// (the contexts of the rules), rules_code/rules_error, base_runs (the base tip's check runs, one page each) and base_log (the text a red base job's log prints).
 const ghEnv = (scenario, tip) => ({
   FAKE_PR_HEAD: scenario.pr_head ?? tip, FAKE_VIEW_CODE: scenario.view_code ?? 0, FAKE_VIEW_ERROR: scenario.view_error ?? '',
   FAKE_CHECKS: JSON.stringify(scenario.checks ?? []), FAKE_CHECKS_CODE: scenario.checks_code ?? 0, FAKE_CHECKS_ERROR: scenario.checks_error ?? '',
@@ -302,6 +310,7 @@ const ghEnv = (scenario, tip) => ({
   FAKE_CHANGED_CODE: scenario.changed_code ?? 0, FAKE_CHANGED_ERROR: scenario.changed_error ?? '',
   FAKE_RUNLIST: JSON.stringify(scenario.head_runs ?? []), FAKE_RUNLIST_CODE: scenario.runlist_code ?? 0, FAKE_RUNLIST_ERROR: scenario.runlist_error ?? '',
   FAKE_BASE_RUNS: JSON.stringify((scenario.base_runs ?? []).map(run => ({ check_runs: [run] }))),
+  ...baseLogEnv(scenario.base_log),
 })
 
 // answers holds each agent's result by its label; an agent without one ends without a result. Without answers only
@@ -349,7 +358,7 @@ export async function runLane(args, answers = {}, options = {}) {
   // A ci-read answer defaults to the world the same round's watcher answer describes with its head, checks, requiredChecks and baseChecks, which the lane must not read from the watcher.
   const ciWorldOf = (label) => {
     const watcher = answers[label.replace('ci-read-', 'ci-')]
-    return watcher && typeof watcher === 'object' ? { pr_head: watcher.head, checks: watcher.checks, required: watcher.requiredChecks, base_runs: watcher.baseChecks, changed_files: watcher.changedFiles } : {}
+    return watcher && typeof watcher === 'object' ? { pr_head: watcher.head, checks: watcher.checks, required: watcher.requiredChecks, base_runs: watcher.baseChecks, base_log: watcher.base_log, changed_files: watcher.changedFiles } : {}
   }
   // The command of a courier relay (the record's, the pull request body's) as the agent runs it: its brief is cut out of a transcript of the courier (in a home of its own) into the scratch directory (a temporary one in place of the lane's), and the file it wrote is kept for the test.
   const recordDirectories = []

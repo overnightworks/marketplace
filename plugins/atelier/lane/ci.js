@@ -23,7 +23,7 @@ export async function laneCi(A) {
     required: ['name', 'link', 'runId', 'jobId', 'failingStep', 'findings'],
     properties: {
       name: { type: 'string' }, link: { type: 'string' }, runId: { type: 'string' }, jobId: { type: 'string' },
-      failingStep: { type: ['string', 'null'] }, findings: { type: 'array', items: CI_FINDING },
+      failingStep: { type: ['string', 'null'] }, findings: { type: 'array', items: CI_FINDING }, failedTests: { type: 'array', items: { type: 'string' } },
     },
   }
   const CI = {
@@ -61,7 +61,7 @@ export async function laneCi(A) {
       `When it exits on a red check, take every check in the fail bucket of \`${inWorktree}gh pr checks ${pr}${R} --json name,state,bucket,link\`, not only the first; judge only after no check is pending. green is true only when at least one check ran on head ` +
       `and every check on head succeeded; CI that has not finished is green false with an empty failing, never a failing entry; no checks at all after those 4 commands, with no run of head open, is green false with an empty failing and judged no further: the lane reports it as not driven, since a fixer cannot make GitHub deliver a push. For each check in the fail bucket: where = its name, kind = "defect", text = what failed, ` +
       `rule = "${CI_CHECK_RULE_PREFIX}<name>". Take run-id and job-id from the check's link (the link ends …/actions/runs/<run-id>/job/<job-id>). ` +
-      `Also return each such check once in red: name, its link as printed, runId, jobId (empty strings when the link is not an Actions job link), findings = the entries you made for that check, and failingStep = the name of the first step whose conclusion is failure in \`${inWorktree}gh run view <run-id>${R} --json jobs --jq '.jobs[]|select(.databaseId==<job-id>)|[.steps[]|select(.conclusion=="failure")|.name][0]'\` (null when it prints nothing or you cannot read it); failing is all findings together. ` +
+      `Also return each such check once in red: name, its link as printed, runId, jobId (empty strings when the link is not an Actions job link), findings = the entries you made for that check, and failingStep = the name of the first step whose conclusion is failure in \`${inWorktree}gh run view <run-id>${R} --json jobs --jq '.jobs[]|select(.databaseId==<job-id>)|[.steps[]|select(.conclusion=="failure")|.name][0]'\` (null when it prints nothing or you cannot read it), and failedTests = the name of each test the job log reports as failed, as the log prints it (pytest \`FAILED <node id>\`, node \`not ok <n> - <name>\` or \`✖ <name>\`; the name excludes a trailing TAP \`# ...\` comment, the spec \`(<n>ms)\` duration and the pytest \` - <message>\`), empty when the log lists none; failing is all findings together. ` +
       evidenceRules(inWorktree) +
       `Read the required contexts of the base branch only to pace the wait: \`${inWorktree}gh api ${REPO_API}/rules/branches/<base> --jq '[.[]|select(.type=="required_status_checks")|.parameters.required_status_checks[].context]'\`, ` +
       `the base is \`${inWorktree}gh pr view ${pr}${R} --json baseRefName --jq .baseRefName\`. The lane reads them again itself, so neither what you read nor its error is returned or judged; when the read fails, wait as if no required context were missing. ` +

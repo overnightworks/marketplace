@@ -160,6 +160,15 @@ function fixerBodyDuty({ pr, repoFlag, pullBody }) {
   return `the lane alone posts the pull request body, so you never ${pr ? 'patch or edit it' : 'create it'} yourself: where your fix makes its proof false or a finding is about it, return the whole amended text in body, and the lane screens and ${pr ? 'patches' : 'opens the pull request with'} it; a finding the item body${pr ? ', the pull request body' : ''} or an item comment answers goes in outside under its number in finding, and commit nothing for it. ${PROOF_PUBLIC} ${bodyReading}\n`
 }
 
+// A shared check is the lane's own red when its job fails a test the same check's job on the base tip did not; a job that names no failing test stays shared by its name.
+const failsOtherTests = (red, name, baseFailed) => (red?.find(job => job.name === name)?.failedTests ?? []).some(test => !(baseFailed[name] ?? []).includes(test))
+
+// The checks red on main too that stay shared: the verdict check goes when its log names a cause only the pull request has, and a check goes when its job fails a test main's did not.
+function sharedWithMain({ sharedByName, jobLog, red, baseFailed }) {
+  const pullOnly = sharedByName.includes(VERDICT_CHECK) && jobLog?.pull_only
+  return (pullOnly ? sharedByName.filter(name => name !== VERDICT_CHECK) : sharedByName).filter(name => !failsOtherTests(red, name, baseFailed))
+}
+
 // Builds the briefs of the sync and fix steps and owns the schemas of their reports, runs one printer command through an agent and returns the answer of the agent together with the CRC-checked values of the line it relays; for the fix step it judges the fixer's answer against the findings and fold-ins it answered, and for the ci step it reads those values and splits the failing checks into own and shared.
 async function relayStep(A) {
   const { label, phase: phaseName, step, relayArgs, nonce, agentOptions, reread, before } = A
@@ -455,10 +464,10 @@ async function relayStep(A) {
   ].find(Boolean)
 
   // What the lane reads from the ci step: the head, the paths aco check names outside the claim, the red shared with main, the red a fixer may not remove, why the listing does not prove green, and the watcher's verdict corrected by the printed listing.
-  function readCi({ checks, rules, headruns, changed, head, uncovered, shared: sharedByName, files, log: jobLog, door }) {
+  function readCi({ checks, rules, headruns, changed, head, uncovered, shared: sharedByName, base_failed: baseFailed, files, log: jobLog, door }) {
     // The verdict collects many causes under one name: a pull-request-only cause in its closing line is the lane's own, whatever main's red.
     const sharedGate = sharedByName?.includes(VERDICT_CHECK)
-    const shared = sharedGate && jobLog?.pull_only ? sharedByName.filter(name => name !== VERDICT_CHECK) : sharedByName
+    const shared = sharedWithMain({ sharedByName, jobLog, red: A.watched.red, baseFailed })
     // The printer reads a job log only for the red verdict check; its values name the red a fixer may not remove and the cause only a pull request has.
     const listed = unprovenGreen({ checks, rules })
     const open = checks.open

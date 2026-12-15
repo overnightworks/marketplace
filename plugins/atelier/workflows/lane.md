@@ -460,6 +460,12 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   findings. The head fixes it on main, then resumes with `pr` (once open) and `tip`; add `fixFirst` when
   the lane's item is that repair. A finding that names a changed path, or no path, still
   goes to the fixer, and a run with own findings sends it only those.
+  A check red on both counts as shared only for the same cause: the printer reads the
+  log of the base tip's red job once per such check and lists the tests it failed
+  (pytest `FAILED`, node `not ok` and `✖` lines), the CI reader lists the tests the
+  branch's job failed (`failedTests`), and a branch job that fails a test the base's job
+  did not is the lane's own red and goes to the fixer; a job that names no failing test,
+  stays shared by its name; an unreadable base log lists no test, so a failed test the branch names is its own.
 - In a CI round the fixer merges main only for a `mergeable` finding; any other
   CI finding it fixes in commits, or disputes with evidence when the red lies
   outside the diff or passed on its own re-run, and commits nothing for a

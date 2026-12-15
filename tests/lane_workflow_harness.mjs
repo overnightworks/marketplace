@@ -344,16 +344,25 @@ export async function runLane(args, answers = {}, options = {}) {
     }
     return fakeBin
   }
-  // The plugin list Claude Code keeps, with the installed plugin's lane.js holding the build mark of the script under test; a branch answer's installed_build sets another mark, and installed_build: null lists no installed plugin, and installed_build: 'none' lists one whose lane.js holds no build mark, and installed_build: 'outside' lists one installed beyond the plugin directory; FAKE_INSTALLED_BUILD makes each such scenario its own for the coverage measure.
+  // The plugin list Claude Code keeps, with the installed plugin's lane.js holding the build mark of the script under test; a branch answer's installed_build sets another mark, and installed_build: null lists no installed plugin, and installed_build: 'none' lists one whose lane.js holds no build mark, and installed_build: 'outside' lists one installed beyond the plugin directory; directory_build registers the marketplace as a directory source whose plugin directory holds that mark ('current' is the script's) besides the cache; FAKE_INSTALLED_BUILD makes each such scenario its own for the coverage measure.
   const installedPluginEnvironment = (scenario) => {
     const configuration = path.join(fakeCommands(), 'config')
     const installed = path.join(...(scenario.installed_build === 'outside' ? [fakeCommands()] : [configuration, 'plugins', 'cache']), 'installed')
     fs.mkdirSync(path.join(configuration, 'plugins'), { recursive: true })
     fs.mkdirSync(path.join(installed, 'workflows'), { recursive: true })
-    const mark = 'installed_build' in scenario ? scenario.installed_build : /^const LANE_BUILD = '([0-9a-f]+)'$/m.exec(source)[1]
+    const scriptMark = /^const LANE_BUILD = '([0-9a-f]+)'$/m.exec(source)[1]
+    const mark = 'installed_build' in scenario ? scenario.installed_build : scriptMark
     fs.writeFileSync(path.join(installed, 'workflows/lane.js'), ['none', 'outside'].includes(mark) ? 'const NOTHING = 1\n' : `const LANE_BUILD = '${mark}'\n`)
-    fs.writeFileSync(path.join(configuration, 'plugins/installed_plugins.json'), JSON.stringify({ plugins: mark === null ? {} : { 'atelier@atelier': [{ installPath: installed }] } }))
-    return { CLAUDE_CONFIG_DIR: configuration, FAKE_INSTALLED_BUILD: String(mark) }
+    fs.writeFileSync(path.join(configuration, 'plugins/installed_plugins.json'), JSON.stringify({ plugins: mark === null ? {} : { 'atelier@atelier': [{ installPath: installed, entryDeclarations: { relativeSource: './plugins/atelier' } }] } }))
+    const marketplaces = {}
+    if ('directory_build' in scenario) {
+      const checkout = path.join(fakeCommands(), 'checkout')
+      fs.mkdirSync(path.join(checkout, 'plugins/atelier/workflows'), { recursive: true })
+      fs.writeFileSync(path.join(checkout, 'plugins/atelier/workflows/lane.js'), `const LANE_BUILD = '${scenario.directory_build === 'current' ? scriptMark : scenario.directory_build}'\n`)
+      marketplaces.atelier = { source: { source: 'directory', path: checkout }, installLocation: checkout }
+    }
+    fs.writeFileSync(path.join(configuration, 'plugins/known_marketplaces.json'), JSON.stringify(marketplaces))
+    return { CLAUDE_CONFIG_DIR: configuration, FAKE_INSTALLED_BUILD: `${mark}/${scenario.directory_build}` }
   }
   // A ci-read answer defaults to the world the same round's watcher answer describes with its head, checks, requiredChecks and baseChecks, which the lane must not read from the watcher.
   const ciWorldOf = (label) => {
@@ -412,7 +421,7 @@ export async function runLane(args, answers = {}, options = {}) {
     const printed = printedBy(prompt, answer, reread, label)
     if (/-wait-\d+$/.test(label)) rateLimitSleeps.push(JSON.parse(printed).v.slept)
     if (answer.head && !base.startsWith('scope-')) newestTip = answer.head
-    const { installed_build: _installedBuild, item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, open_pulls: _openPulls, list_code: _listCode, list_error: _listError, create_code: _createCode, create_error: _createError, created_pull: _createdPull, create_suffix: _createSuffix, patch_code: _patchCode, patch_error: _patchError, check_error: _checkError, check_output: _checkOutput, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, claim: _claim, rate_exhausted_calls: _rateExhaustedCalls, rate_exhausted_again_at: _rateExhaustedAgainAt, rate_reset_in: _rateResetIn, rate_error: _rateError, printed: _printed, ...report } = answer
+    const { installed_build: _installedBuild, directory_build: _directoryBuild, item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, open_pulls: _openPulls, list_code: _listCode, list_error: _listError, create_code: _createCode, create_error: _createError, created_pull: _createdPull, create_suffix: _createSuffix, patch_code: _patchCode, patch_error: _patchError, check_error: _checkError, check_output: _checkOutput, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, claim: _claim, rate_exhausted_calls: _rateExhaustedCalls, rate_exhausted_again_at: _rateExhaustedAgainAt, rate_reset_in: _rateResetIn, rate_error: _rateError, printed: _printed, ...report } = answer
     return reread ? { printed } : { ...report, printed }
   }
   // The worktree check and the begin of the run come before every lane's work and the add and the record courier after every lane that leaves one, so the launch lists hold only the agents between them; agentCalls keeps both.

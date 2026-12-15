@@ -46,7 +46,9 @@ done-when and does not block.
   An existing contract that already owns the concept means reuse or
   extend it, not add a parallel one; a new boundary needs a stated reason no
   existing owner can honestly hold it. Flag the same concept (status, token,
-  capability, link) modeled twice, not only duplicated guidance.
+  capability, link) modeled twice, not only duplicated guidance. Search the
+  fleet with `quality twins find` / `diff`.
+  A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.
 - Standards and libraries: prefer an existing standard or maintained library
   over a hand-rolled equivalent unless a named reason rejects it.
 - Value: the body answers the pull question of the user-level contract (its

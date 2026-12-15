@@ -29,6 +29,7 @@ Source of Truth:
 Procedure:
 - Record the starting commit with git rev-parse HEAD when the repository has git history.
 - Before adding a function, module, test helper or fixture, search for code that does the job — the parent's brief names the owner, or grep for the concept — and say which you found; extend or refactor it so every caller shares it. A new one is allowed only when none fits; say so in the report. A new test case joins the parametrized family or fixture that already owns the arrangement.
+- Optionally run `quality twins diff` before committing. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.
 - Implement the named behavior with the cleanest design (contract, Cleanest solution): refactor so callers share one owner and fix causes; of two equally clean designs, take the smaller.
 - Keep architecture boundaries, tooling, and tests intact.
 - A line coverage reports that no real input reaches: delete it, or change the type so it cannot exist. When the type lies outside your scope, narrow loudly through the repository's existing narrowing helper, or report the branch to the parent when none exists, and name each new call in the report; never a test that fabricates the state, a `cast`, or a fallback value.

@@ -254,7 +254,9 @@ its Claude compatibility, are trusted to load what they read. The installer
 adds the published GitHub copy by default for Claude Code and Codex (the
 operator's own remote), which is trusted likewise. Skills, agents and workflows
 run with the permissions the operator gives the host, and this repository adds
-no sandbox around them.
+no sandbox around them, except that the providers skill starts the Antigravity
+reviewer inside a read-only `bwrap` bind, because `agy --sandbox` does not stop
+a shell write.
 Dependencies are pinned: CI actions and the shared quality workflows by commit
 SHA, `uv` and Python by version, test dependencies in `uv.lock`; Dependabot
 proposes monthly bumps that are reviewed like any change. No narrower trust

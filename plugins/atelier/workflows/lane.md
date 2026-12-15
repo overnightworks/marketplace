@@ -292,7 +292,10 @@ A resumed run replays its first `aco lane-record begin` from the cache, so it go
 the stopped run had stored an entry under that id and the resumed run's record differs, aco refuses the add with the
 `--json` reason `entry_conflict` (its `docs/specs/lane-record.spec.md` takes an identical entry again as `already_added`).
 The lane then begins the segment again under a new run id, the minted one and `-r<n>`, at the end tip of the entry the stopped run stored (read with `aco lane-record show`), so the
-new entry follows it, and adds its record there; the stopped run's entry stays stored.
+new entry follows it, and adds its record there; the stopped run's entry stays stored. When the newest stored
+entry was begun and never added (the stopped run died inside its segment), it has no end tip: the new segment begins
+at that entry's start tip, so the entry stays a lost run, which aco shows as an incomplete lane and the new entry
+does not follow.
 
 The same run again starts the stopped step as a fresh agent on its routed model
 and carries nothing of the stopped agent's context, so the check before it
@@ -303,7 +306,7 @@ started before a change to the lane source gains nothing from it.
 
 ## Awaiting-head results
 
-Every awaiting-head result carries exactly one of two keys. `resume` holds the next run's form and replaces the run's `build`, `pr`, `tip`, `deltaFrom`, `answers`, `fixFirst` and `foldIn` as a whole: none of the old run's values of them survives, and every other argument stays as before, `risk` and `routing` included (a new run without `risk: "material"` drops the final gate). Its `deltaFrom` starts what the same run would have reviewed next, never later, and travels with what that review would have been told: the run's own arguments where the run did no work yet (a refused begin of its first segment, an item or stored runs it cannot read, the worktree check at the usage limit, the first scope check), the start of a review round that gave no verdict, or the origin of a fix round (the tip before the fixer for the run's own findings, the head's own `deltaFrom` and `answers` for the batch he carried, none when he gave none). Every other stop has none, so the new run reviews the whole lane, and its `answers` are still told to the first review. A build run's `resume` has `build` until its pull request exists, then `pr` and `tip`. `noResume` is one sentence: why no single run continues the lane and what the head decides first (a dispute with nothing committed, the third gate REVISE, quality's merge door refusing a red of declared loosenings). The result's actions end with a line that says which, then the abandon line, and so do those of any other result that carries `resume`; a `resume` holds only if the head first does what the reason and the actions above ask, such as settling a dispute.
+Every awaiting-head result carries exactly one of two keys. `resume` holds the next run's form and replaces the run's `build`, `pr`, `tip`, `deltaFrom`, `answers`, `fixFirst` and `foldIn` as a whole: none of the old run's values of them survives, and every other argument stays as before, `risk` and `routing` included (a new run without `risk: "material"` drops the final gate). Its `deltaFrom` starts what the same run would have reviewed next, never later, and travels with what that review would have been told: the run's own arguments where the run did no work yet (a refused begin of its first segment, an item or stored runs it cannot read, the worktree check at the usage limit, the first scope check), the start of a review round that gave no verdict, or the origin of a fix round (the tip before the fixer for the run's own findings, the head's own `deltaFrom` and `answers` for the batch he carried, none when he gave none). Every other stop has none, so the new run reviews the whole lane, and its `answers` are still told to the first review. A build run's `resume` has `build` until its builder committed, then `tip`, and `pr` and `tip` once the branch has an open pull request, whether this run opened it or the lane found it when the run started; a pull request list that cannot be read leaves `pr` out. `noResume` is one sentence: why no single run continues the lane and what the head decides first (a dispute with nothing committed, the third gate REVISE, quality's merge door refusing a red of declared loosenings). The result's actions end with a line that says which, then the abandon line, and so do those of any other result that carries `resume`; a `resume` holds only if the head first does what the reason and the actions above ask, such as settling a dispute.
 
 A begin or an add that aco refuses because another session holds the claim (the operator restarted the head) names aco's refusal in the reason, unchanged (a begin is not retried for it): do what it says first (`aco handover`, as the `atelier:aco` skill's Land section gives it), then start the run in `resume`, which for a first segment's begin is the same run again.
 
@@ -516,8 +519,9 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   the lane writes (`Work-Item: #<n>` and `Closes #<n>` on their own lines, then
   the builder's `body`), and runs `aco check <pr>` once. A failed or unreachable
   call, or an `aco check` refusal, ends awaiting-head at stage `open` with the
-  command the head runs, and the resume is `tip`, which adopts the pull request
-  that exists. A run with `pr` and `tip` opens nothing.
+  command the head runs, and the resume is `tip` (`pr` and `tip` when the branch
+  already has a pull request; a pull request list that cannot be read leaves `pr`
+  out), which adopts the pull request that exists. A run with `pr` and `tip` opens nothing.
 - The local-path check: before `gh pr create` and before a patch the printer rewrites an absolute
   path under the worktree in the body file to its repository-relative form and
   refuses a body that names another path under HOME, the scratch directory or the

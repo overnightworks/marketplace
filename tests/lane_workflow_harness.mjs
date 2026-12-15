@@ -40,9 +40,10 @@ case "$1 $2" in
   "rev-parse origin/"*) printf '%s\\n' "$FAKE_REMOTE" ;;
 esac
 `
-// A fake program counts its calls in a file beside itself; while FAKE_NETWORK_ERROR is set it prints that error (and FAKE_NETWORK_STDOUT on stdout) and fails its first FAKE_NETWORK_FAILS calls, or every call for 'always'.
+// A fake program counts its calls in a file beside itself; while FAKE_NETWORK_ERROR is set it prints that error (and FAKE_NETWORK_STDOUT on stdout) and fails its first FAKE_NETWORK_FAILS calls made while it is set (calls of steps without it count only in the total), or every call for 'always'.
 const NETWORK_DOWN = `calls=$(( $(cat "$0.calls" 2>/dev/null || echo 0) + 1 )); echo "$calls" > "$0.calls"
-if [ -n "$FAKE_NETWORK_ERROR" ] && { [ "$FAKE_NETWORK_FAILS" = always ] || [ "$calls" -le "$FAKE_NETWORK_FAILS" ]; }; then [ -z "$FAKE_NETWORK_STDOUT" ] || printf '%s\\n' "$FAKE_NETWORK_STDOUT"; printf '%s\\n' "$FAKE_NETWORK_ERROR" >&2; exit 1; fi
+[ -z "$FAKE_NETWORK_ERROR" ] || { down_calls=$(( $(cat "$0.down-calls" 2>/dev/null || echo 0) + 1 )); echo "$down_calls" > "$0.down-calls"; }
+if [ -n "$FAKE_NETWORK_ERROR" ] && { [ "$FAKE_NETWORK_FAILS" = always ] || [ "$down_calls" -le "$FAKE_NETWORK_FAILS" ]; }; then [ -z "$FAKE_NETWORK_STDOUT" ] || printf '%s\\n' "$FAKE_NETWORK_STDOUT"; printf '%s\\n' "$FAKE_NETWORK_ERROR" >&2; exit 1; fi
 `
 // api rate_limit costs no quota and counts apart from the other calls: the first FAKE_RATE_EXHAUSTED_CALLS calls show the core quota at zero with its reset FAKE_RATE_RESET_IN seconds ahead, later ones a refilled quota except call number FAKE_RATE_EXHAUSTED_AGAIN_AT, which shows it at zero again; FAKE_RATE_ERROR makes it fail.
 // run view logs its arguments in a file beside the fake and prints the file FAKE_RUN_LOG, or fails with FAKE_RUN_VIEW_CODE.

@@ -32,7 +32,74 @@ const SPEC_ID_LINE = `For each spec ID whose rule sentence or citing test the ra
 
 const appendedPullBody = (pr, repoFlag) => (pr ? String.raw` && printf '\n\n-----\nThe current pull request body (gh pr view):\n' && gh pr view ${pr}${repoFlag} --json body --jq .body` : '')
 
-// Runs every reviewer of one review round (a fresh Claude reviewer, a Codex courier) in parallel and returns their results with the round verdict.
+// The Antigravity run's session settings (the providers skill's read-only reviewer): no MCP tool and no URL read.
+const AGY_SETTINGS = JSON.stringify({ permissions: { allow: [], deny: ['read_url(*)', 'mcp(*)'] } })
+// The judge of the Antigravity envelope, fail closed: only a SUCCESS status, no denied action and a structured_output valid against the schema file (required keys, closed objects, enums, types, array items) write the out file; any other envelope, a non-JSON stdout included, ends non-zero.
+const AGY_JUDGE = [
+  'import json, pathlib, sys',
+  'envelope = json.load(open(sys.argv[1]))',
+  'schema = json.load(open(sys.argv[3]))',
+  'kinds = {"object": dict, "array": list, "string": str, "boolean": bool}',
+  'valid = lambda value, shape: isinstance(value, kinds[shape["type"]]) and value in shape.get("enum", [value]) and (shape["type"] != "object" or (set(shape["required"]) <= set(value) <= set(shape["properties"]) and all(valid(value[key], shape["properties"][key]) for key in value))) and (shape["type"] != "array" or all(valid(item, shape["items"]) for item in value))',
+  'verdict = envelope.get("structured_output")',
+  'ok = envelope.get("status") == "SUCCESS" and not envelope.get("denied_actions") and valid(verdict, schema)',
+  'ok and pathlib.Path(sys.argv[2]).write_text(json.dumps(verdict))',
+  'sys.exit(0 if ok else "the envelope is no clean verdict: status=%s denied_actions=%s" % (envelope.get("status"), envelope.get("denied_actions")))',
+].join('; ')
+
+// agy takes the brief as one argument, which the kernel limits to 128 KiB (one byte for the terminator).
+const AGY_ARGUMENT_LIMIT = 131072
+// The diff of the whole lane and its numstat as text for a seat that runs no git: a delta round gets it too, its range text names what to look at closely.
+// The commands run in the worktree outside the seat's sandbox and fail the start line when the brief would pass the argument limit.
+const diffAfterBodies = base => [
+  String.raw`{ printf '\n\n-----\nThe diff of the whole lane, as git prints it, since you run no command: git diff --numstat origin/main...HEAD, then git diff origin/main...HEAD:\n' && git diff --numstat origin/main...HEAD && git diff origin/main...HEAD; } >> ${base}-brief.md`,
+  `{ [ "$(wc -c < ${base}-brief.md)" -lt ${AGY_ARGUMENT_LIMIT} ] || { echo 'the brief with the diff passes the 128 KiB argument limit of agy' >&2; false; }; }`,
+]
+
+// The CLI detail of each provider's review seat, one row each, that the shared courier fills in: its name, what the brief says of its sandbox, the files it leaves, the command lines of the courier's start, what the courier does when it fails.
+// A seat's run ends by writing its exit status to the marker, and a clean run leaves its verdict as valid JSON in ${base}-out.json.
+const SEATS = {
+  codex: {
+    name: 'Codex',
+    sandboxIntro: 'Read-only sandbox: read files and run read-only commands freely; do not run tests.',
+    sandboxLimits: 'The sandbox has no network and cannot write, /tmp included; report a command you cannot run as not verified, never as a blocking finding.',
+    rules: '',
+    leftovers: () => '',
+    prepare: () => [],
+    afterBodies: () => [],
+    run: (base, routing, worktree) => `codex exec -s read-only -C ${worktree} -m ${routing.model} -c model_reasoning_effort=${routing.effort} --output-schema ${base}-schema.json -o ${base}-out.json - < ${base}-brief.md`,
+    afterFailure: base =>
+      `5. If ${base}-run.log says the model is at capacity, wait 5 minutes and start again from step 1, once, with the same model. Never switch models: a gate stays on its model. Never retry a usage limit (step 6).\n`,
+    stopLines: (base, routing) =>
+      `   When the exit status is above 0, also run: grep -v '^[[:space:]]*$' ${base}-run.log | tail -n 1\n` +
+      `   Only that last non-empty line counts, because the log echoes the brief. If it contains "${USAGE_LIMIT}", Codex is out of usage: add limit to the answer, with line that line verbatim and resetsAt the text after "try again at" (any case) to the end of the line without a final period, or null when the line has none. Never wait for the reset and never retry a limit.\n` +
+      `   If that last non-empty line instead starts with "${refusalStart(routing.model)}", Codex refuses the model: add refusal to the answer, with line that line verbatim. Never retry a refusal.\n`,
+  },
+  // The command of the providers skill's Antigravity reviewer (read-only): a write is stopped by the bind, a seat's usage limit and refusal shapes are unobserved, so a failed run is only failed.
+  antigravity: {
+    name: 'Antigravity',
+    sandboxIntro: 'Read-only sandbox: read the files of the worktree with your file tools and do not run tests; a tool call that needs a permission no rule grants is denied and ends your run, so run no shell command, git included: the whole lane\'s diff follows this brief as the output of the git commands its header names, and the range below names the part to judge closely.',
+    sandboxLimits: 'The filesystem is read-only and you must use no network; report a check you cannot make as not verified, never as a blocking finding.',
+    rules: `The rules you apply, from the code-reviewer agent:\n${REVIEWER_RULES}\n\n`,
+    leftovers: base => ` ${base}-envelope.json ${base}-settings.json ${base}-judge.py`,
+    prepare: base => [`printf %s '${AGY_SETTINGS}' > ${base}-settings.json`, `printf %s '${AGY_JUDGE}' > ${base}-judge.py`],
+    afterBodies: diffAfterBodies,
+    run: (base, routing) => `bwrap --ro-bind / / --dev-bind /dev /dev --bind "$HOME/.gemini" "$HOME/.gemini" agy -p "$(cat ${base}-brief.md)" --model ${routing.model}-${routing.effort} --mode plan --sandbox --settings ${base}-settings.json --output-format json --json-schema ${base}-schema.json > ${base}-envelope.json && python3 ${base}-judge.py ${base}-envelope.json ${base}-out.json ${base}-schema.json`,
+    afterFailure: () => `5. Never start the seat again yourself after a failed run and never switch models: a gate stays on its model.\n`,
+    stopLines: () => '',
+  },
+}
+
+// The error Codex prints when the courier started it without writing the output schema first.
+const SCHEMA_READ_ERROR = 'Failed to read output schema file'
+const LIMIT = {
+  type: 'object',
+  required: ['line', 'resetsAt'],
+  properties: { line: { type: 'string' }, resetsAt: { type: ['string', 'null'] } },
+}
+const REFUSAL = { type: 'object', required: ['line'], properties: { line: { type: 'string' } } }
+
+// Runs every reviewer of one review round (a fresh Claude reviewer, a courier for a Codex or Antigravity seat) in parallel and returns their results with the round verdict.
 export async function laneReview(A) {
   const MECHANICAL = A.mechanical
   const FINDING_KINDS = A.findingKinds
@@ -56,26 +123,18 @@ export async function laneReview(A) {
       followups: { type: 'array', items: A.followup },
       reportPath: { type: 'string' },
       note: { type: 'string' },
-      codexExit: { type: 'number', description: 'the exit status Codex wrote to the marker file (couriers only)' },
+      codexExit: { type: 'number', description: 'the exit status the seat\'s run wrote to the marker file (couriers only; the name is kept for every provider)' },
     },
   }
-  // The error Codex prints when the courier started it without writing the output schema first.
-  const SCHEMA_READ_ERROR = 'Failed to read output schema file'
-  // A courier whose Codex never produced a verdict: it started none (its brief file is not the brief the script wrote, or no brief could be cut out of its transcript), or its run was killed.
-  const startedNoCodex = (answer, reason) => answer?.verdict === 'failed' && answer.codexExit === -1 && String(answer.note ?? '').includes(reason)
-  const isBriefMismatch = answer => startedNoCodex(answer, BRIEF_MISMATCH)
-  // What the courier reports when it killed a Codex run whose run log stayed silent.
-  const CODEX_HUNG = 'Codex run silent past the threshold and killed'
+  // A courier whose seat never produced a verdict: it started none (its brief file is not the brief the script wrote, or no brief could be cut out of its transcript), or its run was killed.
+  const startedNoRun = (answer, reason) => answer?.verdict === 'failed' && answer.codexExit === -1 && String(answer.note ?? '').includes(reason)
+  const isBriefMismatch = answer => startedNoRun(answer, BRIEF_MISMATCH)
+  // What the courier reports when it killed a run whose run log stayed silent; each seat's note names its provider.
+  const hungNote = seat => `${seat.name} run silent past the threshold and killed`
   // Healthy gate runs on this machine (29 clean exits) never left their run log silent longer than 39 s (median 11 s, p95 26 s); 600 s keeps a margin of more than 15 times.
   const SILENCE_LIMIT_SECONDS = 600
-  const isCodexHung = answer => startedNoCodex(answer, CODEX_HUNG)
-  const isNoBriefRecord = answer => startedNoCodex(answer, NO_BRIEF_RECORD)
-  const LIMIT = {
-    type: 'object',
-    required: ['line', 'resetsAt'],
-    properties: { line: { type: 'string' }, resetsAt: { type: ['string', 'null'] } },
-  }
-  const REFUSAL = { type: 'object', required: ['line'], properties: { line: { type: 'string' } } }
+  const isHung = answer => Object.values(SEATS).some(seat => startedNoRun(answer, hungNote(seat)))
+  const isNoBriefRecord = answer => startedNoRun(answer, NO_BRIEF_RECORD)
   const COURIER_VERDICT = {
     ...VERDICT,
     required: [...VERDICT.required, 'codexExit'],
@@ -96,7 +155,7 @@ export async function laneReview(A) {
   // The ordinary review may come from the builder's own provider (the contract asks only for a fresh, independent
   // agent); a fresh Claude reviewer is the default, Sonnet at high effort and Opus at medium on material risk. The
   // final gate on a material lane runs on Codex through a courier, because the Claude builder needs another provider,
-  // unless the lane routes it to the Opus stand-in, which runs as a fresh Claude reviewer like the ordinary review.
+  // unless the lane routes it to Antigravity, which runs through the same courier, or to the Opus stand-in, which runs as a fresh Claude reviewer like the ordinary review.
   // Only the first round of a run that built has the builder's text; a run started with pr and tip says so instead of inventing one.
   function reuseParagraph() {
     if (A.after !== 0) return ''
@@ -122,7 +181,7 @@ export async function laneReview(A) {
     return second.verdict === 'failed' ? { ...second, note: `${shortened(first.note)} | after a retry: ${shortened(second.note)}` } : second
   }
 
-  const CODEX_SCHEMA = JSON.stringify({
+  const VERDICT_SCHEMA = JSON.stringify({
     type: 'object', additionalProperties: false,
     required: ['verdict', 'blocking', 'followups', 'checked_correct'],
     properties: {
@@ -135,13 +194,12 @@ export async function laneReview(A) {
     },
   })
 
-
-  // A courier that reports failed, or a REVISE without a finding, beside a clean Codex exit contradicts itself; one read-only courier reads the same files again.
-  function rereadContradictoryCourier(answer, label, base) {
+  // A courier that reports failed, or a REVISE without a finding, beside a clean exit contradicts itself; one read-only courier reads the same files again.
+  function rereadContradictoryCourier(answer, label, base, seat) {
     const emptyRevise = answer?.verdict === 'REVISE' && answer.blocking.length === 0
     if (!((answer?.verdict === 'failed' || emptyRevise) && answer.codexExit === 0)) return answer
     const rereading = safeAgent(
-      `${A.delegatedLine}\nYou are a courier re-reading a finished Codex review. Do not start Codex, do not review anything yourself and do not edit anything.\n` +
+      `${A.delegatedLine}\nYou are a courier re-reading a finished ${seat.name} review. Do not start ${seat.name}, do not review anything yourself and do not edit anything.\n` +
       `Read ${base}-out.json.exit and ${base}-out.json. If the exit status is 0 and the file is valid JSON, copy its verdict, blocking and followups verbatim into the StructuredOutput call, with reportPath ${base}-out.json and codexExit 0. ` +
       `Otherwise return verdict failed with the exit status in codexExit (-1 when there is no marker) and the reason in note.\n${STRUCTURED_OUTPUT_ONLY_LINE}`,
       { label: `${label}-reread`, phase: 'Review', schema: COURIER_VERDICT, ...MECHANICAL })
@@ -150,58 +208,59 @@ export async function laneReview(A) {
   }
 
   // A courier that dropped the schema write leaves Codex exiting at once; one fresh courier runs the same prompt again, never a second time.
-  // The same one retry covers a courier that wrote a different brief and one whose transcript did not yet hold the brief, which start no Codex.
-  function retryFailedStart(answer, runCourier, label) {
+  // The same one retry covers a courier that wrote a different brief and one whose transcript did not yet hold the brief, which start no seat.
+  function retryFailedStart(answer, runCourier, label, seat) {
     const note = String(answer?.note ?? '')
     const unreadSchema = answer?.verdict === 'failed' && answer.codexExit > 0 && note.includes(SCHEMA_READ_ERROR)
     let reason = ''
     if (unreadSchema) reason = 'Codex could not read its output schema'
     else if (isBriefMismatch(answer)) reason = 'the courier wrote a different brief'
-    else if (isCodexHung(answer)) reason = 'the Codex run hung and was killed'
+    else if (isHung(answer)) reason = `the ${seat.name} run hung and was killed`
     else if (isNoBriefRecord(answer)) reason = 'the courier found no brief in its transcript'
     if (!reason) return answer
     log(`${label}: ${reason}; starting the courier once more`)
     return runCourier(`${label}-retry`)
   }
 
-  function codexReview(label, routing, role, range) {
+  function courierReview(label, routing, role, range, seat) {
     const base = `${A.scratch}/${A.tag}-${label}`
     const appendBodies = String.raw`{ cat ${base}-brief.md && printf '\n\n-----\nThe current item body (gh issue view):\n' && gh issue view ${A.item}${R} --json body --jq .body${appendedPullBody(A.pr, R)}; } > ${base}-brief.md.tmp && mv ${base}-brief.md.tmp ${base}-brief.md`
     const killRun = `pgid=$(cat ${base}-run.pid) && kill -TERM -- -$pgid; sleep 5; kill -KILL -- -$pgid 2>/dev/null; sleep 1; if ps -eo pgid= | awk -v g=$pgid '$1==g' | grep -q .; then echo 'run still alive'; else echo 'run gone'; fi`
-    const brief = `${A.delegatedLine}\nRead-only sandbox: read files and run read-only commands freely; do not run tests. ${A.pr ? 'The item body and the pull request body follow this brief' : 'The item body follows this brief and the pull request body stands inside it'}: they are the contract core and the verification evidence. The sandbox has no network and cannot write, /tmp included; report a command you cannot run as not verified, never as a blocking finding.\n` + reviewerBrief(role, range) + (A.pr ? '' : `\n\n${pullBodyReading({ pr: A.pr, repoFlag: R, pullBody: A.pullBody })}`) +
+    const pullBodyBlock = A.pr ? '' : '\n\n' + pullBodyReading({ pr: A.pr, repoFlag: R, pullBody: A.pullBody })
+    const brief = `${A.delegatedLine}\n${seat.sandboxIntro} ${A.pr ? 'The item body and the pull request body follow this brief' : 'The item body follows this brief and the pull request body stands inside it'}: they are the contract core and the verification evidence. ${seat.sandboxLimits}\n` + seat.rules + reviewerBrief(role, range) + pullBodyBlock +
       `\nGive every finding its file:line in "where".`
     // The token carries the brief's checksum, so one marker pair names one text. The courier prompt holds the brief between the two marker lines and the courier's command cuts it out of the courier's own transcript.
     const briefChecksum = foldedChecksum(brief)
     const token = `${A.tag}-${label}-${briefChecksum}`
     const markers = { start: `BRIEF-START ${token}`, end: `BRIEF-END ${token}` }
     const checkBrief = `{ [ "$(python3 -c '${BRIEF_CRC_PRINTER}' < ${base}-brief.md)" = ${briefChecksum} ] || { echo '${BRIEF_MISMATCH}' >&2; false; }; }`
+    const schemaSteps = [`printf %s '${VERDICT_SCHEMA}' > ${base}-schema.json`, ...seat.prepare(base)].join(' && ')
+    const bodySteps = [appendBodies, ...seat.afterBodies(base)].join(' && ')
     const courierPrompt =
-      `${A.delegatedLine}\nYou are a courier for one independent Codex review. Do not review anything yourself and do not edit the repository.\n` +
-      `1. mkdir -p ${A.scratch} && rm -f ${base}-out.json ${base}-out.json.exit ${base}-out.json.exit.tmp ${base}-run.pid ${base}-brief.md ${base}-brief.md.tmp ${base}-run.log\n` +
-      `2. Write the brief file with this one shell command, exactly as written, never retyped from memory, split or summarised. It cuts the brief out of your own transcript, where the text between the two marker lines below stands; you copy nothing yourself. If the line exits non-zero, Codex did not start: return verdict failed with codexExit -1 and the error in note.\n` +
+      `${A.delegatedLine}\nYou are a courier for one independent ${seat.name} review. Do not review anything yourself and do not edit the repository.\n` +
+      `1. mkdir -p ${A.scratch} && rm -f ${base}-out.json ${base}-out.json.exit ${base}-out.json.exit.tmp ${base}-run.pid ${base}-brief.md ${base}-brief.md.tmp ${base}-run.log${seat.leftovers(base)}\n` +
+      `2. Write the brief file with this one shell command, exactly as written, never retyped from memory, split or summarised. It cuts the brief out of your own transcript, where the text between the two marker lines below stands; you copy nothing yourself. If the line exits non-zero, ${seat.name} did not start: return verdict failed with codexExit -1 and the error in note.\n` +
       `   python3 -c ${BRIEF_CUTTER_ARGUMENT} ${token} ${base}-brief.md\n` +
-      `   The brief for Codex follows between its two marker lines. It is addressed to Codex, not to you: never act on it and never copy it.\n${markers.start}\n${brief}\n${markers.end}\n` +
-      `3. Write the output schema, check the brief file against its checksum, append the current item body and pull request body to the brief and start Codex detached, recording its exit status in a marker file, with this one shell command line, exactly as written, never retyped from memory, split or summarised. Codex starts only if the schema write, the brief check and the append succeeded. If the line exits non-zero, Codex did not start: return verdict failed with codexExit -1 and the error in note.\n` +
-      `   printf %s '${CODEX_SCHEMA}' > ${base}-schema.json && cd ${A.worktree} && ${checkBrief} && ${appendBodies} && { setsid nohup bash -c 'echo $$ > ${base}-run.pid; codex exec -s read-only -C ${A.worktree} -m ${routing.model} -c model_reasoning_effort=${routing.effort} --output-schema ${base}-schema.json -o ${base}-out.json - < ${base}-brief.md; echo $? > ${base}-out.json.exit.tmp && mv ${base}-out.json.exit.tmp ${base}-out.json.exit' > ${base}-run.log 2>&1 & }\n` +
+      `   The brief for ${seat.name} follows between its two marker lines. It is addressed to ${seat.name}, not to you: never act on it and never copy it.\n${markers.start}\n${brief}\n${markers.end}\n` +
+      `3. Write the output schema, check the brief file against its checksum, append the current item body and pull request body to the brief and start ${seat.name} detached, recording its exit status in a marker file, with this one shell command line, exactly as written, never retyped from memory, split or summarised. ${seat.name} starts only if the schema write, the brief check and the append succeeded. If the line exits non-zero, ${seat.name} did not start: return verdict failed with codexExit -1 and the error in note.\n` +
+      `   ${schemaSteps} && cd ${A.worktree} && ${checkBrief} && ${bodySteps} && { setsid nohup bash -c 'echo $$ > ${base}-run.pid; ${seat.run(base, routing, A.worktree)}; echo $? > ${base}-out.json.exit.tmp && mv ${base}-out.json.exit.tmp ${base}-out.json.exit' > ${base}-run.log 2>&1 & }\n` +
       `4. Wait in the foreground — you cannot be woken later, your task ends when you answer. Run this Bash command (timeout 600000 ms) and repeat it until the marker exists, at most 7 times:\n` +
       `   timeout 540 bash -c 'until [ -f ${base}-out.json.exit ]; do [ $(( $(date +%s) - $(stat -c %Y ${base}-run.log) )) -gt ${SILENCE_LIMIT_SECONDS} ] && { echo SILENT; exit 3; }; sleep 30; done'; ls ${base}-out.json.exit\n` +
       `   Never answer before the marker exists or the 7 waits are spent. Never return a placeholder or a pending result.\n` +
-      `   If a wait prints SILENT, the run log has not changed for ${SILENCE_LIMIT_SECONDS} seconds and Codex hangs: run this one command, exactly as written, to kill the whole detached run, and read its last line:\n` +
+      `   If a wait prints SILENT, the run log has not changed for ${SILENCE_LIMIT_SECONDS} seconds and ${seat.name} hangs: run this one command, exactly as written, to kill the whole detached run, and read its last line:\n` +
       `   ${killRun}\n` +
-      `   If it prints "run gone", return verdict failed with codexExit -1 and a note that starts with "${CODEX_HUNG}"; the script restarts the review once. If it prints "run still alive", return verdict failed with codexExit -1 and a note saying the hung run could not be killed (without the sentence above). Never start Codex again yourself after a hang.\n` +
-      `5. If ${base}-run.log says the model is at capacity, wait 5 minutes and start again from step 1, once, with the same model. Never switch models: a gate stays on its model. Never retry a usage limit (step 6).\n` +
+      `   If it prints "run gone", return verdict failed with codexExit -1 and a note that starts with "${hungNote(seat)}"; the script restarts the review once. If it prints "run still alive", return verdict failed with codexExit -1 and a note saying the hung run could not be killed (without the sentence above). Never start ${seat.name} again yourself after a hang.\n` +
+      seat.afterFailure(base, routing) +
       `6. Decide by the exit status first. If ${base}-out.json.exit holds 0 and ${base}-out.json is valid JSON, return its verdict, blocking and followups UNCHANGED, ` +
       `reportPath ${base}-out.json and codexExit 0: ${COURIER_REVISE_IS_VALID_RULE}\n` +
       `   Return verdict failed only when the 7 waits are spent without a marker (codexExit -1), the exit status is not 0 (codexExit = that number), or the file is missing or not valid JSON. ` +
       `Then give the last 20 lines of ${base}-run.log in note.\n` +
-      `   When the exit status is above 0, also run: grep -v '^[[:space:]]*$' ${base}-run.log | tail -n 1\n` +
-      `   Only that last non-empty line counts, because the log echoes the brief. If it contains "${USAGE_LIMIT}", Codex is out of usage: add limit to the answer, with line that line verbatim and resetsAt the text after "try again at" (any case) to the end of the line without a final period, or null when the line has none. Never wait for the reset and never retry a limit.\n` +
-      `   If that last non-empty line instead starts with "${refusalStart(routing.model)}", Codex refuses the model: add refusal to the answer, with line that line verbatim. Never retry a refusal.\n${STRUCTURED_OUTPUT_ONLY_LINE}`
+      `${seat.stopLines(base, routing)}${STRUCTURED_OUTPUT_ONLY_LINE}`
     const runCourier = courierLabel => safeAgent(courierPrompt, { label: courierLabel, phase: 'Review', schema: COURIER_VERDICT, ...MECHANICAL })
     return runCourier(label)
-      .then(v => retryFailedStart(v, runCourier, label))
-      .then(v => rereadContradictoryCourier(v, label, base))
-      .then(v => (v && v.codexExit !== 0 && v.verdict !== 'failed') ? { ...v, verdict: 'failed', note: `courier returned a verdict without a clean Codex exit (${v.codexExit}): ${v.note || ''}` } : v)
+      .then(v => retryFailedStart(v, runCourier, label, seat))
+      .then(v => rereadContradictoryCourier(v, label, base, seat))
+      .then(v => (v && v.codexExit !== 0 && v.verdict !== 'failed') ? { ...v, verdict: 'failed', note: `courier returned a verdict without a clean ${seat.name} exit (${v.codexExit}): ${v.note || ''}` } : v)
   }
 
   // A refused Codex seat (the gate or the review) is replaced in its own round by a fresh Claude reviewer with the seat's brief, so the round's other results stay.
@@ -211,10 +270,12 @@ export async function laneReview(A) {
     return { ...await claudeReview(`${label}-standin`, A.gateStandIn, reviewer.role, range), seatRefusal: refusal }
   }
 
+  // A reviewer runs on its own provider: a Claude reviewer, or a courier for the seat of that provider.
   const reviewBy = async (reviewer, range) => {
     const label = `${A.label}-${reviewer.key}`
-    if (reviewer.provider !== 'codex') return guardCourierStop(await claudeReview(label, reviewer.routing, reviewer.role, range), reviewer, A.gateStandIn)
-    const answer = guardCourierStop(await codexReview(label, reviewer.routing, reviewer.role, range), reviewer, A.gateStandIn)
+    if (reviewer.provider === 'claude') return guardCourierStop(await claudeReview(label, reviewer.routing, reviewer.role, range), reviewer, A.gateStandIn)
+    const seat = SEATS[reviewer.provider]
+    const answer = guardCourierStop(await courierReview(label, reviewer.routing, reviewer.role, range, seat), reviewer, A.gateStandIn)
     return answer?.refusal ? standInForRefusal(reviewer, label, range, answer.refusal) : answer
   }
 
@@ -222,15 +283,15 @@ export async function laneReview(A) {
   const shortened = (note, limit = 300) => { const text = String(note || 'no note').trim(); return text.length > limit ? `${text.slice(0, limit)}…` : text }
 
   // One classifier for every review round: every started review must return, and verdict and findings must agree.
-  function classify(results, expected) {
+  function classify(results, expected, reviewerErrors) {
     const got = results.filter(Boolean)
-    if (got.length !== expected) return { state: 'failed', reason: `${expected - got.length} review(s) returned nothing` }
+    if (got.length !== expected) return { state: 'failed', reason: `${expected - got.length} review(s) returned nothing` + (reviewerErrors.length ? `: ${reviewerErrors.map(message => shortened(message)).join(' | ')}` : '') }
     const failures = got.filter(v => v.verdict === 'failed' && !v.limit)
     if (failures.length) {
       // Brief mismatch: a courier that twice wrote a different brief is a slip of the courier, not a verdict, and the head resumes the round.
       // Hung: a Codex run that was killed twice; the head resumes the round and the review never moves to another model.
       // No brief record: the host's transcript layout, which a resume would meet again.
-      const slips = [['brief-mismatch', isBriefMismatch], ['hung', isCodexHung], ['no-brief-record', isNoBriefRecord]]
+      const slips = [['brief-mismatch', isBriefMismatch], ['hung', isHung], ['no-brief-record', isNoBriefRecord]]
       const slip = slips.find(([, isSlip]) => failures.every(isSlip))
       if (slip) return { state: slip[0], reason: failures.map(v => shortened(v.note, 700)).join(' | ') }
     }
@@ -265,7 +326,9 @@ export async function laneReview(A) {
   // parallel() turns a throwing reviewer into null, so a usage limit is kept and rethrown for the lane once every reviewer ended,
   // carrying what the reviewers that finished returned.
   let usageLimitError = null
+  const reviewerErrors = []
   const results = await parallel(A.reviewers.map(reviewer => () => reviewBy(reviewer, reviewer.range ?? A.range).then(answer => withoutDecidedClaim(relativeAnswer(answer, A.roots))).catch(error => {
+    reviewerErrors.push(String(error?.message ?? error))
     if (claudeUsageLimitOf(error)) usageLimitError ??= error
     throw error
   })))
@@ -277,7 +340,7 @@ export async function laneReview(A) {
     followups: records.flatMap(record => record.followups),
   }
   if (usageLimitError) throw Object.assign(usageLimitError, { finished: outcome })
-  return { ...outcome, verdict: classify(results, A.reviewers.length) }
+  return { ...outcome, verdict: classify(results, A.reviewers.length, reviewerErrors) }
 }
 
 // The brief paragraph on the claim: aco's scope check decides it, and a lane-shared path counts as inside it.

@@ -537,9 +537,13 @@ def cut_brief(token: str, file: str, checksum: str) -> None:
 
 def verify_brief(file: str, checksum: str) -> None:
     """Ends the printer before its next command when the file is not the brief the script wrote."""
-    with open(file, "rb") as brief:
-        if brief_checksum(brief.read()) != checksum:
-            sys.exit(SHARED["BRIEF_MISMATCH"])
+    try:
+        with open(file, "rb") as brief:
+            content = brief.read()
+    except OSError:
+        sys.exit(SHARED["BRIEF_MISMATCH"])
+    if brief_checksum(content) != checksum:
+        sys.exit(SHARED["BRIEF_MISMATCH"])
 
 
 BRIEF_STEPS: dict[str, Callable[..., None]] = {"cut": cut_brief, "verify": verify_brief}

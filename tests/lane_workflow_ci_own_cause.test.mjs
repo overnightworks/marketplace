@@ -9,6 +9,7 @@ const baseLogs = {
   'pytest summary': { log: 'FAILED tests/test_probe.py::test_process_group - boom\n1 failed, 40 passed', main: 'tests/test_probe.py::test_process_group', own: 'tests/test_rate.py::test_retry' },
   'node test tap': { log: 'not ok 7 - process group case\n# fail 1', main: 'process group case', own: 'AC-rate-limit-retry' },
   'node test spec': { log: '✖ process group case (3.1ms)\nℹ fail 1', main: 'process group case', own: 'AC-rate-limit-retry' },
+  'pytest summary as gh prints it, with a space in the id': { log: 'Sync\tRun tests\t2026-12-15T10:00:00.0000000Z \u001b[31mFAILED tests/a.py::t[a b] - boom\u001b[0m\n1 failed', main: 'tests/a.py::t[a b]', own: 'tests/b.py::u' },
 }
 
 const redWith = (failedTests, baseLog) => {

@@ -92,7 +92,7 @@ NETWORK_REFUSAL = re.compile("Could not resolve host|Failed to connect to|check 
 RATE_LIMIT_REFUSAL = re.compile("API rate limit already exceeded|API rate limit exceeded|secondary rate limit|rate limit is reached")
 PLAIN_ARGUMENT = r"(?!-)[\s\S]*"
 FAILED_TEST_LINES = (
-    re.compile(r"FAILED (\S+)"),
+    re.compile(r"FAILED (.+?)(?: - .*)?$"),
     re.compile(r"not ok \d+ - (.+?)(?: # .*)?$"),
     re.compile("\u2716 (.+?)(?: \\(\\d[\\d.]*ms\\))?$"),
 )
@@ -606,9 +606,14 @@ def failed_on_base(ran: Ran) -> dict[str, dict[str, Json]]:
     return {name: check_run for name, check_run in latest.items() if check_run["conclusion"] == "failure"}
 
 
+def log_lines(log: str) -> list[str]:
+    """The content lines of a `gh run view --log` text: each line without its `<job>\t<step>\t<timestamp> ` prefix and ANSI colour."""
+    return [re.sub(r"^[^\t]*\t[^\t]*\t\S+ ", "", plain(line)) for line in log.splitlines()]
+
+
 def failed_tests(log: str) -> list[str]:
     """The names of the tests a job log reports as failed: pytest's `FAILED` lines and node's `not ok` and `\u2716` lines."""
-    lines = (re.sub(r"^[^\t]*\t[^\t]*\t\S+ ", "", plain(line)).strip() for line in log.splitlines())
+    lines = (line.strip() for line in log_lines(log))
     return sorted({found[1] for line in lines for pattern in FAILED_TEST_LINES if (found := pattern.match(line))})
 
 
@@ -626,7 +631,7 @@ def uncovered_paths(ran: Ran) -> str | None:
     return next((line.removeprefix("uncovered: ") for line in lines if line.startswith("uncovered: ")), "")
 
 
-def pull_values(ran: Ran, values: dict[str, Json], paths: list[str]) -> dict[str, Json]:
+def pull_values(ran: Ran, values: dict[str, Json], paths: list[str], failed: dict[str, dict[str, Json]]) -> dict[str, Json]:
     listing = sorted_checks(ran)
     found: dict[str, Json] = check_values(ran, values, listing)
     unfinished = sorted({check_run["name"] for check_run in parsed(ran, "headruns") or [] if check_run["status"] != "completed"})
@@ -635,7 +640,6 @@ def pull_values(ran: Ran, values: dict[str, Json], paths: list[str]) -> dict[str
     view = parsed(ran, "view")
     if view:
         changed = {file["filename"] for page in parsed(ran, "changed") or [] for file in page}
-        failed = failed_on_base(ran)
         found.update(
             head=view["headRefOid"],
             changed_index=[index for index, path in enumerate(paths) if path in changed],
@@ -677,7 +681,7 @@ def stored_runs_view(listing: str, run: str) -> dict[str, Json]:
 
 def log_values(ran: Ran, values: dict[str, Json]) -> dict[str, Json]:
     """Whether a red verdict names only a pull request's own undeclared loosenings, and whether it accepts only declared ones."""
-    lines = [re.sub(r"^[^\t]*\t[^\t]*\t\S+ ", "", plain(line)) for line in ran["log"].stdout.splitlines()]
+    lines = log_lines(ran["log"].stdout)
     pull_only = any(line.startswith("! red ") and re.search(r"\d (undeclared loosenings?|declarations? unmatched)\b", line) for line in lines)
     loosenings = any(re.search(r"^! red\b", line) and "only declared loosenings" in line for line in lines)
     return {"log": {**values["log"], "pull_only": pull_only, "loosenings": loosenings}}
@@ -740,9 +744,10 @@ def printed_values(step: str, rest: list[str], word: str | None, nonce: str, com
         values["installed"] = installed_lane()
     if step == "ci":
         values["uncovered"] = uncovered_paths(ran)
-    values.update(pull_values(ran, values, decoded_paths(rest[2]) if step == "ci" else []))
+    failed = failed_on_base(ran)
+    values.update(pull_values(ran, values, decoded_paths(rest[2]) if step == "ci" else [], failed))
     if step == "ci" and values.get("shared"):
-        values["base_failed"] = base_failed_tests(values["shared"], failed_on_base(ran), rest[1], commands)
+        values["base_failed"] = base_failed_tests(values["shared"], failed, rest[1], commands)
     if "lane" in ran and ran["lane"].returncode == 0:
         values["lane"] = {**values["lane"], **stored_runs_view(ran["lane"].stdout, rest[1])}
     if "log" in ran:

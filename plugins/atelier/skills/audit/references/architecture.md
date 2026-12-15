@@ -14,8 +14,10 @@ system's own story.
 
 Hand-offs: depth.md, ownership.md, deadweight.md, frontend.md.
 
-Standing audit: after every ~100 trunk landings or weekly, whichever comes
-first.
+Before dispatch, the audit agent reports: (a) families of three or more
+same-shaped functions a data table would shrink; (b) the hit rate of predicting
+the owning files of ten likely changes from the tree and `docs/ARCHITECTURE.md`
+before reading code.
 
 ## Lenses
 
@@ -47,9 +49,9 @@ first.
    commits touching production files (`git log --no-merges -n 30 --numstat`):
    report median and p90 production files touched per commit and the top
    co-changing pairs across different modules (shotgun surgery). Read the three
-   widest recent feature commits to check whether a missing owner or leaked
-   contract forced the scatter. Inspect `quality/baseline.toml` (or the
-   repository's ratchet baselines) and list production files from 800 lines:
+   widest recent feature commits for a missing owner or leaked contract.
+   Inspect `quality/baseline.toml` (or the repository's ratchet baselines) and
+   list production files from 800 lines:
    each is a lead (see Large files below), never a finding by itself. Hunt
    adapter/translation tax (modules that translate near-identical
    record shapes back and forth across layers or sibling packages) and
@@ -59,8 +61,7 @@ first.
    consumer rebuilds, re-implements or heavily wraps what a sibling repository
    already owns or publishes (artifacts, shared cores, auth/design/logging
    contracts), and whether the right fix belongs in the shared upstream owner
-   instead of per-consumer glue (closing the missing last 10% of the upstream
-   seam rather than polishing consumer wrappers).
+   instead of per-consumer glue.
 6. **First-principles shape and growth forensics.** Step outside the existing
    architecture and judge whether the system itself is the cleanest shape for
    its declared capability. First measure 30-day net line growth
@@ -68,10 +69,9 @@ first.
    production code, tests, generated/i18n artefacts and docs/config: a
    test:prod net growth ratio above 5x, or sustained growth driven by
    transitional dual-path migrations spread across routes instead of behind one
-   adapter, is a structural finding. Then ask the blank-sheet question: if a
-   perfectionist systems engineer built this capability from scratch today,
-   which whole subsystems, flat-namespace walls, transitional shims or
-   redundant layers would disappear? Report concrete root redesigns (marked
+   adapter, is a structural finding. Then ask the blank-sheet question: built from
+   scratch today, which subsystems, flat-namespace walls, transitional shims
+   or redundant layers would disappear? Report concrete root redesigns (marked
    `needs plan review`) naming the recurring cost class removed and the target
    shape.
 

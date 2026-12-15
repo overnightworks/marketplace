@@ -180,7 +180,12 @@ The design skill is advice and never blocks a landing:
   names the body in `outside` and commits nothing, and every reviewer of the round
   re-checks the whole unchanged tip against both bodies, read live. A run
   `escalated` at `fix` from a blocked fixer carries this as `resume` (`pr` once open,
-  `fixFirst`, and the head's own `deltaFrom` and `answers` where he gave them) and asks for the branch's current head as `tip`. Drop
+  `fixFirst` holding only the findings the fixer did not report fixed or already met,
+  and the `deltaFrom` its round started from with the head's own `answers`) and asks for
+  the branch's current head as `tip`; its actions name the body-settled run above for a
+  finding the head settles instead. A fixer at an unchanged tip whose every carried finding
+  is met at the tip (a `resolved` entry with evidence, or a removal that carried no diff)
+  or settled in a body goes on to review, mixed or not. Drop
   `deltaFrom` for a full review when the first review stopped early (limit,
   failure, architectural) or the body change adds requirements.
 - `answers`: none. What those commits answer, or the head's sentence on a finding

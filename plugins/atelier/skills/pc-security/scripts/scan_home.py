@@ -511,7 +511,7 @@ def write_private(path: Path, text: str) -> None:
 
 
 def name_of(text: str) -> str:
-    """A heading or key of this script's as a name of lowercase letters, digits and hyphens."""
+    """A heading, key or quality reason word as a name of lowercase letters, digits and hyphens."""
     return NOT_A_NAME.sub("-", text.lower()).strip("-")
 
 

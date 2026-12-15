@@ -1,8 +1,0 @@
-claim_id = "388c9699c17344b08c7daa22c0d28650"
-agent = "Claude 5729936b-8725-4ad9-8576-049321af85a4"
-role = "builder"
-base = "b4740923914bf11f2f612496f44261531450b9a3"
-branch = "claude/issue-1494-same-run-again-stores-its-record"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "3e8a2aec531eab8bd6c4a8b965be0e73e7f98135"
-whole_reason = "The record step, the resume builder, the generated lane.js and their harness tests change together."

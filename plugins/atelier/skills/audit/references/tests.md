@@ -94,11 +94,10 @@ One owner for judging whether tests are too large:
   any name) plus `cast(` calls. Flag test harnesses, log parsers or fake
   clients repeated across sibling repositories so they move into a thin
   `*-testing` package beside the upstream library that owns the contract.
-  `quality twins scan` clusters them.
-  A miss proves nothing; a hit is a lead to read, and once reading confirms
-  it, it is new code repeating existing code, blocking under the code
-  policy. A refusal for a sibling
-  clone that is behind: follow its `next:` line or add `--offline`.
+  `quality twins scan` clusters them. A miss proves nothing; a hit is a lead
+  to read, and once reading confirms it, it is new code repeating existing
+  code, blocking under the code policy. When the scan refuses because a
+  sibling clone is behind, follow its `next:` line or add `--offline`.
 
 Severity: `HIGH` missing behavior coverage, live dependencies in pure tests,
 known flakiness; `MEDIUM` brittle coupling, unsafe parallelism, unclear

@@ -1,0 +1,7 @@
+claim_id = "53094312ff604468bff996905cab13f0"
+agent = "Claude 5729936b-8725-4ad9-8576-049321af85a4"
+role = "builder"
+base = "6767967028dea282928a26b88cfba7025c689364"
+branch = "claude/issue-1502-probe-run-group-term-flake"
+scope = ["scripts/probe_run.sh", "tests/test_probe_run_teardown.py"]
+opened_commit = "529488e1bba3216156eff95d00905567f9902a42"

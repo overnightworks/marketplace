@@ -22,7 +22,7 @@ const travelsOn = (batch) => ({ ...batchOf(batch), deltaFrom: batch.origin.delta
 
 // A blocked fixer's answer reads no tip, so the findings it reports fixed are not carried again: the next review judges them in the delta its round started from.
 // A proof that ran and failed, or was not run without a reason or a removal, leaves its finding open; a resolved entry counts with its evidence.
-const reportsFixed = (entry) => entry.resolution === 'removed' || (entry.after !== TEST_STATES.failed && (entry.after !== TEST_STATES.notRun || Boolean(entry.notRun?.trim())))
+const reportsFixed = (entry) => entry.after !== TEST_STATES.failed && (entry.resolution === 'removed' || entry.after !== TEST_STATES.notRun || Boolean(entry.notRun?.trim()))
 const unfixedBy = (answered, blocking) => blocking.filter((_, index) => {
   const named = (entry) => entry.finding === index + 1
   return !((answered.regression || []).some(entry => named(entry) && reportsFixed(entry)) || (answered.resolved || []).some(entry => named(entry) && (entry.evidence || '').trim()))

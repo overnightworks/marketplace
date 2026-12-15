@@ -1,8 +1,0 @@
-claim_id = "1ba9324751ca499caf1328a55d2ef458"
-agent = "Claude 5729936b-8725-4ad9-8576-049321af85a4"
-role = "builder"
-base = "1b9243163cfdfdd7d8fbbcdbeb2ac560a2be81ef"
-branch = "claude/issue-1505-own-red-in-shared-check-reaches-fixer"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "3af375fd441e8ab39f01060309a95c6ac646ee27"
-whole_reason = "The CI stage's shared-red rule, its generated lane.js, lane.md and the harness tests change together."

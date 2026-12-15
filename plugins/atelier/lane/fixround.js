@@ -20,6 +20,9 @@ const batchOf = ({ blocking, foldIn }) => ({ fixFirst: blocking, foldIn: blockin
 // A batch that goes on to a new run keeps the delta its round starts from and the answers that go with it.
 const travelsOn = (batch) => ({ ...batchOf(batch), deltaFrom: batch.origin.deltaFrom, answers: batch.origin.answers })
 
+// A blocked fixer's answer reads no tip, so the findings it reports fixed (a proof or a resolved entry under their number) are not carried again: the next review judges them in the delta its round started from.
+const unfixedBy = (answered, blocking) => blocking.filter((_, index) => ![...(answered.regression || []), ...(answered.resolved || [])].some(entry => entry.finding === index + 1))
+
 // What a fix round's commits answer: the findings (none for a follow-up batch), the fixer's proof notes and the fold-ins.
 const answeredText = (blocking, foldIn, fixed) => `${blocking.length ? listFindings(blocking) : ''}${fixed.proofNotes}${foldInsInRange(foldIn, fixed.foldInDeclined, blocking.length ? undefined : '')}`
 

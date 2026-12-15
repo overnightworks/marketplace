@@ -211,7 +211,7 @@ function resumeOf(next) {
   if (!tip) return { build: A.build }
   const resumeTip = next.tip ?? tip
   const hasBatch = Boolean(next.fixFirst?.length || next.foldIn?.length)
-  const deltaFrom = hasBatch || !sameCommit(next.deltaFrom, resumeTip) ? next.deltaFrom : undefined
+  const deltaFrom = hasBatch || next.withoutTip || !sameCommit(next.deltaFrom, resumeTip) ? next.deltaFrom : undefined
   return Object.fromEntries(Object.entries({ pr: pr ?? branchPull, tip: next.withoutTip ? undefined : resumeTip, fixFirst: next.fixFirst, foldIn: next.foldIn, deltaFrom, answers: next.answers }).filter(([, value]) => value && value.length !== 0))
 }
 // What a stop before any work hands back: the run's own arguments again. A build run has run its builder by every stop that calls it, so it resumes at tip, and at pr and tip once the pull request is open.

@@ -1,5 +1,8 @@
 // How a fix round ends without an accepted fix: the stop and hand-over answers the fixer can return.
 
+// The head settles a finding in a body with the tip unchanged: the one run lane.md names, which a resume that carries the fixed findings too cannot give.
+const BODY_SETTLED_ACTION = 'a finding you settle in the item body or the pull request body instead of fixing: start the run with the branch\'s current head as tip and as deltaFrom (equal to the tip), fixFirst holding only the settled findings, and answers holding your sentence'
+
 // A disputed finding is a disagreement between two fresh agents about evidence: the head decides it.
 // With commits, a run continues at the fixer's tip from the delta the round started at, answering the batch's findings; its finding is not carried, since the same fixer would dispute it again.
 // With none, the head rules on the dispute first; a batch of CI findings alone at a tip that review approved and the tester passed lands through the REST check read, with no new run. Only a round that committed passes its batch;
@@ -43,7 +46,7 @@ const unaccepted = (answered, result) => ({ stop: (answered.resolved || []).leng
 async function fixAnswerStop(answered, batch) {
   const { blocking } = batch
   // A blocked fixer may have run out of turns before the relay line, and the blocked answer reads no tip.
-  if (answered.blocked) return unaccepted(answered, await openResult('escalated', 'fix', { reason: blockedReasonOf(answered), next: { ...travelsOn(batch), withoutTip: true } }))
+  if (answered.blocked) return unaccepted(answered, await openResult('escalated', 'fix', { reason: blockedReasonOf(answered), requiredHeadActions: [BODY_SETTLED_ACTION], next: { ...travelsOn({ ...batch, blocking: unfixedBy(answered, blocking) }), withoutTip: true } }))
   if (answered.problem || answered.commandFailed) return { stop: await openResult('failed', 'fix', { reason: `the fixer's relay line ${answered.problem || 'reports a failed git command'}${printedLine(answered)}` }) }
   if (answered.unpushed) {
     const pushStop = await retryFixerPush(answered, batch)

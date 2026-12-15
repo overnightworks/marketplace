@@ -17,9 +17,9 @@ request or claude.ai.
    python3 ${CLAUDE_SKILL_DIR}/scripts/scan_home.py
    ```
 
-   Exit 0: no finding stands. Exit 1: a finding stands. Exit 2: the scan failed
-   and kept nothing; the line on stderr says why (a missing or older quality
-   names its upgrade). Exit 130: interrupted, nothing kept. A routine run
+   Exit 0: no finding stands. Exit 1: a finding stands. Exit 2: the scan
+   failed; the line says why; a refusal of the page alone still keeps the
+   state, so the next run is short. Exit 130: interrupted, nothing kept. A routine run
    hands quality only the files changed since the last run; a full scan runs
    on the first run, after quality changed and once a month. `--full` forces
    one; a full scan of a large home takes long and keeps nothing until it ends.
@@ -43,5 +43,3 @@ paste anything from the page into an issue, a pull request or a comment. Until
 platform#885 keeps an agent from reading the operator's home, this sentence is
 a tripwire for a cooperative agent and not a boundary: the script never shows a
 value, and nothing else stops a model that opens the file.
-
-Binary files and archives are not looked into; the page says so.

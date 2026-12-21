@@ -201,7 +201,9 @@ const isFirstOfItsScenario = (line, env) => {
   measuredScenarios.add(scenario)
   return true
 }
-const measured = (line, env) => process.env.COVERAGE_RCFILE && TEMPORARY_LAUNCHER.test(line) && isFirstOfItsScenario(line, env) ? line.replace(TEMPORARY_LAUNCHER, 'python3 -m coverage run --parallel-mode ') : line
+// Every launcher call of the line: a chained line's later step is measured too. The global copy leaves `.test` on the shared pattern without a lastIndex.
+const underCoverage = (line) => line.replace(new RegExp(TEMPORARY_LAUNCHER, 'g'), 'python3 -m coverage run --parallel-mode ')
+const measured = (line, env) => process.env.COVERAGE_RCFILE && TEMPORARY_LAUNCHER.test(line) && isFirstOfItsScenario(line, env) ? underCoverage(line) : line
 const editedBy = (scenario, printed) => scenario.edit ? scenario.edit(printed) : printed
 
 // Runs a command line the way the agent does and returns what it printed (its error output when it printed nothing).

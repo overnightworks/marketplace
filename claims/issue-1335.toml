@@ -1,7 +1,0 @@
-claim_id = "529d1a84f5ff4b4480672fb03aa856fc"
-agent = "Claude 8a0452f2-d03b-4a54-a3b9-16538c91efed"
-role = "builder"
-base = "6065049bea08e04cda8a4331e699f5669e753286"
-branch = "claude/issue-1335-trial-frozen-code-changes-only-as-its-ca"
-scope = ["plugins/atelier/skills/aco/SKILL.md"]
-opened_commit = "c62b31698b7775fd12a9884e6d32bc0ee28b2a91"

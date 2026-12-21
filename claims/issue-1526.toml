@@ -1,0 +1,8 @@
+claim_id = "2e89274a61f74a8ba12a2c98a75ac7f5"
+agent = "Claude 8a0452f2-d03b-4a54-a3b9-16538c91efed"
+role = "builder"
+base = "6065049bea08e04cda8a4331e699f5669e753286"
+branch = "claude/issue-1526-session-restart-finds-every-stopped-head"
+scope = ["plugins/atelier/skills/session-restart", "tests"]
+opened_commit = "70834f3c39a54b9f5cf380b665099936fab62137"
+whole_reason = "One script and its tests."

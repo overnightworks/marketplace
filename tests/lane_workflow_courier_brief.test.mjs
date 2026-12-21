@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, courierBriefOf, relayCommandOf, resumedLane, APPROVE } from './lane_workflow_harness.mjs'
+import { runLane, courierBriefOf, relayCommandOf, underCoverage, resumedLane, APPROVE } from './lane_workflow_harness.mjs'
 
 const roots = []
 after(() => roots.forEach(root => fs.rmSync(root, { recursive: true, force: true })))
@@ -37,7 +37,7 @@ async function courierRound(contract = 'a contract\n    an indented line\n\t- a 
     fs.utimesSync(file, moment, moment)
   }
   const cut = (line = command) => {
-    const ran = spawnSync('bash', ['-c', relayCommandOf(line)], { env: { ...process.env, HOME: home }, encoding: 'utf8' })
+    const ran = spawnSync('bash', ['-c', underCoverage(relayCommandOf(line))], { env: { ...process.env, HOME: home }, encoding: 'utf8' })
     return { ...ran, briefFile, written: fs.existsSync(briefFile) ? fs.readFileSync(briefFile, 'utf8') : null }
   }
   return { prompt, command, token, brief, place, cut }

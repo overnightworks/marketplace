@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import json
-import os
 import subprocess
-import time
 from pathlib import Path
 
 import pytest
@@ -157,70 +154,8 @@ def test_verifying_a_brief_file_that_is_missing_ends_with_the_mismatch_refusal(t
     assert refusal.value.code == printer.SHARED["BRIEF_MISMATCH"]
 
 
-TOKEN = "tag-reviewer-0badc0de"
-BRIEF_TEXT = "Review the diff.\nGive every finding its file:line."
-
-
-def write_transcript(home: Path, name: str, lines: list[str], age_seconds: float = 0) -> Path:
-    """A workflow agent's transcript under the home directory, as old as asked."""
-    transcript = home / ".claude" / "projects" / "project" / "session" / "subagents" / "workflows" / "run" / f"agent-{name}.jsonl"
-    transcript.parent.mkdir(parents=True, exist_ok=True)
-    transcript.write_text("\n".join(lines) + "\n")
-    modified = time.time() - age_seconds
-    os.utime(transcript, (modified, modified))
-    return transcript
-
-
-def prompt_record(brief: str) -> str:
-    prompt = f"BRIEF-START {TOKEN}\n{brief}\nBRIEF-END {TOKEN}"
-    indented = "\n".join(f"  {line}" for line in prompt.splitlines())
-    return json.dumps({"message": {"content": indented}})
-
-
-@pytest.fixture
-def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("HOME", str(tmp_path / "home"))
-    return tmp_path / "home"
-
-
-def test_a_brief_cut_from_the_couriers_transcript_is_written_dedented_when_its_checksum_is_the_scripts(tmp_path: Path, home: Path) -> None:
-    write_transcript(home, "one", ["an unrelated record", "not json but mentions " + f"BRIEF-START {TOKEN}", prompt_record(BRIEF_TEXT)])
-    brief_file = tmp_path / "scratch" / "brief.md"
-
-    printer.cut_brief(TOKEN, str(brief_file), printer.brief_checksum(BRIEF_TEXT.encode()))
-
-    assert brief_file.read_text() == BRIEF_TEXT + "\n"
-
-
-def test_cutting_a_brief_ends_with_the_no_record_refusal_when_no_recent_transcript_holds_it(tmp_path: Path, home: Path) -> None:
-    write_transcript(home, "old", [prompt_record(BRIEF_TEXT)], age_seconds=printer.TRANSCRIPT_MAX_AGE_SECONDS + 60)
-
-    with pytest.raises(SystemExit) as refusal:
-        printer.cut_brief(TOKEN, str(tmp_path / "brief.md"), "deadbeef")
-
-    assert refusal.value.code == printer.SHARED["NO_BRIEF_RECORD"]
-
-
-def test_a_cut_brief_whose_checksum_is_not_the_scripts_ends_with_the_mismatch_refusal(tmp_path: Path, home: Path) -> None:
-    write_transcript(home, "one", [prompt_record(BRIEF_TEXT)])
-
-    with pytest.raises(SystemExit) as refusal:
-        printer.cut_brief(TOKEN, str(tmp_path / "brief.md"), "deadbeef")
-
-    assert refusal.value.code == printer.SHARED["BRIEF_MISMATCH"]
-
-
 def test_a_brief_file_whose_words_match_the_checksum_passes_the_verification_whatever_its_spacing(tmp_path: Path) -> None:
     brief_file = tmp_path / "brief.md"
     brief_file.write_text("  Review the diff.\n\n\nGive every   finding its file:line.\n")
 
-    printer.verify_brief(str(brief_file), printer.brief_checksum(BRIEF_TEXT.encode()))
-
-
-def test_the_main_entry_runs_a_brief_step_under_the_crc_and_prints_no_line(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    brief_file = tmp_path / "brief.md"
-    brief_file.write_text(BRIEF_TEXT)
-
-    run_printer(tmp_path, "verify", str(brief_file), printer.brief_checksum(BRIEF_TEXT.encode()))
-
-    assert capsys.readouterr().out == ""
+    printer.verify_brief(str(brief_file), printer.brief_checksum(b"Review the diff.\nGive every finding its file:line."))

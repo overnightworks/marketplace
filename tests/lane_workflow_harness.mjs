@@ -175,7 +175,7 @@ export const relayCommandOf = (line, printerTransform = (text) => text) => {
 }
 
 // A CI run that measures coverage (COVERAGE_RCFILE) runs the launcher of the temporary root under coverage.py, which writes one data file per call, for the first call of each scenario in a test process only: a call that gives the same
-// printer, step, arguments, fake answers and fake state as one already measured in this process (the ids, tips and temporary paths of a test aside) takes the same path through the printer and runs plain. The scenario holds
+// printer, command line, fake answers and fake state as one already measured in this process (the ids, tips and temporary paths of a test aside) takes the same path through the printer and runs plain. The scenario holds
 // every input that steers the printer, so the measured paths do not depend on which of equal calls comes first; the set lives in the process that runs the tests and is read by nothing else, so no test sees another's measure.
 const TEMPORARY_LAUNCHER = /python3 (?=\S*\/lane-printer-[^/\s]+\/bin\/atelier_relay\.py [0-9a-f]{40} )/
 const TEMPORARY_PATH = new RegExp(`${os.tmpdir()}/[^\\s'",\\\\]*`, 'g')
@@ -189,9 +189,9 @@ const fakeStateOf = (env) => {
   return [...kept, `adds=${adds}`, readIfPresent(env.FAKE_RUN_LOG)].join('\n')
 }
 const scenarioOf = (line, env) => {
-  const [, blob, tail] = /atelier_relay\.py ([0-9a-f]{40}) (.*)$/s.exec(line)
+  const [, blob] = /atelier_relay\.py ([0-9a-f]{40}) /.exec(line)
   const answers = Object.entries(env).filter(([name]) => name.startsWith('FAKE_')).sort().join('\n')
-  const stable = `${tail}\n${answers}\n${fakeStateOf(env)}`.replace(TEMPORARY_PATH, '/tmp').replace(/[0-9a-f]{7,}/g, (hex) => 'h'.repeat(hex.length))
+  const stable = `${line}\n${answers}\n${fakeStateOf(env)}`.replace(TEMPORARY_PATH, '/tmp').replace(/[0-9a-f]{7,}/g, (hex) => 'h'.repeat(hex.length))
   return createHash('sha256').update(`${blob}\n${stable}`).digest('hex')
 }
 const measuredScenarios = new Set()
@@ -202,7 +202,8 @@ const isFirstOfItsScenario = (line, env) => {
   return true
 }
 // Every launcher call of the line: a chained line's later step is measured too. The global copy leaves `.test` on the shared pattern without a lastIndex.
-const underCoverage = (line) => line.replace(new RegExp(TEMPORARY_LAUNCHER, 'g'), 'python3 -m coverage run --parallel-mode ')
+// A test whose printer reads what the scenario does not hold, a transcript under its own home, runs its line through this directly.
+export const underCoverage = (line) => process.env.COVERAGE_RCFILE ? line.replace(new RegExp(TEMPORARY_LAUNCHER, 'g'), 'python3 -m coverage run --parallel-mode ') : line
 const measured = (line, env) => process.env.COVERAGE_RCFILE && TEMPORARY_LAUNCHER.test(line) && isFirstOfItsScenario(line, env) ? underCoverage(line) : line
 const editedBy = (scenario, printed) => scenario.edit ? scenario.edit(printed) : printed
 

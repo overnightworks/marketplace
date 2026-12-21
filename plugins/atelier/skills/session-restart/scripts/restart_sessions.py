@@ -41,6 +41,25 @@ CLOSE_WAIT_SECONDS = 10
 POLL_SECONDS = 0.5
 # Field 22 of /proc/<pid>/stat is the start time, the 20th after the ") " that ends the name.
 START_TIME_FIELD = 19
+# What Claude Code adds to the environment of its child processes to mark its own session. A new
+# tab that inherits them starts as a child of the caller and may write no transcript. Claude
+# variables the operator sets are not listed, so they reach the new session.
+CALLER_SESSION_VARIABLES = frozenset({
+    "AI_AGENT",
+    "CLAUDECODE",
+    "CLAUDE_CODE_CHILD_NOTES_DIR",
+    "CLAUDE_CODE_CHILD_SESSION",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_EXECPATH",
+    "CLAUDE_CODE_MESSAGING_SOCKET",
+    "CLAUDE_CODE_MESSAGING_TOKEN",
+    "CLAUDE_CODE_PERSONS_COREDUMP_FILTER",
+    "CLAUDE_CODE_SESSION_ATTENDED",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+    "CLAUDE_EFFORT",
+    "CLAUDE_PID",
+})
 
 
 class SessionStillRunning(RuntimeError):
@@ -176,17 +195,22 @@ def stopped_sessions(
 
     That is the newest transcript written before the cutoff, plus every older one that
     was still written after it started, since two sessions may share a repository. A
-    repository where another session ran after the cutoff is left alone.
+    repository where another session ran after the cutoff is left alone. Only operator
+    sessions count, for the window of the last writes too.
     """
-    transcripts = [path for path in host.projects_dir.glob("*/*.jsonl") if path != own_transcript]
-    before_cutoff = [path.stat().st_mtime for path in transcripts if path.stat().st_mtime < cutoff]
-    if not before_cutoff:
-        return {}
-    since = max(before_cutoff) - RUNNING_AT_SHUTDOWN_SECONDS
+    written = {path: path.stat().st_mtime for path in host.projects_dir.glob("*/*.jsonl") if path != own_transcript}
+    since = -math.inf
     by_cwd: dict[Path, list[StoppedSession]] = {}
-    for path in transcripts:
-        if path.stat().st_mtime > since and (session := operator_session(path, contract_file)):
-            by_cwd.setdefault(session.cwd, []).append(session)
+    # Newest first, so the transcripts older than the window are never opened.
+    for path in sorted(written, key=written.__getitem__, reverse=True):
+        if written[path] <= since:
+            break
+        session = operator_session(path, contract_file)
+        if session is None:
+            continue
+        if since == -math.inf and session.last_write < cutoff:
+            since = session.last_write - RUNNING_AT_SHUTDOWN_SECONDS
+        by_cwd.setdefault(session.cwd, []).append(session)
     running = {}
     for cwd, sessions in by_cwd.items():
         newest = max(sessions, key=lambda session: session.last_write)
@@ -242,11 +266,13 @@ def close(host: Host, sessions: tuple[LiveSession, ...]) -> None:
 
 
 def open_tab(cwd: Path, message: str) -> None:
+    environment = {name: value for name, value in os.environ.items() if name not in CALLER_SESSION_VARIABLES}
     command = f"claude {shlex.quote(message)}; exec bash"
     child_process.run(
         ["gnome-terminal", "--tab", f"--title={cwd.name}", f"--working-directory={cwd}", "--", "bash", "-c", command],
         capture=False,
         check=True,
+        env=environment,
     )
 
 
@@ -301,7 +327,10 @@ def plan_live(host: Host, keep: int) -> list[Repository]:
     ]
 
 
-def print_plan(repositories: list[Repository]) -> None:
+def print_plan(repositories: list[Repository], after_reboot: bool) -> None:
+    if not repositories:
+        hint = "" if after_reboot else "; after a reboot, run again with --after-reboot"
+        print(f"nothing to restart: the plan is empty{hint}")
     for repository in repositories:
         missing = [path for path in repository.transcripts if not path.exists()]
         notes = (f"  MISSING {missing}" if missing else "") + (
@@ -356,7 +385,7 @@ def main(argv: list[str] | None = None, host: Host = REAL_HOST) -> int:
     except contract_change.ContractFailure as failure:
         print(failure)
         return 1
-    print_plan(plan)
+    print_plan(plan, arguments.after_reboot)
     if not arguments.apply:
         print("dry run; add --apply to close and restart")
         return 0

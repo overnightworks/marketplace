@@ -165,8 +165,8 @@ names the call and its reason.
   and due rule: aco's `docs/specs/storage-pin.spec.md` and `docs/specs/next.spec.md`). The
   run opens its distributor issue at its start with
   `aco item new --kind container --audit <entry name>`, which sets the entry's
-  label, and a line of its own
-  `audited through <full sha of the trunk tip it reads>`; a run that finds
+  label; its body carries a line of its own
+  `audited through <full sha of the trunk tip it reads>`. A run that finds
   nothing closes that issue at once, so the anchor stays. A standing
   run always opens a new labelled distributor, never sharpens the last one
   (aco anchors on the newest issue with the label, so the old sha would keep the

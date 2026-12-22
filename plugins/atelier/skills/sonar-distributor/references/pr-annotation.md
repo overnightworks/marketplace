@@ -89,8 +89,8 @@ Three limits bound what a reader may conclude:
 The annotations listing pages too, hence `--paginate` on the second call.
 
 The boundary is narrow, and reading it wider is how a lane calls itself clean
-without having looked: **a builder in a private repository can read the
-findings its own change introduced, and only those.** Zero annotations mean no
-new finding, never a clean project — findings already on main stay invisible to
-this route, and reading those is step 1 of the procedure with its scope proof,
+without having looked: **a builder without a token, on a project private on
+SonarCloud, can read the findings its own change introduced, and only
+those.** Zero annotations mean no new finding, never a clean project — findings
+already on main stay invisible to this route, and reading those is step 1 of the procedure with its scope proof,
 which stays the head's job.

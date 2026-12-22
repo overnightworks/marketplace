@@ -82,16 +82,17 @@ README owns how.
      { echo "unfinished: no readable violations measure for $key on $branch" >&2; exit 1; }
 
    page=1
-   : > "$out/issues"
+   : > "$out/listed"
    while :; do
      sonar issues/search "componentKeys=$key" "branch=$branch" \
        issueStatuses=OPEN,CONFIRMED,ACCEPTED,FALSE_POSITIVE ps=500 "p=$page" > "$out/page"
-     jq -c '.issues[]' "$out/page" >> "$out/issues"
+     jq -c '.issues[]' "$out/page" >> "$out/listed"
      total="$(jq -er .total "$out/page")"
      [ $((page * 500)) -lt "$total" ] || break
      page=$((page + 1))
    done
-   held="$(jq -s 'map(.key) | unique | length' "$out/issues")"
+   jq -cs 'unique_by(.key)[]' "$out/listed" > "$out/issues"
+   held="$(jq -s length "$out/issues")"
    [ "$held" -ge "$total" ] || { echo "unfinished: holds $held of $total issues" >&2; exit 1; }
    unresolved="$(jq -s 'map(select(.issueStatus == "OPEN" or .issueStatus == "CONFIRMED")) | length' "$out/issues")"
    [ "$unresolved" -ge "$violations" ] ||
@@ -141,14 +142,15 @@ README owns how.
    A standing run, one an `[[audit]]` entry in the repository's `.aco/board.toml`
    declares, anchors as the `audit` skill's "Standing audit" bullet says (grammar
    and due rule: aco's `docs/specs/storage-pin.spec.md` and
-   `docs/specs/next.spec.md`): it opens its distributor as soon as step 1 has
-   succeeded, also when the read turns out CLEAN, with the entry's label and a
-   line of its own `audited through <full sha of the analysed commit>`, and a
-   CLEAN run closes that issue at once, so the anchor stays. A standing run
-   always opens a
-   new labelled distributor, never sharpens the last one (aco anchors on the
-   newest issue with the label, so the old sha would keep the entry due), and
-   folds the still-open rows of the previous one into it or names it. A CLEAN
+   `docs/specs/next.spec.md`), with two exceptions: it opens its distributor not
+   at its start but as soon as step 1 has succeeded, also when the read turns out
+   CLEAN, and its line `audited through <full sha>`, under the entry's label,
+   names the analysed commit, not the trunk tip it reads. A CLEAN run closes
+   that issue at once, so the anchor stays. A standing run
+   always opens a new labelled distributor, never sharpens the last one (aco
+   anchors on the newest issue with the label, so the old sha would keep the
+   entry due), and folds the still-open rows of the previous one into it or names
+   it. A CLEAN
    read closes the issue the run itself opened (a standing run) or sharpened (a
    run outside a standing entry, which opens none for a CLEAN read).
 4. **Cut slices** in corridor size, one owner each, and dispatch them one at a

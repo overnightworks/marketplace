@@ -1,7 +1,0 @@
-claim_id = "25e4e71a23074785ba7ee6d4ae055234"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "88ac5df45ec2afe9ff807ee74e0387cb8ae6f98c"
-branch = "claude/issue-1568-audit-opens-its-distributor-with-aco"
-scope = ["plugins/atelier/skills/audit/SKILL.md", "plugins/atelier/skills/sonar-distributor/SKILL.md"]
-opened_commit = "3bd1c26dd1d7ed992b45e794df29dc672b895676"

@@ -56,7 +56,7 @@ const malformedEntries = [
 ]
 
 for (const [name, entries, reason] of malformedEntries) {
-  test(`refuses ${name} ${JSON.stringify(entries).slice(0, 40)} at input naming the entry before any agent starts`, async () => {
+  test(`refuses a malformed ${name} at input before any agent starts, naming ${reason.source.replaceAll('\\', '')}`, async () => {
     const { result, launchedAgents } = await runLane({ ...resumeArgs, [name]: entries })
     assert.deepEqual([result.status, result.stage], ['failed', 'input'])
     assert.match(result.reason, reason)
@@ -80,7 +80,7 @@ const defaultRoutingByRole = [
 ]
 
 for (const [label, model, effort] of defaultRoutingByRole) {
-  test(`AC-default-routing: ${label} runs on ${model} at ${effort} effort by default`, async () => {
+  test(`${label} runs on ${model} at ${effort} effort by default`, async () => {
     const { agentCalls } = await runLane({ ...resumedLane, risk: 'material' })
     assert.deepEqual([agentCalls[label].options.model, agentCalls[label].options.effort], [model, effort])
   })
@@ -92,7 +92,7 @@ const reviewRoutingByRisk = [
 ]
 
 for (const [risk, reviewer, model, effort] of reviewRoutingByRisk) {
-  test(`AC-review-by-risk: a ${risk} lane's ${reviewer} review runs on ${model} at ${effort} effort by default`, async () => {
+  test(`a ${risk} lane's ${reviewer} review runs on ${model} at ${effort} effort by default`, async () => {
     const { agentCalls, result } = await runLane({ ...resumedLane, risk, reviewer })
     assert.deepEqual(result.routing.review, { model, effort })
     const call = agentCalls['r0-review']
@@ -107,7 +107,7 @@ const writerRoutingByRisk = [
 ]
 
 for (const [risk, expected] of writerRoutingByRisk) {
-  test(`AC-default-routing: a ${risk} lane's build, fix and test agents run on ${JSON.stringify(expected)}`, async () => {
+  test(`a ${risk} lane's build, fix and test agents run on ${JSON.stringify(expected)}`, async () => {
     const { agentCalls } = await runLane({ ...webauthReplay.args, build: 'b', risk }, answersWith(webauthReplay, { kind: 'test-gap', mutation: true }))
     for (const [label, modelAndEffort] of Object.entries(expected)) {
       assert.deepEqual([agentCalls[label].options.model, agentCalls[label].options.effort], modelAndEffort, label)
@@ -115,7 +115,7 @@ for (const [risk, expected] of writerRoutingByRisk) {
   })
 }
 
-test('AC-gate-separation: a Claude builder gets the Codex gpt-6-astra gate at high effort', async () => {
+test('a Claude builder gets the Codex gpt-6-astra gate at high effort', async () => {
   const { agentCalls } = await runLane({ ...resumedLane, risk: 'material' })
   const gatePrompt = agentCalls['r0-gate'].prompt
   assert.match(gatePrompt, /-m gpt-6-astra -c model_reasoning_effort=high/)
@@ -130,7 +130,7 @@ const standInRoutings = [
 ]
 
 for (const [what, gate] of standInRoutings) {
-  test(`AC-gate-standin: a gate on ${what} on a material lane runs as a fresh Claude reviewer beside the first review, with no courier`, async () => {
+  test(`a gate on ${what} on a material lane runs as a fresh Claude reviewer beside the first review, with no courier`, async () => {
     const { agentCalls, launchedAgents, result } = await runLane({ ...resumeArgs, risk: 'material', routing: { gate } }, { 'r0-review': APPROVE, 'r0-gate': APPROVE, 'e2e-0': reachesTheEnd['e2e-0'], 'ci-0': reachesTheEnd['ci-0'] })
     const call = agentCalls['r0-gate']
     assert.deepEqual([call.options.agentType, call.options.model, call.options.effort], [agentCalls['r0-review'].options.agentType, 'opus', 'high'])
@@ -144,31 +144,31 @@ for (const [what, gate] of standInRoutings) {
   })
 }
 
-test('AC-gate-standin: a normal lane starts no gate even when routing.gate names the stand-in', async () => {
+test('a normal lane starts no gate even when routing.gate names the stand-in', async () => {
   const { launchedAgents, result } = await runLane({ ...resumeArgs, routing: standInGate }, { 'r0-review': APPROVE, 'e2e-0': reachesTheEnd['e2e-0'], 'ci-0': reachesTheEnd['ci-0'] })
   assert.ok(!launchedAgents.some(label => label.includes('gate')))
   assert.deepEqual(result.routing.gate, { model: 'opus', effort: 'high' })
   assert.ok(!result.requiredHeadActions.some(action => /stand-in/.test(action)))
 })
 
-test('AC-gate-standin: without the override the gate stays the Codex courier and the result shows it', async () => {
+test('without a routing override the gate stays the Codex courier and the result shows it', async () => {
   const { agentCalls, result } = await runLane({ ...resumedLane, risk: 'material' })
   assert.equal(agentCalls['r0-gate'].options.agentType, agentCalls.sync.options.agentType)
   assert.deepEqual(result.routing.gate, { model: 'gpt-6-astra', effort: 'high' })
 })
 
-test('AC-gate-revise-kept: the courier brief returns a REVISE from a clean Codex exit unchanged and never as failed', async () => {
+test('the courier brief returns a REVISE from a clean Codex exit unchanged and never as failed', async () => {
   const { agentCalls } = await runLane({ ...resumedLane, risk: 'material' })
   assert.match(agentCalls['r0-gate'].prompt, /is valid JSON, return its verdict, blocking and followups UNCHANGED/)
   await briefStates(agentCalls['r0-gate'].prompt, 'COURIER_REVISE_IS_VALID_RULE')
 })
 
-test('AC-override: a routing override sets a role\'s model and effort within the model\'s cap', async () => {
+test('a routing override sets a role\'s model and effort within the model\'s cap', async () => {
   const { agentCalls } = await runLane({ ...resumedLane, routing: { review: { model: 'opus', effort: 'medium' } } })
   assert.deepEqual([agentCalls['r0-review'].options.model, agentCalls['r0-review'].options.effort], ['opus', 'medium'])
 })
 
-test('AC-remeasure: every lane result records each role\'s model and effort and which stage found each blocking finding', async () => {
+test('every lane result records each role\'s model and effort and which stage found each blocking finding', async () => {
   const replay = webauthReplay
   const { result } = await runLane(replay.args, answersWith(replay, { kind: 'test-gap', mutation: true }))
   assert.deepEqual(result.routing.gate, { model: 'gpt-6-astra', effort: 'high' })
@@ -177,7 +177,7 @@ test('AC-remeasure: every lane result records each role\'s model and effort and 
   assert.deepEqual(result.history.find(entry => entry.by === 'gate').blocking, ['src/webauth/oidc.py:315'])
 })
 
-test('AC-remeasure-test-and-ci: the e2e and CI history entries carry their blocking locations', async () => {
+test('the e2e and CI history entries carry their blocking locations', async () => {
   const replay = webauthReplay
   const answers = answersWith(replay, { kind: 'test-gap', mutation: true })
   answers['e2e-0'] = { verdict: 'FAIL', blocking: [finding('probe: login redirect', 'the redirect loses the state')], followups: [] }
@@ -187,7 +187,7 @@ test('AC-remeasure-test-and-ci: the e2e and CI history entries carry their block
   assert.deepEqual(result.history.find(entry => entry.by === 'ci-0').blocking, ['ci: lint'])
 })
 
-test('AC-reviewer-stopgap: a reviewer brief carries the stopgap refusals and narrows test-gap to a behaviour without a test', async () => {
+test('a reviewer brief carries the stopgap refusals and narrows test-gap to a behaviour without a test', async () => {
   const { agentCalls } = await runLane(resumedLane)
   const brief = agentCalls['r0-review'].prompt
   await briefStates(brief, 'SPEC_ID_LINE')
@@ -240,7 +240,7 @@ const courierAnswersByExit = [
 ]
 
 for (const [what, gateAnswer, rereadAnswer, outcome, reachesFixer, rereads] of courierAnswersByExit) {
-  test(`AC-gate-revise-reaches-fixer: ${what}`, async () => {
+  test(what, async () => {
     const answers = { ...agentProvidersReplay.answers, 'r0-gate': gateAnswer, ...(rereadAnswer && { 'r0-gate-reread': rereadAnswer }) }
     const { result, launchedAgents } = await runLane(agentProvidersReplay.args, answers)
     assert.deepEqual([result.status, result.stage], outcome)
@@ -256,7 +256,7 @@ test('an empty REVISE that stays empty after the re-read fails naming the report
   assert.ok(result.reason.includes(emptyRevise.reportPath))
 })
 
-test('AC-courier-final-action: the courier and its re-read name StructuredOutput as their only final action', async () => {
+test('the courier and its re-read name StructuredOutput as their only final action', async () => {
   const { agentCalls } = await runLane(agentProvidersReplay.args, { ...agentProvidersReplay.answers, 'r0-gate': contradictoryCourier, 'r0-gate-reread': { ...gateRevise, codexExit: 0 } })
   const copySentenceByLabel = { 'r0-gate': /verbatim from the out\.json into the StructuredOutput call/, 'r0-gate-reread': /verbatim into the StructuredOutput call/ }
   for (const [label, copySentence] of Object.entries(copySentenceByLabel)) {
@@ -352,7 +352,7 @@ for (const [what, args, answers] of wholeLaneRounds) {
     const gated = risk === 'material'
     const emptyDelta = answers['fix-1'].head === resumeTip && deltaFrom && resumeTip.startsWith(deltaFrom)  // an unchanged tip at deltaFrom leaves no delta to read
     const diffCommand = deltaFrom && !emptyDelta ? `git log -p --first-parent --remerge-diff ${deltaFrom}..HEAD` : 'git diff origin/main...HEAD'
-    test(`resume round (${risk}, ${what}${deltaFrom ? ', deltaFrom' : ''}) reviews ${gated ? 'and gates ' : ''}on ${diffCommand}`, async () => {
+    test(`resume round (${risk}, ${what}${deltaFrom ? `, deltaFrom ${deltaFrom}` : ''}) reviews ${gated ? 'and gates ' : ''}on ${diffCommand}`, async () => {
       const gateAnswer = { 'r1-gate': { ...APPROVE, codexExit: 0 } }
       const { launchedAgents, agentCalls } = await runLane({ ...resumeArgs, ...args, risk, deltaFrom }, { ...gateAnswer, ...reachesTheEnd, ...answers })
       for (const label of gated ? ['r1-review', 'r1-gate'] : ['r1-review']) assert.ok(agentCalls[label].prompt.includes(diffCommand), `${label} in ${launchedAgents.join(',')}`)

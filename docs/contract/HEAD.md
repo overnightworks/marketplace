@@ -198,19 +198,20 @@ it from its branch and claims after adoption.
   not yet dispatched), and no sentence gets an "overtaken on …" note. An epic
   without a terminal, checkable `Done when` gets one at dispatch or closes into
   its owning document.
-- **After every landing or plan pivot**, update each affected open item, and the
-  parent or epic of a landed child (the landing brief names this step), to a
-  compact projection: `Now`; exactly one concrete `Next`, linking the issue or
-  pull request it depends on; each open blocker recorded as a GitHub dependency
-  (`<owner>/<repo>#<n>` in another repository), never as a body line;
-  `Done when`; and the labels. `aco next` computes from the dependencies and
-  labels; the rest of a body is refreshed at its pull or dispatch. A blocker is
-  only an open work item, never a claim, branch or pull request (`aco status`
-  says who holds what); a dependency worth recording is worth an item. Who
-  waits on whom is said only from `aco check`, read live. Close an item only
-  when its `Done when` is met or it was folded into a bundle's lead. A `Done
-  when` names only what an agent can prove; a landed item whose rest is an
-  operator live check closes, and the check becomes a step on a new task.
+- **After every landing or plan pivot**, update each affected open item, and
+  the parent or epic of a landed child (a landing run appends only its sentence
+  to the parent's `Now`; a landing brief names this step), to a compact
+  projection: `Now`; exactly one concrete `Next`, linking the issue or pull
+  request it depends on; each open blocker recorded as a GitHub dependency
+  (`<owner>/<repo>#<n>` in another repository), never as a body line; `Done
+  when`; and the labels. `aco next` computes from the dependencies and labels;
+  the rest of a body is refreshed at its pull or dispatch. A blocker is only an
+  open work item, never a claim, branch or pull request (`aco status` says who
+  holds what); a dependency worth recording is worth an item. Who waits on whom
+  is said only from `aco check`, read live. Close an item only when its `Done
+  when` is met or it was folded into a bundle's lead. A `Done when` names only
+  what an agent can prove; a landed item whose rest is an operator live check
+  closes, and the check becomes a step on a new task.
 - **Comments** preserve evidence; the body, with its dependencies, is the
   current handoff. Keep threads thin: the pull request carries the proof, and a
   landing gets one close comment (PR link and merge SHA), never an evidence
@@ -493,19 +494,23 @@ high.
 
 ## Landing
 
-You own the landing decision for your claimed lane but never land yourself,
-and never another owner's lane. Once the required gates are green, delegate
-one explicit, named landing task (the `aco` skill says how). After the merge,
-judge the result, confirm with `aco status` that the claim is released, and
-close the item; an abandoned lane releases its claim and leaves the item open
-unless its `Done when` is met. A landing is not finished until every item it
-freed (aco prints them) is dispatched or deferred with one sentence why.
+You own the landing decision for your claimed lane but never land yourself, and
+never another owner's lane. Once the required gates are green, start the lane's
+landing run with the tip you looked at; a lane without one gets one explicit,
+named landing task instead (the `aco` skill says how). After the merge, judge
+the result and do what it names. A landing run reads the item's state and the
+claim itself; after a landing task, confirm with `aco status` that the claim is
+released, and close the item; an abandoned lane releases its claim and leaves
+the item open unless its `Done when` is met. A landing is not finished until
+every item it freed (aco prints them) is dispatched or deferred with one
+sentence why.
 
-`aco land` waits for the merge queue. A red queue run drops the entry: read its
-failing job. If the lane already contains main, re-run `aco land` for a flake,
-at most twice per lane; a third red, or a job red only on the queue's run, goes
-to the repository's head as a CI defect. Otherwise re-enter the lane with pr and
-tip. A drop without a red run is a re-run of `aco land`.
+Where the target branch has a merge queue, `aco land` waits for it. A red queue
+run drops the entry: read its failing job. If the lane already contains main,
+re-run `aco land` for a flake, at most twice per lane; a third red, or a job
+red only on the queue's run, goes to the repository's head as a CI defect.
+Otherwise re-enter the lane with pr and tip. A drop without a red run is a
+re-run of `aco land`.
 
 ## Orchestration loop
 

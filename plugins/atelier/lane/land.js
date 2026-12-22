@@ -5,7 +5,7 @@ const LAND_BESIDE = ['build', 'fixFirst', 'foldIn', 'deltaFrom', 'answers']
 // aco item edit --now-append takes one line of at most this many characters (ITEM-92).
 const SENTENCE_LIMIT = 512
 // The lines of aco land the lane reports after a landing, each as an action for the head; aco prints exactly `worktree: removed` on every clean landing, so every other worktree line (a kept worktree, a branch or section left behind) needs the head.
-const LAND_NOTE_PREFIXES = ['worktree:', 'trunk:', 'hint:', 'reinstall:']
+const LAND_NOTE_PREFIXES = ['worktree:', 'trunk:', 'hint:', 'reinstall:', 'quality merge was killed ']
 const LAND_NO_ACTION_LINE = 'worktree: removed'
 
 // Why the arguments cannot start a landing run, or null.
@@ -68,7 +68,7 @@ async function landed(step, { landing, land, merged_head: mergedHead }) {
   const sentence = parentSentence({ item: A.item, date: landing.date, number: pr, merge, freed })
   const after = await step('aftermath', [A.item, sentence])
   const actions = [
-    ...exitActions(land, incomplete),
+    ...exitActions(land, landing),
     ...incomplete.map(line => `aco merged the pull request but its follow-up is incomplete: ${line}`),
     ...LAND_NOTE_PREFIXES.flatMap(prefix => lines.filter(line => line.startsWith(prefix) && line !== LAND_NO_ACTION_LINE)).map(line => `aco printed after the landing: ${line}`),
     ...headActions(landing.head, mergedHead),
@@ -82,10 +82,10 @@ async function landed(step, { landing, land, merged_head: mergedHead }) {
   })
 }
 
-// aco exits non-zero after a merge when the quality door failed, which can leave quality_gate off, or when a follow-up is incomplete, whose sentence incomplete already holds.
-function exitActions(land, incomplete) {
+// aco exits non-zero after a merge when the quality door failed, which can leave quality_gate off, or when a follow-up is incomplete, whose sentence incomplete already holds. The door's own lines, its next: lines among them, stand only in the kept output.
+function exitActions(land, { incomplete, output }) {
   if (land.code === 0 || incomplete.some(line => land.err.includes(line))) return []
-  return [`aco land exited ${land.code} after the merge: ${land.err}`]
+  return [`aco land exited ${land.code} after the merge: ${land.err}; its whole output, the quality door's lines included, is kept in ${output}`]
 }
 
 // The head GitHub holds for the pull request after the merge, which aco pinned to the approved tip: a head that cannot be read or differs is the head's to judge at once.

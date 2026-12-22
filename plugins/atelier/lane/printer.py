@@ -100,14 +100,14 @@ CALL_TIMEOUT_SECONDS = 60
 CALL_TIMEOUT_FLOOR_SECONDS = 5
 PRINTED_OUTPUT_LENGTH = 100
 LAND_POLL_INTERVAL_SECONDS = 2
-# The lines of aco land the land step relays in full: aco's notes, and the sentence of a merge whose follow-up failed.
+# The lines of aco land the land step relays in full: aco's notes, its line about a quality door it had to kill, and the sentence of a merge whose follow-up failed.
 MERGED_PREFIX = "merged:"
 INCOMPLETE_MERGE_PREFIX = "MERGED "
 MERGE_LINE_PREFIXES = (MERGED_PREFIX, INCOMPLETE_MERGE_PREFIX)
 # aco prints the sentence of a merge whose follow-up failed as an error, with its CLI prefix.
 ERROR_PREFIX = "ERROR: "
 MERGE_COMMIT = re.compile(rf"^(?:{MERGED_PREFIX} |{INCOMPLETE_MERGE_PREFIX}pull request #\d+ as )([^\s;]+)", re.MULTILINE)
-RELAYED_LAND_PREFIXES = ("freed:", "next:", "trunk:", "worktree:", "hint:", "uncovered:", "reinstall:", *MERGE_LINE_PREFIXES)
+RELAYED_LAND_PREFIXES = ("freed:", "next:", "trunk:", "worktree:", "hint:", "uncovered:", "reinstall:", "quality merge was killed ", *MERGE_LINE_PREFIXES)
 # aco land runs detached, in a session of its own, so a bound that ends the printer leaves it running; its output and then its exit code land in the kept files.
 DETACHED_LAND = '(aco land "$1" --head "$2" >"$3" 2>&1; echo $? >"$4.tmp"; mv "$4.tmp" "$4") </dev/null >/dev/null 2>&1 &'
 FULL_SHA = re.compile(r"[0-9a-f]{40}")
@@ -971,11 +971,11 @@ def installed_lane() -> dict[str, Json]:
 
 
 def landing_values(ran: Ran, landing: KeptLanding) -> dict[str, Json]:
-    """Whether aco land has ended and merged, the lines of its output the lane acts on in full, and once merged the day it ended, the head GitHub holds, the merge commit and the sentences of an incomplete follow-up."""
+    """Whether aco land has ended and merged, the file that keeps its whole output, the lines of it the lane acts on in full, and once merged the day it ended, the head GitHub holds, the merge commit and the sentences of an incomplete follow-up."""
     output = ran["land"].stdout
     merged = landing.finished() and holds_merge(output)
     lines = [line for line in land_lines(output) if line.startswith(RELAYED_LAND_PREFIXES)]
-    found: dict[str, Json] = {"finished": landing.finished(), "merged": merged, "lines": lines}
+    found: dict[str, Json] = {"finished": landing.finished(), "merged": merged, "output": str(landing.output_file), "lines": lines}
     if merged:
         found.update(
             date=landing.date(),

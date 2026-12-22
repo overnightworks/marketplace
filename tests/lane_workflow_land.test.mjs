@@ -113,6 +113,20 @@ for (const code of [2, 130]) {
   })
 }
 
+test('a door that was killed and left the gate off ends landed with aco\'s restore-gate line and the kept output that holds the door\'s lines among the actions', async () => {
+  const killed = 'quality merge was killed after 1260 s; quality_gate may still be off on o/r; run quality restore-gate o/r'
+  const door = ['error: quality_gate MAY STILL BE OFF on o/r', 'next:', '    quality restore-gate o/r']
+  const refusal = 'ERROR: pull request #1 merged through quality merge, which was ended by signal 9; do what its next: lines say, quality_gate first'
+  await landing(async (lane, scratch) => {
+    const { result } = await runLane(lane, { branch: PRIMARY_CHECKOUT.branch, land: { land_code: 2, land_output: [...door, killed, 'freed: none', `merged: ${MERGE_SHA}`, refusal].join('\n') }, aftermath: { claim: null } }, noWait)
+    const output = path.join(scratch, `land-${resumedLane.pr}-${resumeTip}.out`)
+    assert.equal(result.status, 'landed')
+    assert.ok(result.requiredHeadActions.some(action => action.includes(killed)), JSON.stringify(result.requiredHeadActions))
+    assert.ok(result.requiredHeadActions.some(action => action.includes('aco land exited 2 after the merge') && action.includes(output)), JSON.stringify(result.requiredHeadActions))
+    assert.ok(fs.readFileSync(output, 'utf8').includes(door[0]))
+  })
+})
+
 test('a parent write that fails after the merge leaves the run landed with the failure and the sentence among the actions', async () => {
   const error = 'ERROR: the parent is locked by another session'
   const { result, nowAppended } = await landingRun({ aftermath: { now_error: error } })

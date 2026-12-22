@@ -139,7 +139,7 @@ function findingCounts(history, approvedBefore) {
 // `history` is the run's up to the end of this record and `since` where this record's own slice starts: stages and verdicts come from the slice, the counts are the run's figures minus those up to `since`,
 // so the records of a segmented run sum to the figures of one unsplit run. A miss a later fix proof takes back stays counted in the record it was stored in.
 // A finding that an earlier segment raised with a fix proof and a later one raises again without one leaves its blocking count in the earlier record and its miss in the later: a segment's misses may exceed its blocking.
-// The misses stay at or below the blocking findings over the claim's stored runs where aco knows the counts (it judges each add, not each record, and leaves a lost run's count unjudged);
+// The misses stay at or below the blocking findings over the claim's stored runs where aco knows the counts (it judges each add, not each record, and leaves a lost run's count unjudged).
 function laneRecord({ routing, history, since = 0, fixRole, testStarted = false, fixRounds, risk, experiment, sample, recut, earlier }) {
   const slice = history.slice(since)
   const stages = stageChoices({ routing, history: slice, fixRole, testStarted })

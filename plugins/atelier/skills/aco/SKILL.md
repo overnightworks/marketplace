@@ -346,7 +346,8 @@ such as `hand-1`, and `<file>` JSON you write:
 ```
 
 `verdicts` holds the independent review's verdict, `risk` is `material` or
-`normal`, `land` is the landing model. `--ran` names every stage the file does
+`normal`, `land` is the landing model. A stage is `none` only when no agent did
+it, and otherwise names its `<model>/<effort>`. `--ran` names every stage the file does
 not call `none`, except `land` (`review` alone for a dependency update); a stage
 it leaves out is stored as `none`, `review` as unknown. A further run, as a new
 tip needs, adds `--start-tip <last sha>` to `begin`, else its counts read as

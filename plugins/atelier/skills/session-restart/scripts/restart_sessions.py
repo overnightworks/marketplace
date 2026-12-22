@@ -41,10 +41,12 @@ CLOSE_WAIT_SECONDS = 10
 POLL_SECONDS = 0.5
 # Field 22 of /proc/<pid>/stat is the start time, the 20th after the ") " that ends the name.
 START_TIME_FIELD = 19
-# What Claude Code adds to the environment of its child processes to mark its own session. A new
-# tab that inherits them starts as a child of the caller and may write no transcript. Claude
-# variables the operator sets are not listed, so they reach the new session.
+# What marks the calling session in the environment of its child processes: the variables Claude
+# Code adds, with which a new tab starts as a child of the caller and may write no transcript, and
+# the role a repository's settings give its sessions, which would follow the new head into another
+# repository. Claude variables the operator sets are not listed, so they reach the new session.
 CALLER_SESSION_VARIABLES = frozenset({
+    "ACO_ROLE",
     "AI_AGENT",
     "CLAUDECODE",
     "CLAUDE_CODE_CHILD_NOTES_DIR",

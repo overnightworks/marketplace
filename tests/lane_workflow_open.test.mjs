@@ -78,11 +78,28 @@ for (const [form, args, answers, ciCheckError = lastChild] of [
   })
 }
 
-test('an awaiting-head result at ci names the unclosed parent before the landing', async () => {
-  const { result } = await runLane({ ...builtLane, e2e: undefined, e2eNone: 'nothing runs' }, { ...builtApproved, open: { check_error: lastChild }, 'ci-0': ciAnswer([check(required, 'pending')], { green: false }), 'ci-read-0': { check_error: lastChild } })
-  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'], result.reason)
-  assert.match(result.requiredHeadActions[0], /`Closes o\/n#231`/)
-  assert.match(result.requiredHeadActions[1], /landing run/)
+// The verdict job log of a red that only quality's door can merge; the fake door refuses it.
+const declaredOnly = 'verdict\tUNKNOWN STEP\t2026-11-08T04:00:00.0000000Z ! red · only declared loosenings · only the door merges it · 3s'
+const redVerdictCi = ciAnswer([{ ...check(required, 'fail'), link: 'https://github.com/o/n/actions/runs/11/job/22' }], { green: false, failing: [{ where: required, kind: 'defect', text: 'red', rule: 'CI check quality / verdict', evidence: 'red' }], base_log: declaredOnly })
+const untested = { ...builtLane, e2e: undefined, e2eNone: 'nothing runs' }
+
+for (const [name, ciAnswers] of [
+  ['for pending checks', { 'ci-0': ciAnswer([check(required, 'pending')], { green: false }), 'ci-read-0': { check_error: lastChild } }],
+  ['for an unreachable GitHub', { 'ci-read-0': { network_error: 'Could not resolve host: api.github.com', network_fails: 'always' } }],
+  ['on a refusal of the merge door', { 'ci-0': redVerdictCi, 'ci-read-0': { check_error: lastChild } }],
+]) {
+  test(`an awaiting-head result at ci ${name} names the unclosed parent before the landing`, async () => {
+    const { result } = await runLane(untested, { ...builtApproved, open: { check_error: lastChild }, ...ciAnswers }, noWait)
+    assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'], result.reason)
+    assert.match(result.requiredHeadActions[0], /`Closes o\/n#231`/)
+    assert.match([result.reason, ...result.requiredHeadActions.slice(1)].join('\n'), /landing run|once it answers/)
+  })
+}
+
+test('a later aco check that passes drops the parent seen at the open step', async () => {
+  const { result } = await runLane(builtLane, { ...builtApproved, open: { check_error: lastChild } })
+  assert.equal(result.status, 'ready-to-land', result.reason)
+  assert.ok(!result.requiredHeadActions.some(action => action.includes('o/n#231')), result.requiredHeadActions.join('\n'))
 })
 
 test('a run started with pr and tip opens nothing', async () => {

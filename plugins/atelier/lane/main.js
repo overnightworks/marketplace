@@ -764,7 +764,7 @@ while (true) {
   }
   if (ci.doorRefusal && testBlocking.length === 0) {
     if (needTest && !E2E_AFTER_CI) continue
-    return await openResult('awaiting-head', 'ci', { noResume: 'the head removes the cause the door names first, which the reason names; no run continues the lane', reason: doorRefusalReason(ci.doorRefusal) })
+    return await openResult('awaiting-head', 'ci', { noResume: 'the head removes the cause the door names first, which the reason names; no run continues the lane', reason: doorRefusalReason(ci.doorRefusal), requiredHeadActions: unclosedParentActions() })
   }
   if (sharedOnly && testBlocking.length === 0) {
     return await openResult('awaiting-head', 'ci', { reason: redOnMainReason(shared, withheld) })

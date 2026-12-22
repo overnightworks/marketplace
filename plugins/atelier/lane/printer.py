@@ -111,6 +111,8 @@ ERROR_PREFIX = "ERROR: "
 # aco's refusal of a landing that closes its parent's last open child and not the parent (LAND-21 in aco's landing grammar);
 # its --json answer names no reason of its own for it, so the sentence is what tells it apart.
 UNCLOSED_PARENT_REFUSAL = re.compile(r"^REFUSED: pull request #\d+ closes the last open child of parent (\S+); close the parent too$", re.MULTILINE)
+# A refusal is aco check's answer about the pull request; a read it could not finish prints `ERROR: ` instead.
+REFUSAL_LINE = re.compile(r"^REFUSED: ", re.MULTILINE)
 MERGE_COMMIT = re.compile(rf"^(?:{MERGED_PREFIX} |{INCOMPLETE_MERGE_PREFIX}pull request #\d+ as )([^\s;]+)", re.MULTILINE)
 RELAYED_LAND_PREFIXES = ("freed:", "next:", "trunk:", "worktree:", "hint:", "uncovered:", "reinstall:", "quality merge was killed ", *MERGE_LINE_PREFIXES)
 # aco land runs detached, in a session of its own, so a bound that ends the printer leaves it running; its output and then its exit code land in the kept files.
@@ -878,10 +880,15 @@ def uncovered_paths(ran: Ran) -> str | None:
     return next((line.removeprefix("uncovered: ") for line in lines if line.startswith("uncovered: ")), "")
 
 
-def unclosed_parent(ran: Ran) -> str:
-    """The parent aco check refuses the pull request for leaving open, or an empty text for every other answer."""
-    found = UNCLOSED_PARENT_REFUSAL.search(plain(ran["check"].stderr)) if "check" in ran else None
-    return found[1] if found else ""
+def unclosed_parent(ran: Ran) -> str | None:
+    """The parent aco check refuses the pull request for leaving open, an empty text when it accepts it or refuses it for another reason, or None when it gave no answer or did not run."""
+    if "check" not in ran:
+        return None
+    stderr = plain(ran["check"].stderr)
+    found = UNCLOSED_PARENT_REFUSAL.search(stderr)
+    if found:
+        return found[1]
+    return "" if ran["check"].returncode == 0 or REFUSAL_LINE.search(stderr) else None
 
 
 def pull_values(ran: Ran, values: dict[str, Json], paths: list[str], failed: dict[str, dict[str, Json]]) -> dict[str, Json]:

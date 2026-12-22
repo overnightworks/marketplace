@@ -99,11 +99,20 @@ for (const [name, stage, ciAnswers] of [
   })
 }
 
-test('a later aco check that passes drops the parent seen at the open step', async () => {
-  const { result } = await runLane(builtLane, { ...builtApproved, open: { check_error: lastChild } })
-  assert.equal(result.status, 'ready-to-land', result.reason)
-  assert.ok(!result.requiredHeadActions.some(action => action.includes('o/n#231')), result.requiredHeadActions.join('\n'))
-})
+const reopenedSibling = `REFUSED: pull request #${OPENED_PULL} leaves parent o/n#231 open with 1 other child, whose body carries no Next line`
+
+for (const [answer, ciRead, asksForCheck] of [
+  ['passes', {}, false],
+  ['refuses for another reason', { 'ci-read-0': { check_error: reopenedSibling } }, true],
+]) {
+  test(`a later aco check that ${answer} drops the parent seen at the open step`, async () => {
+    const { result } = await runLane(builtLane, { ...builtApproved, open: { check_error: lastChild }, ...ciRead })
+    assert.equal(result.status, 'ready-to-land', result.reason)
+    const actions = result.requiredHeadActions
+    assert.ok(!actions.some(action => action.includes('o/n#231')), actions.join('\n'))
+    assert.equal(actions.some(action => /aco check read failed/.test(action)), asksForCheck, actions.join('\n'))
+  })
+}
 
 test('a run started with pr and tip opens nothing', async () => {
   const { result, launchedAgents, createdPulls } = await runLane(resumeArgs, reviewApproved)

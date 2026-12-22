@@ -743,7 +743,7 @@ while (true) {
   if (!sameCommit(ci.head, tip)) return await openResult('failed', 'ci', { reason: `the pull request head ${ci.head} is not the lane tip ${tip}` })
   const { shared, withheld = [], unproven, ownRed, sharedOnly } = ci
   uncoveredPaths = ci.uncovered
-  if (ci.uncovered !== null || ci.unclosedParent) unclosedParent = ci.unclosedParent
+  if (ci.unclosedParent !== null) unclosedParent = ci.unclosedParent
   // A door that opens leaves no red for a fixer, as a green read does.
   const clear = ci.green || Boolean(ci.doorOpens)
   doorOpened = Boolean(ci.doorOpens)

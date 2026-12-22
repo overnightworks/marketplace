@@ -207,6 +207,21 @@ for (const [what, secondWatch, cause] of lostSecondWatches) {
   })
 }
 
+const limitReached = () => { throw new Error("You've hit your weekly limit · resets Nov 20") }
+const limitedSecondWatches = [
+  ['watcher', { 'ci-1': limitReached }],
+  ['CI read', { 'ci-1': pendingAtTip, 'ci-read-1': limitReached }],
+]
+for (const [what, secondWatch] of limitedSecondWatches) {
+  test(`ci-pending: a second watch whose ${what} hits the Claude usage limit ends as a usage-limit stop that names the first watch`, async () => {
+    const { result } = await runLane(resumeArgs, { ...firstWatchPends, ...secondWatch })
+    assert.deepEqual([result.status, result.stage, result.claudeLimit?.resetsAt], ['awaiting-head', 'ci', 'Nov 20'], result.reason)
+    assert.match(result.reason, /usage limit[\s\S]*resets Nov 20/)
+    assert.match(result.reason, new RegExp(`pending at the first watch, ci-0 at ${resumeTip}`))
+    assert.ok(result.resume)
+  })
+}
+
 const redInSecondWatch = ciAnswer([check('b', 'fail'), check(required, 'pass')], { head: resumeTip, green: false })
 const otherLostWatches = [
   ['the first watch', { 'ci-0': null }],

@@ -1,8 +1,0 @@
-claim_id = "531f90aa5a2f4cd4bdd090709d964b4e"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "ed7262c8432765657bf1ded08e0587c47f5c46c3"
-branch = "claude/issue-1555-head-reads-its-contract-after-compaction"
-scope = ["README.md", "docs/ARCHITECTURE.md", "plugins/atelier/hooks/contract_change.py", "tests/test_contract_change_hook.py"]
-opened_commit = "48e2ffb05c84e17aafff1de1e47d1a066d999289"
-whole_reason = "One hook behaviour with its test and the two documents that describe it."

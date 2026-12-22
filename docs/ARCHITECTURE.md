@@ -281,14 +281,11 @@ location; those stay in the user file with whatever `/config` writes. Plugin
 registration (`enabledPlugins`, `extraKnownMarketplaces`) stays with the
 installer's `claude plugin` calls.
 
-**Proof strategy.** CI on every pull request checks that the generated Codex
-agents match their source, that no symlink is tracked, that the contract fits
-Codex's instruction-file size limit, that every skill is valid, that every
-workflow's metadata parses, that the shipped Claude Code settings pass the
-published settings schema, and runs the workflow tests, and the script and hook tests
-with branch-coverage floors (100 % for the scripts, 95.5 % for the lane bundle,
-held by `scripts/check_branch_floor.mjs`); the shared quality gate then judges the whole.
-Documentation is proven by review.
+**Proof strategy.** Code is proven by static checks, by tests in Node and in
+pytest with branch coverage, and by the shared quality gate, which judges the
+whole. `.github/workflows/ci.yml` is the owner of the checks and floors;
+README, Verify, has the commands to run locally. No coverage measures
+`scripts/probe_run.sh`; its tests drive it. Documentation is proven by review.
 
 ## 6. Constraints and reasons
 

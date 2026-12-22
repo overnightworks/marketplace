@@ -66,8 +66,9 @@ starts after its look (`land`, below); the result lists `requiredHeadActions`.
    accepts the red), and its brief names the finished CI and the check listing
    it may read once; a red, shared-red or door-refused read starts no tester
    (the fix round or the stop is as without the flag, and the tester starts on
-   the first clear read of a later tip), and a watcher that ends pending, with a
-   problem or unreachable stops with no tester.
+   the first clear read of a later tip), and a watcher that ends with a problem or
+   unreachable, or a pending read that ends the run (the pending rule below), stops
+   with no tester.
    With `e2eNone` no tester starts, also not after a fix: the lane ends ready-to-land on a clear CI and an
    approving review, and its record says `test none`. After every scope check a lane with `e2eNone` whose
    `touched_surfaces` is not empty stops awaiting-head with "new run with pr, tip and e2e" (a person drives a
@@ -416,16 +417,28 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
 - A CI answer that is not green, while the printed listing shows no failed check
   but a pending one, a run of the head not completed (the watcher's cap ended
   in a queue) or a required context missing from the listing, whatever failing
-  entry the watcher answers, unless it is `mergeable`, ends the lane awaiting-head at
-  `ci`: no fixer starts, no fix round is spent, the history records the step as
-  `PENDING`, and the reason names the pending checks. A green answer whose listing
+  entry the watcher answers, unless it is `mergeable`, is pending: no fixer starts,
+  no fix round is spent and the history records the step as `PENDING`. A green answer whose listing
   lacks every required context is `PENDING` too: a check such as the verdict
   appears only after the others finish. The watcher sleeps 60 seconds between
   listings, in at most 3 commands, and a bound that ends with a context missing
   or a check pending is reported as not driven, never as red. A head with no check
   after 4 registration waits of 5 minutes (a push GitHub delivers late) is the same stop, `PENDING`,
   and its reason says no check registered within the delivery bound. A registration
-  wait that finds the pull request `CONFLICTING` ends at once with the `mergeable` entry. Resume with `pr`
+  wait that finds the pull request `CONFLICTING` ends at once with the `mergeable` entry.
+  The first pending read of a run is watched once more, by the same step under its own
+  number (`ci-<n>`), at the same tip and with no new review or fix round; a tester still
+  running stays running and none is started beside that watch, and a stop after it carries
+  the findings of a failed tester that no fix batch took in `testerAtStop`. A
+  ready-to-land result whose CI ended only in that second watch says so in
+  `ciSecondWatch`. A second pending read ends the lane awaiting-head at `ci`, its reason
+  naming the pending checks and both watches. A second watch that is lost (the watcher
+  returns no result or a problem, or its CI read cannot read the pull request) ends the
+  lane the same way, its reason naming the first watch and why the second gave no answer;
+  any other lost watch ends it failed at `ci`. At a lost watch the stop of a tester still
+  running comes first: without a usable result it ends the lane at `test`. A pending read
+  of a watch that re-ran a job (a setup-step failure, or a fixer-disputed flake) gets no
+  second watch and ends the lane the same way, naming the pending checks. Resume with `pr`
   and `tip` once CI has finished.
 - When the open checks of a CI read are `quality / verdict` (with a job link) and at most
   `quality / sonar`, all red, the ci step runs quality's merge door as

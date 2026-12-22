@@ -32,10 +32,19 @@ test('e2eAfterCi: a red CI goes to the fixer with no tester call, and the tester
   assert.ok(launchedAgents.indexOf('fix-1') < launchedAgents.indexOf('e2e-0'), launchedAgents.join())
 })
 
-test('e2eAfterCi: a watcher that ends pending stops awaiting-head at ci with no tester call', tolerates, async () => {
-  const { result, launchedAgents } = await runLane(afterCi, { 'r0-review': APPROVE, 'ci-0': ciAnswer([check(required, 'pending')], { head: resumeTip, green: false }) })
+const pendingWatch = ciAnswer([check(required, 'pending')], { head: resumeTip, green: false })
+
+test('e2eAfterCi: a lane whose two CI watches end pending stops awaiting-head at ci with no tester call', tolerates, async () => {
+  const { result, launchedAgents } = await runLane(afterCi, { 'r0-review': APPROVE, 'ci-0': pendingWatch, 'ci-1': pendingWatch })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
   assert.deepEqual(testerLabels(launchedAgents), [])
+})
+
+test('e2eAfterCi: after a pending first watch the tester starts once, on the finished CI of the second', tolerates, async () => {
+  const { result, launchedAgents } = await runLane(afterCi, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': pendingWatch, 'ci-1': greenCi(resumeTip) })
+  assert.equal(result.status, 'ready-to-land', result.reason)
+  assert.deepEqual(testerLabels(launchedAgents), ['e2e-0'])
+  assert.ok(launchedAgents.indexOf('ci-read-1') < launchedAgents.indexOf('e2e-0'), launchedAgents.join())
 })
 
 test('e2eAfterCi: a tester finding after green CI reaches the fix round and a second tester', tolerates, async () => {

@@ -10,9 +10,11 @@ const longHistory = {
   'fix-1': reviewedRoundFix(1), 'fix-2': { ...reviewedRoundFix(2), parents: [roundTip(1)] },
 }
 
+const stillPending = ciAnswer([check(required, 'pending')], { green: false, head: roundTip(1) })
+
 for (const [name, answers, actionFields] of [
   ['ready-to-land', longHistory, ['status', 'requiredHeadActions']],
-  ['awaiting-head', { ...longHistory, 'ci-1': ciAnswer([check(required, 'pending')], { green: false, head: roundTip(1) }) }, ['status', 'reason', 'requiredHeadActions', 'resume']],
+  ['awaiting-head', { ...longHistory, 'ci-1': stillPending, 'ci-2': stillPending }, ['status', 'reason', 'requiredHeadActions', 'resume']],
 ]) {
   test(`result-order: a ${name} result with a long history keeps its action fields in the first ${HOST_CUT} characters and history last`, async () => {
     const { result } = await runLane(resumeArgs, answers)

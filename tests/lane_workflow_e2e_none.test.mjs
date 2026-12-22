@@ -60,7 +60,8 @@ test('e2eNone: an unknown surface count runs on', tolerates, async () => {
 })
 
 test('e2eNone: a pending CI stop on the approved tip names the REST landing action', async () => {
-  const { result } = await runLane(none, { 'r0-review': APPROVE, 'ci-0': ciAnswer([], { green: false, head: resumeTip }) })
+  const noCheck = ciAnswer([], { green: false, head: resumeTip })
+  const { result } = await runLane(none, { 'r0-review': APPROVE, 'ci-0': noCheck, 'ci-1': noCheck })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
   assert.ok((result.requiredHeadActions ?? []).some(action => /check-runs/.test(action) && /landing run/.test(action)), JSON.stringify(result.requiredHeadActions))
 })

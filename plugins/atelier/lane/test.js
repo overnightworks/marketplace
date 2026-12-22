@@ -133,9 +133,12 @@ function recordUsableTest(e2e, recording = null) {
   history.push({ after: spent.total, ...e2e.historyEntry, ...(recording && { recording }) })
   followups.push(...e2e.followups)
 }
+// Set once the second CI watch starts: a tester that fails from then on is judged mid-loop, so a stop finds its findings held rather than pending.
+let heldFindingsGoToStop = false
+const carryHeldFindingsToStop = () => { heldFindingsGoToStop = true }
 // A run that ends early waits for a tester still running: a usable verdict is recorded and its findings go to the result; any other answer comes back as `unusable` for the run's reason. Returns nothing when no tester runs.
 async function settleTesterAtStop() {
-  if (!pendingTest) return {}
+  if (!pendingTest) return heldFindingsGoToStop && testBlocking.length ? { testerAtStop: { verdict: 'FAIL', blocking: testBlocking } } : {}
   const e2e = await takePendingTest()
   const unusable = unusableTesterReason(e2e)
   if (unusable) return { unusable }

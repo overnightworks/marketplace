@@ -1,7 +1,7 @@
 // Drives the atelier lane workflow script through a pull run (pr, tip and deltaFrom = tip without a batch), which brings an approved lane up to date with main, with a stub agent runner.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, storedOwnRun, storedTestRun, APPROVE, PASS, greenCi, resumedLane, resumeArgs, resumeFix, resumeTip, olderTip, mergedOnlyTip, mainMovedTip, resumeFixedTip, secondFix, finding, noWait } from './lane_workflow_harness.mjs'
+import { runLane, storedOwnRun, storedRunsOf, storedTestRun, heldTester, roundRed, reviewedRoundFix, roundTip, APPROVE, PASS, greenCi, resumedLane, resumeArgs, resumeFix, resumeTip, olderTip, mergedOnlyTip, mainMovedTip, resumeFixedTip, secondFix, finding, noWait } from './lane_workflow_harness.mjs'
 
 const pullRun = { ...resumeArgs, deltaFrom: resumeTip, generated: { 'uv.lock': 'uv lock' }, ledgers: ['LEDGER.md'] }
 const mergeOfMain = (overrides = {}) => ({ head: mergedOnlyTip, parents: [resumeTip, mainMovedTip], ...overrides })
@@ -30,6 +30,7 @@ const withoutStoredPass = [
   ['a stored run at the tip that ran no tester', [storedTestRun(resumeTip, { ran: ['review'] }), storedOwnRun()]],
   ['a stored tester run at another tip', [storedTestRun(olderTip), storedOwnRun()]],
   ['a stored tester run with a blocking finding', [storedTestRun(resumeTip, { blocking: 1 }), storedOwnRun()]],
+  ['a later stored run at the tip with tester findings', [storedTestRun(resumeTip), storedTestRun(resumeTip, { blocking: 1 }), storedOwnRun()]],
 ]
 
 const unreadableStore = [['stored runs that cannot be read', { show_code: 2, show_error: 'bad shape' }]]
@@ -91,4 +92,29 @@ test('pull run: a stop before the merge is reviewed resumes the pull run', async
   const run = await runLane(pullRun, { sync: mergeOfMain(), ...answers, 'scope-resume': { network_stdout: JSON.stringify({ reason: 'unreachable' }), network_error: 'aco: forge unreachable', network_fails: 'always' } }, noWait)
   assert.deepEqual([run.result.status, run.result.stage], ['awaiting-head', 'scope'], run.result.reason)
   assert.deepEqual(run.result.resume, { pr: resumedLane.pr, tip: resumeTip, deltaFrom: resumeTip })
+})
+
+const testerWithoutVerdict = [
+  ['the load wait stopped both tries', { 'e2e-0': { verdict: 'failed', lockBusy: true, blocking: [], followups: [] }, 'e2e-1': { verdict: 'failed', lockBusy: true, blocking: [], followups: [] } }],
+  ['the tester failed', { 'e2e-0': { verdict: 'failed', blocking: [], followups: [], cells: [] } }],
+  ['the tester refused its tree', { 'e2e-0': { verdict: 'failed', refusal: 'dirty tree', blocking: [], followups: [], cells: [] } }],
+]
+
+for (const [what, tester] of testerWithoutVerdict) {
+  test(`pull run: after an earlier run in which ${what}, a mechanical merge runs the tester`, async () => {
+    const first = await runLane(resumeArgs, { 'r0-review': APPROVE, ...tester, 'ci-0': greenCi(resumeTip), 'ci-1': greenCi(resumeTip) }, noWait)
+    const begin = { stored_runs: [...storedRunsOf(first), storedOwnRun()] }
+    const run = await runLane(pullRun, { sync: mergeOfMain(), ...answers, begin })
+    assert.deepEqual([run.result.status, launched(run, 'e2e-')], ['ready-to-land', ['e2e-0']], run.result.reason)
+  })
+}
+
+test('pull run: a tester pass judged on a tip a fix has since left is stored as a pass at the tested tip only, and no begun run stays without a record', async () => {
+  const tester = heldTester()
+  const approveAndAnswerTheTester = () => { tester.resolve({ ...PASS, testedTip: resumeTip }); return APPROVE }
+  const run = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': tester.answer, 'ci-0': roundRed(0), 'fix-1': reviewedRoundFix(1), 'r1-review': approveAndAnswerTheTester, 'ci-1': greenCi(roundTip(1)) })
+  assert.equal(run.result.status, 'ready-to-land', run.result.reason)
+  const passes = storedRunsOf(run).filter(stored => stored.ran.includes('test') && stored.record.blocking.test === 0)
+  assert.deepEqual(passes.map(stored => stored.end_tip), [resumeTip])
+  assert.equal(run.laneRecordCalls.filter(call => call[1] === 'begin').length, run.laneRecordCalls.filter(call => call[1] === 'add').length)
 })

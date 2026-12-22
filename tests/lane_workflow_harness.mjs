@@ -39,7 +39,7 @@ case "$1 $2" in
   "rev-parse HEAD^@") printf '%s\\n' "$FAKE_PARENTS" ;;
   "rev-parse HEAD^{tree}") printf '%s\\n' "$FAKE_TREE" ;;
   "merge-tree --write-tree") printf '%s\\n' "$FAKE_MERGE_TREE"; [ "$LC_ALL" = C ] && failure=$FAKE_MERGE_TREE_ERROR || failure=\${FAKE_MERGE_TREE_ERROR_LOCALIZED:-$FAKE_MERGE_TREE_ERROR}; [ -z "$failure" ] || printf '%s\\n' "$failure" >&2; exit "$FAKE_MERGE_TREE_CODE" ;;
-  "-c core.quotePath=false") case "$3" in merge-tree) printf '%s\\n' "$FAKE_MERGE_TREE"; exit "$FAKE_MERGE_TREE_CODE" ;; log) printf '%s' "$FAKE_MERGE_PATHS" ;; esac ;;
+  "-c core.quotePath=false") case "$3" in merge-tree) [ "$7" != 'HEAD^1' ] || { printf '%s\\n' "$FAKE_REMERGE_TREE"; exit "$FAKE_REMERGE_CODE"; }; printf '%s\\n' "$FAKE_MERGE_TREE"; exit "$FAKE_MERGE_TREE_CODE" ;; log) printf '%s' "$FAKE_MERGE_PATHS"; exit "$FAKE_MERGE_LOG_CODE" ;; esac ;;
   "log -p") for last; do :; done; case "$last" in *..HEAD) [ -z "$FAKE_TOUCHED" ] || printf -- '-removed in the range\\n' ;; *) printf '%s\\n' "$FAKE_TOUCHED" | grep -qxF -- "$last" && printf -- '-removed in %s\\n' "$last" ;; esac ;;
   "merge-base --is-ancestor") case "$3" in refs/heads/*) exit "$FAKE_DESCENDS_CODE" ;; HEAD) exit "$FAKE_BEHIND_CODE" ;; HEAD^2) exit "$FAKE_SECOND_PARENT_CODE" ;; esac; exit "$FAKE_MAIN_CODE" ;;
   "rev-parse origin/"*) printf '%s\\n' "$FAKE_REMOTE" ;;
@@ -244,7 +244,7 @@ const headEnvironment = (scenario, newestTip, branch) => ({
   FAKE_HEAD_CODE: scenario.head_code ?? 0, FAKE_PARENTS: (scenario.parents ?? []).join('\n'), FAKE_MAIN_CODE: scenario.main_code ?? 0, FAKE_SECOND_PARENT_CODE: scenario.second_parent_code ?? scenario.main_code ?? 0, FAKE_DESCENDS_CODE: scenario.descends_code ?? 0, FAKE_BEHIND_CODE: scenario.behind_code ?? 1, FAKE_ATTACH_CODE: scenario.attach_code ?? 0,
 })
 const mergeTreeEnvironment = (scenario) => ({
-  FAKE_TREE: scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE: scenario.merge_tree ?? scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE_CODE: scenario.merge_tree_code ?? 0, FAKE_MERGE_TREE_ERROR: scenario.merge_tree_error ?? '', FAKE_MERGE_TREE_ERROR_LOCALIZED: scenario.merge_tree_error_localized ?? '', FAKE_TOUCHED: (scenario.touched_paths ?? []).join('\n'), FAKE_MERGE_PATHS: (scenario.merge_paths ?? []).join('\n'),
+  FAKE_TREE: scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE: scenario.merge_tree ?? scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE_CODE: scenario.merge_tree_code ?? 0, FAKE_MERGE_TREE_ERROR: scenario.merge_tree_error ?? '', FAKE_MERGE_TREE_ERROR_LOCALIZED: scenario.merge_tree_error_localized ?? '', FAKE_TOUCHED: (scenario.touched_paths ?? []).join('\n'), FAKE_MERGE_PATHS: (scenario.merge_paths ?? []).join('\n'), FAKE_MERGE_LOG_CODE: scenario.merge_log_code ?? 0, FAKE_REMERGE_TREE: scenario.remerge_tree ?? 'a1a1a1a1', FAKE_REMERGE_CODE: scenario.remerge_code ?? 0,
 })
 const gitEnvironment = (scenario, newestTip, branch) => ({ ...headEnvironment(scenario, newestTip, branch), ...mergeTreeEnvironment(scenario) })
 const recordEnvironment = (scenario) => ({
@@ -420,11 +420,7 @@ export async function runLane(args, answers = {}, options = {}) {
   const storedBefore = () => {
     const log = path.join(fakeBin, 'aco.lane-record')
     const adds = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(line => line.startsWith('lane-record add ')) : []
-    return adds.map((line, index) => {
-      const words = line.split(' ')
-      const valueOf = (option) => words[words.indexOf(option) + 1]
-      return { run: valueOf('--run'), start_tip: null, follows: true, end_tip: valueOf('--end-tip'), ran: words.slice(words.indexOf('--ran') + 1), record: JSON.parse(writtenRecords[index] ?? writtenRecords.at(-1)) }
-    })
+    return storedRunsFrom(adds.map(line => line.split(' ')), writtenRecords)
   }
   const printerEnvironment = (scenario, line) => ({
     ...process.env, LC_ALL: 'de_DE.UTF-8', PATH: `${fakeCommands()}:${process.env.PATH}`, ...gitEnvironment(scenario, newestTip, args.branch), ...checkoutEnvironment(scenario), ...transportEnvironment(scenario), ...rateLimitEnvironment(scenario), ...itemEnvironment(scenario), ...recordEnvironment(scenario), ...installedPluginEnvironment(scenario), ...landEnvironment(scenario),
@@ -472,6 +468,13 @@ export async function runLane(args, answers = {}, options = {}) {
   }
 }
 
+// The runs aco lists for the adds of one lane run, each with the record that add stored.
+const storedRunsFrom = (adds, records) => adds.map((words, index) => {
+  const valueOf = (option) => words[words.indexOf(option) + 1]
+  return { run: valueOf('--run'), start_tip: null, follows: true, end_tip: valueOf('--end-tip'), ran: words.slice(words.indexOf('--ran') + 1), record: JSON.parse(records[index] ?? records.at(-1)) }
+})
+export const storedRunsOf = (run) => storedRunsFrom(run.laneRecordCalls.filter(call => call[1] === 'add'), run.writtenRecords)
+
 // The lane's record as aco computes it from the runs a lane run stored (aco's docs/specs/lane-record.spec.md, LANREC-77 to LANREC-83): the counts summed, the verdicts joined in order, each stage the choice of the last run that ran it, the sample taken if any run took it, else skipped if any skipped it, and a re-cut if any run states one.
 // The records written after the last add belong to no stored run.
 export const storedLane = (run) => {
@@ -499,7 +502,7 @@ const storedVerdictsRun = (stage, ran) => (...verdicts) => ({ run: 'earlier-run'
 export const storedEarlierRun = storedVerdictsRun('review', ['build', 'review'])
 export const storedGateRun = storedVerdictsRun('gate', ['review', 'gate'])
 // An earlier run of the lane that ran the tester and ended at endTip with that many blocking tester findings.
-export const storedTestRun = (endTip, { ran = ['test'], blocking = 0 } = {}) => ({ run: 'earlier-run', start_tip: null, follows: true, end_tip: endTip, ran, record: { version: 1, verdicts: [], blocking: { test: blocking } } })
+export const storedTestRun = (endTip, { ran = ['test'], blocking = 0 } = {}) => ({ run: 'earlier-run', start_tip: null, follows: true, end_tip: endTip, ran, record: { version: 1, verdicts: [{ stage: 'review', verdict: 'approve', sha: endTip }], blocking: { test: blocking } } })
 
 // The pattern of the continue line every awaiting-head result with a resume names right before its abandon line.
 export const goOnLine = /^to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst, foldIn and land are those in resume and no others, with every other argument as before/

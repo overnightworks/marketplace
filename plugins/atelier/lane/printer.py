@@ -997,9 +997,10 @@ def lost_runs(others: list[dict[str, Json]]) -> bool:
     return any(stored["record"] is None for stored in others) or not all(stored["follows"] for stored in others)
 
 
-def tester_passed(stored: dict[str, Json]) -> bool:
-    """Whether the stored run ran the tester and counts no blocking tester finding."""
-    return "test" in (stored["ran"] or []) and ((stored["record"] or {}).get("blocking") or {}).get("test") == 0
+def tested_tips(others: list[dict[str, Json]]) -> list[str]:
+    """The end tips whose newest stored run that ran the tester counts no blocking tester finding."""
+    passed = {stored["end_tip"]: ((stored["record"] or {}).get("blocking") or {}).get("test") == 0 for stored in others if "test" in (stored["ran"] or [])}
+    return [tip for tip, clean in passed.items() if clean]
 
 
 def stored_runs_view(listing: str, run: str) -> dict[str, Json]:
@@ -1012,7 +1013,7 @@ def stored_runs_view(listing: str, run: str) -> dict[str, Json]:
         gates = [verdict for verdict in verdicts if verdict["stage"] == "gate"]
         return {
             "follows": own["follows"],
-            "tested": list(dict.fromkeys(stored["end_tip"] for stored in others if tester_passed(stored))),
+            "tested": tested_tips(others),
             "approved": list(dict.fromkeys(verdict["sha"] for verdict in verdicts if verdict["stage"] == "review" and verdict["verdict"] == "approve")),
             "gateRan": any("gate" in (stored["ran"] or []) for stored in others),
             "lastGate": gates[-1]["verdict"] if gates else None,

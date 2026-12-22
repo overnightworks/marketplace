@@ -32,7 +32,7 @@ async function writeRecord() {
   if (!relayed || relayed.problem) return { problem: `the record courier ${relayed?.problem ?? 'ended without a result'}${relayed ? printedLine(relayed) : ''}` }
   const { code, err } = relayed.values.check
   if (code === 0) lastWritten = { file }
-  return code === 0 ? { file } : { problem: `aco lane-record check exited ${code}: ${err}` }
+  return code === 0 ? { file, testFindings: record.blocking.test } : { problem: `aco lane-record check exited ${code}: ${err}` }
 }
 // The first segment begins right after the run's input checks (the branch check, or the sync and, unless it starts at a fixer, the scope check), a later one right before its first stage; a refused begin ends the run, since nothing is stored for the segment.
 // The run's first segment did none of its work, so its stop hands the run's own arguments back; a later one hands back its resume form (tip, and pr once open) with the batch it was about to fix, never a delta.
@@ -47,30 +47,39 @@ async function beginRun(startTip = segmentStartTip, batch = {}) {
   segmentBegun = true
   return null
 }
-// The open segment's record goes to the claim once, with the stages the segment started; aco takes no empty --ran, so a begun segment that started no stage stores nothing.
+// A stored run that ran test and counts no blocking tester finding is read as a tester pass at its end tip, so a segment claims test only where that is true or it raised findings.
+// A segment of nothing but a tester whose pass a later commit left ends at the tested tip; one of nothing but a tester without a verdict claims no stage.
+function storedStages(written) {
+  const ran = stagesStarted()
+  if (!ran.includes('test') || written.testFindings > 0 || testerPassedAt(tip)) return { ran, endTip: tip }
+  if (ran.length > 1) return { ran: ran.filter(stage => stage !== 'test'), endTip: tip }
+  const passedEarlier = segmentSlice().history.some(entry => entry.by.startsWith('e2e-') && entry.verdict === 'PASS')
+  return passedEarlier ? { ran, endTip: lastTestedTip } : { ran: [], endTip: tip }
+}
+// The open segment's record goes to the claim once, with the stages the segment can claim; aco takes no empty --ran, so a begun segment that can claim none stores nothing.
 // A refusal that the run id holds another entry (the stopped run stored it before the resume) begins the segment under a new run id at the stored entry's end tip (a stored entry begun and never added gives its start tip), so the new entry follows it when it ended, and adds there; the stored entry stays and the run goes on.
 async function addRecord(written) {
   if (!segmentBegun || addAttempted || !written?.file || approvesRevisedTip(history)) return null
-  const ran = stagesStarted()
-  if (!ran.length) return null
+  const stored = storedStages(written)
+  if (!stored.ran.length) return null
   addAttempted = true
-  const first = await addUnderRunId(written, ran)
+  const first = await addUnderRunId(written, stored)
   const { problem } = first
   if (first.reason !== ENTRY_CONFLICT) return problem
   const segmentRunIdBefore = segmentRunIdNow()
   resumes++
-  const stored = await storedEndTip({ item: A.item, runId: segmentRunIdBefore, facts: laneFacts }, printedLine, relay)
-  if (stored.problem) return `${problem}; ${stored.problem}`
-  const claim = { item: A.item, runId: segmentRunIdNow(), startTip: stored.startTip, facts: laneFacts }
+  const held = await storedEndTip({ item: A.item, runId: segmentRunIdBefore, facts: laneFacts }, printedLine, relay)
+  if (held.problem) return `${problem}; ${held.problem}`
+  const claim = { item: A.item, runId: segmentRunIdNow(), startTip: held.startTip, facts: laneFacts }
   const begun = await beganRun(claim, printedLine, relay)
   if (begun.problem) return `${problem}; beginning the segment again under run ${claim.runId} failed: ${begun.problem}`
   began = begun.read
-  return (await addUnderRunId(written, ran)).problem
+  return (await addUnderRunId(written, stored)).problem
 }
 // A refusal because the stored runs changed since aco read them stands for a run that needs a resume, not for a record aco could not store.
-const addUnderRunId = async (written, ran) => {
+const addUnderRunId = async (written, { ran, endTip }) => {
   const runId = segmentRunIdNow()
-  const relayed = await relay(addRequest({ item: A.item, runId, file: written.file, tip, ran, facts: laneFacts }))
+  const relayed = await relay(addRequest({ item: A.item, runId, file: written.file, tip: endTip, ran, facts: laneFacts }))
   const problem = storeProblem('add', relayed, printedLine, { item: A.item, runId })
   const reason = relayed?.values?.add?.reason
   return { problem: problem && reason === RUNS_CHANGED ? `the stored runs changed after aco read them, so this run needs a resume: ${problem}` : problem, reason }

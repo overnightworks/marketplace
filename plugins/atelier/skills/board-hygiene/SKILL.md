@@ -78,6 +78,10 @@ rest and say so in the report.
   now; when it is not done, add one sentence "reopen when <trigger>".
 - Caller: an open item whose block names no `[caller]`, under an installed aco
   that knows the field (`aco item new --help` lists `--caller`): `type the caller`.
+- Label: an open work item that `HEAD.md` ("Items", Order) names and that
+  `aco board --json` shows at `normal`: `label first`, naming the source; an item
+  carrying `priority:first` whose body names no source in force:
+  `drop the label`.
 - Point: does the problem the item names still exist? If not, `close`.
 - Landed, its only rest a live check only the operator can give: `close` with
   "reopen when <the live fact fails>", clear; the head gives the check its step
@@ -136,6 +140,8 @@ bracketed field.
   segment follows it, clear when the fact settles it.
 - An ordering that is no wait gets the same segment: `… keep <reason> — wait
   holds — ruling orders plumbing ahead of vision; this item stays pullable`.
+- A label verdict is appended likewise:
+  `… — label first|drop the label — <source, or that the body names none>`.
 - Evidence: the merged PR or sha, the overtaking ruling or landing with its
   link, or the false sentence and why it is false. Terse references
   (file:line, PR, sha) suffice. Empty `recovery`/`uncut` lists give no line.

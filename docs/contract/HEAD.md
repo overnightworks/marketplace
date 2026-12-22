@@ -147,6 +147,14 @@ it from its branch and claims after adoption.
   repository is created once its idea is pulled. Only a pulled item is refined,
   pictured and cut, afresh: elaborated but unpulled work is inventory that rots
   while the vision moves on.
+- **Order.** The label `priority:first` puts an item ahead of new feature work,
+  and only these carry it: a wish the item quotes in the operator's words, a
+  release item, a due conformance item, the item of a `MEDIUM` finding that
+  breaks a ruled sentence, and what a ruling in force or his word orders ahead.
+  The head that opens the item or learns of the order sets the label instead of
+  passing `--out-of-order`, names its source in the body, and drops it when the
+  source ends. Among labelled items his wish goes first (`--out-of-order` when
+  `aco next` ranks another of them above it).
 - **The pull** asks the pull question (`CONTRACT.md`, How to decide) and checks
   the fleet standards covering the touched part; an item opened from a review
   finding is pulled when opened. One that fails is closed or re-cut, never
@@ -221,9 +229,9 @@ it from its branch and claims after adoption.
   share a label naming it; the distributor closes once every finding is landed,
   folded into an owner or retired. No finding lives only in chat or task output;
   no review floods the board. `HIGH` is cut at once, as a bug or under its
-  security, data or CI label; `MEDIUM` that breaks a ruled sentence runs like a
-  release, ahead of new feature work and behind the operator's wishes; `LOW`
-  stays text in its distributor and never takes `priority:first`.
+  security, data or CI label; `MEDIUM` that breaks a ruled sentence is cut ahead
+  of new feature work (Order); `LOW` stays text in its distributor and never
+  takes `priority:first`.
 
 ## Other repositories
 
@@ -248,18 +256,17 @@ it from its branch and claims after adoption.
   acknowledgement or other news goes onto the item, or nowhere. A release
   reaches each dependent that runs or imports what it changes, or waits for it,
   as one work item with an aco block, opened or sharpened by the releasing head
-  (the release is its caller), naming the version and what the dependent must
-  change, as its release page lists it; any other dependent gets none, and its
-  pin moves with the next release that reaches it. The dependent's head takes
-  it ahead of new feature work (`--out-of-order` when `aco next` ranks another
-  item above it), or, where it names a deadline, once in time for that deadline,
-  and builds the version in unless an open item blocks it, which it then records
-  as a dependency.
+  (the release is its caller) with the label `priority:first`, naming the
+  version and what the dependent must change, as its release page lists it; any
+  other dependent gets none, and its pin moves with the next release that
+  reaches it. The dependent's head builds the version in, at the latest in time
+  for a deadline the item names, unless an open item blocks it, which it then
+  records as a dependency.
 - **Fleet standards.** A due adoption trigger makes the covered head open or
-  sharpen the conformance item, with the standard as caller, and take it ahead
-  of new feature work like a release. A head that owns or proposes a standard,
-  changes one, or asks for a deviation follows the process in marketplace's
-  `docs/standards.md` (`../docs/` beside this file).
+  sharpen the conformance item, with the standard as caller and the label
+  `priority:first`. A head that owns or proposes a standard, changes one, or
+  asks for a deviation follows the process in marketplace's `docs/standards.md`
+  (`../docs/` beside this file).
 - **Friction goes to its owner.** When something in a repository the operator
   owns does not make sense (a tool refuses, a skill or workflow misfits, a rule
   misleads, hurts or could be better in practice, or only its head can answer),

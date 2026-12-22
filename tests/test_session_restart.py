@@ -363,6 +363,16 @@ def test_after_reboot_finds_nothing_when_no_transcript_predates_the_boot(machine
     assert "alpha" not in printed
 
 
+def test_after_reboot_takes_the_window_from_before_the_boot_not_from_a_later_session(machine, capsys):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    stopped(machine, "alpha", "alpha-1", written=BOOT - 100)
+    stopped(machine, "later", "after-1", written=BOOT + 25 * 3600)
+
+    _, printed = machine.run("--after-reboot", capsys=capsys)
+
+    assert "alpha: reopens alpha-1.jsonl" in printed
+
+
 def test_a_proc_without_boot_time_fails_loud(machine, capsys):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     (machine.proc / "stat").write_text("cpu 1 2 3\n")

@@ -178,3 +178,14 @@ test('ci-pending: a pending read after a setup-step re-run ends the run without 
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
   assert.deepEqual(launchedAgents.filter(label => /-rerun-/.test(label)), ['ci-0-rerun-1'])
 })
+
+test('ci-pending: the second watch starts no second tester when the first tester settled on an earlier tip', tolerates, async () => {
+  const tester = heldTester()
+  const pendingAfterFix = ciAnswer([check(required, 'pending')], { head: roundTip(1), green: false })
+  const { launchedAgents } = await runLane(resumeArgs, {
+    'r0-review': APPROVE, 'e2e-0': tester.answer, 'ci-0': ciAnswer([check('b', 'fail'), check(required, 'pass')], { head: resumeTip, green: false }),
+    'fix-1': { ...reviewedRoundFix(1), files: ['src/x.py'] }, 'r1-review': APPROVE,
+    'ci-1': () => { tester.resolve({ ...PASS, testedTip: resumeTip }); return pendingAfterFix }, 'ci-2': pendingAfterFix,
+  })
+  assert.deepEqual(testerLabels(launchedAgents), ['e2e-0'])
+})

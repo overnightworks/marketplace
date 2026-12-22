@@ -732,7 +732,8 @@ while (true) {
   phase('Test and CI')
   const testBeginStop = needTest && !pendingTest ? await beginRun() : null
   if (testBeginStop) return testBeginStop
-  if (needTest && !pendingTest && !E2E_AFTER_CI) startTest()
+  // The second watch starts no tester: a tip that needs one gets it once that watch is clear.
+  if (needTest && !pendingTest && !E2E_AFTER_CI && firstPendingWatch?.number !== n - 1) startTest()
   const rerunBatch = rerunRed
   const ci = await watchCi(n, rerunBatch?.red)
   rerunRed = undefined

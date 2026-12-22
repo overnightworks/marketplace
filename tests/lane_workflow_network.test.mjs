@@ -94,14 +94,14 @@ for (const message of rateLimitMessages) {
     assert.equal(calls.gh, await cleanRunGhCalls() + RETRIED_READS)
   })
 
-  test(`a ci read refused on every try ends awaiting-head at ci with the REST head action (${message.slice(0, 30)})`, async () => {
+  test(`a ci read refused by the rate limit on every try ends awaiting-head at ci with the REST head action (${message.slice(0, 30)})`, async () => {
     const { result } = await runLane(resumeArgs, { 'ci-read-0': { network_error: message, network_fails: 'always' }, ...throughCi }, noWait)
     assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'], result.reason)
     assert.match(result.reason, /GitHub is unreachable: view[\s\S]*rate limit refused/)
     assert.ok(result.requiredHeadActions.some(action => /check-runs/.test(action) && action.includes(result.tip) && /aco land/.test(action)), result.requiredHeadActions.join('\n'))
   })
 
-  test(`a scope read refused on every try ends awaiting-head at scope (${message.slice(0, 30)})`, async () => {
+  test(`a scope read refused by the rate limit on every try ends awaiting-head at scope (${message.slice(0, 30)})`, async () => {
     const { result } = await runLane(resumeArgs, { 'scope-resume': { network_error: message, network_fails: 'always' } }, noWait)
     assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
     assert.match(result.reason, /rate limit refused/)

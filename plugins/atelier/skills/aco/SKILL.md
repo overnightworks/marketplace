@@ -351,9 +351,9 @@ it, and otherwise names its `<model>/<effort>`. `--ran` names every stage the fi
 not call `none`, except `land` (`review` alone for a dependency update); a stage
 it leaves out is stored as `none`, `review` as unknown. A further run, as a new
 tip needs, adds `--start-tip <last sha>` to `begin`, else its counts read as
-unknown; its file and `--ran` state only its own fix rounds, blocking findings
-and verdicts, since aco adds the runs together (aco's
-`docs/specs/lane-record.spec.md` owns the grammar).
+unknown; its file states only its own fix rounds, blocking findings, misses and
+verdicts, and `--ran` only its own stages, since aco adds the runs together
+(aco's `docs/specs/lane-record.spec.md` owns the grammar).
 
 1. Stand in a clean checkout of the default branch — the primary checkout, never the
    lane worktree.

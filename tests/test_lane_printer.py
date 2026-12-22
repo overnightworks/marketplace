@@ -99,14 +99,14 @@ def test_a_wait_step_with_nothing_exhausted_prints_both_quotas_and_nothing_else_
 
 
 def test_a_refused_probe_is_asked_once_and_leaves_its_error_text_out_of_the_line(tmp_path: Path, probed_gh: Callable[..., Path], capsys: pytest.CaptureFixture[str]) -> None:
-    record = probed_gh("403 Forbidden", "Retry-After: 30\\n", "gh: API rate limit exceeded for user ID 44832414. (HTTP 403)")
+    record = probed_gh("403 Forbidden", "Retry-After: 7200\\n", "gh: API rate limit exceeded for user ID 44832414. (HTTP 403)")
 
     run_printer(tmp_path, "wait", "0", "0")
 
     assert record.read_text() == "user\ngraphql\n"
     line = printed_line(capsys)
     assert line["exhausted"] == ["core", "graphql"]
-    assert line["until"] - line["now"] == 30
+    assert line["until"] - line["now"] == 7200
     assert "44832414" not in json.dumps(line)
 
 

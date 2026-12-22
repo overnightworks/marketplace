@@ -385,8 +385,9 @@ def test_the_judge_step_ends_non_zero_and_writes_no_verdict_when_it_cannot_read_
         ({"status": "ERROR"}, "ERROR", "[]"),
         ({"denied_actions": ["Bash"]}, "SUCCESS", "['Bash']"),
         ({"structured_output": {"verdict": "APPROVE", "notes": [1]}}, "SUCCESS", "[]"),
+        ({"structured_output": {"verdict": "approved", "notes": []}}, "SUCCESS", "[]"),
     ],
-    ids=["status-not-success", "denied-action", "output-breaking-the-schema"],
+    ids=["status-not-success", "denied-action", "output-breaking-the-schema", "output-outside-the-enum"],
 )
 def test_the_judge_step_refuses_an_envelope_that_is_no_clean_verdict_naming_its_status_and_denied_actions(tmp_path: Path, change: dict[str, object], status: str, denied: str) -> None:
     with pytest.raises(SystemExit) as refusal:

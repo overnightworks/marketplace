@@ -1,7 +1,0 @@
-claim_id = "009e879c367f420bb1c6da54e7a8e00c"
-agent = "Claude 8a0452f2-d03b-4a54-a3b9-16538c91efed"
-role = "builder"
-base = "9bb2e315255b8d7329b27e93776454ae889453bd"
-branch = "claude/issue-1542-the-document-set-names-the-form-of-a-con"
-scope = ["plugins/atelier/skills/write-docs/references/document-types.md"]
-opened_commit = "662d2fdb977bd4a004bba7b5151d31b2008fa54f"

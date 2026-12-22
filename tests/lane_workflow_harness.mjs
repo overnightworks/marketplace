@@ -388,11 +388,9 @@ export async function runLane(args, answers = {}, options = {}) {
     return watcher && typeof watcher === 'object' ? { pr_head: watcher.head, checks: watcher.checks, required: watcher.requiredChecks, base_runs: watcher.baseChecks, base_log: watcher.base_log, changed_files: watcher.changedFiles } : {}
   }
   // The command of a courier relay (the record's, the pull request body's) as the agent runs it: its brief is cut out of a transcript of the courier (in a home it shares with its reread, as the runtime keeps both transcripts) into the scratch directory (a temporary one in place of the lane's), and the file it wrote is kept for the test.
-  const recordDirectories = []
   const recordHomes = {}
   const recordPrinted = (prompt, line, env, scenario, label) => {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-record-'))
-    recordDirectories.push(directory)
+    const directory = fs.mkdtempSync(path.join(fakeCommands(), 'record-'))
     const home = (recordHomes[baseLabel(label)] ??= path.join(directory, 'home'))
     writeCourierTranscript(home, prompt, label.endsWith(REREAD) ? 'courier-reread' : 'courier')
     const scratch = path.join(directory, 'scratch')
@@ -456,7 +454,6 @@ export async function runLane(args, answers = {}, options = {}) {
     return { killed, result: structuredClone(result), createdPulls: loggedLines(fakeBin, 'gh.created'), checkedPulls: loggedLines(fakeBin, 'aco.checked'), pullBody: fakeBin && fs.existsSync(path.join(fakeBin, 'gh.body')) ? fs.readFileSync(path.join(fakeBin, 'gh.body'), 'utf8') : null, patchedPulls: loggedLines(fakeBin, 'gh.patched'), patchedBody: fakeBin && fs.existsSync(path.join(fakeBin, 'gh.patched-body')) ? fs.readFileSync(path.join(fakeBin, 'gh.patched-body'), 'utf8') : null, laneRecordCalls: loggedLines(fakeBin, 'aco.lane-record').map(line => line.split(' ')), recordingCalls: loggedLines(fakeBin, 'aco.recording'), landCalls: loggedLines(fakeBin, 'aco.land'), nowAppended: loggedLines(fakeBin, 'aco.now'), pushed: Boolean(fakeBin) && fs.existsSync(path.join(fakeBin, 'git.pushed')), calls: callsOf(fakeBin), launchedAgents, launchedPrompts, agentCalls, writtenRecords, rateLimitSleeps }
   } finally {
     if (fakeBin) fs.rmSync(fakeBin, { recursive: true })
-    recordDirectories.forEach(directory => fs.rmSync(directory, { recursive: true, force: true }))
   }
 }
 

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { acoAnswer, resigned, realRelayCommandOf, rereadAgents, runLane, withoutEmpty, withoutEmptyEntries, noWait, partReplaced, runCommandLine, installFake, FAKE_ACO, resumedLane, resumeArgs, resumeTip, resumeFix, defectWithoutDraft, finding, reachesTheEnd, greenCi, APPROVE, PASS, resumeFixedTip, tidy, unchangedFix, satisfied, builtLane } from './lane_workflow_harness.mjs'
 
@@ -100,21 +101,25 @@ test('the shell and the launcher hand the printer a worktree path with a quote, 
   assert.equal(remoteTip(lane), lane.tip)
 })
 
-// Each case stands in for one program of a process of its own, which takes the harness and sends it one plain launcher line.
+// Each case stands in for one program of a process of its own, which takes the harness and sends it one plain launcher line, itself or through a lane run.
 // The process is named by its last argument, which build_lane.mjs reads to tell whether it is the program run.
-for (const [name, program, script] of [
-  ['that cannot start', 'python3', '#!/bin/sh\nexit 1\n'],
+const SENDS_ONE_LINE = `runCommandLine(relayCommandOf(resigned("atelier_relay.py ${'0'.repeat(40)} '/' 'show' '7' 'run' 'nonce' 0")), { cwd: os.tmpdir(), env: process.env })`
+const UNSTARTABLE = '#!/bin/sh\nexit 1\n'
+for (const [name, program, script, sends] of [
+  ['that cannot start fails the call at once', 'python3', UNSTARTABLE, SENDS_ONE_LINE],
+  // The lane catches what its agents throw.
+  ['that cannot start fails the lane run that called it', 'python3', UNSTARTABLE, 'await runLane(resumedLane)'],
   // The fake aco's parent is the printer, a child of the server.
-  ['that dies during a call', 'aco', '#!/bin/sh\nkill -9 "$(cut -d " " -f 4 "/proc/$PPID/stat")"\n'],
+  ['that dies during a call fails the call at once', 'aco', '#!/bin/sh\nkill -9 "$(cut -d " " -f 4 "/proc/$PPID/stat")"\n', SENDS_ONE_LINE],
 ]) {
-  test(`a printer server ${name} fails the call at once`, (t) => {
+  test(`a printer server ${name}`, (t) => {
     const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-server-fake-'))
     t.after(() => fs.rmSync(bin, { recursive: true }))
     installFake(bin, program, script)
     const sent = `
       import os from 'node:os'
-      import { relayCommandOf, resigned, runCommandLine } from ${JSON.stringify(new URL('./lane_workflow_harness.mjs', import.meta.url).href)}
-      runCommandLine(relayCommandOf(resigned("atelier_relay.py ${'0'.repeat(40)} '/' 'show' '7' 'run' 'nonce' 0")), { cwd: os.tmpdir(), env: process.env })`
+      import { relayCommandOf, resigned, resumedLane, runCommandLine, runLane } from ${JSON.stringify(new URL('./lane_workflow_harness.mjs', import.meta.url).href)}
+      ${sends}`
     const ran = spawnSync(process.execPath, ['--input-type=module', '-e', sent, 'sent'], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8', timeout: 60_000 })
     assert.equal(ran.status, 1, ran.stderr)
     assert.match(ran.stderr, /the printer server ended/)

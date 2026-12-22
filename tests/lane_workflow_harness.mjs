@@ -240,7 +240,7 @@ const startPrinterServer = () => {
     fs.rmSync(directory, { recursive: true })
   }
 }
-const answeredByServer = (calls, cwd, env) => {
+const askPrinterServer = (calls, cwd, env) => {
   printerServer ??= startPrinterServer()
   const given = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined).map(([name, value]) => [name, String(value)]))
   try {
@@ -257,6 +257,16 @@ const answeredByServer = (calls, cwd, env) => {
     chunks.push(Buffer.from(buffer.subarray(0, length)))
   } while (!chunks.at(-1).includes('\n'))
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+}
+// A lane catches what its agents throw, so the server's failure is kept for runLane to reject with.
+let printerServerFailure
+const answeredByServer = (calls, cwd, env) => {
+  try {
+    return askPrinterServer(calls, cwd, env)
+  } catch (error) {
+    printerServerFailure = error
+    throw error
+  }
 }
 const editedBy = (scenario, printed) => scenario.edit ? scenario.edit(printed) : printed
 
@@ -495,7 +505,7 @@ export async function runLane(args, answers = {}, options = {}) {
   const parallel = async thunks => Promise.all(thunks.map(thunk => thunk().catch(() => null)))
   const ignore = () => {}
   try {
-    const result = await Promise.race([compileLane(source)(args, agent, parallel, async () => [], ignore, ignore), runEnded]).then(async ended => { await assertNamesHowToGoOn(source, args, ended, newestTip); return ended })
+    const result = await Promise.race([compileLane(source)(args, agent, parallel, async () => [], ignore, ignore), runEnded]).then(async ended => { if (printerServerFailure) throw printerServerFailure; await assertNamesHowToGoOn(source, args, ended, newestTip); return ended })
     return { killed, result: structuredClone(result), createdPulls: loggedLines(fakeBin, 'gh.created'), checkedPulls: loggedLines(fakeBin, 'aco.checked'), pullBody: fakeBin && fs.existsSync(path.join(fakeBin, 'gh.body')) ? fs.readFileSync(path.join(fakeBin, 'gh.body'), 'utf8') : null, patchedPulls: loggedLines(fakeBin, 'gh.patched'), patchedBody: fakeBin && fs.existsSync(path.join(fakeBin, 'gh.patched-body')) ? fs.readFileSync(path.join(fakeBin, 'gh.patched-body'), 'utf8') : null, laneRecordCalls: loggedLines(fakeBin, 'aco.lane-record').map(line => line.split(' ')), recordingCalls: loggedLines(fakeBin, 'aco.recording'), landCalls: loggedLines(fakeBin, 'aco.land'), nowAppended: loggedLines(fakeBin, 'aco.now'), pushed: Boolean(fakeBin) && fs.existsSync(path.join(fakeBin, 'git.pushed')), calls: callsOf(fakeBin), launchedAgents, launchedPrompts, agentCalls, writtenRecords, rateLimitSleeps, rateProbeRounds: Number(readIfPresent(fakeBin && path.join(fakeBin, 'gh.rate-calls'))) }
   } finally {
     if (fakeBin) fs.rmSync(fakeBin, { recursive: true })

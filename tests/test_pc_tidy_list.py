@@ -4,7 +4,6 @@ import itertools
 import os
 import re
 import stat
-import sys
 import time
 from pathlib import Path
 
@@ -215,10 +214,12 @@ def test_a_stale_entry_is_proposed_for_the_trash_only_when_it_is_visible_and_hol
     assert f"- proposal: {proposal}" in scene.entry(name)
 
 
-def test_an_unknown_entry_is_scanned_through_the_wrapper_and_a_secret_shows_as_file_line_and_rule_only(furnished):
+def test_an_unknown_entry_is_scanned_through_the_wrapper_and_a_secret_shows_as_one_line_per_file_and_never_a_value(furnished):
+    furnished.plant("secret-dir/key.txt", f"token = {FAKE_KEY}\n" * 5)
     assert furnished.run() == 1
-    assert "~/secret-dir/key.txt:1  aws-access-token" in furnished.entry("~/secret-dir")
-    assert "secrets (file, line and rule; a value is never shown): 1" in furnished.entry("~/secret-dir")
+    entry = furnished.entry("~/secret-dir")
+    assert "  - ~/secret-dir/key.txt  aws-access-token ×5 (lines 1, 2, 3, ...)\n" in entry
+    assert "secrets (files with a finding; a value is never shown): 1" in entry
     streams = furnished.streams()
     assert "secrets standing: 1" in streams
     assert FAKE_KEY not in furnished.page + streams

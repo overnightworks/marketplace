@@ -47,7 +47,13 @@ claimed, reviewed and landed; this says *how*.
 ## Start a lane
 
 - Before the claim, trace callers and owners into the scope (`HEAD.md`: "Lanes", Trace before the claim). A live claim changes scope only through `aco rescope <n> --add PATH` (or `--drop PATH`), after the body's scope says so, run from the claim's own worktree (it refuses the main checkout, unlike `aco start`); a second `aco start` on the same worktree only claims or reports the live claim and never changes its scope.
-- A lane that changes a path listed in `.aco/ahead-of-caller.toml` takes the list into its scope. Listed code changes only as the pull of an open item that names it as caller: a ruled slice of that item, or a fix whose item names that caller and its incident. The change adds an entry against that item where none names it, and deletes each entry whose code a real entry point then reaches; when that entry point lands in another repository, its head tells the list's head, who deletes the entry.
+- The code an entry of `.aco/ahead-of-caller.toml` names in its reason gets new
+  behaviour, hardening or tests only as the pull of an open item that calls it:
+  a ruled slice of that item, or a fix naming that caller and its incident.
+  That lane adds an entry against that caller where none names it, and a lane
+  that finds an entry's code reached by a real entry point deletes the entry;
+  each takes the list into its scope. When that entry point lands in another
+  repository, its head tells the list's head, who deletes the entry.
 - Issue item: from the main checkout, run the `aco start <n> ...` line that
   `aco next` prints and fill any `<reason>` placeholder it prints (for example after
   `--whole`); it creates the worktree

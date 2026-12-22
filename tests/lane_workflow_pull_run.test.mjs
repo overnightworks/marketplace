@@ -146,3 +146,17 @@ test('pull run: a tip with every approval its risk requires adds no action about
   assert.equal(run.result.status, 'ready-to-land', run.result.reason)
   assert.deepEqual(approvalActions(run), [])
 })
+
+const conflictedIn = (path) => ({ remerge_tree: ['ab'.repeat(20), path].join('\n'), remerge_code: 1 })
+
+test('pull run: a conflict resolved in the merge of a ledger alone, with no edit git shows, starts no tester', async () => {
+  const run = await runLane(pullRun, { sync: mergeOfMain(conflictedIn('LEDGER.md')), ...answers })
+  assert.equal(run.result.status, 'ready-to-land', run.result.reason)
+  assert.deepEqual(launched(run, 'e2e-'), [])
+})
+
+test('pull run: a merge that resolves a conflict in another file without an edit git shows runs the tester', async () => {
+  const run = await runLane(pullRun, { sync: mergeOfMain(conflictedIn('src/a.py')), ...answers })
+  assert.equal(run.result.status, 'ready-to-land', run.result.reason)
+  assert.deepEqual(launched(run, 'e2e-'), ['e2e-0'])
+})

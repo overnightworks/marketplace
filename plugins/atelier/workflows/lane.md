@@ -339,8 +339,8 @@ no approving review at `tip`, or on a material lane no approving gate, or cannot
 read, `requiredHeadActions` of its `ready-to-land` says so.
 
 The merge is mechanical when it is the only commit on `tip`, its second parent is in
-`origin/main`, and every path it changes beyond git's own merge is in `generated`
-or `ledgers`. It starts no fixer; the review, and the gate on a material lane, judge
+`origin/main`, and every path git cannot merge of its two parents (`git merge-tree`)
+and every path it changes beyond git's own merge is in `generated` or `ledgers`. It starts no fixer; the review, and the gate on a material lane, judge
 the delta from `tip`, and CI runs. The tester is skipped only when a stored run that
 ran `test` ended at `tip` with `blocking.test` 0 and no fix of this run touched
 production. Any other merge is judged as in any run: a conflict in another file

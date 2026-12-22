@@ -141,7 +141,7 @@ GATE_COMMANDS = ("body", "view", "start", "end", "begin", "list", "create")
 # The steps whose command is an `aco lane-record` write, whose `--json` answer names its outcome by a `reason` token.
 LANE_RECORD_WRITES = frozenset(("begin", "add"))
 # The commands whose output is not printed: their exit code and error text say what a decision needs.
-UNPRINTED_OUTPUT = frozenset(("brief", "view", "check", "checks", "rules", "runs", "log", "door", "changed", "headruns", "lane", "rate", "conflict", "merged", "item", "list", "descends", "behind", "body", "land", "merged_head", "edit", "parentbody"))
+UNPRINTED_OUTPUT = frozenset(("brief", "view", "check", "checks", "rules", "runs", "log", "door", "changed", "headruns", "lane", "rate", "conflict", "remerge", "merged", "item", "list", "descends", "behind", "body", "land", "merged_head", "edit", "parentbody"))
 # The outputs printed whole, never cut: a path the lane runs a command in.
 WHOLE_OUTPUT = frozenset(("common",))
 # The installed plugin's lane script and the line of it that names its build (scripts/build_lane.mjs writes it).
@@ -377,14 +377,19 @@ def merged_command(start: str) -> tuple[str, Command]:
     return ("merged", ("git", "-c", "core.quotePath=false", "log", "--first-parent", "--merges", "--remerge-diff", "--name-only", "--format=", f"{start}..HEAD"))
 
 
+def conflict_command(name: str, ours: str, theirs: str) -> tuple[str, Command]:
+    """git's own merge of two commits, which names the paths it cannot merge."""
+    return (name, ("git", "-c", "core.quotePath=false", "merge-tree", "--write-tree", "--name-only", "--no-messages", ours, theirs))
+
+
 def sync_commands(*approved: str) -> Plan:
     """The state of the lane's merge of main; a pull run names the approved tip, and the reads then also say whether the merge on it is mechanical."""
-    mechanical = (SECOND_PARENT_IN_MAIN, merged_command(approved[0])) if approved else ()
+    mechanical = (SECOND_PARENT_IN_MAIN, merged_command(approved[0]), conflict_command("remerge", "HEAD^1", "HEAD^2")) if approved else ()
     return (
         ("head", ("git", "rev-parse", "HEAD")),
         ("parents", ("git", "rev-parse", "HEAD^@")),
         ("main", ("git", "merge-base", "--is-ancestor", MAIN_REF, "HEAD")),
-        ("conflict", ("git", "-c", "core.quotePath=false", "merge-tree", "--write-tree", "--name-only", "--no-messages", "HEAD", MAIN_REF)),
+        conflict_command("conflict", "HEAD", MAIN_REF),
         *mechanical,
     )
 
@@ -802,10 +807,11 @@ def unique_lines(outcome: Outcome, skip: int) -> list[str]:
 def path_values(ran: Ran) -> dict[str, dict[str, Json]]:
     """The paths a conflicting merge-tree or the merges of a fix touch, cut at the printed limit with their full count."""
     values: dict[str, dict[str, Json]] = {}
-    if "conflict" in ran and ran["conflict"].returncode:
-        conflict = ran["conflict"]
-        paths = unique_lines(conflict, 1)
-        values["conflict"] = {"code": conflict.returncode, "tree": (conflict.stdout.splitlines() or [""])[0], "paths": paths[: SHARED["PRINTED_PATH_LIMIT"]], "count": len(paths)}
+    for name in ("conflict", "remerge"):
+        if name in ran and ran[name].returncode:
+            conflict = ran[name]
+            paths = unique_lines(conflict, 1)
+            values[name] = {"code": conflict.returncode, "tree": (conflict.stdout.splitlines() or [""])[0], "paths": paths[: SHARED["PRINTED_PATH_LIMIT"]], "count": len(paths)}
     if "merged" in ran and unique_lines(ran["merged"], 0):
         paths = unique_lines(ran["merged"], 0)
         values["merged"] = {"code": ran["merged"].returncode, "paths": paths[: SHARED["PRINTED_PATH_LIMIT"]], "count": len(paths)}

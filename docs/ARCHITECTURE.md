@@ -281,11 +281,10 @@ location; those stay in the user file with whatever `/config` writes. Plugin
 registration (`enabledPlugins`, `extraKnownMarketplaces`) stays with the
 installer's `claude plugin` calls.
 
-**Proof strategy.** Code is proven by static checks of the generated copies,
-skills, references, roles and settings, and by workflow tests in Node and
-script and hook tests in pytest with branch coverage; the shared quality gate
-then judges the whole. `.github/workflows/ci.yml` is the owner of the checks and
-floors, and README, Verify, says how to run them locally. No coverage measures
+**Proof strategy.** Code is proven by static checks, by tests in Node and in
+pytest with branch coverage, and by the shared quality gate, which judges the
+whole. `.github/workflows/ci.yml` is the owner of the checks and floors;
+README, Verify, has the commands to run locally. No coverage measures
 `scripts/probe_run.sh`; its tests drive it. Documentation is proven by review.
 
 ## 6. Constraints and reasons

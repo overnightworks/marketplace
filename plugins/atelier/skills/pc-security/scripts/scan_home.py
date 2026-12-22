@@ -523,7 +523,8 @@ def findings_by_place(home: Path, found: Sequence[Found]) -> list[tuple[Path, li
 
 def place_part(home: Path, place: Path, files: Sequence[Found]) -> list[str]:
     left = len(files) - SHOWN_FILES
-    more = [f"- {counted(left, 'more file')} {'stands' if left == 1 else 'stand'} here"] if left > 0 else []
+    verb = "stands" if left == 1 else "stand"
+    more = [f"- {counted(left, 'more file')} {verb} here"] if left > 0 else []
     return ["", f"### {shown(home, place)}", "", *(f"- {finding_text(home, file)}" for file in files[:SHOWN_FILES]), *more]
 
 

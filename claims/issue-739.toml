@@ -1,0 +1,8 @@
+claim_id = "f80142bb94e14446acfa0171e41ad13a"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "a132c75e79d2380b3fd0c1d87bd1b6b499a741f7"
+branch = "claude/issue-739-follow-ups-become-rows"
+scope = ["docs/contract/HEAD.md", "plugins/atelier/lane", "plugins/atelier/skills/aco/SKILL.md", "plugins/atelier/workflows/lane.js", "tests/lane_workflow_fix_foldin.test.mjs"]
+opened_commit = "5a5cdbe158d145cc08fe368823d5824f3643f495"
+whole_reason = "Two ruled contract sentences and the two consumers (the aco skill and the lane's follow-up routing) that must route to the same row form."

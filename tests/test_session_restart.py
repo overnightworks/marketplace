@@ -377,6 +377,8 @@ def test_a_proc_without_boot_time_fails_loud(machine, capsys):
         pytest.param(None, id="without-a-user-message"),
         pytest.param({"content": f"{DELEGATED_LINE} x"}, id="of-a-helper"),
         pytest.param({"user": {"entrypoint": "sdk-cli"}}, id="of-an-sdk-run"),
+        pytest.param({"user": {"isMeta": True}, "content": "## Context Usage"},
+                     id="with-only-a-harness-written-user-record"),
     ],
 )
 def test_a_newer_transcript_that_is_no_operator_session_does_not_move_the_window(machine, capsys, newest):
@@ -386,6 +388,20 @@ def test_a_newer_transcript_that_is_no_operator_session_does_not_move_the_window
     if newest is None:
         later.write_text(json.dumps({"type": "system", "subtype": "local_command"}) + "\n")
         os.utime(later, (BOOT - 100, BOOT - 100))
+
+    _, printed = machine.run(capsys=capsys)
+
+    assert "alpha: reopens alpha-1.jsonl" in printed
+    assert "other: reopens" not in printed
+
+
+def test_a_typed_message_after_a_harness_written_user_record_makes_an_operator_session(machine, capsys):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    transcript = stopped(machine, "alpha", "alpha-1", user={"isMeta": True})
+    typed = json.loads(transcript.read_text().splitlines()[-1]) | {"isMeta": False}
+    with transcript.open("a") as handle:
+        handle.write(json.dumps(typed) + "\n")
+    os.utime(transcript, (BOOT - 100, BOOT - 100))
 
     _, printed = machine.run(capsys=capsys)
 

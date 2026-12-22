@@ -175,7 +175,7 @@ def operator_session(transcript: Path, contract_file: Path) -> StoppedSession | 
     with transcript.open() as handle:
         for line in handle:
             record = json.loads(line)
-            if record.get("type") != "user":
+            if record.get("type") != "user" or record.get("isMeta"):
                 continue
             if record.get("entrypoint") != "cli":
                 return None

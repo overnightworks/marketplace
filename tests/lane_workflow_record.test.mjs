@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { reachesToCi, runLane, storedLane, APPROVE, PASS, resumeFixedTip, greenCi, finding, webauthReplay, answersWith, resumeTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, reachesTheEnd, secondFix, noWait, gateRaises } from './lane_workflow_harness.mjs'
+import { reachesToCi, runLane, storedLane, APPROVE, PASS, resumeFixedTip, greenCi, finding, webauthReplay, answersWith, resumeTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, reachesTheEnd, secondFix, noWait, gateRaises, renamedBriefMarkers } from './lane_workflow_harness.mjs'
 
 // The lane record is the file aco reads at the landing and at an abandoned release; aco's docs/specs/lane-record.spec.md owns its schema.
 const recordFile = `${resumeArgs.scratch}/lane-record.json`
@@ -39,6 +39,12 @@ test('lane-record: a record whose CRC32 ends in cd still reaches the file throug
   assert.equal(writtenRecord(run).experiment, 'trial-454')
   const checksums = Object.entries(run.agentCalls).filter(([label]) => label.startsWith('record-')).map(([, call]) => call.prompt.match(/^BRIEF-START \S+-([0-9a-f]{8})$/m)[1])
   assert.ok(checksums.some(checksum => checksum.endsWith('cd')), `no record courier carries a checksum ending in cd: ${checksums}`)
+})
+
+test('lane-record: marker words changed where they are declared still let the record reach the file through the courier command', async () => {
+  const run = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE }, renamedBriefMarkers)
+  assert.match(run.agentCalls['record-1'].prompt, /^MARKS-START \S+$/m)
+  assert.equal(writtenRecord(run).version, 1)
 })
 
 test('lane-record: the experiment tag of the run is written to the record', async () => {

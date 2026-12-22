@@ -34,6 +34,7 @@ from pathlib import Path
 
 # scripts/build_lane.mjs bakes this block into the lane script as RELAY_SHARED, so each value that the printer and the
 # lane script share has this one owner.
+# BRIEF_START and BRIEF_END are the words that open the two marker lines around a courier prompt's brief, each followed by the brief's token.
 # NO_BRIEF_RECORD and BRIEF_MISMATCH are the refusals of the brief steps, which the lane script reads from a courier's error output.
 # ERROR_LINE_BUDGET is the characters of error text one relay line carries, shared by its failed commands: the longest
 # GitHub rate-limit answer to a run listing seen in the lane journals (533 characters, with the request id and the
@@ -56,6 +57,8 @@ SHARED = json.loads("""
   "RATE_LIMIT_SLEEP_SECONDS": 240,
   "ERROR_LINE_BUDGET": 745,
   "ERROR_CUT_MARKER": "...",
+  "BRIEF_START": "BRIEF-START",
+  "BRIEF_END": "BRIEF-END",
   "NO_BRIEF_RECORD": "no transcript record of this courier holds the brief between its two marker lines",
   "BRIEF_MISMATCH": "brief file differs from the brief the script wrote",
   "PRINTER_BOUND_SECONDS": 240,
@@ -519,7 +522,7 @@ def cut_brief(token: str, file: str, checksum: str) -> None:
 
     The marker lines are built from the token and count only as whole lines, so the courier's command and a brief that mentions a marker never match; the host indents every line of a prompt, which dedent removes.
     """
-    start_marker, end_marker = (f"BRIEF-{kind} {token}" for kind in ("START", "END"))
+    start_marker, end_marker = (f"{SHARED[word]} {token}" for word in ("BRIEF_START", "BRIEF_END"))
     pattern = re.compile("^[ \t]*" + re.escape(start_marker) + "[ \t]*\n(.*?)\n[ \t]*" + re.escape(end_marker) + "[ \t]*$", re.MULTILINE | re.DOTALL)
     cuts = [
         found.group(1)

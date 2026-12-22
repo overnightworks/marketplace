@@ -646,6 +646,9 @@ export const withConstants = (constants) => ({
     return declaration ? edited(text, declaration, value, false) : text
   }, printer),
 })
+// Renames the brief's marker words where they are declared as quoted strings, in the bundle and in the printer, so a side that spells a marker itself no longer meets the other; the new word is as long, so the bundle keeps its length.
+const renameMarkers = (text) => text.replaceAll('"BRIEF-', '"MARKS-')
+export const renamedBriefMarkers = { transform: renameMarkers, printerTransform: renameMarkers }
 // Zeroes the wait before a retry of an unreachable forge and the sleep of the rate-limit wait step.
 export const NO_WAIT = { NETWORK_WAIT_SECONDS: 0, RATE_LIMIT_SLEEP_SECONDS: 0 }
 export const noWait = withConstants(NO_WAIT)

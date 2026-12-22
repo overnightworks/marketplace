@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, courierBriefOf, relayCommandOf, underCoverage, resumedLane, APPROVE } from './lane_workflow_harness.mjs'
+import { runLane, courierBriefOf, relayCommandOf, underCoverage, resumedLane, renamedBriefMarkers, APPROVE } from './lane_workflow_harness.mjs'
 
 const roots = []
 after(() => roots.forEach(root => fs.rmSync(root, { recursive: true, force: true })))
@@ -20,14 +20,13 @@ const commandLinesOf = (hostPrompt) => hostPrompt.split('\n').map(line => line.t
 const record = (content) => `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`
 
 // A material lane whose contract has indented lines, so the brief holds indentation the host's must not be mistaken for.
-async function courierRound(contract = 'a contract\n    an indented line\n\t- a tabbed list item\n\n"quotes", $dollar, `backticks`, \\backslash, Umlaute äöü') {
+async function courierRound(contract = 'a contract\n    an indented line\n\t- a tabbed list item\n\n"quotes", $dollar, `backticks`, \\backslash, Umlaute äöü', options = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'courier-brief-'))
   roots.push(root)
   const [home, scratch] = ['home', 'scratch'].map(name => fs.mkdirSync(path.join(root, name)) ?? path.join(root, name))
-  const { agentCalls } = await runLane({ ...resumedLane, contract, scratch, risk: 'material' }, { 'r0-review': APPROVE })
+  const { agentCalls } = await runLane({ ...resumedLane, contract, scratch, risk: 'material' }, { 'r0-review': APPROVE }, options)
   const prompt = agentCalls['r0-gate'].prompt
   const command = commandLinesOf(indented(prompt)).find(line => line.startsWith('atelier_relay.py '))
-  const { brief } = courierBriefOf(prompt)
   const [, , token, briefFile] = [...command.matchAll(/'([^']*)'/g)].map(quoted => quoted[1])
   const place = (relative, content, { ageSeconds = 0 } = {}) => {
     const file = path.join(home, '.claude', relative)
@@ -37,10 +36,10 @@ async function courierRound(contract = 'a contract\n    an indented line\n\t- a 
     fs.utimesSync(file, moment, moment)
   }
   const cut = (line = command) => {
-    const ran = spawnSync('bash', ['-c', underCoverage(relayCommandOf(line))], { env: { ...process.env, HOME: home }, encoding: 'utf8' })
+    const ran = spawnSync('bash', ['-c', underCoverage(relayCommandOf(line, options.printerTransform))], { env: { ...process.env, HOME: home }, encoding: 'utf8' })
     return { ...ran, briefFile, written: fs.existsSync(briefFile) ? fs.readFileSync(briefFile, 'utf8') : null }
   }
-  return { prompt, command, token, brief, place, cut }
+  return { prompt, command, token, get brief() { return courierBriefOf(prompt).brief }, place, cut }
 }
 
 const noRecordLine = /^no transcript record of this courier holds the brief between its two marker lines\n$/
@@ -76,6 +75,14 @@ test('courier-cuts-brief: two records of one text, the courier and its retry, gi
   const ran = cut()
   assert.equal(ran.status, 0, ran.stderr)
   assert.equal(ran.written, `${brief}\n`)
+})
+
+test('courier-cuts-brief: marker words changed where they are declared still let the printer cut the brief', async () => {
+  const { prompt, place, cut } = await courierRound(undefined, renamedBriefMarkers)
+  assert.match(prompt, /^MARKS-START \S+$/m)
+  place(AGENT_TRANSCRIPT, record(indented(prompt)))
+  const ran = cut()
+  assert.equal(ran.status, 0, ran.stderr)
 })
 
 test('courier-cuts-brief: no command of the prompt types Python source', async () => {

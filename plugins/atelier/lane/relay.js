@@ -59,6 +59,8 @@ const printerCall = (worktree, ...printerArguments) => {
   const received = [worktree, ...printerArguments.map(String)]
   return `${RELAY_LAUNCHER} ${PRINTER_BLOB} ${[...received.map((argument) => shellQuoted(argument)), crc32(received.join('\0'))].join(' ')}`
 }
+// A courier prompt's brief between its two marker lines, which the printer's cut step reads back out of the courier's own transcript.
+const betweenMarkerLines = (token, text) => `${RELAY_SHARED.BRIEF_START} ${token}\n${text}\n${RELAY_SHARED.BRIEF_END} ${token}`
 // The most paths the printer lists of one git answer; the lane's briefs name the cut.
 const PRINTED_PATH_LIMIT = RELAY_SHARED.PRINTED_PATH_LIMIT
 // The marker the printer ends a cut error text with.

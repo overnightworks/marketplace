@@ -374,11 +374,17 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
 - A networked call of the scope or ci printer that fails with a network error
   (cannot resolve or connect to GitHub) or that GitHub's rate limit refuses
   (primary or secondary) is retried twice after `NETWORK_WAIT_SECONDS` (`lane/printer.py`); a
-  call the rate limit still refuses makes the relay wait for the reset
-  `gh api rate_limit` names (an agent step, at most `RATE_LIMIT_WAIT_BOUND_SECONDS` in total) and run
+  call the rate limit still refuses makes the relay wait for the time GitHub's
+  answer headers name (`retry-after`, else `x-ratelimit-reset` of a quota with
+  nothing remaining; read off one call per quota; a time already past counts as
+  none), or, when they name none, for
+  `RATE_LIMIT_PAUSE_SECONDS`, doubling, at most `MAX_RATE_LIMIT_PAUSES` times
+  (an agent step, at most `RATE_LIMIT_WAIT_BOUND_SECONDS` in total), and run
   the step again (a rerun the rate limit refuses again may wait again, within the
-  same bound and at most `MAX_RATE_LIMIT_WAIT_CALLS` waits in total); a call that stays unreachable, or whose reset is unreadable,
-  absent or more than that bound away, ends the lane awaiting-head at `scope` (resume
+  same bounds and at most `MAX_RATE_LIMIT_WAIT_CALLS` waits in total); a call
+  that stays unreachable, or a wait that ends on those bounds, on a quota's
+  unreadable headers while no other quota names a time, or on a time more than the total bound away (the reason says how long
+  the lane waited), ends the lane awaiting-head at `scope` (resume
   with a new run with `pr` (once open) and `tip`, and `deltaFrom` where the stop names it) or
   at `ci` (resume with `pr` and `tip`; a resume from `ci` runs scope and the
   review again) with "GitHub is unreachable" instead of failed; a refusal by the
@@ -617,7 +623,7 @@ The result carries `routingLine`, the one Routing line the head pastes as is,
 (its `docs/specs/lane-record.spec.md` owns the schema). The script builds the record from its own
 state: per stage the model and effort, the fix rounds and blocking findings by stage
 (`review`, `gate`, `ci`, `test`; a stand-in counts as gate), the risk class (`material` or `normal`; a lane outside the workflow writes its own record as the aco skill says), the experiment tag, the sample (`taken` when the final gate ran as the sample or as an owed re-check, `skipped` when the sampled look gave no verdict, `none` when no look was due, as on every material lane) and `recut`,
-the misses by stage (at or below the blocking findings over the claim's stored runs where aco knows the counts: it judges each add under its `docs/specs/lane-record.spec.md`, not one segment's record, leaves a lost run's count and a record that states no misses unjudged, and judges `aco land --record <file>` by its file alone, so a lane with a begun run lands without `--record`, as the sentence on landing below says; a gate, CI or test finding raised after a
+the misses by stage (at or below the blocking findings over the claim's stored runs where aco knows the counts: it judges each add under its `docs/specs/lane-record.spec.md`, not one segment's record, and leaves a lost run's count and a record that states no misses unjudged; a gate, CI or test finding raised after a
 review approved the range counts, except a gate finding of the approving review's own round and a CI finding
 whose check the CI reader marks `deterministic` and whose fix the fixer reports in `noBehaviourChange`; the
 review stage counts none). The misses also see the earlier runs' approvals: right after its begin a run reads
@@ -659,8 +665,8 @@ starts, since aco lands the last stored verdict. Every tip
 aco receives is the 40-digit sha `git rev-parse` resolves in the worktree,
 and a `build` run that ended without a tip passes the worktree's `HEAD`. The lane runs `aco lane-record begin` and `add` with `--json` and decides on the `reason` token, so it needs aco 11.1.0 or later. A begin that timed out (exit 124) or that aco refused with the reason `runs_changed` (a concurrent write) is run once more with the same run id and start tip, and an `already_begun` answer to the retry goes on as begun; an add refused with `runs_changed` ends the run `awaiting-head` at `record` with a reason that says the run needs a resume; two failed begins end the run `awaiting-head` at `record` with a `reason` naming both attempts.
 Any other refused begin or add, or one whose tip git cannot resolve, ends the run `awaiting-head` at `record` the same way; the `reason` holds the refusal and, for an add, the status
-and reason the run would have ended with. Once a run is begun, landing and release go without `--record`, because aco
-computes the record from the stored runs and refuses the flag: the landing run runs `aco land <pr> --head <tip>` and an abandoned
-lane is released with `aco release <n> --abandoned REASON`; a run that never began (it ended at `sync` or at its scope check before any fixer, or aco refused its begin) keeps
-`--record <path>` in the abandon action, which says to drop the flag when aco refuses it because the claim already holds stored runs, a refused begin leaving that unknown. The Routing line is still printed, and pasted beside the record until aco stops
+and reason the run would have ended with. Once a run is begun, aco
+computes the record from the stored runs: the landing run runs `aco land <pr> --head <tip>` and an abandoned
+lane is released with `aco release <n> --abandoned REASON`. A run that never began (it ended at `sync` or at its scope check before any fixer, or aco refused its begin) is released
+with the same command, which, unless earlier runs of the claim are stored, records no per-stage counts, risk or misses, only outcome, wall time and what a `Routing:` line in the reason states; a head who wants those figures stores a run first. The Routing line is still printed, and pasted beside the record until aco stops
 reading it.

@@ -75,16 +75,18 @@ test('run-record: a short tip reaches aco as the 40 digits git resolves', async 
   assert.ok(startTip.startsWith(shortTip))
 })
 
+const abandonLine = 'to abandon the lane instead, run `aco release 1 --abandoned REASON`'
+
 for (const [name, answers] of [
   ['the sync relay line is unreadable', { sync: { printed: 'not a relay line' } }],
   ['the sync finds the tip without origin/main', { sync: { main_code: 1, merge_tree_code: 2 } }],
   ['the sync git command fails', { sync: { head_code: 128 } }],
 ]) {
-  test(`run-record: a run that ends at sync because ${name} is never begun and keeps the record in the abandon release`, async () => {
+  test(`run-record: a run that ends at sync because ${name} is never begun and its abandon action is the release command alone`, async () => {
     const { result, laneRecordCalls } = await runLane(resumeArgs, answers)
     assert.equal(result.stage, 'sync')
     assert.deepEqual(laneRecordCalls, [])
-    assert.ok(result.requiredHeadActions.some(action => action.includes('aco release 1 --abandoned REASON --record /s/lane-record.json')))
+    assert.ok(result.requiredHeadActions.includes(abandonLine))
   })
 }
 
@@ -105,11 +107,11 @@ for (const [name, args, answers, expected] of [
   })
 }
 
-test('run-record: a pr and tip run that ends at the scope check is never begun and keeps the record in the abandon release', async () => {
+test('run-record: a pr and tip run that ends at the scope check is never begun and its abandon action is the release command alone', async () => {
   const { result, laneRecordCalls } = await runLane(resumeArgs, { 'scope-resume': { brief_error: 'aco: no such item' } })
   assert.equal(result.stage, 'scope')
   assert.deepEqual(laneRecordCalls, [])
-  assert.ok(result.requiredHeadActions.some(action => action.includes('aco release 1 --abandoned REASON --record /s/lane-record.json')))
+  assert.ok(result.requiredHeadActions.includes(abandonLine))
 })
 
 test('run-record: a build run that ends at the scope check adds --ran build', async () => {
@@ -126,7 +128,7 @@ test('run-record: a refused begin ends the run awaiting-head at record with aco\
   assert.ok(result.reason.includes(refusal))
   assert.deepEqual(launchedAgents, ['sync', 'scope-resume'])
   assert.deepEqual(laneRecordCalls.map(call => call[1]), ['begin'])
-  assert.ok(result.requiredHeadActions.some(action => /--record \/s\/lane-record\.json`; drop --record when aco refuses it because the claim holds stored runs$/.test(action)), result.requiredHeadActions.join('\n'))
+  assert.ok(result.requiredHeadActions.includes(abandonLine), result.requiredHeadActions.join('\n'))
 })
 
 // A session that does not hold the claim, as aco's refusal of a begin and of an add names it, with the two session ids of the incident at the length the relay keeps.
@@ -347,23 +349,23 @@ for (const [name, answer] of [
   })
 }
 
-test('run-record: the landing run action of a stored run says that aco land goes without --record because the runs are stored on the claim', async () => {
+test('run-record: the landing run action of a stored run says that aco land lands the runs stored on the claim', async () => {
   const { result } = await runLane(resumeArgs, readyAnswers)
   assert.equal(result.status, 'ready-to-land')
-  assert.ok(result.requiredHeadActions.some(action => action.startsWith(`land by starting the landing run: a new run with land true, pr 1 and tip ${resumeTip}`) && action.includes(`which runs \`aco land 1 --head ${resumeTip}\` without --record since the runs are stored on the claim, only while the pull request head is still ${resumeTip}`)))
+  assert.ok(result.requiredHeadActions.some(action => action.startsWith(`land by starting the landing run: a new run with land true, pr 1 and tip ${resumeTip}`) && action.includes(`which runs \`aco land 1 --head ${resumeTip}\` on the runs stored on the claim, only while the pull request head is still ${resumeTip}`)))
 })
 
-test('run-record: the abandon action of a begun run goes without --record', async () => {
+test('run-record: the abandon action of a begun run is the release command alone', async () => {
   const { result } = await runLane(builtLane, { build: built, 'scope-0': { brief_error: 'aco: no such item' } })
-  assert.ok(result.requiredHeadActions.includes('to abandon the lane instead, run `aco release 1 --abandoned REASON`'))
+  assert.ok(result.requiredHeadActions.includes(abandonLine))
 })
 
-test('run-record: the check-run action of a CI that cannot be read goes without --record', async () => {
+test('run-record: the check-run action of a CI that cannot be read hands the lane to the landing run', async () => {
   const unreachable = { network_error: 'gh: API rate limit exceeded for user ID 1. (HTTP 403)', network_fails: 'always' }
   const { result } = await runLane(resumeArgs, { ...readyAnswers, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip), 'ci-read-0': unreachable }, noWait)
   const action = result.requiredHeadActions.find(entry => entry.includes('check-runs'))
   assert.ok(action, JSON.stringify(result.requiredHeadActions))
-  assert.ok(action.includes(`land true, pr 1 and tip ${resumeTip}`) && !action.includes('--record'))
+  assert.ok(action.includes(`land true, pr 1 and tip ${resumeTip}`))
 })
 
 test('run-record: the minted run id is the one of the branch relay line in the first segment\'s begin and add, and the second segment\'s begin adds its number', async () => {

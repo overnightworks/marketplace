@@ -6,13 +6,13 @@ import os from 'node:os'
 import path from 'node:path'
 import { reachesToCi, runLane, storedLane, APPROVE, PASS, resumeFixedTip, greenCi, finding, webauthReplay, answersWith, resumeTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, reachesTheEnd, secondFix, noWait, gateRaises, renamedBriefMarkers } from './lane_workflow_harness.mjs'
 
-// The lane record is the file aco reads at the landing and at an abandoned release; aco's docs/specs/lane-record.spec.md owns its schema.
+// The lane record is the file `aco lane-record add` stores on the claim for the landing and the release; aco's docs/specs/lane-record.spec.md owns its schema.
 const recordFile = `${resumeArgs.scratch}/lane-record.json`
 const writtenRecord = storedLane
 const modelAndEffort = (routing, role) => `${routing[role].model}/${routing[role].effort}`
 const refusedRecord = { record_error: `lane record ${recordFile} is invalid: version 2 is unknown; this aco reads version 1` }
 
-test('lane-record: a lane that is ready to land writes the stages it ran, no findings and its approving verdict, and the landing command lands the stored run without the file', async () => {
+test('lane-record: a lane that is ready to land writes the stages it ran, no findings and its approving verdict, and the landing command lands the stored run', async () => {
   const run = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE })
   const { result } = run
   assert.equal(result.status, 'ready-to-land')
@@ -28,7 +28,7 @@ test('lane-record: a lane that is ready to land writes the stages it ran, no fin
     sample: 'none',
     recut: false,
   })
-  assert.ok(result.requiredHeadActions.some(action => action.includes(`land true, pr 1 and tip ${resumeTip}`) && action.includes(`aco land 1 --head ${resumeTip}`) && action.includes('without --record')))
+  assert.ok(result.requiredHeadActions.some(action => action.includes(`land true, pr 1 and tip ${resumeTip}`) && action.includes(`aco land 1 --head ${resumeTip}`)))
   assert.match(result.routingLine, /^Routing: /)
 })
 

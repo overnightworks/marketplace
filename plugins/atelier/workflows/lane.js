@@ -2,7 +2,7 @@
 // atelier-workflow {"starter":["role:hr-manager","role:product-owner"]}
 export const meta = {
   name: 'lane',
-  description: 'One claimed lane to ready-to-land: build, review, fixes, then the explorative end-to-end test and CI side by side; landing stays with the head.',
+  description: 'One claimed lane to ready-to-land: build, review, fixes, then the explorative end-to-end test and CI side by side; it lands only in the landing run the head starts.',
   whenToUse: 'After `aco start <item>` in a repository that coordinates with aco, to take its claimed lane to ready-to-land. Required args: item (GitHub issue number), worktree, branch, contract (the ruled sentences reviewers judge against), e2e (what the tester drives, unless e2eNone gives the reason nothing is driven), scratch (a directory for briefs and evidence). Start with build (a builder brief) for a new lane, or with tip (no pull request yet) or pr and tip to continue one. Optional args, routing, budgets and results: plugins/atelier/workflows/lane.md.',
   phases: [
     { title: 'Build' },
@@ -13,10 +13,10 @@ export const meta = {
   ],
 }
 
-const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"defaults":{"wait":{"rate":{"code":0,"err":""},"exhausted":[],"slept":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"record":{"check":{"code":0,"err":""}},"begin":{"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[]}}}
-const PRINTER_BLOB = '9cc15927ab76b0475592dda550330b07318d1753'
+const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"rate":{"code":0,"err":""},"exhausted":[],"slept":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"record":{"check":{"code":0,"err":""}},"begin":{"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[]}}}
+const PRINTER_BLOB = '1b8e9cc87520a491c6e96ed465a035aceb1740fd'
 const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
-const LANE_BUILD = '803a4f2a7c3b651c'
+const LANE_BUILD = '7ce270477895c942'
 // For the agents that may run a drive (the builder and the fixer); the tester already writes under its own scratch directory.
 const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
 
@@ -442,6 +442,122 @@ async function followUpBatch() {
   return await settleReview(await reviewRound(withGate ? [REVIEW, GATE] : [REVIEW], fixed.range, fixed.deltaFrom)) ?? await storeProvenPoint()
 }
 
+// The landing run: the head approves the tip it looked at by starting the lane with land, pr and that tip. The run lands it through aco, appends the sentence to the parent and ends landed.
+// It starts no builder, fixer, reviewer or tester, begins no run on the claim and stores no record; its land and aftermath steps run in the primary checkout, its checkout step in scratch and no step in the worktree after the merge, which aco removes with it.
+const LAND_STAGE = 'land'
+const LAND_BESIDE = ['build', 'fixFirst', 'foldIn', 'deltaFrom', 'answers']
+// aco item edit --now-append takes one line of at most this many characters (ITEM-92).
+const SENTENCE_LIMIT = 512
+// The lines of aco land the lane reports after a landing, each as an action for the head; aco prints exactly `worktree: removed` on every clean landing, so every other worktree line (a kept worktree, a branch or section left behind) needs the head.
+const LAND_NOTE_PREFIXES = ['worktree:', 'trunk:', 'hint:', 'reinstall:', 'quality merge was killed ']
+const LAND_NO_ACTION_LINE = 'worktree: removed'
+
+// Why the arguments cannot start a landing run, or null.
+function landInputProblem(args) {
+  if (args.land === undefined) return null
+  if (args.land !== true) return 'land must be true'
+  if (!/^[1-9]\d*$/.test(args.pr) || !FULL_SHA.test(args.tip)) return 'land needs pr, a positive number, and tip, the full sha of the pull request head the head looked at: aco land pins it'
+  const beside = LAND_BESIDE.filter(key => args[key] !== undefined)
+  return beside.length ? `land starts no builder, fixer or reviewer, so ${beside.join(', ')} cannot go with it` : null
+}
+
+const linesWith = (lines, prefix) => lines.filter(line => line.startsWith(prefix)).map(line => line.slice(prefix.length).trim())
+
+// The sentence the parent's now gets: the item, the day aco ended the landing, the pull request, the merge commit and what the landing freed, cut to one line of the append's limit.
+function parentSentence({ item, date, number, merge, freed }) {
+  const opening = `#${item} landed on ${date} with PR #${number} (${merge.slice(0, 7) || 'unknown'}); freed: `
+  const room = SENTENCE_LIMIT - opening.length - 1
+  return `${opening}${cutTo(freed, room)}.`
+}
+
+// The primary checkout, run id and installed lane.js of a landing run an earlier one began, or null when none did: the first land step keeps the checkout beside aco's output, and a later run, whose worktree aco may have removed with the merge, takes it from there. A read that fails is a stop, never none: the worktree may be gone, so the run must not fall through to the branch step.
+async function keptCheckout() {
+  const read = await relay(commandRequest({ label: 'land-checkout', phase: 'Worktree', step: 'checkout', relayArgs: [pr, tip, A.scratch, `checkout-${tip}`], nonce: `checkout-${tip}`, worktree: A.scratch }))
+  if (!read || read.problem) return { stop: landStepStop('checkout', read, "aco may have merged, so start the landing run again: it reads the checkout and aco's output the first run kept.") }
+  return read.values.kept ? { root: read.values.kept, run: read.values.run.out, installed: read.values.installed } : null
+}
+
+// The head starts the landing run again with the arguments in resume: aco's kept output and checkout make a repeat land nothing twice.
+function landStop(reason) {
+  const resume = resumeOf({ land: true })
+  return resultInOrder({ status: 'awaiting-head', stage: LAND_STAGE, pr, tip, reason, resume, requiredHeadActions: [goOnAction({ resume })], ...(claudeLimit && { claudeLimit }) })
+}
+
+// The stop for a landing step that gave no readable line: a usage limit, or its problem and what the head does next.
+function landStepStop(name, read, next) {
+  if (claudeLimit) return landStop(`${claudeLimitReason(LAND_STAGE)} start a new run with the arguments in resume.`)
+  const problem = read ? read.problem : 'returned no result'
+  return landStop(`the ${name} step ${problem}${printedLine(read)}; ${next}`)
+}
+
+async function landRun(primaryCheckout) {
+  phase('Land')
+  const step = (name, relayArgs) => relay(commandRequest({ label: name, phase: 'Land', step: name, relayArgs: [...relayArgs, `${name}-${tip}`], nonce: `${name}-${tip}`, worktree: primaryCheckout }))
+  if (!primaryCheckout) return resultInOrder({ status: 'failed', stage: 'input', reason: 'the branch step did not name the primary checkout (git rev-parse --git-common-dir), which the landing runs in' })
+  const read = await step('land', [pr, tip, A.scratch, A.repo || '', runId])
+  if (!read || read.problem) return landStepStop('land', read, "aco may have merged, so start the landing run again: it reads aco's kept output and never lands twice.")
+  const { landing, land } = read.values
+  if (!landing.finished) return landStop(`aco land has not ended within the step's bound and keeps running on its own; start the landing run again to read what it ends with, which lands nothing twice. When no aco land process for pull request #${pr} runs any more, it died without an exit code: check whether the pull request merged, remove ${landing.output} and start the landing run again.`)
+  if (!landing.merged) {
+    const cause = land.err ? `${land.err}. Remove the cause it names` : `it exited ${land.code} and printed no merged line. Find out why aco printed no merged line`
+    return landStop(`aco did not merge pull request #${pr} at ${tip}: ${cause}, then start the landing run again; when the pull request head moved, look at the new head first and start it with that tip, since a run at ${tip} is refused again. aco's whole output, the quality door's lines included, is kept in ${landing.output}; read it before you start the next landing run, which clears it.`)
+  }
+  return await landed(step, read.values)
+}
+
+// The pull request is merged: whatever follows is the head's to read in landed's actions, never a stop.
+async function landed(step, { landing, land, merged_head: mergedHead }) {
+  const { lines, merge, incomplete } = landing
+  const freed = linesWith(lines, 'freed:')[0] ?? 'unknown'
+  const sentence = parentSentence({ item: A.item, date: landing.date, number: pr, merge, freed })
+  const after = await step('aftermath', [A.item, sentence])
+  const actions = [
+    ...exitActions(land, landing),
+    ...incomplete.map(line => `aco merged the pull request but its follow-up is incomplete: ${line}; its whole output is kept in ${landing.output}`),
+    ...LAND_NOTE_PREFIXES.flatMap(prefix => lines.filter(line => line.startsWith(prefix) && line !== LAND_NO_ACTION_LINE)).map(line => `aco printed after the landing: ${line}`),
+    ...headActions(landing, mergedHead),
+    ...aftermathActions(after, sentence),
+  ]
+  // quality's door prints a bare next: above its indented steps.
+  const next = linesWith(lines, 'next:').filter(Boolean)
+  const notes = lines.filter(line => line.startsWith('uncovered:'))
+  return resultInOrder({
+    status: 'landed', stage: LAND_STAGE, pr, tip, approvedTip: tip, landedHead: landing.head || null, merged: merge || null, freed, ...(next.length && { next: next.join('; ') }), ...(notes.length && { notes }),
+    ...(actions.length && { requiredHeadActions: actions }),
+  })
+}
+
+// aco exits non-zero after a merge when the quality door failed, which can leave quality_gate off, or when a follow-up is incomplete, whose sentence incomplete already holds and whose action names the kept output itself. The door's own lines, its next: lines among them, stand only in the kept output.
+function exitActions(land, { incomplete, output }) {
+  if (land.code === 0 || incomplete.some(line => land.err.includes(line))) return []
+  return [`aco land exited ${land.code} after the merge: ${land.err}; its whole output, the quality door's lines included, is kept in ${output}`]
+}
+
+// The head GitHub holds for the pull request after the merge, which aco pinned to the approved tip: a head that cannot be read or differs is the head's to judge at once.
+function headActions({ head: landedHead, merge }, read) {
+  if (!landedHead) return [`the head${merge ? '' : ' and the merge commit'} of pull request #${pr} could not be read after the merge (gh api exited ${read.code}: ${read.err}); compare the head with the approved tip ${tip} yourself`]
+  return sameCommit(landedHead, tip) ? [] : [`pull request #${pr} merged at ${landedHead}, not the approved tip ${tip}: roll the merge back at once`]
+}
+
+// What the aftermath step read and wrote, as the actions the head still owes: the sentence a failed or unresolved write left out, an item still open, a claim still held, a parent whose next still names the item, and each read that failed, which answers nothing.
+function aftermathActions(after, sentence) {
+  const appendByHand = (parent) => `append the sentence yourself: aco item edit ${parent} --now-append ${shellQuoted(sentence)}`
+  if (!after || after.problem) return [`the aftermath step ${after ? after.problem : 'returned no result'}${printedLine(after)}; read item #${A.item} and its parent, close what is open, and append to the parent's now: ${sentence}`]
+  const { item, edit, parent, parentbody, brief, state, claimed, parent_next: parentNext } = after.values
+  const claimActions = [
+    ...(brief.code !== 0 ? [`the claim of item #${A.item} could not be read after the landing: aco brief exited ${brief.code}: ${brief.err}; read aco status and release it if it is still live`] : []),
+    ...(claimed ? [`the claim of item #${A.item} is still live after the landing: read aco status and release it`] : []),
+  ]
+  if (item.code !== 0) return [`reading item #${A.item} after the merge failed: aco item show exited ${item.code}: ${item.err}; read its state and its parent, and append to the parent's now: ${sentence}`, ...claimActions]
+  return [
+    ...(parent && edit.code !== 0 ? [`the sentence was not appended to the parent ${parent}: aco item edit exited ${edit.code}: ${edit.err}; ${appendByHand(parent)}`] : []),
+    ...(state !== 'closed' ? [`item #${A.item} is still open after the merge (state ${state}): the pull request's closing reference should have closed it; find out why and close it`] : []),
+    ...claimActions,
+    ...(parent && parentbody.code !== 0 ? [`the next of the parent ${parent} could not be read: aco item show exited ${parentbody.code}: ${parentbody.err}; check that it no longer names #${A.item}`] : []),
+    ...(parentNext ? [`the next of the parent still names #${A.item}: set it to what follows the landing`] : []),
+  ]
+}
+
 // The one decision whether an agent call failed, and whether a failed Claude agent hit its account usage limit. Every agent call of the lane
 // goes through settledAgent, so a limit reaches the lane's runPart instead of being retried or counted as an ordinary failure.
 const CLAUDE_USAGE_LIMITS = [
@@ -762,12 +878,14 @@ const abandonActions = (item, written, began) => {
 
 const NO_BLOCKED_REASON = 'the agent reported blocked without a reason'
 const blockedReasonOf = (answered) => answered.blockedReason ?? NO_BLOCKED_REASON
-const GO_ON_LINE = 'to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst and foldIn are those in resume and no others, with every other argument as before; first do what the reason and the actions above ask'
+const GO_ON_LINE = 'to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst, foldIn and land are those in resume and no others, with every other argument as before; first do what the reason and the actions above ask'
 // A resume that is no build and has no tip is a blocked fixer's: its answer reads no tip, so the line asks for the branch's current head.
 const asksForTip = (resume) => !resume.build && !resume.tip
 // The run form that names a resume: a pull request exists only once the lane has opened one, so a run before that continues at its tip alone.
 const runForm = (resumeTip = tip) => pr ? `pr ${pr} and tip ${resumeTip}` : `tip ${resumeTip}`
 const runFormKeys = () => pr ? 'pr and tip' : 'tip'
+// The head's approval of the tip it looked at: the same arguments again with land, which lands it and ends the lane.
+const landingRunText = () => `land by starting the landing run: a new run with land true, pr ${pr} and tip ${tip} and every other argument as before, except build, fixFirst, foldIn, deltaFrom and answers`
 const goOnAction = ({ resume, noResume }) => {
   if (!resume) return `no new run continues this lane yet: ${noResume}`
   return asksForTip(resume) ? `${GO_ON_LINE}; add the branch's current head as tip, since a blocked answer reads none` : GO_ON_LINE
@@ -879,6 +997,8 @@ const commandRequest = ({ facts, ...request }) => {
 }
 // The exit code the printer reports for a call it cut off at its time limit.
 const RELAY_TIMEOUT_EXIT_CODE = RELAY_SHARED.RELAY_TIMEOUT_EXIT_CODE
+// The instruction to the relaying agent, with the Bash timeout of its step: the land step waits for aco land, which the printer's poll bound lies inside.
+const relayAsk = (step) => `run this one command line exactly as written with a Bash timeout of ${(step === 'land' ? RELAY_SHARED.LAND_ASK_TIMEOUT_SECONDS : RELAY_SHARED.RELAY_ASK_TIMEOUT_SECONDS) * 1000} ms, without changing it or its directory, and return the line it prints unchanged as printed; when it prints no line, return its error output as printed:`
 // Runs one relay step and, when GitHub's rate limit refused a call of a step that changes nothing the lane could not repeat, waits for the reset GitHub names and runs the step again, repeating until the RATE_LIMIT_WAIT_BOUND_SECONDS total wait or the 16 wait calls end it; the callers see only the final read.
 async function laneRelay(A) {
   const relayed = await relayStep(A)
@@ -912,6 +1032,8 @@ const PRINTED_PATH_LIMIT = RELAY_SHARED.PRINTED_PATH_LIMIT
 const ERROR_CUT_MARKER = RELAY_SHARED.ERROR_CUT_MARKER
 // The error front the head is told of a line that failed its CRC twice: aco's own cap on a refusal line.
 const HEAD_ERROR_FRONT = 200
+// The text cut to the length with the cut marker as its last characters, or whole when it fits.
+const cutTo = (text, length) => text.length > length ? text.slice(0, length - ERROR_CUT_MARKER.length) + ERROR_CUT_MARKER : text
 
 // The first failed command that carries an error text in a relay line that cannot be trusted, read from the printed text itself: its exit and the front of its error.
 function failureSeen(printed) {
@@ -919,7 +1041,7 @@ function failureSeen(printed) {
   if (!seen) return ''
   let text = seen[2]
   try { text = JSON.parse(`"${seen[2]}"`) } catch { /* the raw text stays when the escapes do not parse */ }
-  return `; its first failed command exited ${seen[1]} with the error ${text.length > HEAD_ERROR_FRONT ? text.slice(0, HEAD_ERROR_FRONT - ERROR_CUT_MARKER.length) + ERROR_CUT_MARKER : text}`
+  return `; its first failed command exited ${seen[1]} with the error ${cutTo(text, HEAD_ERROR_FRONT)}`
 }
 
 // Runs the wait step, which reads `gh api rate_limit` (it costs no quota) and sleeps toward the named reset, until nothing is exhausted or the reset has passed; returns the seconds slept and the calls made, or why the lane stops waiting.
@@ -1030,7 +1152,7 @@ async function relayStep(A) {
   // The printer takes the worktree first and the CRC32 of every argument before it last, checks it before its first command and runs its commands in the worktree, so a retyped argument ends the command before any of the printer's commands ran.
   // A step may bring a command that must succeed first (the record step's brief cut, itself a printer call under the CRC).
   const relayCommand = (...relayArgs) => `${before ? before + ' && ' : ''}${printerCall(A.worktree, ...relayArgs)}`
-  const RELAY_ASK = `run this one command line exactly as written with a Bash timeout of ${RELAY_SHARED.RELAY_ASK_TIMEOUT_SECONDS * 1000} ms, without changing it or its directory, and return the line it prints unchanged as printed; when it prints no line, return its error output as printed:`
+  const RELAY_ASK = relayAsk(step)
   const RELAY_LINE = /^\{"crc":"([0-9a-f]{8})","v":(.*)\}$/
   // The printer sorts checks.open by name and bucket, because the order of the listing decides nothing and a model that
   // tidies it must not fail the check: a mismatching line is read again with the list in the printer's order, in the printer's JSON form.
@@ -2450,6 +2572,8 @@ if (!/^[1-9]\d*$/.test(String(A.item))) return { status: 'failed', stage: 'input
 if (A.pr && !A.tip) return { status: 'failed', stage: 'input', reason: 'with pr, pass tip (the PR head sha) so the first delta range is right' }
 if (A.build && (A.pr || A.tip)) return { status: 'failed', stage: 'input', reason: 'build starts a lane, tip alone continues one that has no pull request yet and pr + tip start a new run on an open pull request; pass one of them' }
 if (!A.tip && !A.build) return { status: 'failed', stage: 'input', reason: 'pass build (a brief), tip, or pr + tip' }
+const landProblem = landInputProblem(A)
+if (landProblem) return { status: 'failed', stage: 'input', reason: landProblem }
 const isCommandMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) && Object.entries(value).every(([path, command]) => path.length > 0 && typeof command === 'string' && command.length > 0)
 const isPathList = (value) => Array.isArray(value) && value.every(path => typeof path === 'string' && path.length > 0)
 if (A.productionPaths !== undefined && !isPathList(A.productionPaths)) return { status: 'failed', stage: 'input', reason: 'productionPaths must be a list of path prefixes' }
@@ -2647,7 +2771,7 @@ const lastGateTip = () => gateRounds.at(-1)?.tip
 const gateMissedRange = () => MATERIAL && !gateUnseen && lastGateTip() && !sameCommit(lastGateTip(), tip) ? `${lastGateTip()}..${tip}` : null
 // The Routing line comes from laneRouting (aco's docs/specs/lane-record.spec.md owns the grammar); the head pastes it as is.
 const routingLine = () => laneRouting({ routing: ROUTING, history, fixRole: fixRolesRun.at(-1) ?? null, rounds: spent.total, experiment: A.experiment })
-// The one owner of the next run's form: the arguments that replace this run's build, pr, tip, deltaFrom, answers, fixFirst and foldIn as a whole (lane.md, Awaiting-head results).
+// The one owner of the next run's form: the arguments that replace this run's build, pr, tip, deltaFrom, answers, fixFirst, foldIn and land as a whole (lane.md, Awaiting-head results).
 // A stop names only what its next review would have been told: its batch as fixFirst or foldIn, its delta as deltaFrom with the answers that go with it; without them the next run reviews the whole lane.
 // A deltaFrom at the tip with no batch is dropped, since the lane's input check refuses it; a blocked fixer's answer reads no tip, so its resume has none.
 function resumeOf(next) {
@@ -2655,10 +2779,10 @@ function resumeOf(next) {
   const resumeTip = next.tip ?? tip
   const hasBatch = Boolean(next.fixFirst?.length || next.foldIn?.length)
   const deltaFrom = hasBatch || next.withoutTip || !sameCommit(next.deltaFrom, resumeTip) ? next.deltaFrom : undefined
-  return Object.fromEntries(Object.entries({ pr: pr ?? branchPull, tip: next.withoutTip ? undefined : resumeTip, fixFirst: next.fixFirst, foldIn: next.foldIn, deltaFrom, answers: next.answers }).filter(([, value]) => value && value.length !== 0))
+  return Object.fromEntries(Object.entries({ pr: pr ?? branchPull, tip: next.withoutTip ? undefined : resumeTip, fixFirst: next.fixFirst, foldIn: next.foldIn, deltaFrom, answers: next.answers, land: next.land }).filter(([, value]) => value && value.length !== 0))
 }
 // What a stop before any work hands back: the run's own arguments again. A build run has run its builder by every stop that calls it, so it resumes at tip, and at pr and tip once the pull request is open.
-const headsRunForm = () => A.build ? {} : { tip: A.tip, deltaFrom: A.deltaFrom, answers: A.answers, fixFirst: A.fixFirst, foldIn: A.foldIn }
+const headsRunForm = () => A.build ? {} : { tip: A.tip, deltaFrom: A.deltaFrom, answers: A.answers, fixFirst: A.fixFirst, foldIn: A.foldIn, land: A.land }
 const claudeLimitResetText = () => claudeLimit.resetsAt ? 'The account resets ' + claudeLimit.resetsAt + '.' : 'The error names no reset time.'
 const claudeLimitReason = (stage) =>
   `a Claude agent hit its usage limit at stage ${stage}; the lane never moves a role to another model or provider. ${claudeLimitResetText()} After the reset`
@@ -2738,8 +2862,25 @@ function checkpointNext(fixer, origin) {
 }
 
 // ------------------------------------------------------- worktree and branch
+// A script older than the installed plugin carries defects the plugin has fixed; a resume keeps the script it began with, so a stale script resumed with resumeFromRunId passes this check, and only a fresh run from the installed file leaves a stale build. Why the installed lane.js does not match this script, or null.
+function installedLaneProblem(installedLane) {
+  if (installedLane.mark === LANE_BUILD) return null
+  const installedAt = installedLane.path ? ` at ${installedLane.path}` : ''
+  if (installedLane.mark) return `this lane script is build ${LANE_BUILD}, the installed plugin's lane.js${installedAt} is build ${installedLane.mark}; copy that file into this session's scratchpad and start it there with scriptPath and the same arguments, since the Workflow tool accepts a scriptPath only inside the working directory or the scratchpad and the file is too large to pass inline (a run resumed with resumeFromRunId replays the steps of the build its first run began on)`
+  return `the installed plugin's lane.js could not be read${installedAt}: ${installedLane.err}; install the plugin, then copy its lane.js into this session's scratchpad and start it there with scriptPath and the same arguments (this script is build ${LANE_BUILD})`
+}
 // A worktree that is missing or holds another branch costs a whole builder run before the scope step notices, so the relay reads it first.
 phase('Worktree')
+// A landing run that an earlier one began lands from the checkout that one kept: aco removes the merged worktree, so no step runs in it.
+const earlierLanding = A.land ? await keptCheckout() : null
+if (earlierLanding?.stop) return earlierLanding.stop
+if (earlierLanding) {
+  const staleLane = installedLaneProblem(earlierLanding.installed)
+  if (staleLane) return resultInOrder({ status: 'failed', stage: 'input', reason: staleLane })
+  checkoutRoots.push(earlierLanding.root)
+  runId = earlierLanding.run
+  return await landRun(earlierLanding.root)
+}
 // With the operator's word the same printer run reads the item body, so a forgotten or mistyped quote stops the lane before any builder or reviewer starts.
 const wordRelay = OPERATOR_WORD ? { relayArgs: [A.item, A.repo || '', wordArgument(OPERATOR_WORD), 'branch'] } : { relayArgs: [A.item, A.repo || '', '', 'branch'] }
 const checkedBranch = await relay(commandRequest({ label: 'branch', phase: 'Worktree', step: 'branch', nonce: 'branch', ...wordRelay, facts: laneFacts }))
@@ -2751,14 +2892,8 @@ if (!checkedBranch) foundBranch = 'no answer from the check'
 else if (checkedBranch.problem) foundBranch = `no readable line (the check ${checkedBranch.problem}${printedLine(checkedBranch, { anyAbsolutePath: true })})`
 else if (branchRead.code !== 0) foundBranch = `git exited ${branchRead.code}: ${branchRead.err}`
 if (foundBranch !== A.branch) return await openResult('failed', 'input', { reason: `worktree ${A.worktree} must exist with branch ${A.branch} checked out; found ${foundBranch}` })
-// A script older than the installed plugin carries defects the plugin has fixed; a resume keeps the script it began with, so a stale script resumed with resumeFromRunId passes this check, and only a fresh run from the installed file leaves a stale build.
-const installedLane = checkedBranch.values.installed
-if (installedLane.mark !== LANE_BUILD) {
-  const installedAt = installedLane.path ? ` at ${installedLane.path}` : ''
-  const staleReason = `this lane script is build ${LANE_BUILD}, the installed plugin's lane.js${installedAt} is build ${installedLane.mark}; copy that file into this session's scratchpad and start it there with scriptPath and the same arguments, since the Workflow tool accepts a scriptPath only inside the working directory or the scratchpad and the file is too large to pass inline (a run resumed with resumeFromRunId replays the steps of the build its first run began on)`
-  const unreadableReason = `the installed plugin's lane.js could not be read${installedAt}: ${installedLane.err}; install the plugin, then copy its lane.js into this session's scratchpad and start it there with scriptPath and the same arguments (this script is build ${LANE_BUILD})`
-  return await openResult('failed', 'input', { reason: installedLane.mark ? staleReason : unreadableReason })
-}
+const installedProblem = installedLaneProblem(checkedBranch.values.installed)
+if (installedProblem) return await openResult('failed', 'input', { reason: installedProblem })
 runId = checkedBranch.values.run.out
 if (Number.isInteger(checkedBranch.values.number)) branchPull = checkedBranch.values.number
 carriedBatchRelative()
@@ -2768,6 +2903,10 @@ if (OPERATOR_WORD) {
   if (itemRead.code !== 0) return await openResult('failed', 'input', { reason: `reading item #${A.item} for the operatorWord failed: gh exited ${itemRead.code}: ${itemRead.err}` })
   if (checkedBranch.values.quoted !== true) return await openResult('failed', 'input', { reason: `the body of item #${A.item} does not quote the operatorWord between quotation marks ("…", „…“ or “…”); quote the operator's words there, then start the lane again` })
 }
+
+// ---------------------------------------------------------------- landing run
+// The head's approval of the tip it looked at: the landing never reaches the build, the review or any record.
+if (A.land) return await landRun(checkoutRoots.at(-1))
 
 // ---------------------------------------------------------------- build
 if (A.build) {
@@ -3081,7 +3220,7 @@ const explore = (n, fixRange, ciRead) => runPart('lane-test', laneTest, { fixRan
 const findingPaths = (failing = []) => [...new Set(failing.map(finding => findingPath(finding.where)).filter(Boolean))]
 // Review and tester (when the run declares one) both passed on the tip, so a CI read that stays refused leaves only the check runs for the head to read.
 const provenOnTip = () => approvedOn(history, tip) && !testBlocking.length && (E2E_NONE !== undefined || lastTestedTip === tip)
-const restCheckAction = () => `without a new run: read the check runs of ${tip} with \`gh api ${REPO_API}/commits/${tip}/check-runs --paginate\` (REST, outside the GraphQL budget); once at least one exists and every one is completed and green, land with \`aco land ${pr} --head ${tip}\``
+const restCheckAction = () => `without a new run: read the check runs of ${tip} with \`gh api ${REPO_API}/commits/${tip}/check-runs --paginate\` (REST, outside the GraphQL budget); once at least one exists and every one is completed and green, ${landingRunText()}`
 // The stop's reason names the shared checks and the withheld advisory findings; both are red on main too and fixed there.
 const withheldPath = (withheld, where) => { const rules = withheld.filter(finding => finding.where === where).map(finding => finding.rule).filter(Boolean); return `"${where}"` + (rules.length ? ` (${rules.join(', ')})` : '') }
 const redOnMainReason = (shared, withheld) => [
@@ -3091,7 +3230,7 @@ const redOnMainReason = (shared, withheld) => [
 // A door that refuses a red of declared loosenings alone: no fixer can remove it, so the head acts on the door's own line.
 const doorRefusalReason = ({ code, line }) => {
   const refusedWith = line ? `exit ${code}: ${line}` : `exit ${code}`
-  return `the red checks are the quality verdict alone, red because the diff holds only declared loosenings, and quality's merge door, asked with --dry-run, refused it (${refusedWith}), so no fixer was launched. Remove the cause the line names, then land with \`aco land ${pr} --head ${tip}\` as the Awaiting-head results of lane.md give; a lane behind main starts a new run with pr and tip. A repository whose gate pin is below quality v0.29.0 has no --head and answers no pull request <sha>, so its pin moves first.`
+  return `the red checks are the quality verdict alone, red because the diff holds only declared loosenings, and quality's merge door, asked with --dry-run, refused it (${refusedWith}), so no fixer was launched. Remove the cause the line names, then ${landingRunText()}, as the Awaiting-head results of lane.md give; a lane behind main starts a new run with pr and tip. A repository whose gate pin is below quality v0.29.0 has no --head and answers no pull request <sha>, so its pin moves first.`
 }
 async function watchCi(n, rerun) {
   const watched = await runPart('lane-ci', laneCi, { delegatedLine: DELEGATED_LINE, pr, n, rerun, repo: A.repo, repoFlag: R, inRepo: IN_REPO, repoApi: REPO_API, worktree: A.worktree, roots: checkoutRoots, finding: FINDING, mechanical: MECHANICAL })
@@ -3230,7 +3369,6 @@ return resultInOrder({
   status: 'ready-to-land', pr, tip, spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), routingLine: finalRoutingLine, ...recordView(finalRecord, began), history, followups: stillOpen, raisedBeforeTip: raisedBeforeTip(stillOpen), folded: foldedFollowups(), disputed,
   ...gateUnseenView(), ...sampledView(),
   requiredHeadActions: [
-    `land with \`aco land ${pr} --head ${tip}\`, without --record since the runs are stored on the claim, only while the pull request head is still ${tip}${doorOpened ? '; the pull request is red only where quality\'s merge door accepts it, so aco land merges it through that door, which it runs itself and which needs the head to hold the base\'s tip' : ''}`,
     ...(OPERATOR_WORD ? [`quote the operatorWord with its source in the body of pull request #${pr}: the lane may have run above the effort cap or on fable on the operator's word`] : []),
     ...(gateRefused || (MATERIAL && isGateStandIn('gate', ROUTING.gate.model, ROUTING.gate.effort)) ? [`name the opus/high stand-in as the final gate in the body of pull request #${pr}: ${gateRefused ? 'Codex refused the gate model' : 'the lane ran no Codex gate'}`] : []),
     ...(reviewRefused ? [`name the opus/high stand-in as the independent reviewer in the body of pull request #${pr}: Codex refused the review model`] : []),
@@ -3240,6 +3378,6 @@ return resultInOrder({
     ...(uncoveredPaths ? [`aco check names paths outside the claim of item #${A.item}: ${uncoveredPaths}. Revert each path that does not belong to the item and land the rest, which aco notes; the claim needs no rescope`] : []),
     ...(raisedBeforeTip(stillOpen).length ? ['re-check the follow-ups in raisedBeforeTip against the returned tip before routing them'] : []),
     ...(stillOpen.length ? [`route ${stillOpen.length} follow-up(s) to their owning items before landing`] : []),
-    `update the body of item #${A.item}'s parent and name what the landing freed`,
+    `${landingRunText()}, which runs \`aco land ${pr} --head ${tip}\` without --record since the runs are stored on the claim, only while the pull request head is still ${tip}${doorOpened ? '; the pull request is red only where quality\'s merge door accepts it, so aco land merges it through that door, which it runs itself and which needs the head to hold the base\'s tip' : ''}`,
   ],
 })

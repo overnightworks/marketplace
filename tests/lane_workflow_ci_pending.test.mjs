@@ -102,7 +102,7 @@ test('ci-pending: a head whose gh pr checks exits 1 with no checks reported ends
   assert.ok(!launchedAgents.includes('fix-2'))
 })
 
-const restLanding = (result) => (result.requiredHeadActions ?? []).some(action => /check-runs/.test(action) && /aco land/.test(action))
+const restLanding = (result) => (result.requiredHeadActions ?? []).some(action => /check-runs/.test(action) && /landing run/.test(action))
 const noCheckAnswer = ciAnswer([], { green: false, head: resumeTip })
 const approvedAndTested = { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': noCheckAnswer }
 const testerFailed = { ...approvedAndTested, 'e2e-0': { verdict: 'FAIL', blocking: [{ where: 'x', kind: 'defect', text: 't', rule: 'r', evidence: 'e' }], followups: [] } }

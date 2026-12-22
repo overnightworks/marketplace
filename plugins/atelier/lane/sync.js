@@ -19,6 +19,14 @@ function syncConflictOf(values, covered) {
 
 const syncConflictFinding = ({ paths, cut }) => ({ where: MERGEABLE_WHERE, kind: 'defect', text: `the lane conflicts with origin/main in ${paths.join(', ')}${cut ? ' and more' : ''}`, rule: SYNC_CONFLICT_RULE, evidence: paths.join(', '), paths })
 
+// A pull run's merge is mechanical when it is the one commit on the approved tip, brings in a commit of origin/main and changes nothing beyond git's own merge but generated files and ledgers.
+function isMechanicalMerge(values, approved, covered) {
+  const { parents, second_parent_in_main: secondParent, merged } = values
+  const paths = merged.paths ?? []
+  return mergedOnto(values, approved) && parents.out.split('\n').length === 2 && secondParent.code === 0 &&
+    merged.code === 0 && (merged.count ?? 0) === paths.length && paths.every(path => covered.includes(path))
+}
+
 // The sentences that make a reviewer read a merge fix as the merge it is: each conflicted path against both sides, and every other path the merge commits change.
 function mergeReading({ conflicted, merged, mergedCut, generatedPaths }) {
   if (!conflicted.length) return ''

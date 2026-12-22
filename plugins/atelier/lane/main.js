@@ -206,16 +206,16 @@ const lastGateTip = () => gateRounds.at(-1)?.tip
 const gateMissedRange = () => MATERIAL && !gateUnseen && lastGateTip() && !sameCommit(lastGateTip(), tip) ? `${lastGateTip()}..${tip}` : null
 // The one owner of the next run's form: the arguments that replace this run's build, pr, tip, deltaFrom, answers, fixFirst, foldIn and land as a whole (lane.md, Awaiting-head results).
 // A stop names only what its next review would have been told: its batch as fixFirst or foldIn, its delta as deltaFrom with the answers that go with it; without them the next run reviews the whole lane.
-// A deltaFrom at the tip with no batch is dropped, since the lane's input check refuses it; a blocked fixer's answer reads no tip, so its resume has none.
+// A deltaFrom at the tip with no batch is the pull run, which only a stop that names it (pullRun) hands on; a blocked fixer's answer reads no tip, so its resume has none.
 function resumeOf(next) {
   if (!tip) return { build: A.build }
   const resumeTip = next.tip ?? tip
   const hasBatch = Boolean(next.fixFirst?.length || next.foldIn?.length)
-  const deltaFrom = hasBatch || next.withoutTip || !sameCommit(next.deltaFrom, resumeTip) ? next.deltaFrom : undefined
+  const deltaFrom = hasBatch || next.withoutTip || next.pullRun || !sameCommit(next.deltaFrom, resumeTip) ? next.deltaFrom : undefined
   return Object.fromEntries(Object.entries({ pr: pr ?? branchPull, tip: next.withoutTip ? undefined : resumeTip, fixFirst: next.fixFirst, foldIn: next.foldIn, deltaFrom, answers: next.answers, land: next.land }).filter(([, value]) => value && value.length !== 0))
 }
 // What a stop before any work hands back: the run's own arguments again. A build run has run its builder by every stop that calls it, so it resumes at tip, and at pr and tip once the pull request is open.
-const headsRunForm = () => A.build ? {} : { tip: A.tip, deltaFrom: A.deltaFrom, answers: A.answers, fixFirst: A.fixFirst, foldIn: A.foldIn, land: A.land }
+const headsRunForm = () => A.build ? {} : { tip: A.tip, deltaFrom: A.deltaFrom, answers: A.answers, fixFirst: A.fixFirst, foldIn: A.foldIn, land: A.land, ...(PULL_RUN && { pullRun: true }) }
 const claudeLimitResetText = () => claudeLimit.resetsAt ? 'The account resets ' + claudeLimit.resetsAt + '.' : 'The error names no reset time.'
 const claudeLimitReason = (stage) =>
   `a Claude agent hit its usage limit at stage ${stage}; the lane never moves a role to another model or provider. ${claudeLimitResetText()} After the reset`
@@ -255,8 +255,10 @@ carriedBatchRelative()
 let carriesBatch = carriedOver.length || A.foldIn?.length
 let syncRaisedConflict = false  // the sync's conflict is the first finding of the carried batch
 if (A.deltaFrom && !SHA.test(A.deltaFrom)) return await openResult('failed', 'input', { reason: 'deltaFrom is not a sha' })
-// Without fixFirst or foldIn an empty delta has no reviewer to satisfy, and the lane cannot verify an earlier approval; the head names the honest resume. With either, the fixer's commits are the delta.
-if (sameCommit(A.deltaFrom, A.tip) && !carriesBatch) return await openResult('failed', 'input', { reason: 'deltaFrom is the tip, so the delta is empty and nothing is reviewed. Start the run again without deltaFrom for a full review, name the commit before the commits no reviewer has seen as deltaFrom, or pass fixFirst or foldIn for a run that starts at the fixer.' })
+// pr, tip and deltaFrom = tip without a batch is the pull run: the head's word that the lane is approved at tip and needs main.
+const PULL_RUN = Boolean(A.pr) && sameCommit(A.deltaFrom, A.tip) && !carriesBatch
+// Without a pull request, fixFirst or foldIn an empty delta has no reviewer to satisfy, and the lane cannot verify an earlier approval; the head names the honest resume. With a batch, the fixer's commits are the delta.
+if (sameCommit(A.deltaFrom, A.tip) && !carriesBatch && !PULL_RUN) return await openResult('failed', 'input', { reason: 'deltaFrom is the tip, so the delta is empty and nothing is reviewed. Start the run again without deltaFrom for a full review, name the commit before the commits no reviewer has seen as deltaFrom, or pass fixFirst or foldIn for a run that starts at the fixer.' })
 
 // A builder or fixer that ends without a result may leave commits or uncommitted work in the worktree. The lane saves
 // it (commit and push) and hands the head a resumable awaiting-head result; a worktree with nothing new keeps the failed result.
@@ -341,6 +343,7 @@ if (OPERATOR_WORD) {
 if (A.land) return await landRun(checkoutRoots.at(-1))
 
 // ---------------------------------------------------------------- build
+let mechanicalMerge = false  // the pull run's sync merged main and changed nothing of the lane by hand
 if (A.build) {
   const beginStop = await beginRun()
   if (beginStop) return beginStop
@@ -361,7 +364,7 @@ if (A.build) {
   phase('Sync')
   const syncOnce = async (syncTries) => {
     const nonce = syncTries === 1 ? `sync-${tip}` : `sync-${tip}-${syncTries}`
-    const attempt = await relay({ label: syncTries === 1 ? 'sync' : `sync-${syncTries}`, phase: 'Sync', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'sync', facts: laneFacts, branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0 })
+    const attempt = await relay({ label: syncTries === 1 ? 'sync' : `sync-${syncTries}`, phase: 'Sync', step: 'sync', relayArgs: [...(PULL_RUN ? [A.tip] : []), nonce], nonce, answerKind: 'sync', facts: laneFacts, branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0 })
     return syncTries < SYNC_TRIES && trunkMovedDuringSync(attempt) ? syncOnce(syncTries + 1) : attempt
   }
   const synced = await syncOnce(1)
@@ -377,6 +380,11 @@ if (A.build) {
     carriesBatch = true
     history.push({ after: 0, by: 'sync', conflict: conflict.paths, tip: values.head.out })
   }
+  if (PULL_RUN && values.main.code === 0 && sameCommit(values.head.out, tip)) {
+    tip = values.head.out
+    return handToHead('sync', `the lane at ${tip} already holds origin/main, so there is nothing to pull: land it with the landing run in resume.`, { land: true })
+  }
+  mechanicalMerge = PULL_RUN && isMechanicalMerge(values, A.tip, [...LEDGERS, ...GENERATED.map(([path]) => path)])
   if (!sameCommit(values.head.out, tip) && !mergedOnto(values, tip)) history.push({ after: 0, by: 'sync', from: tip, tip: values.head.out })
   tip = values.head.out
   syncedTip = tip
@@ -599,7 +607,7 @@ if (carriesBatch) {
   if (f.stop) return f.stop
   firstReview = firstReviewRange({ deltaFrom: A.deltaFrom, answers: A.answers, tip, item: A.item, pr, repoFlag: R, pullBody: pullRequestBody(), fix: { ...f, findingsText: listFindings(carriedOver), foldInsText: foldInsInRange(f.foldIn, f.declinedBy) } })
 } else {
-  firstReview = firstReviewRange({ deltaFrom: A.deltaFrom, answers: A.answers })
+  firstReview = firstReviewRange({ deltaFrom: A.deltaFrom, answers: A.answers, pullRun: PULL_RUN })
 }
 const firstStages = dutyOfGate.owed ? [REVIEW, GATE] : ALL
 const firstStop = await reviewUntilClean(firstStages, firstReview.range, firstReview.from)
@@ -686,7 +694,9 @@ async function watchCi(n, rerun) {
 // has nothing of its own to fix. The tester judges the tip it started on, which later fixes may move. One tester runs at a time.
 let n = 0
 let testCalls = 0
-let needTest = !E2E_NONE
+// A mechanical merge of main keeps a stored tester pass at the approved tip, unless a fix since touched production.
+const testerPassStands = mechanicalMerge && !productionSinceTest && Boolean(firstBegan?.tested.some(sha => sameCommit(sha, A.tip)))
+let needTest = !E2E_NONE && !testerPassStands
 let uncoveredPaths = ''  // the paths aco check named outside the claim at the last CI read, or null when that read failed
 let doorOpened = false  // the last CI read was a verdict red that quality's merge door accepted
 let lockRetried = false

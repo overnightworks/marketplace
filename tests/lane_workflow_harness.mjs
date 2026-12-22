@@ -41,7 +41,7 @@ case "$1 $2" in
   "merge-tree --write-tree") printf '%s\\n' "$FAKE_MERGE_TREE"; [ "$LC_ALL" = C ] && failure=$FAKE_MERGE_TREE_ERROR || failure=\${FAKE_MERGE_TREE_ERROR_LOCALIZED:-$FAKE_MERGE_TREE_ERROR}; [ -z "$failure" ] || printf '%s\\n' "$failure" >&2; exit "$FAKE_MERGE_TREE_CODE" ;;
   "-c core.quotePath=false") case "$3" in merge-tree) printf '%s\\n' "$FAKE_MERGE_TREE"; exit "$FAKE_MERGE_TREE_CODE" ;; log) printf '%s' "$FAKE_MERGE_PATHS" ;; esac ;;
   "log -p") for last; do :; done; case "$last" in *..HEAD) [ -z "$FAKE_TOUCHED" ] || printf -- '-removed in the range\\n' ;; *) printf '%s\\n' "$FAKE_TOUCHED" | grep -qxF -- "$last" && printf -- '-removed in %s\\n' "$last" ;; esac ;;
-  "merge-base --is-ancestor") case "$3" in refs/heads/*) exit "$FAKE_DESCENDS_CODE" ;; HEAD) exit "$FAKE_BEHIND_CODE" ;; esac; exit "$FAKE_MAIN_CODE" ;;
+  "merge-base --is-ancestor") case "$3" in refs/heads/*) exit "$FAKE_DESCENDS_CODE" ;; HEAD) exit "$FAKE_BEHIND_CODE" ;; HEAD^2) exit "$FAKE_SECOND_PARENT_CODE" ;; esac; exit "$FAKE_MAIN_CODE" ;;
   "rev-parse origin/"*) printf '%s\\n' "$FAKE_REMOTE" ;;
 esac
 `
@@ -241,7 +241,7 @@ export const runCommandLine = (line, { cwd, env, shell = 'sh' }) => {
 
 const headEnvironment = (scenario, newestTip, branch) => ({
   FAKE_HEAD: scenario.head ?? newestTip, FAKE_BRANCH: scenario.branch ?? branch, FAKE_BRANCH_CODE: scenario.branch_code ?? 0, FAKE_REMOTE: scenario.remote_tip ?? scenario.head ?? newestTip,
-  FAKE_HEAD_CODE: scenario.head_code ?? 0, FAKE_PARENTS: (scenario.parents ?? []).join('\n'), FAKE_MAIN_CODE: scenario.main_code ?? 0, FAKE_DESCENDS_CODE: scenario.descends_code ?? 0, FAKE_BEHIND_CODE: scenario.behind_code ?? 1, FAKE_ATTACH_CODE: scenario.attach_code ?? 0,
+  FAKE_HEAD_CODE: scenario.head_code ?? 0, FAKE_PARENTS: (scenario.parents ?? []).join('\n'), FAKE_MAIN_CODE: scenario.main_code ?? 0, FAKE_SECOND_PARENT_CODE: scenario.second_parent_code ?? scenario.main_code ?? 0, FAKE_DESCENDS_CODE: scenario.descends_code ?? 0, FAKE_BEHIND_CODE: scenario.behind_code ?? 1, FAKE_ATTACH_CODE: scenario.attach_code ?? 0,
 })
 const mergeTreeEnvironment = (scenario) => ({
   FAKE_TREE: scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE: scenario.merge_tree ?? scenario.tree ?? 'a1a1a1a1', FAKE_MERGE_TREE_CODE: scenario.merge_tree_code ?? 0, FAKE_MERGE_TREE_ERROR: scenario.merge_tree_error ?? '', FAKE_MERGE_TREE_ERROR_LOCALIZED: scenario.merge_tree_error_localized ?? '', FAKE_TOUCHED: (scenario.touched_paths ?? []).join('\n'), FAKE_MERGE_PATHS: (scenario.merge_paths ?? []).join('\n'),
@@ -452,7 +452,7 @@ export async function runLane(args, answers = {}, options = {}) {
     const printed = printedBy(prompt, answer, reread, label)
     if (/-wait-\d+$/.test(label)) rateLimitSleeps.push(JSON.parse(printed).v.slept)
     if (answer.head && !base.startsWith('scope-')) newestTip = answer.head
-    const { installed_build: _installedBuild, item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, open_pulls: _openPulls, list_code: _listCode, list_error: _listError, create_code: _createCode, create_error: _createError, created_pull: _createdPull, create_suffix: _createSuffix, patch_code: _patchCode, patch_error: _patchError, check_error: _checkError, check_output: _checkOutput, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, claim: _claim, rate_exhausted_calls: _rateExhaustedCalls, rate_open_rounds: _rateOpenRounds, rate_reset_in: _rateResetIn, rate_error: _rateError, rate_graphql_refused: _rateGraphqlRefused, rate_retry_after: _rateRetryAfter, printed: _printed, ...report } = answer
+    const { installed_build: _installedBuild, item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, open_pulls: _openPulls, list_code: _listCode, list_error: _listError, create_code: _createCode, create_error: _createError, created_pull: _createdPull, create_suffix: _createSuffix, patch_code: _patchCode, patch_error: _patchError, check_error: _checkError, check_output: _checkOutput, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, second_parent_code: _secondParentCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, claim: _claim, rate_exhausted_calls: _rateExhaustedCalls, rate_open_rounds: _rateOpenRounds, rate_reset_in: _rateResetIn, rate_error: _rateError, rate_graphql_refused: _rateGraphqlRefused, rate_retry_after: _rateRetryAfter, printed: _printed, ...report } = answer
     return reread ? { printed } : { ...report, printed }
   }
   // The worktree check and the begin of the run come before every lane's work and the add and the record courier after every lane that leaves one, so the launch lists hold only the agents between them; agentCalls keeps both.
@@ -498,6 +498,8 @@ export const storedOwnRun = (follows = true) => ({ run: '@RUN@', start_tip: null
 const storedVerdictsRun = (stage, ran) => (...verdicts) => ({ run: 'earlier-run', start_tip: null, follows: true, end_tip: 'f0'.repeat(20), ran, record: { version: 1, verdicts: verdicts.map(([verdict, sha]) => ({ stage, verdict, sha })) } })
 export const storedEarlierRun = storedVerdictsRun('review', ['build', 'review'])
 export const storedGateRun = storedVerdictsRun('gate', ['review', 'gate'])
+// An earlier run of the lane that ran the tester and ended at endTip with that many blocking tester findings.
+export const storedTestRun = (endTip, { ran = ['test'], blocking = 0 } = {}) => ({ run: 'earlier-run', start_tip: null, follows: true, end_tip: endTip, ran, record: { version: 1, verdicts: [], blocking: { test: blocking } } })
 
 // The pattern of the continue line every awaiting-head result with a resume names right before its abandon line.
 export const goOnLine = /^to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst, foldIn and land are those in resume and no others, with every other argument as before/

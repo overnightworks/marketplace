@@ -74,8 +74,8 @@ SHARED = json.loads("""
     "branch": {"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},
     "scope": {"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},
     "record": {"check":{"code":0,"err":""}},
-    "begin": {"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
-    "show": {"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
+    "begin": {"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"tested":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
+    "show": {"lane":{"code":0,"err":"","approved":[],"tested":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
     "add": {"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},
     "recording": {"add":{"code":0,"err":"","out":""}},
     "untree": {"remove":{"code":0,"err":"","out":""}},
@@ -344,7 +344,7 @@ def scope_commands(item: str, branch: str) -> Plan:
         ("head", ("git", "rev-parse", "HEAD")),
         ("behind", ("git", "merge-base", "--is-ancestor", "HEAD", REMOTE_PREFIX + branch)),
         ("parents", ("git", "rev-parse", "HEAD^@")),
-        ("second_parent_in_main", ("git", "merge-base", "--is-ancestor", "HEAD^2", MAIN_REF)),
+        SECOND_PARENT_IN_MAIN,
         ("brief", ("aco", "brief", item, "--json")),
     )
 
@@ -369,12 +369,23 @@ def add_commands(item: str, file: str, run: str, ref: str, *stages: str) -> Plan
     return (("end", ("git", "rev-parse", "--verify", ref + "^{commit}")), ("add", add))
 
 
-def sync_commands() -> Plan:
+SECOND_PARENT_IN_MAIN = ("second_parent_in_main", ("git", "merge-base", "--is-ancestor", "HEAD^2", MAIN_REF))
+
+
+def merged_command(start: str) -> tuple[str, Command]:
+    """The paths the merges since start change beyond git's own merge."""
+    return ("merged", ("git", "-c", "core.quotePath=false", "log", "--first-parent", "--merges", "--remerge-diff", "--name-only", "--format=", f"{start}..HEAD"))
+
+
+def sync_commands(*approved: str) -> Plan:
+    """The state of the lane's merge of main; a pull run names the approved tip, and the reads then also say whether the merge on it is mechanical."""
+    mechanical = (SECOND_PARENT_IN_MAIN, merged_command(approved[0])) if approved else ()
     return (
         ("head", ("git", "rev-parse", "HEAD")),
         ("parents", ("git", "rev-parse", "HEAD^@")),
         ("main", ("git", "merge-base", "--is-ancestor", MAIN_REF, "HEAD")),
         ("conflict", ("git", "-c", "core.quotePath=false", "merge-tree", "--write-tree", "--name-only", "--no-messages", "HEAD", MAIN_REF)),
+        *mechanical,
     )
 
 
@@ -388,7 +399,7 @@ def fix_commands(start: str, paths: str, branch: str) -> Plan:
         ("diffall", history),
         ("tree", ("git", "rev-parse", "HEAD^{tree}")),
         ("mergetree", ("git", "merge-tree", "--write-tree", "HEAD^1", "HEAD^2")),
-        ("merged", ("git", "-c", "core.quotePath=false", "log", "--first-parent", "--merges", "--remerge-diff", "--name-only", "--format=", f"{start}..HEAD")),
+        merged_command(start),
     )
 
 
@@ -986,6 +997,11 @@ def lost_runs(others: list[dict[str, Json]]) -> bool:
     return any(stored["record"] is None for stored in others) or not all(stored["follows"] for stored in others)
 
 
+def tester_passed(stored: dict[str, Json]) -> bool:
+    """Whether the stored run ran the tester and counts no blocking tester finding."""
+    return "test" in (stored["ran"] or []) and ((stored["record"] or {}).get("blocking") or {}).get("test") == 0
+
+
 def stored_runs_view(listing: str, run: str) -> dict[str, Json]:
     """This run's `follows` and what the earlier runs of the lane stored, from `aco lane-record show --json`."""
     try:
@@ -996,6 +1012,7 @@ def stored_runs_view(listing: str, run: str) -> dict[str, Json]:
         gates = [verdict for verdict in verdicts if verdict["stage"] == "gate"]
         return {
             "follows": own["follows"],
+            "tested": list(dict.fromkeys(stored["end_tip"] for stored in others if tester_passed(stored))),
             "approved": list(dict.fromkeys(verdict["sha"] for verdict in verdicts if verdict["stage"] == "review" and verdict["verdict"] == "approve")),
             "gateRan": any("gate" in (stored["ran"] or []) for stored in others),
             "lastGate": gates[-1]["verdict"] if gates else None,

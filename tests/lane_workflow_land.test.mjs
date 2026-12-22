@@ -73,6 +73,13 @@ for (const [name, sentence] of [['refuses the pull request', 'ERROR: the pull re
   })
 }
 
+test('a landing run refused as dirty names the pull run as resume and the arguments it needs', async () => {
+  const { result } = await landingRun({ land: { land_code: 2, land_output: 'ERROR: pull request #1 is not mergeable (dirty)' } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'land'], result.reason)
+  assert.deepEqual(result.resume, { pr: resumedLane.pr, tip: resumeTip, deltaFrom: resumeTip })
+  assert.match(result.reason, /risk, routing, generated and ledgers/)
+})
+
 test('a refused landing run restarted at the same tip lands once the cause is gone', async () => {
   const [refused, landed] = await landing(async (lane) => [
     await runLane(lane, { branch: PRIMARY_CHECKOUT.branch, land: { land_code: 2, land_output: 'ERROR: CI is red' } }, noWait),

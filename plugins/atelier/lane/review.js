@@ -402,9 +402,10 @@ const wholeLaneRange = (answers, deltaFrom) => answers && !deltaFrom ? `${WHOLE_
 // The range the first review round reads, and the commit it reviews from (none: the whole lane). Without a fixer's batch the head's
 // deltaFrom bounds it; with one the fixer's own range joins it. A fixer that changed nothing but answered in a body leaves no commit to
 // diff, so the re-check judges the whole tip against the bodies as they stand now.
-function firstReviewRange({ deltaFrom, answers, tip, item, pr, repoFlag, pullBody, fix }) {
+function firstReviewRange({ deltaFrom, answers, tip, item, pr, repoFlag, pullBody, fix, pullRun }) {
   const whole = wholeLaneRange(answers, deltaFrom)
-  const delta = deltaFrom && `only this delta: git log -p --first-parent --remerge-diff ${deltaFrom}..HEAD — fix commits made for earlier blocking findings that no reviewer has seen yet. They answer:\n${answers || '(see the commit messages in the range)'}`
+  const unseen = pullRun ? `the commits since the approved tip, which bring the lane up to date with main (main's clean changes are not shown; a lane edit inside a merge of main is)` : 'fix commits made for earlier blocking findings that no reviewer has seen yet'
+  const delta = deltaFrom && `only this delta: git log -p --first-parent --remerge-diff ${deltaFrom}..HEAD — ${unseen}. They answer:\n${answers || '(see the commit messages in the range)'}`
   if (!fix) return { range: delta || whole, from: deltaFrom }
   const nothingNewSinceDelta = !fix.range && !fix.answeredOutside && sameCommit(deltaFrom, tip)  // an unchanged tip at deltaFrom leaves an empty delta
   const asDelta = deltaFrom && !fix.checkpointMet && !nothingNewSinceDelta  // without deltaFrom the round covers the whole lane

@@ -1,0 +1,7 @@
+claim_id = "91b2be631b16488d81fe7a4a55e97ba7"
+agent = "Claude 8a0452f2-d03b-4a54-a3b9-16538c91efed"
+role = "builder"
+base = "4f442d3ba501d5196835bf0511a7f3fb52cbbf6d"
+branch = "claude/issue-1540-the-app-agent-connector-is-a-listed-flee"
+scope = ["docs/standards.md"]
+opened_commit = "f203b7866d2232e0ad85ea1819fcfba8ed5815a4"

@@ -18,13 +18,13 @@
 "relayStep" = 371
 
 [function_lines."plugins/atelier/lane/review.js"]
-"laneReview" = 242
+"laneReview" = 240
 
 [function_lines."plugins/atelier/lane/routing.js"]
 "laneRouting" = 61
 
 [function_lines."tests/lane_workflow_harness.mjs"]
-"runLane" = 116
+"runLane" = 114
 
 [clones]
 

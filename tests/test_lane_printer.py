@@ -111,14 +111,22 @@ def test_a_refused_probe_is_asked_once_and_leaves_its_error_text_out_of_the_line
     assert "44832414" not in json.dumps(line)
 
 
-def test_a_probe_that_fails_leaves_the_time_the_other_names(tmp_path: Path, probed_gh: Callable[..., Path], capsys: pytest.CaptureFixture[str]) -> None:
-    probed_gh("403 Forbidden", "Retry-After: 7200\\n", "gh: API rate limit exceeded for user ID 1. (HTTP 403)", failing_probe="graphql")
+@pytest.mark.parametrize(
+    ("headers", "exhausted", "waited"),
+    [("Retry-After: 7200\\n", ["core"], 7200), ("", None, None)],
+    ids=["the-other-names-a-time", "the-other-names-none-and-the-wait-stops"],
+)
+def test_a_probe_that_fails_leaves_only_a_time_the_other_names(
+    tmp_path: Path, probed_gh: Callable[..., Path], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, headers: str, exhausted: list[str] | None, waited: int | None
+) -> None:
+    monkeypatch.setattr(printer.time, "sleep", lambda _seconds: None)
+    probed_gh("403 Forbidden", headers, "gh: API rate limit exceeded for user ID 1. (HTTP 403)", failing_probe="graphql")
 
-    run_printer(tmp_path, "wait", "0", "0")
+    run_printer(tmp_path, "wait", "0", "60")
 
     line = printed_line(capsys)
-    assert line["exhausted"] == ["core"]
-    assert line["until"] - line["now"] == 7200
+    assert line.get("exhausted") == exhausted
+    assert (line["until"] - line["now"] if "until" in line else None) == waited
 
 
 def test_a_named_reset_already_past_is_waited_for_as_no_named_time(tmp_path: Path, probed_gh: Callable[..., Path], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:

@@ -19,7 +19,7 @@ const unproven = [
   ['an empty listing', [], /no checks/i],
 ]
 for (const [what, checks, reason] of unproven) {
-  test(`AC-ci-listing-proof: ${what} fails the lane at ci although the agent says green`, async () => {
+  test(`${what} fails the lane at ci although the agent says green`, async () => {
     const { result, launchedAgents } = await driveCi(ciAnswer(checks))
     assert.deepEqual([result.status, result.stage], ['failed', 'ci'])
     assert.match(result.reason, reason)
@@ -94,32 +94,32 @@ const proven = [
   ['a skipping check', [check(required, 'pass'), check('a', 'skipping')]],
 ]
 for (const [what, checks] of proven) {
-  test(`AC-ci-listing-proof: ${what} reaches ready-to-land`, async () => {
+  test(`${what} reaches ready-to-land`, async () => {
     const { result } = await driveCi(ciAnswer(checks))
     assert.equal(result.status, 'ready-to-land', result.reason)
     assert.equal(result.history.at(-1).verdict, 'GREEN')
   })
 }
 
-test('AC-ci-listing-proof: a conflicting pull request answered with empty arrays and green false still goes to a fixer', async () => {
+test('a conflicting pull request answered with empty arrays and green false still goes to a fixer', async () => {
   const failing = [{ where: 'mergeable', kind: 'defect', text: 'conflicts', rule: 'GitHub runs no CI on a conflicting pull request', evidence: 'CONFLICTING' }]
   const { launchedAgents } = await driveCi({ head: tip, green: false, failing, checks: [], requiredChecks: [], baseChecks: [] })
   assert.ok(launchedAgents.includes('fix-2'))
 })
 
-test('AC-ci-listing-proof: green false with a failing finding still goes to a fixer', async () => {
+test('green false with a failing finding still goes to a fixer', async () => {
   const failing = [{ where: 'Python: tests', kind: 'defect', text: 'fails', rule: 'CI check Python: tests', evidence: 'boom' }]
   const { launchedAgents } = await driveCi(ciAnswer([check('Python: tests', 'fail')], { green: false, failing }))
   assert.ok(launchedAgents.includes('fix-2'))
 })
 
-test('AC-ci-listing-proof: a red watcher answer without findings reaches the fixer with one finding per failed check of the printed listing', async () => {
+test('a red watcher answer without findings reaches the fixer with one finding per failed check of the printed listing', async () => {
   const failed = ['quality / check', 'quality / sonar', 'quality / verdict']
   const { agentCalls } = await driveCi(ciAnswer(failed.map(name => check(name, 'fail')), { green: false, failing: [] }))
   for (const name of failed) assert.match(agentCalls['fix-2'].prompt, new RegExp(`CI check ${name}`))
 })
 
-test('AC-ci-listing-proof: green false with all checks passing does not become ready-to-land', async () => {
+test('green false with all checks passing does not become ready-to-land', async () => {
   const { result } = await driveCi(ciAnswer([check(required, 'pass')], { green: false }))
   assert.notEqual(result.status, 'ready-to-land')
   assert.equal(result.history.at(-1).verdict, 'RED')
@@ -136,7 +136,7 @@ test('ci-relay-line: the CI brief keeps the registration wait, the re-watch rule
   assert.doesNotMatch(brief, /requiredChecksError|baseChecks|into checks|as head/)
 })
 
-test('AC-ci-listing-proof: without repo the CI brief runs the rules read in the worktree', async () => {
+test('without repo the CI brief runs the rules read in the worktree', async () => {
   const { agentCalls } = await driveCi(ciAnswer([check(required, 'pass')]))
   assert.match(agentCalls['ci-0'].prompt, /cd '\/w' && gh api repos\/\{owner\}\/\{repo\}\/rules\/branches/)
 })

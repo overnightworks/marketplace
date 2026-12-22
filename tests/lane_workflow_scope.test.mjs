@@ -14,7 +14,7 @@ test('a live claim after a fixer goes to review unchanged', async () => {
   assert.deepEqual(launchedAgents.slice(1, 4), ['fix-1', 'scope-1', 'r1-review'])
 })
 
-test('AC-carried-batch-checked-after: a resume carrying fixFirst over inherited outside commits runs no scope check before the batch, and the check after it decides', async () => {
+test('a resume carrying fixFirst over inherited outside commits runs no scope check before the batch, and the check after it decides', async () => {
   const { result, launchedAgents } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': aFixFor, ...reachesTheEnd, 'ci-0': greenCi(resumeFixedTip) })
   assert.ok(!launchedAgents.includes('scope-resume'))
   assert.deepEqual(launchedAgents.slice(0, 4), ['sync', 'fix-1', 'scope-1', 'r1-review'])
@@ -27,7 +27,7 @@ const stopsWithoutClaim = [
 ]
 
 for (const [step, args, answers, scopeLabel] of stopsWithoutClaim) {
-  test(`AC-no-claim-no-pass: a null claim after ${step} stops the lane with a reason before any review`, async () => {
+  test(`a null claim after ${step} stops the lane with a reason before any review`, async () => {
     const { result, launchedAgents } = await runLane(args, answers)
     assert.deepEqual([result.status, result.stage], ['failed', 'scope'])
     assert.match(result.reason, /no live claim/)
@@ -44,7 +44,7 @@ test('a build together with pr and tip is refused at input', async () => {
   assert.deepEqual(launchedAgents, [])
 })
 
-test('AC-resume-with-findings-reviews-the-whole-lane: resuming with carried findings gives the review and the gate the whole lane', async () => {
+test('resuming with carried findings gives the review and the gate the whole lane', async () => {
   const fixFirst = carriedFindings.map(({ path, change, reason }) => ({ ...finding(path, change), evidence: reason, kind: 'defect' }))
   const answers = { 'fix-1': { ...resumeFix, regression: [] }, 'r1-review': APPROVE, 'r1-gate': { ...APPROVE, codexExit: 0 }, 'e2e-0': PASS, 'ci-0': greenCi(resumeFixedTip) }
   const { result, agentCalls } = await runLane({ ...resumeArgs, risk: 'material', fixFirst }, answers)
@@ -52,7 +52,7 @@ test('AC-resume-with-findings-reviews-the-whole-lane: resuming with carried find
   for (const label of ['r1-review', 'r1-gate']) assert.ok(agentCalls[label].prompt.includes('the whole lane: git diff origin/main...HEAD'), label)
 })
 
-test('AC-sync-in-worktree: every git command the sync agent is handed carries the worktree', async () => {
+test('every git command the sync agent is handed carries the worktree', async () => {
   const { agentCalls } = await runLane(resumeArgs)
   const prompt = agentCalls.sync.prompt.slice(agentCalls.sync.prompt.indexOf('Bring the lane up to date'))
   for (const command of ['git fetch origin', 'git merge-base --is-ancestor origin/main HEAD', 'git merge origin/main', "git push origin 'b'", 'git merge --abort', 'git status --porcelain']) {
@@ -61,13 +61,13 @@ test('AC-sync-in-worktree: every git command the sync agent is handed carries th
   assert.doesNotMatch(prompt, /\bgit (?!-C '\/w' )/)
 })
 
-test('AC-sync-in-worktree: the ledger conflict path pushes from the worktree too', async () => {
+test('the ledger conflict path pushes from the worktree too', async () => {
   const { agentCalls } = await runLane({ ...resumeArgs, ledgers: ['LEDGER.md'] })
   const ledgerSentence = agentCalls.sync.prompt.match(/Conflicts only in the append-only ledgers:[^.]*\./)[0]
   assert.ok(ledgerSentence.includes("git -C '/w' push origin 'b'"), ledgerSentence)
 })
 
-test('AC-watcher-in-repo: the CI watcher enters the worktree when repo is unset and names the repo when it is set', async () => {
+test('the CI watcher enters the worktree when repo is unset and names the repo when it is set', async () => {
   const reachCi = { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
   const unset = await runLane(resumeArgs, reachCi)
   const watcherPrompt = unset.agentCalls['ci-0'].prompt
@@ -83,12 +83,12 @@ test('AC-watcher-in-repo: the CI watcher enters the worktree when repo is unset 
   assert.doesNotMatch(set.agentCalls['ci-0'].prompt, /cd '\/w'/)
 })
 
-test('AC-sync-in-worktree: the sync prompt separates the no-op sentence from the merge sentence', async () => {
+test('the sync prompt separates the no-op sentence from the merge sentence', async () => {
   const { agentCalls } = await runLane(resumeArgs)
   assert.ok(agentCalls.sync.prompt.includes('change nothing. Otherwise'), agentCalls.sync.prompt)
 })
 
-test('AC-scratch-and-load: the builder and fixer know the scratch path and the tester prepares first, wraps only the drive in probe-run and drives only what CI does not prove', async () => {
+test('the builder and fixer know the scratch path and the tester prepares first, wraps only the drive in probe-run and drives only what CI does not prove', async () => {
   const replay = webauthReplay
   const args = { ...replay.args, scratch: '/drive-scratch', repo: 'owner/name' }
   const { agentCalls } = await runLane(args, answersWith(replay, { kind: 'test-gap', mutation: true }))
@@ -109,7 +109,7 @@ const stepsThatMustPush = [
   ['a fix batch that only merged main', { ...resumeArgs, fixFirst: [conflictsWithMain] }, { 'fix-1': mergeOnlyFix }, 'scope-1', mergedOnlyTip],
 ]
 
-test('AC-remote-carries-tip: the printer pushes the lane branch by name and never forces it', () => {
+test('the printer pushes the lane branch by name and never forces it', () => {
   const printer = fs.readFileSync(new URL('../plugins/atelier/lane/printer.py', import.meta.url), 'utf8')
   assert.deepEqual(printer.match(/"git", "push"[^)]*\)/g), ['"git", "push", "origin", branch)'])
 })
@@ -117,7 +117,7 @@ test('AC-remote-carries-tip: the printer pushes the lane branch by name and neve
 const scopeCommand = /^atelier_relay\.py [0-9a-f]{40} '\/w' 'scope' '1' 'b' '[\w-]+' [0-9a-f]{8}$/
 
 for (const [step, args, answers, scopeLabel, stepTip] of stepsThatMustPush) {
-  test(`AC-remote-carries-tip: after ${step} the scope agent is handed one launcher command line, never a forced push`, async () => {
+  test(`after ${step} the scope agent is handed one launcher command line, never a forced push`, async () => {
     const { agentCalls } = await runLane(args, answers)
     const prompt = agentCalls[scopeLabel].prompt
     assert.match(prompt.split('\n').at(-1), scopeCommand)
@@ -126,7 +126,7 @@ for (const [step, args, answers, scopeLabel, stepTip] of stepsThatMustPush) {
   })
 
   for (const [spelling, remote] of [['the full tip', stepTip], ['an abbreviation of the tip', stepTip.slice(0, 7)]]) {
-    test(`AC-remote-carries-tip: a remote that prints ${spelling} after ${step} goes on past the push unchanged`, async () => {
+    test(`a remote that prints ${spelling} after ${step} goes on past the push unchanged`, async () => {
       const { result, launchedAgents } = await runLane(args, { ...answers, [scopeLabel]: { remote_tip: remote } })
       assert.notEqual(result.stage, 'push')
       assert.ok(launchedAgents.indexOf(scopeLabel) < launchedAgents.length - 1, launchedAgents.join())
@@ -140,7 +140,7 @@ for (const [step, args, answers, scopeLabel, stepTip] of stepsThatMustPush) {
     ['nothing on the remote', '', { remote_tip: '' }],
   ]
   for (const [outcome, printed, answer] of pushOutcomesThatCannotCarryTheTip) {
-    test(`AC-push-stops-loud: ${outcome} after ${step} stops the lane at push naming the tip and what came back, before any review`, async () => {
+    test(`${outcome} after ${step} stops the lane at push naming the tip and what came back, before any review`, async () => {
       const { result, launchedAgents } = await runLane(args, { ...answers, [scopeLabel]: answer })
       assert.deepEqual([result.status, result.stage], ['failed', 'push'])
       assert.ok(result.reason.includes(stepTip), result.reason)
@@ -179,13 +179,13 @@ const stopsBeforeAnyReview = (result, launchedAgents, stage, rereads = ['scope-0
   assert.deepEqual(launchedAgents, ['build', 'scope-0', ...rereads])
 }
 
-test('AC-scope-relay: the scope agent returns one printed line and nothing the model derives', async () => {
+test('the scope agent returns one printed line and nothing the model derives', async () => {
   const { agentCalls } = await runLane(builtLane, { build: built })
   const schema = agentCalls['scope-0'].options.schema
   assert.deepEqual([schema.required, Object.keys(schema.properties), schema.properties.printed.type], [['printed'], ['printed'], 'string'])
 })
 
-test('AC-scope-relay: the scope agent is handed a printer that takes the lane worktree', async () => {
+test('the scope agent is handed a printer that takes the lane worktree', async () => {
   const { agentCalls } = await runLane(builtLane, { build: built })
   assert.match(agentCalls['scope-0'].prompt.split('\n').at(-1), /^atelier_relay\.py [0-9a-f]{40} '\/w' /)
 })
@@ -198,7 +198,7 @@ const editedLines = [
 ]
 
 for (const [edit, edited] of editedLines) {
-  test(`AC-scope-relay: ${edit} fails the CRC check and quotes the line`, async () => {
+  test(`${edit} fails the CRC check and quotes the line`, async () => {
     let printed
     const { result, launchedAgents } = await aBuiltLaneWith({ edit: line => (printed = edited(line)) })
     assert.notEqual(printed, undefined)
@@ -214,7 +214,7 @@ const nonceMismatches = [
 ]
 
 for (const [difference, labelPart, tipPart] of nonceMismatches) {
-  test(`AC-scope-relay: a well-formed line printed for ${difference} fails the nonce check and quotes the line`, async () => {
+  test(`a well-formed line printed for ${difference} fails the nonce check and quotes the line`, async () => {
     const nonce = `${labelPart}${tipPart || built.tip}`
     const { result, launchedAgents } = await aBuiltLaneWith({ nonce })
     stopsBeforeAnyReview(result, launchedAgents, 'scope')
@@ -223,7 +223,7 @@ for (const [difference, labelPart, tipPart] of nonceMismatches) {
   })
 }
 
-test('AC-scope-relay: a line the sync printer printed for the scope nonce fails at scope and quotes the line', async () => {
+test('a line the sync printer printed for the scope nonce fails at scope and quotes the line', async () => {
   const { result, launchedAgents } = await aBuiltLaneWith({ printerMode: 'sync' })
   stopsBeforeAnyReview(result, launchedAgents, 'scope')
   assert.match(result.reason, /carries the step sync, not scope/)
@@ -239,7 +239,7 @@ const linesThatAreNotRelayLines = [
 ]
 
 for (const [description, printed] of linesThatAreNotRelayLines) {
-  test(`AC-scope-relay: ${description} stops the lane at scope before any review`, async () => {
+  test(`${description} stops the lane at scope before any review`, async () => {
     const { result, launchedAgents } = await aBuiltLaneWith({ printed })
     stopsBeforeAnyReview(result, launchedAgents, 'scope')
     assert.match(result.reason, /relay line/)
@@ -247,7 +247,7 @@ for (const [description, printed] of linesThatAreNotRelayLines) {
   })
 }
 
-test('AC-scope-relay: a scope step that returns no result stops the lane at scope', async () => {
+test('a scope step that returns no result stops the lane at scope', async () => {
   const { result, launchedAgents } = await aBuiltLaneWith(null)
   stopsBeforeAnyReview(result, launchedAgents, 'scope', [])
   assert.match(result.reason, /returned no result/)
@@ -259,14 +259,14 @@ const failedBriefs = [
 ]
 
 for (const [command, answer] of failedBriefs) {
-  test(`AC-failed-command-own-field: a failed ${command} stops the lane at scope naming its error output, before any review`, async () => {
+  test(`a failed ${command} stops the lane at scope naming its error output, before any review`, async () => {
     const { result, launchedAgents } = await aBuiltLaneWith({ remote_tip: built.tip, ...answer })
     stopsBeforeAnyReview(result, launchedAgents, 'scope', [])
     assert.ok(result.reason.includes(answer.brief_error), result.reason)
   })
 }
 
-test('AC-scratch-and-load: the sync prompt does not carry the drive facts', async () => {
+test('the sync prompt does not carry the drive facts', async () => {
   const { agentCalls } = await runLane({ ...resumeArgs, scratch: '/drive-scratch' })
   assert.doesNotMatch(agentCalls.sync.prompt, /drive-scratch/)
 })
@@ -277,7 +277,7 @@ const reachesTheEndAt = (tip) => ({ ...reachesTheEnd, 'r0-review': APPROVE, 'ci-
 const mainCommit = 'f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6'
 
 for (const [what, parents, writesHistory] of [['moved the branch', [otherCommit], true], ['merged main onto the held tip', [resumeTip, mainCommit], false]]) {
-  test(`AC-sync-tip-relayed: a resume whose sync ${what} reviews and reports the relayed tip, and ${writesHistory ? 'names both tips' : 'writes no'} history`, async () => {
+  test(`a resume whose sync ${what} reviews and reports the relayed tip, and ${writesHistory ? 'names both tips' : 'writes no'} history`, async () => {
     const answers = { ...reachesTheEndAt(syncedTip), sync: { head: syncedTip, parents } }
     const { result, launchedAgents } = await runLane(resumeArgs, answers)
     assert.ok(launchedAgents.includes('r0-review'), launchedAgents.join())
@@ -287,31 +287,31 @@ for (const [what, parents, writesHistory] of [['moved the branch', [otherCommit]
   })
 }
 
-test('AC-scope-relay: a scope step after a review fixer that returns no result fails the lane at scope and names no deltaFrom', async () => {
+test('a scope step after a review fixer that returns no result fails the lane at scope and names no deltaFrom', async () => {
   const { result } = await runLane(resumeArgs, { 'r0-review': reviseOnce, 'fix-1': aFixFor, 'scope-1': null })
   assert.deepEqual([result.status, result.stage], ['failed', 'scope'])
   assert.equal(result.deltaFrom, undefined)
 })
 
-test('AC-sync-trunk-moved: a clean sync overtaken by a moving origin/main merges again and goes on', async () => {
+test('a clean sync overtaken by a moving origin/main merges again and goes on', async () => {
   const { result, launchedAgents } = await runLane(resumeArgs, { sync: { main_code: 1 }, 'sync-2': { main_code: 1 }, 'sync-3': {} })
   assert.deepEqual(launchedAgents.slice(0, 3), ['sync', 'sync-2', 'sync-3'])
   assert.notEqual(result.stage, 'sync')
 })
 
-test('AC-sync-trunk-moved: trunk still ahead after the last try escalates at sync saying origin/main kept moving', async () => {
+test('trunk still ahead after the last try escalates at sync saying origin/main kept moving', async () => {
   const { result, launchedAgents } = await runLane(resumeArgs, { sync: { main_code: 1 }, 'sync-2': { main_code: 1 }, 'sync-3': { main_code: 1 } })
   assert.deepEqual([result.status, result.stage], ['escalated', 'sync'])
   assert.match(result.reason, /origin\/main kept moving/)
   assert.deepEqual(launchedAgents, ['sync', 'sync-2', 'sync-3'])
 })
 
-test('AC-sync-trunk-moved: a sync with a note is not run again', async () => {
+test('a sync with a note is not run again', async () => {
   const { launchedAgents } = await runLane(resumeArgs, { sync: { main_code: 1, note: 'push rejected' } })
   assert.deepEqual(launchedAgents, ['sync'])
 })
 
-test('AC-sync-tip-relayed: an up-to-date lane keeps its tip and writes no history', async () => {
+test('an up-to-date lane keeps its tip and writes no history', async () => {
   const { result } = await runLane(resumeArgs, reachesTheEndAt(resumeTip))
   assert.equal(result.tip, resumeTip)
   assert.equal(result.history.some(entry => entry.by === 'sync'), false)
@@ -319,7 +319,7 @@ test('AC-sync-tip-relayed: an up-to-date lane keeps its tip and writes no histor
 
 const relayFailures = [
   ['the agent returned no result', null, undefined],
-  ['incident 3: a head edited to the merge base fails the CRC check', { edit: (line) => line.replace(resumeTip, mainCommit) }, /fails its CRC check/],
+  ['a head edited to the merge base fails the CRC check', { edit: (line) => line.replace(resumeTip, mainCommit) }, /fails its CRC check/],
   ['a line carrying another nonce', { nonce: `sync-${otherCommit}` }, /carries the nonce sync-e5e5/],
   ['the agent printed no line', { printed: 'fatal: not a git repository' }, /is not a relay line/],
   ['git rev-parse HEAD failed', { head_code: 128 }, /reports a failed git command/, 'readable'],
@@ -328,7 +328,7 @@ const relayFailures = [
 ]
 
 for (const [what, scenario, reasonPattern, lineIs] of relayFailures) {
-  test(`AC-sync-relay-failures: a sync where ${what} fails the lane at sync`, async () => {
+  test(`a sync where ${what} fails the lane at sync`, async () => {
     const { result, launchedAgents } = await runLane(resumeArgs, { sync: scenario })
     assert.deepEqual([result.status, result.stage], ['failed', 'sync'])
     if (scenario) {
@@ -339,21 +339,21 @@ for (const [what, scenario, reasonPattern, lineIs] of relayFailures) {
   })
 }
 
-test('AC-sync-relay-failures: a failure quotes the line the agent printed', async () => {
+test('a sync failure quotes the line the agent printed', async () => {
   const printed = 'fatal: not a git repository'
   const { result } = await runLane(resumeArgs, { sync: { printed } })
   assert.ok(result.reason.endsWith(`the printed line: ${printed}`), result.reason)
 })
 
 for (const [what, note, reason] of [['with a note', 'conflict in board.py', 'conflict in board.py'], ['without a note', undefined, `the lane tip ${resumeTip} does not contain origin/main, and the sync named no cause`]]) {
-  test(`AC-sync-conflict-relayed: a sync whose lane does not contain origin/main escalates at sync ${what}`, async () => {
+  test(`a sync whose lane does not contain origin/main escalates at sync ${what}`, async () => {
     const { result, launchedAgents } = await runLane(resumeArgs, { sync: { main_code: 1, merge_tree_code: 2, note } })
     assert.deepEqual([result.status, result.stage, result.reason], ['escalated', 'sync', reason])
     assert.deepEqual(launchedAgents, ['sync'])
   })
 }
 
-test('AC-sync-tip-relayed: the sync agent is handed one relay command line and answers only the printed line and a note', async () => {
+test('the sync agent is handed one relay command line and answers only the printed line and a note', async () => {
   const { agentCalls } = await runLane(resumeArgs)
   const { prompt, options } = agentCalls.sync
   assert.match(prompt.split('\n').at(-1), new RegExp(`^atelier_relay\\.py [0-9a-f]{40} '/w' 'sync' 'sync-${resumeTip}' [0-9a-f]{8}$`))
@@ -430,7 +430,7 @@ test('resume-wording: the shared-red stop names a new run with pr and tip, not a
   assert.doesNotMatch(result.reason, /resume with/)
 })
 
-test('AC-lane-shared-line-named: the builder and fixer prompts say the lane-shared: line of aco brief lists the files inside the scope', async () => {
+test('the builder and fixer prompts say the lane-shared: line of aco brief lists the files inside the scope', async () => {
   const { agentCalls: builderCalls } = await runLane(builtLane, { build: built })
   const { agentCalls: fixerCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': resumeFix })
   for (const prompt of [builderCalls.build.prompt, fixerCalls['fix-1'].prompt]) assert.match(prompt, /`aco brief <item>` prints it on its `lane-shared:` line/)
@@ -445,7 +445,7 @@ test('the sync prompt keeps every git -C command inside a backticked span', asyn
   }
 })
 
-test('AC-outside-facts: the builder and the fixer prompts tell them to edit a path outside the claim, list it, and leave exclusive values alone', async () => {
+test('the builder and the fixer prompts tell them to edit a path outside the claim, list it, and leave exclusive values alone', async () => {
   const { agentCalls: builderCalls } = await runLane(builtLane, { build: built })
   const { agentCalls: fixerCalls } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': resumeFix })
   for (const prompt of [builderCalls.build.prompt, fixerCalls['fix-1'].prompt]) {

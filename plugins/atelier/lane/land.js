@@ -21,7 +21,7 @@ const linesWith = (lines, prefix) => lines.filter(line => line.startsWith(prefix
 
 // The sentence the parent's now gets: the item, the day aco ended the landing, the pull request, the merge commit and what the landing freed, cut to one line of the append's limit.
 function parentSentence({ item, date, number, merge, freed }) {
-  const opening = `#${item} landed on ${date} with PR #${number} (${merge.slice(0, 7)}); freed: `
+  const opening = `#${item} landed on ${date} with PR #${number} (${merge.slice(0, 7) || 'unknown'}); freed: `
   const room = SENTENCE_LIMIT - opening.length - 1
   return `${opening}${cutTo(freed, room)}.`
 }
@@ -71,13 +71,13 @@ async function landed(step, { landing, land, merged_head: mergedHead }) {
     ...exitActions(land, landing),
     ...incomplete.map(line => `aco merged the pull request but its follow-up is incomplete: ${line}`),
     ...LAND_NOTE_PREFIXES.flatMap(prefix => lines.filter(line => line.startsWith(prefix) && line !== LAND_NO_ACTION_LINE)).map(line => `aco printed after the landing: ${line}`),
-    ...headActions(landing.head, mergedHead),
+    ...headActions(landing, mergedHead),
     ...aftermathActions(after, sentence),
   ]
   const next = linesWith(lines, 'next:')
   const notes = lines.filter(line => line.startsWith('uncovered:'))
   return resultInOrder({
-    status: 'landed', stage: LAND_STAGE, pr, tip, approvedTip: tip, landedHead: landing.head || null, merged: merge, freed, ...(next.length && { next: next.join('; ') }), ...(notes.length && { notes }),
+    status: 'landed', stage: LAND_STAGE, pr, tip, approvedTip: tip, landedHead: landing.head || null, merged: merge || null, freed, ...(next.length && { next: next.join('; ') }), ...(notes.length && { notes }),
     ...(actions.length && { requiredHeadActions: actions }),
   })
 }
@@ -89,8 +89,8 @@ function exitActions(land, { incomplete, output }) {
 }
 
 // The head GitHub holds for the pull request after the merge, which aco pinned to the approved tip: a head that cannot be read or differs is the head's to judge at once.
-function headActions(landedHead, read) {
-  if (!landedHead) return [`the head of pull request #${pr} could not be read after the merge (gh api exited ${read.code}: ${read.err}); compare it with the approved tip ${tip} yourself`]
+function headActions({ head: landedHead, merge }, read) {
+  if (!landedHead) return [`the head${merge ? '' : ' and the merge commit'} of pull request #${pr} could not be read after the merge (gh api exited ${read.code}: ${read.err}); compare the head with the approved tip ${tip} yourself`]
   return sameCommit(landedHead, tip) ? [] : [`pull request #${pr} merged at ${landedHead}, not the approved tip ${tip}: roll the merge back at once`]
 }
 

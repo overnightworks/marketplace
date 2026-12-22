@@ -63,7 +63,7 @@ case "$1 $2" in
   "pr list") [ "$FAKE_LIST_CODE" = 0 ] || fail "$FAKE_LIST_CODE" "$FAKE_LIST_ERROR"; printf '%s' "$FAKE_OPEN_PULLS" ;;
   "pr create") [ "$FAKE_CREATE_CODE" = 0 ] || fail "$FAKE_CREATE_CODE" "$FAKE_CREATE_ERROR"; printf '%s\\n' "$*" >> "$0.created"; while [ $# -gt 0 ]; do [ "$1" != --body-file ] || cp "$2" "$0.body"; shift; done; printf 'https://github.com/o/r/pull/%s%s\\n' "$FAKE_CREATED_PULL" "$FAKE_CREATE_SUFFIX" ;;
   "api --method") [ "$FAKE_PATCH_CODE" = 0 ] || fail "$FAKE_PATCH_CODE" "$FAKE_PATCH_ERROR"; printf '%s\\n' "$*" >> "$0.patched"; cp "\${6#body=@}" "$0.patched-body"; printf '%s\\n' "\${4##*/}" ;;
-  "api repos/"*) [ "$4" != .head.sha ] || { [ -z "$FAKE_MERGED_HEAD_ERROR" ] || fail 1 "$FAKE_MERGED_HEAD_ERROR"; printf '%s\\n' "\${FAKE_MERGED_HEAD:-$FAKE_PR_HEAD}"; exit 0; }
+  "api repos/"*) [ "$4" != '.head.sha, .merge_commit_sha' ] || { [ -z "$FAKE_MERGED_HEAD_ERROR" ] || fail 1 "$FAKE_MERGED_HEAD_ERROR"; printf '%s\\n' "\${FAKE_MERGED_HEAD:-$FAKE_PR_HEAD}" "$FAKE_MERGE_COMMIT"; exit 0; }
     [ "$4" != .body ] || { [ "$FAKE_ITEM_CODE" = 0 ] || fail "$FAKE_ITEM_CODE" "$FAKE_ITEM_ERROR"; printf '%s\\n' "$FAKE_ITEM_BODY"; exit 0; }
     [ "$4" != .title ] || { [ "$FAKE_ITEM_CODE" = 0 ] || fail "$FAKE_ITEM_CODE" "$FAKE_ITEM_ERROR"; printf '%s\\n' "$FAKE_ITEM_TITLE"; exit 0; }
     case "$2" in
@@ -230,7 +230,7 @@ const recordEnvironment = (scenario) => ({
 })
 // The fake git's answers to the checkout's top-level directory and common git directory.
 const checkoutEnvironment = (scenario) => ({ FAKE_TOPLEVEL: scenario.toplevel ?? '', FAKE_COMMON_DIR: scenario.common_dir ?? '' })
-// The fake aco's answers to a landing and to the reads and the write that follow it: aco land's output and exit code (land_sleep: seconds it takes), the head GitHub holds for the merged pull request (merged_head, or merged_head_error), the lane item's state and parent (null: none) and the parent's body, and the refusals of the item read, the parent read and the append to its now.
+// The fake aco's answers to a landing and to the reads and the write that follow it: aco land's output and exit code (land_sleep: seconds it takes), the head and merge commit GitHub holds for the merged pull request (merged_head, or merged_head_error), the lane item's state and parent (null: none) and the parent's body, and the refusals of the item read, the parent read and the append to its now.
 export const MERGE_SHA = '5'.repeat(40)
 const landEnvironment = (scenario) => {
   const parent = scenario.parent === undefined ? 'aco-parent' : scenario.parent
@@ -238,7 +238,7 @@ const landEnvironment = (scenario) => {
   return {
     FAKE_LAND_OUTPUT: scenario.land_output ?? `freed: #7 and #8\nnext: #7\nmerged: ${MERGE_SHA}`, FAKE_LAND_CODE: scenario.land_code ?? 0, FAKE_LAND_SLEEP: scenario.land_sleep ?? '',
     FAKE_PARENT: parent ?? '', FAKE_PARENT_JSON: JSON.stringify(parent), FAKE_ITEM_STATE: scenario.item_state ?? 'closed', FAKE_PARENT_SHOW: JSON.stringify({ ok: true, reason: 'shown', state: 'open', body: parentBody }),
-    FAKE_PARENT_ERROR: scenario.parent_error ?? '', FAKE_NOW_ERROR: scenario.now_error ?? '', FAKE_ITEM_SHOW_ERROR: scenario.item_show_error ?? '', FAKE_MERGED_HEAD: scenario.merged_head ?? '', FAKE_MERGED_HEAD_ERROR: scenario.merged_head_error ?? '',
+    FAKE_PARENT_ERROR: scenario.parent_error ?? '', FAKE_NOW_ERROR: scenario.now_error ?? '', FAKE_ITEM_SHOW_ERROR: scenario.item_show_error ?? '', FAKE_MERGED_HEAD: scenario.merged_head ?? '', FAKE_MERGE_COMMIT: MERGE_SHA, FAKE_MERGED_HEAD_ERROR: scenario.merged_head_error ?? '',
   }
 }
 // The fake gh's answer to a read of the item body.

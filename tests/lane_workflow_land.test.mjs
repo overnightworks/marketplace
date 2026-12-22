@@ -11,6 +11,7 @@ const READS = ['land-checkout', 'land', 'aftermath']
 // What a landing run that comes after aco merged finds: the worktree is gone, so any git read in it fails.
 const WORKTREE_GONE = { branch_code: 128 }
 const SENTENCE = new RegExp(`^aco-parent #1 landed on \\d{4}-\\d{2}-\\d{2} with PR #1 \\(${MERGE_SHA.slice(0, 7)}\\); freed: #7 and #8\\.$`)
+const SENTENCE_OF_NOTHING_FREED = new RegExp(`with PR #1 \\(${MERGE_SHA.slice(0, 7)}\\); freed: unknown\\.$`)
 const weeklyLimit = "You've hit your weekly limit · resets Nov 20"
 const resumeOfTheLandingRun = { land: true, pr: resumedLane.pr, tip: resumeTip }
 
@@ -125,6 +126,27 @@ test('a door that was killed and left the gate off ends landed with aco\'s resto
     assert.ok(result.requiredHeadActions.some(action => action.includes('aco land exited 2 after the merge') && action.includes(output)), JSON.stringify(result.requiredHeadActions))
     assert.ok(fs.readFileSync(output, 'utf8').includes(door[0]))
   })
+})
+
+test('a landing run that finds the pull request merged and released already, after a refusal that left it merging, ends landed with the merge commit GitHub holds, without a resume', async () => {
+  const [refused, landed] = await landing(async (lane) => [
+    await runLane(lane, { branch: PRIMARY_CHECKOUT.branch, land: { land_code: 2, land_output: 'ERROR: pull request #1 may still be merging (HTTP 502); re-run aco land 1 --head <sha>' } }, noWait),
+    await runLane(lane, { branch: WORKTREE_GONE, land: { land_output: 'LANDED pull request #1 already; nothing left to release' }, aftermath: { claim: null } }, noWait),
+  ])
+  assert.equal(refused.result.status, 'awaiting-head')
+  assert.equal(landed.result.status, 'landed')
+  assert.equal(landed.result.merged, MERGE_SHA)
+  assert.equal(landed.result.approvedTip, landed.result.landedHead)
+  assert.ok(!('resume' in landed.result))
+  assert.match(landed.nowAppended[0], SENTENCE_OF_NOTHING_FREED)
+})
+
+test('a pull request merged and released already whose merge commit GitHub cannot be asked ends landed with no merge commit and a line among the actions that says so', async () => {
+  const { result, nowAppended } = await landingRun({ land: { land_output: 'LANDED pull request #1 already; nothing left to release', merged_head_error: 'HTTP 502' } })
+  assert.equal(result.status, 'landed')
+  assert.equal(result.merged, null)
+  assert.match(nowAppended[0], /with PR #1 \(unknown\); freed: unknown\.$/)
+  assert.ok(result.requiredHeadActions.some(action => /head and the merge commit of pull request #1 could not be read.*HTTP 502/.test(action)), JSON.stringify(result.requiredHeadActions))
 })
 
 test('a parent write that fails after the merge leaves the run landed with the failure and the sentence among the actions', async () => {

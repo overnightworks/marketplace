@@ -103,7 +103,9 @@ LAND_POLL_INTERVAL_SECONDS = 2
 # The lines of aco land the land step relays in full: aco's notes, its line about a quality door it had to kill, and the sentence of a merge whose follow-up failed.
 MERGED_PREFIX = "merged:"
 INCOMPLETE_MERGE_PREFIX = "MERGED "
-MERGE_LINE_PREFIXES = (MERGED_PREFIX, INCOMPLETE_MERGE_PREFIX)
+# A rerun that finds the pull request merged and released already names no merge commit.
+RELEASED_MERGE_PREFIX = "LANDED pull request #"
+MERGE_LINE_PREFIXES = (MERGED_PREFIX, INCOMPLETE_MERGE_PREFIX, RELEASED_MERGE_PREFIX)
 # aco prints the sentence of a merge whose follow-up failed as an error, with its CLI prefix.
 ERROR_PREFIX = "ERROR: "
 MERGE_COMMIT = re.compile(rf"^(?:{MERGED_PREFIX} |{INCOMPLETE_MERGE_PREFIX}pull request #\d+ as )([^\s;]+)", re.MULTILINE)
@@ -412,8 +414,8 @@ def checkout_commands(*_arguments: str) -> Plan:
 
 
 def land_commands(pull: str, tip: str, _scratch: str, repository: str, _run: str) -> Plan:
-    """The landing, which `run_landing` runs through the kept files, and then the head of the pull request as GitHub holds it once aco merged it."""
-    merged_head = ("gh", "api", f"{api(repository)}/pulls/{pull}", "--jq", ".head.sha")
+    """The landing, which `run_landing` runs through the kept files, and then the head and merge commit of the pull request as GitHub holds them once aco merged it."""
+    merged_head = ("gh", "api", f"{api(repository)}/pulls/{pull}", "--jq", ".head.sha, .merge_commit_sha")
     return (("land", ("aco", "land", pull, "--head", tip)), ("merged_head", lambda ran: merged_head if holds_merge(ran["land"].stdout) else ("true",)))
 
 
@@ -971,16 +973,17 @@ def installed_lane() -> dict[str, Json]:
 
 
 def landing_values(ran: Ran, landing: KeptLanding) -> dict[str, Json]:
-    """Whether aco land has ended and merged, the file that keeps its whole output, the lines of it the lane acts on in full, and once merged the day it ended, the head GitHub holds, the merge commit and the sentences of an incomplete follow-up."""
+    """Whether aco land has ended and merged, the file that keeps its whole output, the lines of it the lane acts on in full, and once merged the day it ended, the head GitHub holds, the merge commit aco names (else the one GitHub holds) and the sentences of an incomplete follow-up."""
     output = ran["land"].stdout
     merged = landing.finished() and holds_merge(output)
     lines = [line for line in land_lines(output) if line.startswith(RELAYED_LAND_PREFIXES)]
     found: dict[str, Json] = {"finished": landing.finished(), "merged": merged, "output": str(landing.output_file), "lines": lines}
     if merged:
+        head, merge_commit = [*(ran["merged_head"].stdout.split() if ran["merged_head"].returncode == 0 else []), "", ""][:2]
         found.update(
             date=landing.date(),
-            head=ran["merged_head"].stdout.strip() if ran["merged_head"].returncode == 0 else "",
-            merge=MERGE_COMMIT.findall("\n".join(lines))[0],
+            head=head,
+            merge=next(iter(MERGE_COMMIT.findall("\n".join(lines))), merge_commit),
             incomplete=[line for line in lines if line.startswith(INCOMPLETE_MERGE_PREFIX)],
         )
     return found

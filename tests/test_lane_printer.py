@@ -158,7 +158,7 @@ LONG_HINT = "hint: " + "x" * 300
 def landing_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """An `aco` and a `gh` on PATH, steered by files in the returned directory.
 
-    `aco land` logs its call, sleeps `land-sleep` seconds, prints `land-output` and exits with `land-code`; `aco item show` prints `item-json` or, for the parent, `parent-json`; `aco item edit` logs its call; `gh api` prints the head sha.
+    `aco land` logs its call, sleeps `land-sleep` seconds, prints `land-output` and exits with `land-code`; `aco item show` prints `item-json` or, for the parent, `parent-json`; `aco item edit` logs its call; `gh api` prints the head sha and the merge commit.
     """
     tools = tmp_path / "tools"
     tools.mkdir()
@@ -175,7 +175,7 @@ esac
 """
     )
     gh = tools / "gh"
-    gh.write_text(f"#!/bin/sh\necho '{LANDED_HEAD}'\n")
+    gh.write_text(f"#!/bin/sh\nprintf '%s\\n' '{LANDED_HEAD}' '{MERGE_SHA}'\n")
     for fake in (aco, gh):
         fake.chmod(0o755)
     (tools / "land-output").write_text(f"freed: #7\nnext: #8\nmerged: {MERGE_SHA}\n{LONG_HINT}\n")
@@ -221,11 +221,12 @@ def test_the_land_step_runs_aco_land_once_on_the_given_head_and_a_second_read_pr
         (f"merged: {MERGE_SHA}\n", "0", True),
         (f"MERGED pull request #1 as {MERGE_SHA}; follow-up incomplete: release (held); re-run aco land 1 --head {MERGE_SHA}\n", "2", True),
         (f"ERROR: MERGED pull request #1 as {MERGE_SHA}; follow-up incomplete: release (held); re-run aco land 1 --head {MERGE_SHA}\n", "2", True),
+        ("LANDED pull request #1 already; nothing left to release\n", "0", True),
         ("ERROR: the pull request has no green check\nnext: wait for CI\n", "2", False),
     ],
-    ids=["merged-line", "merged-with-an-incomplete-follow-up", "merged-with-an-incomplete-follow-up-printed-as-an-error", "refusal-before-any-write"],
+    ids=["merged-line", "merged-with-an-incomplete-follow-up", "merged-with-an-incomplete-follow-up-printed-as-an-error", "merged-and-released-already", "refusal-before-any-write"],
 )
-def test_the_land_step_reports_a_merge_by_its_merged_line_or_its_merged_sentence_and_lands_again_in_a_later_run_after_a_refusal(
+def test_the_land_step_reports_a_merge_by_the_line_aco_prints_for_it_and_lands_again_in_a_later_run_after_a_refusal(
     tmp_path: Path, landing_tools: Path, scratch: Path, capsys: pytest.CaptureFixture[str], output: str, code: str, merged: bool
 ) -> None:
     (landing_tools / "land-output").write_text(output)

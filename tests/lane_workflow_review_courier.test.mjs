@@ -5,10 +5,10 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, courierBriefOf, relayCommandOf, installFake, APPROVE, resumeArgs, olderTip, bodyLane, materialLane, failedAtReview, reviewFinding, failedCourier, codexHung, waitFor } from './lane_workflow_harness.mjs'
+import { runLane, courierBriefOf, relayCommandOf, underCoverage, writeCourierTranscript, installFake, APPROVE, resumeArgs, olderTip, bodyLane, materialLane, failedAtReview, reviewFinding, failedCourier, codexHung, waitFor } from './lane_workflow_harness.mjs'
 
-// Runs the courier's start command as written in a scratch directory with stub gh and codex; the stub codex copies its stdin aside.
-async function runStartCommand({ failingProgram, contract = 'c', fileFromBrief = brief => brief }) {
+// Runs the courier's start command as written in a scratch directory with stub gh and codex; the stub codex copies its stdin aside. The transcript the command cuts the brief from holds it as briefInTranscript gives it.
+async function runStartCommand({ failingProgram, contract = 'c', briefInTranscript = brief => brief }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-review-start-'))
   try {
     const [scratch, worktree, bin] = ['scratch', 'worktree', 'bin'].map(name => fs.mkdirSync(path.join(root, name)) ?? path.join(root, name))
@@ -18,10 +18,10 @@ async function runStartCommand({ failingProgram, contract = 'c', fileFromBrief =
     const { agentCalls } = await runLane({ ...bodyLane, contract, risk: 'material', scratch, worktree }, { 'r0-review': APPROVE })
     const prompt = agentCalls['r0-gate'].prompt
     const startLine = prompt.split('\n').find(line => line.includes('codex exec')).trim()
-    const brief = path.join(scratch, startLine.match(/< (\S+-brief\.md)/)[1].split('/').at(-1))
-    const writtenBrief = courierBriefOf(prompt).brief
-    fs.writeFileSync(brief, fileFromBrief(writtenBrief))
-    const ran = spawnSync('sh', ['-c', relayCommandOf(startLine)], { cwd: root, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8' })
+    const { brief } = courierBriefOf(prompt)
+    const home = path.join(root, 'home')
+    writeCourierTranscript(home, prompt.replace(brief, () => briefInTranscript(brief)))
+    const ran = spawnSync('sh', ['-c', underCoverage(relayCommandOf(startLine))], { cwd: root, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, HOME: home }, encoding: 'utf8' })
     const marker = fs.readdirSync(scratch).find(name => name.endsWith('.exit'))
     const schemaInLine = startLine.match(/printf %s '(.*?)' > /)[1]
     return { ran, schemaInLine, schemaSeenByCodex: () => fs.existsSync(`${root}/codex-schema-at-start`) && fs.readFileSync(`${root}/codex-schema-at-start`, 'utf8'), stdinOfCodex: () => fs.existsSync(`${root}/codex-stdin`) && fs.readFileSync(`${root}/codex-stdin`, 'utf8'), scratch, marker }
@@ -64,10 +64,10 @@ test('courier-start-command: a failed append exits non-zero and starts no Codex'
 })
 
 for (const [name, options] of [
-  ['a brief with one word changed', { fileFromBrief: brief => brief.replace('independent', 'dependent') }],
-  ['the courier\'s own prompt instead of the brief', { fileFromBrief: () => 'You are a courier for one independent Codex review.' }],
-  ['the courier prompt\'s second line after the brief\'s first line', { fileFromBrief: brief => { const [firstLine, ...otherLines] = brief.split('\n'); return [firstLine, 'You are a courier for one independent Codex review. Do not review anything yourself and do not edit the repository.', ...otherLines].join('\n') } }],
-  ['a non-ASCII brief retyped with a different character', { contract: 'Prüfe 5 € genau', fileFromBrief: brief => brief.replace('€', 'EUR') }],
+  ['a brief with one word changed', { briefInTranscript: brief => brief.replace('independent', 'dependent') }],
+  ['the courier\'s own prompt instead of the brief', { briefInTranscript: () => 'You are a courier for one independent Codex review.' }],
+  ['the courier prompt\'s second line after the brief\'s first line', { briefInTranscript: brief => { const [firstLine, ...otherLines] = brief.split('\n'); return [firstLine, 'You are a courier for one independent Codex review. Do not review anything yourself and do not edit the repository.', ...otherLines].join('\n') } }],
+  ['a non-ASCII brief retyped with a different character', { contract: 'Prüfe 5 € genau', briefInTranscript: brief => brief.replace('€', 'EUR') }],
 ]) {
   test(`courier-brief-check: ${name} exits non-zero, names the mismatch and starts no Codex`, async () => {
     const { ran, stdinOfCodex, marker } = await runStartCommand(options)
@@ -79,9 +79,9 @@ for (const [name, options] of [
 }
 
 for (const [name, options] of [
-  ['trailing blank lines', { fileFromBrief: brief => `${brief}\n\n  \n` }],
-  ['every line indented and blank lines between lines', { fileFromBrief: brief => brief.split('\n').map(line => `  ${line}`).join('\n\n') }],
-  ['a run of spaces inside its lines', { fileFromBrief: brief => brief.replaceAll(' ', '   ') }],
+  ['trailing blank lines', { briefInTranscript: brief => `${brief}\n\n  \n` }],
+  ['every line indented and blank lines between lines', { briefInTranscript: brief => brief.split('\n').map(line => `  ${line}`).join('\n\n') }],
+  ['a run of spaces inside its lines', { briefInTranscript: brief => brief.replaceAll(' ', '   ') }],
   ['non-ASCII text', { contract: 'Prüfe 5 € und 日本語 😀 genau' }],
 ]) {
   test(`courier-brief-check: a brief with ${name} starts Codex`, async () => {

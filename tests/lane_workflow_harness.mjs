@@ -14,19 +14,16 @@ import { blobId } from '../scripts/build_lane.mjs'
 const LANE_BUNDLE = new URL('../plugins/atelier/workflows/lane.js', import.meta.url)
 // `export ` becomes spaces, so the source keeps every character's offset.
 export const laneSource = () => fs.readFileSync(LANE_BUNDLE, 'utf8').replace(/^export const meta/m, `${' '.repeat('export '.length)}const meta`)
-// Makes the named part of the bundle (laneBuild, laneCi, laneRelay, laneReview, laneTest) run the given statements first, so a test can break one part.
-export const partReplaced = (part, statements) => (source) => {
-  const declaration = `async function ${part}(A) {`
-  if (!source.includes(declaration)) throw new Error(`the bundle has no part ${part}`)
+// Puts the statements right behind the declaration in the bundle source.
+const insertedAfter = (source, declaration, statements, missing) => {
+  if (!source.includes(declaration)) throw new Error(missing)
   return source.replace(declaration, `${declaration}\n${statements}\n`)
 }
+// Makes the named part of the bundle (laneBuild, laneCi, laneRelay, laneReview, laneTest) run the given statements first, so a test can break one part.
+export const partReplaced = (part, statements) => (source) => insertedAfter(source, `async function ${part}(A) {`, statements, `the bundle has no part ${part}`)
 // Adds to every lane result a `probe` field holding what the expression yields over the lane's state, so a test can read one of the lane's own functions.
 export const resultProbed = (expression) => ({
-  transform: (source) => {
-    const declaration = 'const resultInOrder = (result) => {'
-    if (!source.includes(declaration)) throw new Error('the bundle has no resultInOrder')
-    return source.replace(declaration, `${declaration}\n  result.probe = ${expression}\n`)
-  },
+  transform: (source) => insertedAfter(source, 'const resultInOrder = (result) => {', `  result.probe = ${expression}`, 'the bundle has no resultInOrder'),
 })
 
 // Stand-ins for the programs the printer runs, steered by environment variables the harness sets for the child only.

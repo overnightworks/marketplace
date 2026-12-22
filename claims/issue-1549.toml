@@ -1,7 +1,0 @@
-claim_id = "9c6f52fc1d574a96a041d1f095797401"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "f9ee9abffe64152b3c1f31e0216abed840019086"
-branch = "claude/issue-1549-logging-standard-link"
-scope = ["docs/standards.md"]
-opened_commit = "83d5c47cf288916c325b768c6f4f63c6f76d4c39"

@@ -127,71 +127,109 @@ test('a pull request read that fails with an error other than the rate limit end
   assert.equal(calls.gh, BRANCH_READS + 1)
 })
 
-// A read refused on each of the printer's three tries, then the rate limit shows its quota at zero for the first RATE_EXHAUSTED_CALLS waits and refilled after.
+// A read refused on each of the printer's three tries, then the probe shows its quota exhausted for the first RATE_EXHAUSTED_CALLS rounds.
 const refused = { network_error: rateLimitMessages[0], network_fails: 3 }
-const RATE_EXHAUSTED_CALLS = 2
+const RATE_EXHAUSTED_CALLS = 1
 const WAIT_BOUND = await bundleConstant('RATE_LIMIT_WAIT_BOUND_SECONDS')
 const WAIT_SKEW = await bundleConstant('RATE_LIMIT_RESET_SKEW_SECONDS')
 const MAX_WAIT_CALLS = await bundleConstant('MAX_RATE_LIMIT_WAIT_CALLS')
-const WITHIN_THE_BOUND = WAIT_BOUND / 2
+const FIRST_PAUSE = await bundleConstant('RATE_LIMIT_PAUSE_SECONDS')
+const MAX_PAUSES = await bundleConstant('MAX_RATE_LIMIT_PAUSES')
+const PAUSES = Array.from({ length: MAX_PAUSES }, (_, index) => FIRST_PAUSE * 2 ** index)
+// No farther than the one sleep noWait lets a wait call report.
+const WITHIN_THE_BOUND = WAIT_BOUND / 4
 const OVER_THE_BOUND = WAIT_BOUND * 2
+// The seconds the reset read by the fake may lie behind the printer's clock.
+const CLOCK_SECONDS = 10
+const waitsOf = (launchedAgents, label) => launchedAgents.filter(agent => agent.startsWith(`${label}-wait`)).length
 
-test('a scope read the rate limit refuses on every in-printer try waits for the reset and the lane reaches ready-to-land', async () => {
-  const { result, launchedAgents } = await runLane(resumeArgs, { 'scope-resume': { ...refused, rate_exhausted_calls: RATE_EXHAUSTED_CALLS, rate_reset_in: WITHIN_THE_BOUND }, ...throughCi }, noWait)
-  assert.equal(result.status, 'ready-to-land', result.reason)
-  assert.ok(launchedAgents.some(label => label.startsWith('scope-resume-wait')))
-})
-
-test('a ci read the rate limit refuses on every in-printer try waits for the reset and the lane reaches ready-to-land', async () => {
-  const { result, launchedAgents } = await runLane(resumeArgs, { 'ci-read-0': { ...refused, rate_exhausted_calls: RATE_EXHAUSTED_CALLS, rate_reset_in: WITHIN_THE_BOUND }, ...throughCi }, noWait)
-  assert.equal(result.status, 'ready-to-land', result.reason)
-  assert.ok(launchedAgents.some(label => label.startsWith('ci-read-0-wait')))
-})
-
-test('a rate limit reset beyond the wait bound ends the lane awaiting-head at scope after one wait', async () => {
-  const { result, launchedAgents } = await runLane(resumeArgs, { 'scope-resume': { ...refused, rate_exhausted_calls: RATE_EXHAUSTED_CALLS, rate_reset_in: OVER_THE_BOUND } }, noWait)
-  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
-  assert.match(result.reason, /GitHub is unreachable[\s\S]*rate limit refused[\s\S]*more than \d+ seconds away/)
-  assert.equal(launchedAgents.filter(label => label.startsWith('scope-resume-wait')).length, 1)
-})
-
-for (const [name, scenario] of [['unreadable', { rate_error: 'gh: HTTP 500' }], ['naming no reset', { rate_exhausted_calls: 0 }]]) {
-  test(`a rate_limit read ${name} ends the lane awaiting-head at scope as without a wait`, async () => {
-    const { result } = await runLane(resumeArgs, { 'scope-resume': { ...refused, ...scenario } }, noWait)
-    assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
-    assert.match(result.reason, /GitHub is unreachable[\s\S]*rate limit refused/)
+for (const label of ['scope-resume', 'ci-read-0']) {
+  test(`a ${label} read the rate limit refuses waits for the reset the headers name and the lane reaches ready-to-land`, async () => {
+    const { result, launchedAgents, rateLimitSleeps } = await runLane(resumeArgs, { [label]: { ...refused, rate_exhausted_calls: RATE_EXHAUSTED_CALLS, rate_reset_in: WITHIN_THE_BOUND }, ...throughCi }, noWait)
+    assert.equal(result.status, 'ready-to-land', result.reason)
+    assert.equal(waitsOf(launchedAgents, label), 1)
+    assert.ok(rateLimitSleeps[0] > WITHIN_THE_BOUND - CLOCK_SECONDS && rateLimitSleeps[0] <= WITHIN_THE_BOUND, `slept ${rateLimitSleeps[0]}`)
   })
 }
 
-test('a quota that stays at zero ends the lane awaiting-head after the hard cap of waits', async () => {
-  const { result, launchedAgents } = await runLane(resumeArgs, { 'scope-resume': { ...refused, rate_exhausted_calls: 1000, rate_reset_in: WITHIN_THE_BOUND } }, noWait)
-  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
-  assert.ok(launchedAgents.filter(label => label.startsWith('scope-resume-wait')).length <= MAX_WAIT_CALLS)
+test('the retry-after header of a refused probe wins over the reset it names', async () => {
+  const retryAfter = 120
+  const { result, rateLimitSleeps } = await runLane(resumeArgs, { 'scope-resume': { ...refused, rate_exhausted_calls: RATE_EXHAUSTED_CALLS, rate_reset_in: WITHIN_THE_BOUND, rate_retry_after: retryAfter }, ...throughCi }, noWait)
+  assert.equal(result.status, 'ready-to-land', result.reason)
+  assert.deepEqual(rateLimitSleeps, [retryAfter])
 })
 
-// A rerun the limit refuses again waits a second round: the quota shows zero on the first wait call, refilled on the second, and again on the third.
-const refusedTwice = { ...refused, network_fails: 6 }
-const SECOND_ROUND_FIRST_WAIT_CALL = 3
+test('a refusal of the GraphQL probe alone, which GitHub answers with HTTP 200, is waited for', async () => {
+  const { result, rateLimitSleeps } = await runLane(resumeArgs, { 'scope-resume': { ...refused, rate_graphql_refused: '1', rate_reset_in: WITHIN_THE_BOUND }, ...throughCi }, noWait)
+  assert.equal(result.status, 'ready-to-land', result.reason)
+  assert.ok(rateLimitSleeps[0] > WITHIN_THE_BOUND - CLOCK_SECONDS, `slept ${rateLimitSleeps[0]}`)
+})
 
-test('a rerun refused again whose rate limit then shows no exhausted quota ends the lane awaiting-head', async () => {
-  const { result } = await runLane(resumeArgs, { 'scope-resume': { ...refusedTwice, rate_exhausted_calls: 1, rate_reset_in: WITHIN_THE_BOUND } }, noWait)
+// Each refused run of the step is three printer tries, so this many failed tries refuse the first run and one rerun per pause.
+const refusedThrough = (pauses) => ({ network_error: rateLimitMessages[0], network_fails: 3 * pauses })
+
+test('a refusal that names no time is waited for in doubling pauses until the call goes through', async () => {
+  const { result, rateLimitSleeps } = await runLane(resumeArgs, { 'scope-resume': refusedThrough(3), ...throughCi }, noWait)
+  assert.equal(result.status, 'ready-to-land', result.reason)
+  assert.deepEqual(rateLimitSleeps, PAUSES.slice(0, 3))
+})
+
+test('a refusal that names no time and outlasts the pauses ends the lane awaiting-head saying how long it waited', async () => {
+  const { result, rateLimitSleeps } = await runLane(resumeArgs, { 'scope-resume': { network_error: rateLimitMessages[0], network_fails: 'always' } }, noWait)
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
-  assert.match(result.reason, /nothing exhausted any more/)
+  assert.deepEqual(rateLimitSleeps.filter(Boolean), PAUSES)
+  const waited = PAUSES.reduce((total, pause) => total + pause, 0)
+  assert.match(result.reason, new RegExp(`GitHub is unreachable[\\s\\S]*rate limit refused[\\s\\S]*names no reset[\\s\\S]*waited ${waited} seconds`))
+})
+
+test('a rate limit reset beyond the wait bound ends the lane awaiting-head at scope after one wait', async () => {
+  const { result, launchedAgents, rateLimitSleeps } = await runLane(resumeArgs, { 'scope-resume': { ...refused, rate_exhausted_calls: RATE_EXHAUSTED_CALLS, rate_reset_in: OVER_THE_BOUND } }, noWait)
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
+  assert.match(result.reason, /GitHub is unreachable[\s\S]*rate limit refused[\s\S]*core names is more than \d+ seconds away[\s\S]*waited 0 seconds/)
+  assert.equal(waitsOf(launchedAgents, 'scope-resume'), 1)
+  assert.deepEqual(rateLimitSleeps, [undefined])
+})
+
+for (const [name, scenario] of [['fails', { rate_error: 'gh: HTTP 500' }], ['cannot reach GitHub', { rate_error: 'gh: Could not resolve host' }]]) {
+  test(`a probe that ${name} ends the lane awaiting-head at scope as without a wait`, async () => {
+    const { result, launchedAgents } = await runLane(resumeArgs, { 'scope-resume': { ...refused, ...scenario } }, noWait)
+    assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
+    assert.match(result.reason, /GitHub is unreachable[\s\S]*rate limit refused[\s\S]*could not be read/)
+    assert.equal(waitsOf(launchedAgents, 'scope-resume'), 1)
+  })
+}
+
+const defaultBound = withConstants({ NETWORK_WAIT_SECONDS: 0 })
+
+// A clock that never passes the reset: every wait call reports nothing slept.
+const stuckClock = withConstants({ ...NO_WAIT, RATE_LIMIT_SLEEP_SECONDS: 0 })
+
+test('a clock that never reaches the reset ends the lane awaiting-head after the hard cap of waits', async () => {
+  const { result, launchedAgents } = await runLane(resumeArgs, { 'scope-resume': { ...refused, rate_exhausted_calls: 1000, rate_reset_in: WITHIN_THE_BOUND } }, stuckClock)
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
+  assert.equal(waitsOf(launchedAgents, 'scope-resume'), MAX_WAIT_CALLS)
+  assert.match(result.reason, /after the most waits/)
+})
+
+// The skipped sleep leaves the clock standing, so only the total bound or the cap of waits can end the wait for the reset.
+test('pauses before a named reset leave enough wait calls for the total bound to end the wait', async () => {
+  const { result } = await runLane(resumeArgs, { 'scope-resume': { ...refused, network_fails: 'always', rate_open_rounds: 2, rate_exhausted_calls: 1000, rate_reset_in: WAIT_BOUND - FIRST_PAUSE * 3 } }, defaultBound)
+  assert.match(result.reason, /past the total wait bound/)
 })
 
 // A one-second total bound with a skew that keeps the reset within it makes the total reachable; the harness skips the printer's sleep, so the seconds the printer reports as slept are read from the run.
 const tinyBound = withConstants({ ...NO_WAIT, RATE_LIMIT_SLEEP_SECONDS: 1, RATE_LIMIT_WAIT_BOUND_SECONDS: 1, RATE_LIMIT_RESET_SKEW_SECONDS: WAIT_BOUND })
-const defaultBound = withConstants({ NETWORK_WAIT_SECONDS: 0 })
 
-test('the seconds slept add up across rerun rounds and end the lane awaiting-head past the total bound', async () => {
-  const { result, launchedAgents, rateLimitSleeps } = await runLane(resumeArgs, { 'scope-resume': { ...refusedTwice, rate_exhausted_calls: 1, rate_exhausted_again_at: SECOND_ROUND_FIRST_WAIT_CALL, rate_reset_in: WITHIN_THE_BOUND } }, tinyBound)
+test('wait calls toward a known reset ask GitHub nothing more, add up their seconds slept and end the lane awaiting-head past the total bound', async () => {
+  const { result, launchedAgents, rateLimitSleeps, rateProbeRounds } = await runLane(resumeArgs, { 'scope-resume': { ...refused, rate_exhausted_calls: 1, rate_reset_in: WITHIN_THE_BOUND } }, tinyBound)
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
-  assert.match(result.reason, /held after waiting 2 seconds/)
-  assert.equal(launchedAgents.filter(label => label.startsWith('scope-resume-wait')).length, SECOND_ROUND_FIRST_WAIT_CALL)
-  assert.deepEqual(rateLimitSleeps.slice(0, 1), [1])
+  assert.match(result.reason, /held[\s\S]*waited 2 seconds/)
+  assert.equal(waitsOf(launchedAgents, 'scope-resume'), 2)
+  assert.deepEqual(rateLimitSleeps, [1, 1])
+  assert.equal(rateProbeRounds, 1)
 })
 
-// The printer sleeps toward a reset at most sleep_within (the total bound plus the skew) ahead and reports nothing slept for a later one.
+// The printer sleeps toward a time at most the total bound plus the skew ahead and reports nothing slept for a later one.
 for (const [name, resetIn, sleeps] of [['at the bound sleeps', WAIT_BOUND, true], ['beyond the bound plus the skew skips the sleep', WAIT_BOUND + 2 * WAIT_SKEW, false]]) {
   test(`a rate limit reset ${name}`, async () => {
     const { rateLimitSleeps } = await runLane(resumeArgs, { 'scope-resume': { ...refused, rate_exhausted_calls: 1000, rate_reset_in: resetIn } }, defaultBound)

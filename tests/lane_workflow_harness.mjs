@@ -45,14 +45,24 @@ const NETWORK_DOWN = `calls=$(( $(cat "$0.calls" 2>/dev/null || echo 0) + 1 )); 
 [ -z "$FAKE_NETWORK_ERROR" ] || { down_calls=$(( $(cat "$0.down-calls" 2>/dev/null || echo 0) + 1 )); echo "$down_calls" > "$0.down-calls"; }
 if [ -n "$FAKE_NETWORK_ERROR" ] && { [ "$FAKE_NETWORK_FAILS" = always ] || [ "$down_calls" -le "$FAKE_NETWORK_FAILS" ]; }; then [ -z "$FAKE_NETWORK_STDOUT" ] || printf '%s\\n' "$FAKE_NETWORK_STDOUT"; printf '%s\\n' "$FAKE_NETWORK_ERROR" >&2; exit 1; fi
 `
-// api rate_limit costs no quota and counts apart from the other calls: the first FAKE_RATE_EXHAUSTED_CALLS calls show the core quota at zero with its reset FAKE_RATE_RESET_IN seconds ahead, later ones a refilled quota except call number FAKE_RATE_EXHAUSTED_AGAIN_AT, which shows it at zero again; FAKE_RATE_ERROR makes it fail.
+// api -i --silent is the wait step's probe of a quota (user for core, graphql) and counts apart from the other calls, a round starting with the core probe: the first FAKE_RATE_EXHAUSTED_CALLS rounds, but for the first FAKE_RATE_OPEN_ROUNDS of them, refuse the core probe with nothing remaining and its reset
+// FAKE_RATE_RESET_IN seconds ahead; FAKE_RATE_GRAPHQL_REFUSED refuses the graphql probe the way GitHub does, with HTTP 200 and an error; FAKE_RATE_RETRY_AFTER is the retry-after header of a refused probe;
+// FAKE_RATE_ERROR fails a probe with that error and no headers.
 // run view logs its arguments in a file beside the fake and prints the file FAKE_RUN_LOG, or fails with FAKE_RUN_VIEW_CODE.
 export const FAKE_GH = `#!/bin/sh
-if [ "$1 $2" = "api rate_limit" ]; then
+if [ "$1 $2 $3" = "api -i --silent" ]; then
   [ -z "$FAKE_RATE_ERROR" ] || { printf '%s\\n' "$FAKE_RATE_ERROR" >&2; exit 1; }
-  rate_calls=$(( $(cat "$0.rate-calls" 2>/dev/null || echo 0) + 1 )); echo "$rate_calls" > "$0.rate-calls"
-  if [ "$rate_calls" -le "$FAKE_RATE_EXHAUSTED_CALLS" ] || [ "$rate_calls" = "$FAKE_RATE_EXHAUSTED_AGAIN_AT" ]; then remaining=0; else remaining=5000; fi
-  printf '{"resources":{"core":{"limit":5000,"remaining":%s,"reset":%s},"graphql":{"limit":5000,"remaining":5000,"reset":1}}}' "$remaining" "$(( $(date +%s) + FAKE_RATE_RESET_IN ))"
+  rounds=$(cat "$0.rate-calls" 2>/dev/null || echo 0); quota=graphql; status='200 OK'; remaining=5000; refusal=
+  if [ "$4" = user ]; then
+    quota=core; rounds=$(( rounds + 1 )); echo "$rounds" > "$0.rate-calls"
+    if [ "$rounds" -gt "$FAKE_RATE_OPEN_ROUNDS" ] && [ "$rounds" -le "$FAKE_RATE_EXHAUSTED_CALLS" ]; then status='403 Forbidden'; remaining=0; refusal='gh: API rate limit exceeded for user ID 1. (HTTP 403)'; fi
+  elif [ -n "$FAKE_RATE_GRAPHQL_REFUSED" ]; then
+    remaining=0; refusal='gh: API rate limit already exceeded for user ID 1.'
+  fi
+  printf 'HTTP/2.0 %s\\nX-Ratelimit-Remaining: %s\\nX-Ratelimit-Reset: %s\\nX-Ratelimit-Resource: %s\\n' "$status" "$remaining" "$(( $(date +%s) + FAKE_RATE_RESET_IN ))" "$quota"
+  [ -z "$refusal" ] || [ -z "$FAKE_RATE_RETRY_AFTER" ] || printf 'Retry-After: %s\\n' "$FAKE_RATE_RETRY_AFTER"
+  printf '\\n'
+  [ -z "$refusal" ] || { printf '%s\\n' "$refusal" >&2; exit 1; }
   exit 0
 fi
 ${NETWORK_DOWN}fail() { printf '%s\\n' "$2" >&2; exit "$1"; }
@@ -412,7 +422,7 @@ export async function runLane(args, answers = {}, options = {}) {
     })
   }
   const printerEnvironment = (scenario, line) => ({
-    ...process.env, LC_ALL: 'de_DE.UTF-8', PATH: `${fakeCommands()}:${process.env.PATH}`, ...gitEnvironment(scenario, newestTip, args.branch), ...checkoutEnvironment(scenario), ...transportEnvironment(scenario), ...itemEnvironment(scenario), ...recordEnvironment(scenario), ...installedPluginEnvironment(scenario), ...landEnvironment(scenario),
+    ...process.env, LC_ALL: 'de_DE.UTF-8', PATH: `${fakeCommands()}:${process.env.PATH}`, ...gitEnvironment(scenario, newestTip, args.branch), ...checkoutEnvironment(scenario), ...transportEnvironment(scenario), ...rateLimitEnvironment(scenario), ...itemEnvironment(scenario), ...recordEnvironment(scenario), ...installedPluginEnvironment(scenario), ...landEnvironment(scenario),
     FAKE_SHOW_OUTPUT: showOutput(scenario, line, storedBefore), ...pullEnvironment(scenario), ...doorEnvironment(), FAKE_BRIEF_OUTPUT: briefOutput(scenario), ...ghEnv(scenario, newestTip),
   })
   const printedBy = (prompt, scenario, reread, label) => {
@@ -437,7 +447,7 @@ export async function runLane(args, answers = {}, options = {}) {
     const printed = printedBy(prompt, answer, reread, label)
     if (/-wait-\d+$/.test(label)) rateLimitSleeps.push(JSON.parse(printed).v.slept)
     if (answer.head && !base.startsWith('scope-')) newestTip = answer.head
-    const { installed_build: _installedBuild, item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, open_pulls: _openPulls, list_code: _listCode, list_error: _listError, create_code: _createCode, create_error: _createError, created_pull: _createdPull, create_suffix: _createSuffix, patch_code: _patchCode, patch_error: _patchError, check_error: _checkError, check_output: _checkOutput, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, claim: _claim, rate_exhausted_calls: _rateExhaustedCalls, rate_exhausted_again_at: _rateExhaustedAgainAt, rate_reset_in: _rateResetIn, rate_error: _rateError, printed: _printed, ...report } = answer
+    const { installed_build: _installedBuild, item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, open_pulls: _openPulls, list_code: _listCode, list_error: _listError, create_code: _createCode, create_error: _createError, created_pull: _createdPull, create_suffix: _createSuffix, patch_code: _patchCode, patch_error: _patchError, check_error: _checkError, check_output: _checkOutput, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, claim: _claim, rate_exhausted_calls: _rateExhaustedCalls, rate_open_rounds: _rateOpenRounds, rate_reset_in: _rateResetIn, rate_error: _rateError, rate_graphql_refused: _rateGraphqlRefused, rate_retry_after: _rateRetryAfter, printed: _printed, ...report } = answer
     return reread ? { printed } : { ...report, printed }
   }
   // The worktree check and the begin of the run come before every lane's work and the add and the record courier after every lane that leaves one, so the launch lists hold only the agents between them; agentCalls keeps both.
@@ -451,7 +461,7 @@ export async function runLane(args, answers = {}, options = {}) {
   const ignore = () => {}
   try {
     const result = await Promise.race([compileLane(source)(args, agent, parallel, async () => [], ignore, ignore), runEnded]).then(async ended => { await assertNamesHowToGoOn(source, args, ended, newestTip); return ended })
-    return { killed, result: structuredClone(result), createdPulls: loggedLines(fakeBin, 'gh.created'), checkedPulls: loggedLines(fakeBin, 'aco.checked'), pullBody: fakeBin && fs.existsSync(path.join(fakeBin, 'gh.body')) ? fs.readFileSync(path.join(fakeBin, 'gh.body'), 'utf8') : null, patchedPulls: loggedLines(fakeBin, 'gh.patched'), patchedBody: fakeBin && fs.existsSync(path.join(fakeBin, 'gh.patched-body')) ? fs.readFileSync(path.join(fakeBin, 'gh.patched-body'), 'utf8') : null, laneRecordCalls: loggedLines(fakeBin, 'aco.lane-record').map(line => line.split(' ')), recordingCalls: loggedLines(fakeBin, 'aco.recording'), landCalls: loggedLines(fakeBin, 'aco.land'), nowAppended: loggedLines(fakeBin, 'aco.now'), pushed: Boolean(fakeBin) && fs.existsSync(path.join(fakeBin, 'git.pushed')), calls: callsOf(fakeBin), launchedAgents, launchedPrompts, agentCalls, writtenRecords, rateLimitSleeps }
+    return { killed, result: structuredClone(result), createdPulls: loggedLines(fakeBin, 'gh.created'), checkedPulls: loggedLines(fakeBin, 'aco.checked'), pullBody: fakeBin && fs.existsSync(path.join(fakeBin, 'gh.body')) ? fs.readFileSync(path.join(fakeBin, 'gh.body'), 'utf8') : null, patchedPulls: loggedLines(fakeBin, 'gh.patched'), patchedBody: fakeBin && fs.existsSync(path.join(fakeBin, 'gh.patched-body')) ? fs.readFileSync(path.join(fakeBin, 'gh.patched-body'), 'utf8') : null, laneRecordCalls: loggedLines(fakeBin, 'aco.lane-record').map(line => line.split(' ')), recordingCalls: loggedLines(fakeBin, 'aco.recording'), landCalls: loggedLines(fakeBin, 'aco.land'), nowAppended: loggedLines(fakeBin, 'aco.now'), pushed: Boolean(fakeBin) && fs.existsSync(path.join(fakeBin, 'git.pushed')), calls: callsOf(fakeBin), launchedAgents, launchedPrompts, agentCalls, writtenRecords, rateLimitSleeps, rateProbeRounds: Number(readIfPresent(fakeBin && path.join(fakeBin, 'gh.rate-calls'))) }
   } finally {
     if (fakeBin) fs.rmSync(fakeBin, { recursive: true })
   }
@@ -470,7 +480,11 @@ export const storedLane = (run) => {
 }
 
 const transportEnvironment = (scenario) => ({
-  FAKE_LATER_BEGIN_ERROR: scenario.later_begin_error ?? '', FAKE_ADDS_BEFORE_REFUSAL: scenario.adds_before_refusal ?? 1, FAKE_ADDS_BEFORE_ADD_REFUSAL: scenario.adds_before_add_refusal ?? 0, FAKE_ADD_REFUSALS: scenario.add_refusals ?? 1000, FAKE_PUSH_ERROR: scenario.push_error ?? '', FAKE_NETWORK_ERROR: scenario.network_error ?? '', FAKE_NETWORK_STDOUT: scenario.network_stdout ?? '', FAKE_NETWORK_FAILS: scenario.network_fails ?? 1, FAKE_BRIEF_ERROR: scenario.brief_error ?? '', FAKE_RATE_EXHAUSTED_CALLS: scenario.rate_exhausted_calls ?? 0, FAKE_RATE_EXHAUSTED_AGAIN_AT: scenario.rate_exhausted_again_at ?? 0, FAKE_RATE_RESET_IN: scenario.rate_reset_in ?? 600, FAKE_RATE_ERROR: scenario.rate_error ?? '',
+  FAKE_LATER_BEGIN_ERROR: scenario.later_begin_error ?? '', FAKE_ADDS_BEFORE_REFUSAL: scenario.adds_before_refusal ?? 1, FAKE_ADDS_BEFORE_ADD_REFUSAL: scenario.adds_before_add_refusal ?? 0, FAKE_ADD_REFUSALS: scenario.add_refusals ?? 1000, FAKE_PUSH_ERROR: scenario.push_error ?? '', FAKE_NETWORK_ERROR: scenario.network_error ?? '', FAKE_NETWORK_STDOUT: scenario.network_stdout ?? '', FAKE_NETWORK_FAILS: scenario.network_fails ?? 1, FAKE_BRIEF_ERROR: scenario.brief_error ?? '',
+})
+
+const rateLimitEnvironment = (scenario) => ({
+  FAKE_RATE_EXHAUSTED_CALLS: scenario.rate_exhausted_calls ?? 0, FAKE_RATE_OPEN_ROUNDS: scenario.rate_open_rounds ?? 0, FAKE_RATE_RESET_IN: scenario.rate_reset_in ?? 600, FAKE_RATE_ERROR: scenario.rate_error ?? '', FAKE_RATE_GRAPHQL_REFUSED: scenario.rate_graphql_refused ?? '', FAKE_RATE_RETRY_AFTER: scenario.rate_retry_after ?? '',
 })
 
 // The runs `aco lane-record show --json` lists for the claim: this run's own entry (the printer's run id replaces @RUN@) and the earlier runs with the review verdicts their stored records hold.
@@ -668,8 +682,8 @@ export const withConstants = (constants) => ({
 // Renames the brief's marker words where they are declared as quoted strings, in the bundle and in the printer, so a side that spells a marker itself no longer meets the other; the new word is as long, so the bundle keeps its length.
 const renameMarkers = (text) => text.replace(/("BRIEF_(?:START|END)":\s*")BRIEF-/g, '$1MARKS-')
 export const renamedBriefMarkers = { transform: renameMarkers, printerTransform: renameMarkers }
-// Zeroes the wait before a retry of an unreachable forge and the sleep of the rate-limit wait step.
-export const NO_WAIT = { NETWORK_WAIT_SECONDS: 0, RATE_LIMIT_SLEEP_SECONDS: 0 }
+// Zeroes the wait before a retry of an unreachable forge and lets one call of the rate-limit wait step, whose sleep the copy skips, report it has slept all the way to its target.
+export const NO_WAIT = { NETWORK_WAIT_SECONDS: 0, RATE_LIMIT_SLEEP_SECONDS: 999 }
 export const noWait = withConstants(NO_WAIT)
 // The launcher finds its transcript under the home directory, so the home the printer screens against is set in its source.
 export const homeProbe = '/home/lane-home-probe'

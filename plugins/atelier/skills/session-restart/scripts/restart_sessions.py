@@ -325,7 +325,10 @@ def stop_cutoff(value: str, now: float) -> float:
         named = datetime.strptime(value, STOPPED_AT_FORMAT)
     except ValueError:
         raise argparse.ArgumentTypeError(f'"{value}" is no time of the form "YYYY-MM-DD HH:MM"') from None
-    passes = [named.replace(fold=fold).timestamp() for fold in (0, 1)]
+    # only the passes the local clock shows: a minute the spring change skips has none
+    passes = [t for fold in (0, 1) if datetime.fromtimestamp(t := named.replace(fold=fold).timestamp()) == named]
+    if not passes:
+        raise argparse.ArgumentTypeError(f'"{value}" is no such local time')
     if min(passes) > now:
         raise argparse.ArgumentTypeError(f'"{value}" lies in the future')
     return max(passes) + 60

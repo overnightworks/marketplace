@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
@@ -503,6 +504,13 @@ def test_a_moment_of_the_repeated_autumn_hour_covers_both_passes(berlin_time):
     cutoff = restart.stop_cutoff(moment(second_pass), second_pass)
 
     assert cutoff > second_pass
+
+
+def test_a_minute_the_spring_clock_skips_is_refused(berlin_time):
+    clock_reads_01_45 = datetime(2026, 3, 29, 0, 45, tzinfo=timezone.utc).timestamp()
+
+    with pytest.raises(argparse.ArgumentTypeError):
+        restart.stop_cutoff("2026-03-29 02:30", clock_reads_01_45)
 
 
 @pytest.mark.parametrize(

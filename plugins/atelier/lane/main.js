@@ -758,8 +758,8 @@ while (true) {
   history.push({ after: spent.total, by: `ci-${n - 1}`, verdict: ci.verdict, blocking: ci.failing.map(f => f.where), deterministic: ci.failing.filter(f => f.deterministic === true).map(f => f.where) })
   if (ci.readError) return await openResult('failed', 'ci', { reason: ci.readError })
   if (ci.pending) {
-    // The batch of a flake re-run is consumed by now, so another watch would lose it.
-    if (!firstPendingWatch && !rerunBatch) {
+    // Another watch after a re-run would re-run the job again, or lose the flake batch that is consumed by now.
+    if (!firstPendingWatch && !ci.reran) {
       firstPendingWatch = { number: n - 1, tip }
       log(`CI is still pending at ${tip}; watching it once more`)
       continue

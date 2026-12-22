@@ -88,7 +88,7 @@ export async function laneCi(A) {
   async function rerunAll(red) {
     const reruns = await Promise.all(red.map(rerunJob))
     const failing = red.flatMap((one, index) => afterRerun(one, reruns[index]))
-    return { green: failing.length === 0, failing, red: [] }
+    return { green: failing.length === 0, failing, red: [], reran: true }
   }
 
   async function ciFindings() {

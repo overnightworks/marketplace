@@ -431,8 +431,9 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   running stays running and none is started a second time. A ready-to-land result
   whose CI ended only in that second watch says so in `ciSecondWatch`. A second pending
   read ends the lane awaiting-head at `ci`, its reason naming the pending checks and both
-  watches. The pending read of a fixer-disputed flake's re-run gets no second watch and
-  ends the lane the same way, naming the pending checks. Resume with `pr` and `tip` once
+  watches. A pending read of a watch that re-ran a job (a setup-step failure, or a
+  fixer-disputed flake) gets no second watch and ends the lane the same way, naming the
+  pending checks. Resume with `pr` and `tip` once
   CI has finished.
 - When the open checks of a CI read are `quality / verdict` (with a job link) and at most
   `quality / sonar`, all red, the ci step runs quality's merge door as

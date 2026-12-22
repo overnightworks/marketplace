@@ -1,7 +1,7 @@
 // A CI answer that is not green while checks are still pending is watched once more and ends the lane awaiting-head on the second pending read; a failed check with a pending one goes to a fixer.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { tip, lane, required, check, ciAnswer, driveCi, briefStates, runLane, resumeArgs, resumeTip, APPROVE, PASS, greenCi, heldTester, testerLabels, tolerates } from './lane_workflow_harness.mjs'
+import { tip, lane, required, check, ciAnswer, driveCi, briefStates, runLane, resumeArgs, resumeTip, APPROVE, PASS, greenCi, heldTester, testerLabels, tolerates, redJob, roundTip, reviewedRoundFix } from './lane_workflow_harness.mjs'
 
 const stillQueued = [
   ['only pending checks in the listing', [check(required, 'pending'), check('Python: tests', 'pending'), check('lint', 'pass')], undefined, /"Python: tests", "quality \/ verdict"/],
@@ -167,4 +167,14 @@ test('ci-pending: a tester still running at the first pending read is awaited on
   assert.equal(result.status, 'ready-to-land', result.reason)
   assert.deepEqual(testerLabels(launchedAgents), ['e2e-0'])
   assert.equal(result.history.filter(entry => entry.by.startsWith('e2e')).length, 1)
+})
+
+test('ci-pending: a pending read after a setup-step re-run ends the run without a second re-run of the job', async () => {
+  const job = redJob('Node: tests', 'Set up job')
+  const red = ciAnswer([check(required, 'pass'), check('Node: tests', 'fail')], { green: false, failing: job.findings, red: [job] })
+  const stillRunning = { link: job.link, bucket: 'pending', findings: [] }
+  const listing = { checks: [check(required, 'pass'), check('Node: tests', 'pending')] }
+  const { result, launchedAgents } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': red, 'ci-0-rerun-1': stillRunning, 'ci-read-0': listing, 'ci-1': red, 'ci-1-rerun-1': stillRunning, 'ci-read-1': listing })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
+  assert.deepEqual(launchedAgents.filter(label => /-rerun-/.test(label)), ['ci-0-rerun-1'])
 })

@@ -737,13 +737,13 @@ while (true) {
   phase('Test and CI')
   const testBeginStop = needTest && !pendingTest ? await beginRun() : null
   if (testBeginStop) return testBeginStop
+  const secondWatch = firstPendingWatch?.number === n - 1
   // The second watch starts no tester: a tip that needs one gets it once that watch is clear.
-  if (needTest && !pendingTest && !E2E_AFTER_CI && firstPendingWatch?.number !== n - 1) startTest()
+  if (needTest && !pendingTest && !E2E_AFTER_CI && !secondWatch) startTest()
   const rerunBatch = rerunRed
   const ci = await watchCi(n, rerunBatch?.red)
   rerunRed = undefined
   n++
-  const secondWatch = firstPendingWatch?.number === n - 2
   if (!ci || ci.problem || ci.unreachable) {
     const stop = pendingTest && await settleTest(ci)
     if (ci?.unreachable) return stop || await openResult('awaiting-head', 'ci', { reason: `${ci.unreachable} Start a new run with ${runForm()} once it answers.`, ...(provenOnTip() && { requiredHeadActions: restCheckActions() }) })

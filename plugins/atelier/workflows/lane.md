@@ -435,10 +435,11 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   naming the pending checks and both watches. A second watch that is lost (the watcher
   returns no result or a problem, or its CI read cannot read the pull request) ends the
   lane the same way, its reason naming the first watch and why the second gave no answer;
-  any other lost watch ends it failed at `ci`. A pending read of a watch that re-ran a job
-  (a setup-step failure, or a fixer-disputed flake) gets no second watch and ends the lane
-  the same way, naming the pending checks. Resume with `pr` and `tip` once CI has
-  finished.
+  any other lost watch ends it failed at `ci`. At a lost watch the stop of a tester still
+  running comes first: without a usable result it ends the lane at `test`. A pending read
+  of a watch that re-ran a job (a setup-step failure, or a fixer-disputed flake) gets no
+  second watch and ends the lane the same way, naming the pending checks. Resume with `pr`
+  and `tip` once CI has finished.
 - When the open checks of a CI read are `quality / verdict` (with a job link) and at most
   `quality / sonar`, all red, the ci step runs quality's merge door as
   `quality merge <owner>/<repo>#<pr> --head <head> --dry-run` (never without `--dry-run`) and relays only its exit

@@ -1,8 +1,0 @@
-claim_id = "251fe4faf14a4b1da8e64da58be8f130"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "9e778cc7a3ff860c43776434f4d8fc1d790a0965"
-branch = "claude/issue-1573-lane-coverage-per-source"
-scope = [".github/workflows/ci.yml", "docs/ARCHITECTURE.md", "scripts", "sonar-project.properties", "tests"]
-opened_commit = "24907e99967bcc352c04b44fe910d716ce719eae"
-whole_reason = "The mapped report, the floor that reads it and the exclusion it ends prove each other."

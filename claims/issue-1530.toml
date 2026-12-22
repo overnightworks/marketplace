@@ -1,8 +1,0 @@
-claim_id = "a55acc1479b64e55925d7ad1fff93cff"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "f3cf763100851983afb01996ee7ceab7dc1196b9"
-branch = "claude/issue-1530-antigravity-judge-as-a-printer-step"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "59869cecad3a07165ecb26310970389a9bcaabc6"
-whole_reason = "One script moves into the printer, with the generated lane.js, lane.md and its harness tests."

@@ -598,7 +598,7 @@ if (lookStop) return lookStop
 // A pull request that already exists for the branch is adopted; a refused open ends at the open stage and the resume is the tip alone, which adopts whatever exists.
 // The courier writes the pull request body to the file and the printer step screens and posts it.
 async function relayBodyFile({ file, courierLabel, ...step }) {
-  const { brief, before } = textCourier({ text: pullRequestBody(), subject: 'the pull request body of one lane', file, scratch: A.scratch, label: courierLabel })
+  const { brief, before } = textCourier({ text: pullRequestBody(), subject: 'the pull request body of one lane', file, worktree: A.worktree, label: courierLabel })
   return await relay({ ...step, brief, before })
 }
 async function openPullRequest() {

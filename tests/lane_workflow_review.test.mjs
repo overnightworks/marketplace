@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, builtLane, followup, built, builtReuse, partReplaced, courierBriefOf, resumedLane, APPROVE, PASS, greenCi, finding, resumeArgs, resumeTip, resumeFixedTip, resumeFix, unchangedFix, reachesTheEnd, docsFinding, delegatedLineOfContract, bodyLane, failedAtReview, reviewFinding, briefStates } from './lane_workflow_harness.mjs'
+import { runLane, builtLane, followup, built, builtReuse, partReplaced, courierBriefOf, relayCommandOf, resigned, resumedLane, APPROVE, PASS, greenCi, finding, resumeArgs, resumeTip, resumeFixedTip, resumeFix, unchangedFix, reachesTheEnd, docsFinding, delegatedLineOfContract, bodyLane, failedAtReview, reviewFinding, briefStates } from './lane_workflow_harness.mjs'
 
 const driveGate = (options) => runLane({ ...resumedLane, risk: 'material' }, { 'r0-review': APPROVE }, options)
 
@@ -92,7 +92,7 @@ test('courier-brief-markers: the courier prompt puts the brief between two marke
   assert.ok(token.includes('r0-gate'), token)
   assert.ok(!brief.includes(token))
   assert.ok(brief.startsWith(delegatedLineOfContract()))
-  assert.equal(token.split('-').at(-1), prompt.match(/= ([0-9a-f]{8}) \] \|\|/)[1])
+  assert.equal(token.split('-').at(-1), prompt.match(/'verify' '[^']*' '([0-9a-f]{8})'/)[1])
   assert.doesNotMatch(prompt, /copy it verbatim|write the brief to/i)
 })
 
@@ -116,23 +116,20 @@ test('workflow-runtime: a workflow script naming a Node or web global fails unde
   assert.match(result.reason, /TextEncoder is not defined/)
 })
 
-test('review-brief-checksum: the checksum in the Codex courier command equals what its printer prints for a brief with two-, three- and four-byte characters', async () => {
+test('review-brief-checksum: the checksum the Codex courier verifies against equals the one its printer computes for a brief with two-, three- and four-byte characters', async () => {
   const contract = 'Größe é, 日本語 の契約, 🙂 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢'
   const { agentCalls } = await runLane({ ...resumedLane, contract, risk: 'material' }, { 'r0-review': APPROVE })
   const prompt = agentCalls['r0-gate'].prompt
   const brief = courierBriefOf(prompt).brief
-  const printer = prompt.match(/python3 -c '([^']*)' < /)[1]
-  const checksum = prompt.match(/= ([0-9a-f]{8}) \] \|\|/)[1]
+  const [call, file] = prompt.match(/atelier_relay\.py [0-9a-f]{40} '[^']*' 'verify' '([^']*)'(?: '[^']*')* [0-9a-f]{8}/)
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'brief-checksum-'))
   try {
     const briefFile = path.join(directory, 'brief.md')
     fs.writeFileSync(briefFile, `${brief}\n`)
-    const stdin = fs.openSync(briefFile, 'r')
-    const printed = spawnSync('python3', ['-c', printer], { stdio: [stdin, 'pipe', 'pipe'], encoding: 'utf8' })
-    fs.closeSync(stdin)
+    const command = relayCommandOf(resigned(call.replace(file, briefFile)))
+    const ran = spawnSync('bash', ['-c', command], { encoding: 'utf8' })
     assert.ok(brief.includes('🙂') && brief.includes('日本語') && brief.includes('é'))
-    assert.equal(printed.status, 0, printed.stderr)
-    assert.equal(printed.stdout.trim(), checksum)
+    assert.equal(ran.status, 0, ran.stderr)
   } finally {
     fs.rmSync(directory, { recursive: true })
   }

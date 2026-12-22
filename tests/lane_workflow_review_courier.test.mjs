@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, courierBriefOf, installFake, APPROVE, resumeArgs, olderTip, bodyLane, materialLane, failedAtReview, reviewFinding, failedCourier, codexHung, waitFor } from './lane_workflow_harness.mjs'
+import { runLane, courierBriefOf, relayCommandOf, installFake, APPROVE, resumeArgs, olderTip, bodyLane, materialLane, failedAtReview, reviewFinding, failedCourier, codexHung, waitFor } from './lane_workflow_harness.mjs'
 
 // Runs the courier's start command as written in a scratch directory with stub gh and codex; the stub codex copies its stdin aside.
 async function runStartCommand({ failingProgram, contract = 'c', fileFromBrief = brief => brief }) {
@@ -21,7 +21,7 @@ async function runStartCommand({ failingProgram, contract = 'c', fileFromBrief =
     const brief = path.join(scratch, startLine.match(/< (\S+-brief\.md)/)[1].split('/').at(-1))
     const writtenBrief = courierBriefOf(prompt).brief
     fs.writeFileSync(brief, fileFromBrief(writtenBrief))
-    const ran = spawnSync('sh', ['-c', startLine], { cwd: root, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8' })
+    const ran = spawnSync('sh', ['-c', relayCommandOf(startLine)], { cwd: root, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8' })
     const marker = fs.readdirSync(scratch).find(name => name.endsWith('.exit'))
     const schemaInLine = startLine.match(/printf %s '(.*?)' > /)[1]
     return { ran, schemaInLine, schemaSeenByCodex: () => fs.existsSync(`${root}/codex-schema-at-start`) && fs.readFileSync(`${root}/codex-schema-at-start`, 'utf8'), stdinOfCodex: () => fs.existsSync(`${root}/codex-stdin`) && fs.readFileSync(`${root}/codex-stdin`, 'utf8'), scratch, marker }
@@ -81,6 +81,7 @@ for (const [name, options] of [
 for (const [name, options] of [
   ['trailing blank lines', { fileFromBrief: brief => `${brief}\n\n  \n` }],
   ['every line indented and blank lines between lines', { fileFromBrief: brief => brief.split('\n').map(line => `  ${line}`).join('\n\n') }],
+  ['a run of spaces inside its lines', { fileFromBrief: brief => brief.replaceAll(' ', '   ') }],
   ['non-ASCII text', { contract: 'Prüfe 5 € und 日本語 😀 genau' }],
 ]) {
   test(`courier-brief-check: a brief with ${name} starts Codex`, async () => {

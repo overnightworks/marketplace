@@ -54,6 +54,13 @@ const RATE_LIMIT_RESET_SKEW_SECONDS = RELAY_SHARED.RATE_LIMIT_RESET_SKEW_SECONDS
 const MAX_RATE_LIMIT_WAIT_CALLS = 16
 // The command a relay call runs: the plugin's launcher, which resolves the printer by its blob id.
 const RELAY_LAUNCHER = 'atelier_relay.py'
+// One launcher call, the one form of every command a lane step or courier runs: the worktree and the printer's arguments each quoted, the CRC32 of them all last.
+const printerCall = (worktree, ...printerArguments) => {
+  const received = [worktree, ...printerArguments.map(String)]
+  return `${RELAY_LAUNCHER} ${PRINTER_BLOB} ${[...received.map((argument) => shellQuoted(argument)), crc32(received.join('\0'))].join(' ')}`
+}
+// A courier prompt's brief between its two marker lines, which the printer's cut step reads back out of the courier's own transcript.
+const betweenMarkerLines = (token, text) => `${RELAY_SHARED.BRIEF_START} ${token}\n${text}\n${RELAY_SHARED.BRIEF_END} ${token}`
 // The most paths the printer lists of one git answer; the lane's briefs name the cut.
 const PRINTED_PATH_LIMIT = RELAY_SHARED.PRINTED_PATH_LIMIT
 // The marker the printer ends a cut error text with.
@@ -176,8 +183,8 @@ async function relayStep(A) {
   // A value a command prints reaches a decision only through one line the printer wrote (printer.py): the agent runs the launcher on the printer's git blob id and relays the printed line unchanged,
   // and a retyped or edited line fails its CRC32; the lane reads only what the printer decided to print, and a value equal to its declared default is put back once the CRC passed.
   // The printer takes the worktree first and the CRC32 of every argument before it last, checks it before its first command and runs its commands in the worktree, so a retyped argument ends the command before any of the printer's commands ran.
-  // A step may bring a command that must succeed first (the record step cuts its file from the transcript and compares its CRC32).
-  const relayCommand = (...relayArgs) => { const received = [A.worktree, ...relayArgs.map(String)]; return `${before ? before + ' && ' : ''}${RELAY_LAUNCHER} ${PRINTER_BLOB} ${[...received.map((argument) => shellQuoted(argument)), crc32(received.join('\0'))].join(' ')}` }
+  // A step may bring a command that must succeed first (the record step's brief cut, itself a printer call under the CRC).
+  const relayCommand = (...relayArgs) => `${before ? before + ' && ' : ''}${printerCall(A.worktree, ...relayArgs)}`
   const RELAY_ASK = `run this one command line exactly as written with a Bash timeout of ${RELAY_SHARED.RELAY_ASK_TIMEOUT_SECONDS * 1000} ms, without changing it or its directory, and return the line it prints unchanged as printed; when it prints no line, return its error output as printed:`
   const RELAY_LINE = /^\{"crc":"([0-9a-f]{8})","v":(.*)\}$/
   // The printer sorts checks.open by name and bucket, because the order of the listing decides nothing and a model that

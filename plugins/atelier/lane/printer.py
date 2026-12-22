@@ -131,6 +131,8 @@ GATE_COMMANDS = ("body", "view", "start", "end", "begin", "list", "create")
 LANE_RECORD_WRITES = frozenset(("begin", "add"))
 # The commands whose output is not printed: their exit code and error text say what a decision needs.
 UNPRINTED_OUTPUT = frozenset(("brief", "view", "check", "checks", "rules", "runs", "log", "door", "changed", "headruns", "lane", "rate", "conflict", "merged", "item", "list", "descends", "behind", "body", "land", "merged_head", "edit", "parentbody"))
+# The outputs printed whole, never cut: a path the lane runs a command in.
+WHOLE_OUTPUT = frozenset(("common",))
 # The installed plugin's lane script and the line of it that names its build (scripts/build_lane.mjs writes it).
 INSTALLED_PLUGIN = "atelier@atelier"
 INSTALLED_LANE_SCRIPT = Path("workflows") / "lane.js"
@@ -746,7 +748,7 @@ def command_values(step: str, ran: Ran) -> dict[str, dict[str, Json]]:
         if name.startswith("diff"):
             value["size"] = len(outcome.stdout.strip())
         elif name not in UNPRINTED_OUTPUT:
-            value["out"] = outcome.stdout.strip()[:PRINTED_OUTPUT_LENGTH]
+            value["out"] = outcome.stdout.strip()[: None if name in WHOLE_OUTPUT else PRINTED_OUTPUT_LENGTH]
         values[name] = value
     return values
 

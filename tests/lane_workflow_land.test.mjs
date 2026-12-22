@@ -343,6 +343,13 @@ test('a landing run without a readable primary checkout fails at input before th
   assert.deepEqual(launchedAgents, ['land-checkout'])
 })
 
+test('a landing run runs aco land in a primary checkout whose path is longer than the printed output length', async () => {
+  const primary = `/${'repositories/'.repeat(10)}repo`
+  const { launchedPrompts } = await landingRun({ branch: { common_dir: `${primary}/.git` } })
+  const landCommand = launchedPrompts.map(prompt => prompt.split('\n').at(-1)).find(line => line.includes(" 'land' "))
+  assert.ok(landCommand.includes(`'${primary}'`), landCommand)
+})
+
 for (const [name, extra] of [
   ['build', { build: 'a brief', pr: undefined, tip: undefined }],
   ['fixFirst', { fixFirst: [{ where: 'a.py:1', kind: 'defect', text: 't', rule: 'r', evidence: 'e' }] }],

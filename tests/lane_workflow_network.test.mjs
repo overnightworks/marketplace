@@ -211,12 +211,13 @@ test('a clock that never reaches the reset ends the lane awaiting-head after the
 // A one-second total bound with a skew that keeps the reset within it makes the total reachable; the harness skips the printer's sleep, so the seconds the printer reports as slept are read from the run.
 const tinyBound = withConstants({ ...NO_WAIT, RATE_LIMIT_SLEEP_SECONDS: 1, RATE_LIMIT_WAIT_BOUND_SECONDS: 1, RATE_LIMIT_RESET_SKEW_SECONDS: WAIT_BOUND })
 
-test('the seconds slept add up across wait calls and end the lane awaiting-head past the total bound', async () => {
-  const { result, launchedAgents, rateLimitSleeps } = await runLane(resumeArgs, { 'scope-resume': { ...refused, rate_exhausted_calls: 1, rate_reset_in: WITHIN_THE_BOUND } }, tinyBound)
+test('wait calls toward a known reset ask GitHub nothing more, add up their seconds slept and end the lane awaiting-head past the total bound', async () => {
+  const { result, launchedAgents, rateLimitSleeps, rateProbeRounds } = await runLane(resumeArgs, { 'scope-resume': { ...refused, rate_exhausted_calls: 1, rate_reset_in: WITHIN_THE_BOUND } }, tinyBound)
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
   assert.match(result.reason, /held[\s\S]*waited 2 seconds/)
   assert.equal(waitsOf(launchedAgents, 'scope-resume'), 2)
   assert.deepEqual(rateLimitSleeps, [1, 1])
+  assert.equal(rateProbeRounds, 1)
 })
 
 const defaultBound = withConstants({ NETWORK_WAIT_SECONDS: 0 })

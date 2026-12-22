@@ -21,7 +21,7 @@ function findingsOfEntry(entry, stage, isMiss) {
     const text = String(where).replace(/[\s;→]+/g, ' ').trim()
     const key = JSON.stringify([text, stage])
     const had = found.get(key)
-    found.set(key, { text, stage, count: (had?.count ?? 0) + 1, misses: (had?.misses ?? 0) + (isMiss(where) ? 1 : 0) })
+    found.set(key, { stage, count: (had?.count ?? 0) + 1, misses: (had?.misses ?? 0) + (isMiss(where) ? 1 : 0) })
   }
   return found
 }

@@ -810,10 +810,11 @@ def probed(ran: Ran, now: int, pause: int) -> dict[str, Json] | None:
     times = {name: found for name, (headers, refused) in answers.items() if (found := named_time(headers, refused, now)) and found > now}
     if not times and len(answers) < len(RATE_PROBES):
         return None
+    paused_until = now + pause if pause else 0
     return {
         "quotas": [f"{name} {headers['x-ratelimit-remaining']}" for name, (headers, _refused) in answers.items() if headers.get("x-ratelimit-remaining", "").isdigit()],
         "exhausted": sorted(times),
-        "until": max(times.values()) if times else now + pause if pause else 0,
+        "until": max(times.values()) if times else paused_until,
     }
 
 

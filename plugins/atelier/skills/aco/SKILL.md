@@ -39,11 +39,11 @@ claimed, reviewed and landed; this says *how*.
    actionable item (`docs/specs/next.spec.md`, NEXT-62..68).
 3. `aco board --json` reads the whole board, read-only (bare `aco board` refuses);
    the browser view for deciding expectation lines is `aco serve` (`docs/specs/serve.spec.md`).
-- To pull an item first, label it (or its nearest open container) `priority:first` (where the
-  repository lacks the label, `gh label create priority:first` once) and name the in-force source in
-  a comment (a ruling line, for example `#915 line 2 A`, or the operator's chat order quoted with
-  its date). An item's caller gives no level (NEXT-80), so an `operator` item that should go first
-  needs the label too. The levels and their order are aco's `docs/specs/next.spec.md` (NEXT-78..83).
+- What carries `priority:first` is `HEAD.md`'s to say ("Items", Order). Set it on the item or its
+  nearest open container (where the repository lacks the label, `gh label create priority:first`
+  once) and name the in-force source in the body: a ruling line, for example `#915 line 2 A`, the
+  operator's words quoted with their date, the release or the standard. An item's caller gives no
+  level (NEXT-80). The levels and their order are aco's `docs/specs/next.spec.md` (NEXT-78..88).
 
 ## Start a lane
 

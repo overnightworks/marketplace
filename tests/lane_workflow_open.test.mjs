@@ -62,12 +62,13 @@ for (const [form, args, answers] of runFormsWithoutPull) {
   })
 }
 
-for (const [form, args, answers] of [
+for (const [form, args, answers, ciCheckError = lastChild] of [
   ['the run that opens the pull request', builtLane, { ...builtApproved, open: { check_error: lastChild } }],
   ['a run started with pr and tip', resumeArgs, reviewApproved],
+  ['a run whose aco check fails otherwise after the open step saw the refusal', builtLane, { ...builtApproved, open: { check_error: lastChild } }, 'ERROR: HTTP 502'],
 ]) {
   test(`${form} reaches ready-to-land when aco check refuses only the unclosed parent, and names that parent before the landing`, async () => {
-    const { result, launchedAgents } = await runLane(args, { ...answers, 'ci-read-0': { check_error: lastChild } })
+    const { result, launchedAgents } = await runLane(args, { ...answers, 'ci-read-0': { check_error: ciCheckError } })
     assert.equal(result.status, 'ready-to-land', result.reason)
     assert.ok(launchedAgents.includes('e2e-0'))
     const actions = result.requiredHeadActions

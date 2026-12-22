@@ -618,6 +618,7 @@ async function relayBodyFile({ file, courierLabel, ...step }) {
   const { brief, before } = textCourier({ text: pullRequestBody(), subject: 'the pull request body of one lane', file, worktree: A.worktree, label: courierLabel })
   return await relay({ ...step, brief, before })
 }
+let unclosedParent = ''  // the parent aco check refused the pull request for leaving open, at the last read that answered
 async function openPullRequest() {
   phase('Open')
   const file = `${A.scratch}/${TAG}-pr-body.md`
@@ -631,6 +632,7 @@ async function openPullRequest() {
     return await openResult('awaiting-head', 'open', { reason: `the pull request did not open: ${problem}${printedLine(relayed)}. ${repair}, or start a new run with ${runForm()}, which adopts a pull request that exists.` })
   }
   pr = relayed.values.number
+  unclosedParent = relayed.values.unclosed_parent
   log(`opened PR #${pr} at ${tip}`)
   return null
 }
@@ -687,7 +689,6 @@ let n = 0
 let testCalls = 0
 let needTest = !E2E_NONE
 let uncoveredPaths = ''  // the paths aco check named outside the claim at the last CI read, or null when that read failed
-let unclosedParent = ''  // the parent aco check refused the pull request for leaving open at the last CI read
 let doorOpened = false  // the last CI read was a verdict red that quality's merge door accepted
 let lockRetried = false
 let rerunRed  // the red jobs a flake dispute hands to the next watch for one re-run
@@ -740,7 +741,7 @@ while (true) {
   if (!sameCommit(ci.head, tip)) return await openResult('failed', 'ci', { reason: `the pull request head ${ci.head} is not the lane tip ${tip}` })
   const { shared, withheld = [], unproven, ownRed, sharedOnly } = ci
   uncoveredPaths = ci.uncovered
-  unclosedParent = ci.unclosedParent
+  if (ci.uncovered !== null || ci.unclosedParent) unclosedParent = ci.unclosedParent
   // A door that opens leaves no red for a fixer, as a green read does.
   const clear = ci.green || Boolean(ci.doorOpens)
   doorOpened = Boolean(ci.doorOpens)

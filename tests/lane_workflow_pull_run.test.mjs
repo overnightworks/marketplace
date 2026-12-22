@@ -118,3 +118,31 @@ test('pull run: a tester pass judged on a tip a fix has since left is stored as 
   assert.deepEqual(passes.map(stored => stored.end_tip), [resumeTip])
   assert.equal(run.laneRecordCalls.filter(call => call[1] === 'begin').length, run.laneRecordCalls.filter(call => call[1] === 'add').length)
 })
+
+const approval = (stage, sha) => ({ stage, verdict: 'approve', sha })
+const storedApprovals = (...verdicts) => ({ ...storedTestRun(resumeTip), record: { version: 1, verdicts, blocking: { test: 0 } } })
+const material = { ...pullRun, risk: 'material' }
+const gated = { 'r0-gate': { ...APPROVE, codexExit: 0 } }
+const unapprovedTips = [
+  ['no stored run', pullRun, { stored_runs: [storedOwnRun()] }, /no stored review approval/],
+  ['only an approval of another tip', pullRun, { stored_runs: [storedApprovals(approval('review', olderTip)), storedOwnRun()] }, /no stored review approval/],
+  ['stored runs that cannot be read', pullRun, { show_code: 2, show_error: 'bad shape' }, /no stored review approval/],
+  ['a material lane without the gate approval', material, { stored_runs: [storedApprovals(approval('review', resumeTip)), storedOwnRun()] }, /no stored gate approval/],
+]
+const approvalActions = (run) => run.result.requiredHeadActions.filter(action => /no stored .* approval/.test(action))
+
+for (const [what, args, begin, named] of unapprovedTips) {
+  test(`pull run: with ${what} at tip, the ready-to-land result says the approved tip has no stored approval`, async () => {
+    const run = await runLane(args, { sync: mergeOfMain(), ...answers, ...gated, begin })
+    assert.equal(run.result.status, 'ready-to-land', run.result.reason)
+    assert.equal(approvalActions(run).length, 1, JSON.stringify(run.result.requiredHeadActions))
+    assert.match(approvalActions(run)[0], named)
+  })
+}
+
+test('pull run: a tip with every approval its risk requires adds no action about approvals', async () => {
+  const begin = { stored_runs: [storedApprovals(approval('review', resumeTip), approval('gate', resumeTip)), storedOwnRun()] }
+  const run = await runLane(material, { sync: mergeOfMain(), ...answers, ...gated, begin })
+  assert.equal(run.result.status, 'ready-to-land', run.result.reason)
+  assert.deepEqual(approvalActions(run), [])
+})

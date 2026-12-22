@@ -334,7 +334,9 @@ An approved lane whose pull request conflicts with main is brought up to date by
 other argument is the lane's own, `risk`, `routing`, `generated` and `ledgers`
 included. The sync merges as in any run; when `origin/main` is already in `tip`,
 there is nothing to pull and the run ends `awaiting-head` at `sync` with the landing
-run as `resume`.
+run as `resume`. The run judges only what came after `tip`, so when the stored runs hold
+no approving review at `tip`, or on a material lane no approving gate, or cannot be
+read, `requiredHeadActions` of its `ready-to-land` says so.
 
 The merge is mechanical when it is the only commit on `tip`, its second parent is in
 `origin/main`, and every path it changes beyond git's own merge is in `generated`

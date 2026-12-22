@@ -823,6 +823,14 @@ while (true) {
   needTest ||= !E2E_NONE && (taken.length > 0 || productionSinceTest)
 }
 
+// A pull run judges only what came after the approved tip, so the result names each approval its risk requires that the stored runs do not hold at that tip.
+function unapprovedTipActions() {
+  if (!PULL_RUN) return []
+  const stages = [['review', firstBegan.approved], ...(MATERIAL ? [['gate', firstBegan.gateApproved]] : [])]
+  const missing = stages.filter(([, shas]) => !shas?.some(sha => sameCommit(sha, A.tip))).map(([stage]) => stage)
+  const unread = firstBegan.gap ? ` (${firstBegan.gap})` : ''
+  return missing.length ? [`there is no stored ${missing.join(' and no stored ')} approval at ${A.tip}, the tip this pull run was given as approved${unread}: the run judged only ${A.tip}..${tip}, so before landing start a run with pr and tip, which reviews the whole lane`] : []
+}
 const stillOpen = openFollowups()
 // A clean merge of main moves the tip without a verdict, and aco refuses a landing whose head the record's last verdict did not judge.
 const lastJudged = lastVerdictSha(history)
@@ -840,6 +848,7 @@ return resultInOrder({
   status: 'ready-to-land', pr, tip, spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), ...recordView(finalRecord, began), history, followups: stillOpen, raisedBeforeTip: raisedBeforeTip(stillOpen), folded: foldedFollowups(), disputed,
   ...gateUnseenView(), ...sampledView(), ...(ciSecondWatch && { ciSecondWatch }),
   requiredHeadActions: [
+    ...unapprovedTipActions(),
     ...(OPERATOR_WORD ? [`quote the operatorWord with its source in the body of pull request #${pr}: the lane may have run above the effort cap or on fable on the operator's word`] : []),
     ...(gateRefused || (MATERIAL && isGateStandIn('gate', ROUTING.gate.model, ROUTING.gate.effort)) ? [`name the opus/high stand-in as the final gate in the body of pull request #${pr}: ${gateRefused ? 'Codex refused the gate model' : 'the lane ran no Codex gate'}`] : []),
     ...(reviewRefused ? [`name the opus/high stand-in as the independent reviewer in the body of pull request #${pr}: Codex refused the review model`] : []),

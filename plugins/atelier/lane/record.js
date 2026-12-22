@@ -211,10 +211,10 @@ function storeProblem(verb, relayed, printedLine, { item, runId }) {
 // What the begin step relayed of `aco lane-record show`: whether this run follows, the shas the earlier runs' stored review verdicts approve, whether an earlier run ran the gate with its last gate verdict and whether a run is lost,
 // the end and start tips of the newest stored run (the end null while it has none), or the gap that a failed or unreadable read leaves.
 function storedRunsRead(values) {
-  const { code, err, follows, approved, tested, gateRan, lastGate, lost, ended, started } = values.lane
+  const { code, err, follows, approved, gateApproved, tested, gateRan, lastGate, lost, ended, started } = values.lane
   if (code !== 0) return { gap: `aco lane-record show exited ${code}: ${err}` }
-  if (typeof follows !== 'boolean' || !Array.isArray(approved) || !Array.isArray(tested) || typeof gateRan !== 'boolean' || typeof lost !== 'boolean' || ![null, 'approve', 'revise'].includes(lastGate) || typeof (ended ?? '') !== 'string' || typeof (started ?? '') !== 'string') return { gap: 'aco lane-record show printed stored runs the lane cannot read' }
-  return { follows, approved, tested, gateRan, lastGate, lost, ended: ended ?? null, started: started ?? null }
+  if (typeof follows !== 'boolean' || !Array.isArray(approved) || !Array.isArray(gateApproved) || !Array.isArray(tested) || typeof gateRan !== 'boolean' || typeof lost !== 'boolean' || ![null, 'approve', 'revise'].includes(lastGate) || typeof (ended ?? '') !== 'string' || typeof (started ?? '') !== 'string') return { gap: 'aco lane-record show printed stored runs the lane cannot read' }
+  return { follows, approved, gateApproved, tested, gateRan, lastGate, lost, ended: ended ?? null, started: started ?? null }
 }
 // aco's `--json` refusal tokens (its docs/specs/lane-record.spec.md, LANREC-115): a second, different entry under an added run id, and stored runs written since the command read them.
 const ENTRY_CONFLICT = 'entry_conflict'

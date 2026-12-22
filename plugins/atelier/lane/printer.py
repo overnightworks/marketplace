@@ -74,8 +74,8 @@ SHARED = json.loads("""
     "branch": {"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},
     "scope": {"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},
     "record": {"check":{"code":0,"err":""}},
-    "begin": {"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"tested":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
-    "show": {"lane":{"code":0,"err":"","approved":[],"tested":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
+    "begin": {"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateApproved":[],"tested":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
+    "show": {"lane":{"code":0,"err":"","approved":[],"gateApproved":[],"tested":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
     "add": {"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},
     "recording": {"add":{"code":0,"err":"","out":""}},
     "untree": {"remove":{"code":0,"err":"","out":""}},
@@ -992,6 +992,11 @@ def stored_verdicts(others: list[dict[str, Json]]) -> list[dict[str, Json]]:
     return [verdict for stored in others for verdict in ((stored["record"] or {}).get("verdicts") or [])]
 
 
+def approved_shas(verdicts: list[dict[str, Json]], stage: str) -> list[str]:
+    """The commits a stored verdict of the stage approves."""
+    return list(dict.fromkeys(verdict["sha"] for verdict in verdicts if verdict["stage"] == stage and verdict["verdict"] == "approve"))
+
+
 def lost_runs(others: list[dict[str, Json]]) -> bool:
     """Whether an earlier run of the lane stored no record or does not follow its predecessor."""
     return any(stored["record"] is None for stored in others) or not all(stored["follows"] for stored in others)
@@ -1014,7 +1019,8 @@ def stored_runs_view(listing: str, run: str) -> dict[str, Json]:
         return {
             "follows": own["follows"],
             "tested": tested_tips(others),
-            "approved": list(dict.fromkeys(verdict["sha"] for verdict in verdicts if verdict["stage"] == "review" and verdict["verdict"] == "approve")),
+            "approved": approved_shas(verdicts, "review"),
+            "gateApproved": approved_shas(verdicts, "gate"),
             "gateRan": any("gate" in (stored["ran"] or []) for stored in others),
             "lastGate": gates[-1]["verdict"] if gates else None,
             "lost": lost_runs(others),

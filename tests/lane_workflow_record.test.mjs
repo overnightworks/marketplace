@@ -208,7 +208,8 @@ test('lane-record: the record courier types no Python source', async () => {
 const retypedRecordPath = (command) => command.replaceAll('lane-record.json', 'lane-record-retyped.json')
 
 test('lane-record: the one reread recovers after a single courier retyped its cut', async () => {
-  const { result } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, 'record-1': { record_command: retypedRecordPath }, 'record-2': {} })
+  const { result, agentCalls } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, 'record-1': { record_command: retypedRecordPath }, 'record-2': {} })
+  assert.ok(agentCalls['record-2'])
   assert.equal(result.record, recordFile)
   assert.equal(result.recordProblem, undefined)
 })

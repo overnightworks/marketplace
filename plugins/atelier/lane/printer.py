@@ -68,7 +68,7 @@ SHARED = json.loads("""
   "LAND_ASK_TIMEOUT_SECONDS": 600,
   "defaults": {
     "wait": {"rate":{"code":0,"err":""},"exhausted":[],"slept":0},
-    "open": {"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},
+    "open": {"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},
     "patch": {"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},
     "branch": {"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},
     "scope": {"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},
@@ -83,7 +83,7 @@ SHARED = json.loads("""
     "checkout": {"run":{"code":0,"err":"","out":""}},
     "land": {"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},
     "aftermath": {"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},
-    "ci": {"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[]}
+    "ci": {"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}
   }
 }
 """)
@@ -108,6 +108,9 @@ RELEASED_MERGE_PREFIX = "LANDED pull request #"
 MERGE_LINE_PREFIXES = (MERGED_PREFIX, INCOMPLETE_MERGE_PREFIX, RELEASED_MERGE_PREFIX)
 # aco prints the sentence of a merge whose follow-up failed as an error, with its CLI prefix.
 ERROR_PREFIX = "ERROR: "
+# aco's refusal of a landing that closes its parent's last open child and not the parent (LAND-21 in aco's landing grammar);
+# its --json answer names no reason of its own for it, so the sentence is what tells it apart.
+UNCLOSED_PARENT_REFUSAL = re.compile(r"^REFUSED: pull request #\d+ closes the last open child of parent (\S+); close the parent too$", re.MULTILINE)
 MERGE_COMMIT = re.compile(rf"^(?:{MERGED_PREFIX} |{INCOMPLETE_MERGE_PREFIX}pull request #\d+ as )([^\s;]+)", re.MULTILINE)
 RELAYED_LAND_PREFIXES = ("freed:", "next:", "trunk:", "worktree:", "hint:", "uncovered:", "reinstall:", "quality merge was killed ", *MERGE_LINE_PREFIXES)
 # aco land runs detached, in a session of its own, so a bound that ends the printer leaves it running; its output and then its exit code land in the kept files.
@@ -875,6 +878,12 @@ def uncovered_paths(ran: Ran) -> str | None:
     return next((line.removeprefix("uncovered: ") for line in lines if line.startswith("uncovered: ")), "")
 
 
+def unclosed_parent(ran: Ran) -> str:
+    """The parent aco check refuses the pull request for leaving open, or an empty text for every other answer."""
+    found = UNCLOSED_PARENT_REFUSAL.search(plain(ran["check"].stderr)) if "check" in ran else None
+    return found[1] if found else ""
+
+
 def pull_values(ran: Ran, values: dict[str, Json], paths: list[str], failed: dict[str, dict[str, Json]]) -> dict[str, Json]:
     listing = sorted_checks(ran)
     found: dict[str, Json] = check_values(ran, values, listing)
@@ -1024,6 +1033,8 @@ def printed_values(step: str, rest: list[str], word: str | None, nonce: str, com
         values["installed"] = installed_lane()
     if step == "ci":
         values["uncovered"] = uncovered_paths(ran)
+    if step in ("open", "ci"):
+        values["unclosed_parent"] = unclosed_parent(ran)
     values.update(finishing_values(step, ran, rest))
     failed = failed_on_base(ran)
     values.update(pull_values(ran, values, decoded_paths(rest[2]) if step == "ci" else [], failed))

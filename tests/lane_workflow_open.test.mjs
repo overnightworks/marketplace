@@ -10,6 +10,7 @@ const tipOnly = { ...resumeArgs, pr: undefined }
 const reviewApproved = { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
 const builtApproved = { build: built, ...reviewApproved }
 const refusal = 'the lines of the pull request are refused'
+const lastChild = `REFUSED: pull request #${OPENED_PULL} closes the last open child of parent o/n#231; close the parent too`
 
 // The forms of a run with no pull request yet.
 const runFormsWithoutPull = [
@@ -61,6 +62,21 @@ for (const [form, args, answers] of runFormsWithoutPull) {
   })
 }
 
+for (const [form, args, answers] of [
+  ['the run that opens the pull request', builtLane, { ...builtApproved, open: { check_error: lastChild } }],
+  ['a run started with pr and tip', resumeArgs, reviewApproved],
+]) {
+  test(`${form} reaches ready-to-land when aco check refuses only the unclosed parent, and names that parent before the landing`, async () => {
+    const { result, launchedAgents } = await runLane(args, { ...answers, 'ci-read-0': { check_error: lastChild } })
+    assert.equal(result.status, 'ready-to-land', result.reason)
+    assert.ok(launchedAgents.includes('e2e-0'))
+    const actions = result.requiredHeadActions
+    const parentAction = actions.findIndex(action => action.includes('`Closes o/n#231`') && action.includes(`\`aco check ${result.pr}\``))
+    assert.ok(parentAction >= 0 && parentAction < actions.findIndex(action => action.includes('aco land')), actions.join('\n'))
+    assert.ok(!actions.some(action => /read failed/.test(action)))
+  })
+}
+
 test('a run started with pr and tip opens nothing', async () => {
   const { result, launchedAgents, createdPulls } = await runLane(resumeArgs, reviewApproved)
   assert.equal(result.status, 'ready-to-land', result.reason)
@@ -87,6 +103,7 @@ for (const [name, scenario, reason] of [
   ['an open agent that returned no result', null, /the open step returned no result/],
   ['an open agent that printed no relay line', { printed: 'fatal: not a git repository' }, /the open step .*not a relay line/],
   ['an aco check refusal', { check_error: refusal }, new RegExp(`aco check ${OPENED_PULL} refused.*${refusal}`)],
+  ['an aco check refusal of closing a parent that still holds a slice row', { check_error: `REFUSED: pull request #${OPENED_PULL} closes parent o/n#231 although its body still holds an uncut slice row; cut it or delete the row first` }, /aco check \d+ refused.*uncut slice row/],
 ]) {
   test(`${name} stops awaiting-head at open with the command to run and a resume of the tip alone`, async () => {
     const { result, launchedAgents } = await runLane(builtLane, { ...builtApproved, open: scenario }, noWait)

@@ -18,14 +18,14 @@ function postedBodyProblem(step, relayed, problemOf) {
 }
 // Why a fixer's amended body was not patched onto the pull request, or null once the printer's screen passed it and the forge took it.
 const patchProblem = (relayed) => postedBodyProblem('patch', relayed, ({ patch }) => patch.code === 0 ? null : `gh api PATCH exited ${patch.code}: ${patch.err}`)
-// Why the pull request did not open, or null once it exists and aco check accepted its lines; the printed values name the call that failed, and the number is the pull request that exists even when aco check refused it.
-const openProblem = (relayed) => postedBodyProblem('open', relayed, ({ list, item, create, check, number }) => {
+// Why the pull request did not open, or null once it exists and aco check accepted its lines or refused only the unclosed parent, which the head closes or keeps at the landing; the printed values name the call that failed, and the number is the pull request that exists even when aco check refused it.
+const openProblem = (relayed) => postedBodyProblem('open', relayed, ({ list, item, create, check, number, unclosed_parent: unclosedParent }) => {
   if (list.code !== 0) return `listing the pull requests of the branch exited ${list.code}: ${list.err}`
   if (!Number.isInteger(number)) {
     if (item.code !== 0) return `reading the item title exited ${item.code}: ${item.err}`
     return create.code === 0 ? `gh pr create printed no pull request number: ${create.out}` : `gh pr create exited ${create.code}: ${create.err}`
   }
-  return check.code === 0 ? null : `aco check ${number} refused the pull request's lines: exit ${check.code}: ${check.err}`
+  return check.code === 0 || unclosedParent ? null : `aco check ${number} refused the pull request's lines: exit ${check.code}: ${check.err}`
 })
 // The relay request of a step that only runs commands: the facts of the lane when it has any, then the sentence that keeps the relaying agent from editing files.
 const commandRequest = ({ facts, ...request }) => {
@@ -162,7 +162,7 @@ function syncBrief({ facts, branch, hasLedgers, hasGenerated, git }) {
 }
 
 const fixerSubject = (pr, branch) => (pr ? `PR #${pr}` : `branch ${branch}`)
-const acoCheckDuty = (pr) => (pr ? ` Run \`aco check ${pr}\` from the worktree.` : '')
+const acoCheckDuty = (pr) => (pr ? ` Run \`aco check ${pr}\` from the worktree; closing a parent item is the head's, so add no closing line for one.` : '')
 // What a fixer is told about the pull request body: it never posts it, it returns the amended text and the lane screens and posts it.
 function fixerBodyDuty({ pr, repoFlag, pullBody }) {
   const bodyReading = pr
@@ -475,7 +475,7 @@ async function relayStep(A) {
   ].find(Boolean)
 
   // What the lane reads from the ci step: the head, the paths aco check names outside the claim, the red shared with main, the red a fixer may not remove, why the listing does not prove green, and the watcher's verdict corrected by the printed listing.
-  function readCi({ checks, rules, headruns, changed, head, uncovered, shared: sharedByName, base_failed: baseFailed, files, log: jobLog, door }) {
+  function readCi({ checks, rules, headruns, changed, head, uncovered, unclosed_parent: unclosedParent, shared: sharedByName, base_failed: baseFailed, files, log: jobLog, door }) {
     // The verdict collects many causes under one name: a pull-request-only cause in its closing line is the lane's own, whatever main's red.
     const sharedGate = sharedByName?.includes(VERDICT_CHECK)
     const shared = sharedWithMain({ sharedByName, jobLog, red: A.watched.red, baseFailed })
@@ -504,7 +504,7 @@ async function relayStep(A) {
     const pending = settled ? null : pendingReason([...open.filter(c => c.bucket === 'pending').map(c => c.name), ...(headruns.open || []), ...missingRequired], noCheckDelivered(checks, headruns))
     const readError = ciReadError({ runsError, changedError, rulesError, verdictLogError: sharedGate ? verdictLogError(jobLog, door) : null })
     return withDoor({
-      head, uncovered, shared, withheld, failing, ownRed, green, unproven, readError, pending, proven,
+      head, uncovered, unclosedParent, shared, withheld, failing, ownRed, green, unproven, readError, pending, proven,
       verdict: ciVerdict(proven, pending),
       sharedOnly: shared.length + withheld.length > 0 && ownRed.length === 0,
       state,

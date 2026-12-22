@@ -1,0 +1,8 @@
+claim_id = "e190c9a21d4f42b9a6e66f4869c4b29a"
+agent = "Claude 8a0452f2-d03b-4a54-a3b9-16538c91efed"
+role = "builder"
+base = "3c2a186d063149a72cba9cd1e60d10141a4c97a5"
+branch = "claude/issue-1536-decide-the-ac-ids-a-spec-file-that-defin"
+scope = ["tests"]
+opened_commit = "c27f847731e7854f415b9acacde2da343c4c8954"
+whole_reason = "One mechanical rename over the lane test files that carry the tag."

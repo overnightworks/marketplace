@@ -27,15 +27,18 @@ brief opens with this line:
 > This is a delegated step started by a head, not a main session: skip the
 > session-start routine and do only this brief.
 
-The head reads `HEAD.md` before its first answer, and again after a context
-compaction or a resume, with this command, which fails loud on a wrong file:
+The head reads the whole `HEAD.md` before its first answer, and again after a
+context compaction or a resume, with its file-reading tool, because a host cuts
+long command output. This command prints its path and fails loud on a wrong
+file:
 
 ```sh
-f=$(readlink -e ~/.claude/CLAUDE.md) && [ "${f##*/}" = CONTRACT.md ] && cat "${f%/*}/HEAD.md" || { echo "HEAD.md not read" >&2; false; }
+f=$(readlink -e ~/.claude/CLAUDE.md) && [ "${f##*/}" = CONTRACT.md ] && readlink -e "${f%/*}/HEAD.md" || { echo "HEAD.md not read" >&2; false; }
 ```
 
-If it fails, the head's first line says so and it waits for the operator. A
-helper reads only a section of `HEAD.md` that its brief names.
+If the command or the read fails, the head's first line says so and it waits
+for the operator. A helper reads only a section of `HEAD.md` that its brief
+names.
 
 A helper does only its brief's task and scope, under its parent's claim, and
 reports evidence to its parent. It never scans the board, claims, widens scope,

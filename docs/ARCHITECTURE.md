@@ -103,9 +103,10 @@ sequenceDiagram
 Grok reads `~/.claude/CLAUDE.md` through its Claude compatibility
 (`compat.claude.agents`, on by default).
 
-No provider loads `docs/contract/HEAD.md` by itself. `CONTRACT.md` tells the head
-to read it before its first answer, and again after a compaction or a resume,
-with one command that resolves the link and prints "HEAD.md not read" when it
+No provider loads `docs/contract/HEAD.md` by itself. `CONTRACT.md` tells the
+head to read the whole file before its first answer, and again after a
+compaction or a resume, with its file-reading tool at the path one command
+prints; that command resolves the link and prints "HEAD.md not read" when it
 fails. A helper is told apart by its first message, another agent's brief that
 opens with the delegated line; it reads only a section of `HEAD.md` its brief
 names.

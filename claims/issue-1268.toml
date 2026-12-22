@@ -1,7 +1,0 @@
-claim_id = "9133c21e4d364adbb5174660127a88f8"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "b07cfba7803bfa324df47e9e634288e1b40f71cc"
-branch = "claude/issue-1268-contract-matches-landing-run-and-read"
-scope = ["docs/ARCHITECTURE.md", "docs/contract/CONTRACT.md", "docs/contract/HEAD.md"]
-opened_commit = "4d7f3da809e0f913fe92104ff938043986a82e79"

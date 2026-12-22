@@ -21,11 +21,10 @@ API, never by hand in the UI: `GET
 https://sonarcloud.io/api/navigation/component?component=<org>_<repo>` reads
 the `autoscanEnabled` field; `POST
 https://sonarcloud.io/api/autoscan/activation` (form fields `projectKey`,
-`enable=true|false`) sets it, with the token from the operator's configured
-SonarCloud credential, never printed. Automatic Analysis ignores
-`sonar-project.properties`; a repository that needs an exclusion or a
-rule-level exception moves to the CI scanner first. Read the mode of the
-project at hand from the API above; it is not the same across the
+`enable=true|false`) sets it and needs `$SONAR_TOKEN`, sent as in step 1.
+Automatic Analysis ignores `sonar-project.properties`; a repository that needs
+an exclusion or a rule exception moves to the CI scanner first. Read the mode of
+the project at hand from the API above; it is not the same across the
 organisation.
 
 The two modes differ for a findings check in one way: Automatic Analysis runs
@@ -37,27 +36,85 @@ README owns how.
 
 ## Procedure
 
-1. **Pull the numbers.** Without `$SONAR_TOKEN`, write no partial issue,
-   report the stop, and ask the head (the session that dispatched you, or the
-   operator when you run as the head) for the token through the header-file
-   route of this step; a run never falls back to an unauthenticated read, which
-   answers zero about nothing. Read with the credential that produced the
-   analysis and prove the scope, for the reason under "API access" below. The
-   credential is basic auth — the token as user name, an empty password — and
-   it goes to `curl` in a header file, never in an argument: `-u` and `-H` both
-   put it in the command line, where any local process reads it out of `ps`,
-   and base64 is encoding, not concealment.
+1. **Pull the numbers.** One script serves both routes. With `$SONAR_TOKEN`
+   in the session it reads with it, and the token travels only in the header
+   file, never in an argument: `-u` and `-H` with the value both put it where
+   any local process reads it out of `ps`. Without it, it reads anonymously.
+   Never search for a credential.
 
    ```bash
-   key=overnightworks_<repo>
-   header="$(mktemp)"
-   trap 'rm -f "$header"' EXIT
-   printf 'Authorization: Basic %s\n' "$(printf '%s:' "$SONAR_TOKEN" | base64 -w0)" > "$header"
-   main="$(curl -s -H @"$header" "https://sonarcloud.io/api/project_branches/list?project=$key" | python3 -c 'import json,sys; print(next((b["name"] for b in json.load(sys.stdin)["branches"] if b["isMain"]), ""))')"
-   [ -n "$main" ] || { echo "no main branch found for $key" >&2; exit 1; }
-   scope="branch=$main"
-   curl -s -H @"$header" "https://sonarcloud.io/api/measures/component?component=$key&$scope&metricKeys=ncloc,bugs,vulnerabilities,security_hotspots,code_smells,duplicated_lines_density,duplicated_blocks,cognitive_complexity,reliability_rating,security_rating,sqale_rating"
-   curl -s -H @"$header" "https://sonarcloud.io/api/issues/search?componentKeys=$key&$scope&issueStatuses=OPEN,CONFIRMED,ACCEPTED,FALSE_POSITIVE&ps=500&p=1"
+   set -euo pipefail
+   repo=<owner>/<repo>
+   key=<owner>_<repo>
+   out="$(mktemp -d)"
+   trap 'rm -f "$out/header"' EXIT
+   auth=()
+   if [ -n "${SONAR_TOKEN:-}" ]; then
+     printf 'Authorization: Basic %s\n' "$(printf '%s:' "$SONAR_TOKEN" | base64 -w0)" > "$out/header"
+     auth=(-H @"$out/header")
+   fi
+   sonar() { # <endpoint> <name=value>...
+     local endpoint="$1" pair code query=()
+     shift
+     for pair in "$@"; do query+=(--data-urlencode "$pair"); done
+     code="$(curl -sS -G --max-time 60 "${auth[@]}" "${query[@]}" -o "$out/body" \
+       -w '%{http_code}' "https://sonarcloud.io/api/$endpoint")" ||
+       { echo "unfinished: $endpoint: no answer, curl names why" >&2; return 1; }
+     [ "$code" != 200 ] || { cat "$out/body"; return; }
+     echo "unfinished: $endpoint answered HTTP $code: $(cat "$out/body")" >&2
+     [ "$code" != 404 ] || [ -n "${SONAR_TOKEN:-}" ] ||
+       echo "$key is private, unknown or never analysed: ask for SONAR_TOKEN" >&2
+     return 1
+   }
+
+   branch="$(gh api "repos/$repo" --jq .default_branch)"
+   sonar project_branches/list "project=$key" > "$out/branches"
+   analysed="$(jq -er --arg name "$branch" '.branches[] | select(.isMain and .name == $name) | .commit.sha' "$out/branches")" ||
+     { echo "unfinished: SonarCloud's main branch is not $branch, or names no analysed commit" >&2; exit 1; }
+   case "$(gh api "repos/$repo/compare/$analysed...HEAD" --jq .status)" in
+     ahead | identical) ;;
+     *) echo "unfinished: analysed commit $analysed is not on $branch" >&2; exit 1 ;;
+   esac
+   sonar measures/component "component=$key" "branch=$branch" \
+     metricKeys=violations,ncloc,bugs,vulnerabilities,security_hotspots,code_smells,duplicated_lines_density,duplicated_blocks,cognitive_complexity,reliability_rating,security_rating,sqale_rating \
+     > "$out/measures"
+   violations="$(jq -er '.component.measures[] | select(.metric == "violations") | .value | tonumber' "$out/measures")" ||
+     { echo "unfinished: no readable violations measure for $key on $branch" >&2; exit 1; }
+
+   page=1
+   : > "$out/listed"
+   while :; do
+     sonar issues/search "componentKeys=$key" "branch=$branch" \
+       issueStatuses=OPEN,CONFIRMED,ACCEPTED,FALSE_POSITIVE ps=500 "p=$page" > "$out/page"
+     jq -c '.issues[]' "$out/page" >> "$out/listed"
+     total="$(jq -er .total "$out/page")"
+     [ $((page * 500)) -lt "$total" ] || break
+     page=$((page + 1))
+   done
+   jq -cs 'unique_by(.key)[]' "$out/listed" > "$out/issues"
+   held="$(jq -s length "$out/issues")"
+   [ "$held" -ge "$total" ] || { echo "unfinished: holds $held of $total issues" >&2; exit 1; }
+   unresolved="$(jq -s 'map(select(.issueStatus == "OPEN" or .issueStatus == "CONFIRMED")) | length' "$out/issues")"
+   [ "$unresolved" -ge "$violations" ] ||
+     { echo "unfinished: $unresolved OPEN or CONFIRMED issues, violations says $violations; read again in a minute" >&2; exit 1; }
+
+   echo "analysed $analysed, files in $out"
+   jq -r '.component.measures[] | "\(.metric) \(.value)"' "$out/measures"
+   jq -r .rule "$out/issues" | sort | uniq -c | sort -rn
+   jq -r '.component | sub("^[^:]*:"; "") | split("/")[0]' "$out/issues" | sort | uniq -c | sort -rn
+   ```
+
+   A stop, a refusal, HTTP error or timeout included, makes the run unfinished,
+   never clean: write no partial issue and report the cause it names. Where it
+   asks for the token, ask the head (the session that dispatched you, or the
+   operator when you run as the head). The analysed commit may be behind the
+   head of the default branch. The two groupings, by rule and by top-level
+   directory, are the whole triage: a rule with dozens of hits is one decision,
+   not dozens.
+
+   Then CodeQL:
+
+   ```bash
    gh api repos/<owner>/<repo>/code-scanning/default-setup --jq .state
    gh api repos/<owner>/<repo>/code-scanning/alerts --paginate
    ```
@@ -65,18 +122,7 @@ README owns how.
    Read the alerts only after code scanning is proven configured: default setup
    `state` is `configured`, or `gh api repos/<owner>/<repo>/code-scanning/analyses`
    lists at least one analysis. An empty alert list from an unconfigured
-   scanner is the same silent zero.
-
-   The measures call carries the same scope as the issue search on purpose: it
-   is the proof that the query reached something. If it 404s, stop — the issue
-   search would answer zero about nothing. The main branch is asked for, not
-   assumed: a literal `branch=main` copied into a repository whose main branch
-   is `master` is that silent zero.
-
-   Page the issue search until you have `total` issues (`ps` maxes at 500).
-   Then group the result twice — by `rule` and by top-level directory of
-   `component`. Those two groupings are the whole triage: a rule with dozens of
-   hits is one decision, not dozens.
+   scanner is a silent zero.
 2. **Classify every group** into the four classes below. A group belongs to
    exactly one class, and each class has one named action and one owner.
 3. **Write ONE distributor issue** per repository. Search the board first
@@ -96,13 +142,15 @@ README owns how.
    A standing run, one an `[[audit]]` entry in the repository's `.aco/board.toml`
    declares, anchors as the `audit` skill's "Standing audit" bullet says (grammar
    and due rule: aco's `docs/specs/storage-pin.spec.md` and
-   `docs/specs/next.spec.md`): it opens its distributor at its start, also
-   when the read turns out CLEAN, with the entry's label and a line of its own
-   `audited through <full sha of the trunk tip it reads>`, and a CLEAN run
-   closes that issue at once, so the anchor stays. A standing run always opens a
-   new labelled distributor, never sharpens the last one (aco anchors on the
-   newest issue with the label, so the old sha would keep the entry due), and
-   folds the still-open rows of the previous one into it or names it. A CLEAN
+   `docs/specs/next.spec.md`), with two exceptions: it opens its distributor not
+   at its start but as soon as step 1 has succeeded, also when the read turns out
+   CLEAN, and its line `audited through <full sha>`, under the entry's label,
+   names the analysed commit, not the trunk tip it reads. A CLEAN run closes
+   that issue at once, so the anchor stays. A standing run
+   always opens a new labelled distributor, never sharpens the last one (aco
+   anchors on the newest issue with the label, so the old sha would keep the
+   entry due), and folds the still-open rows of the previous one into it or names
+   it. A CLEAN
    read closes the issue the run itself opened (a standing run) or sharpened (a
    run outside a standing entry, which opens none for a CLEAN read).
 4. **Cut slices** in corridor size, one owner each, and dispatch them one at a
@@ -128,20 +176,13 @@ issues and a measurement pull request.
   assigns (b) from a scan; a finding enters (b) only from a (d) slice whose PR
   analysis proves the route failed, and the head records that judgement on the
   distributor before the builder versions the exception. Action: a
-  **builder** versions the exception in the repository, next to its reason —
-  never a SonarCloud UI won't-fix, never a file-wide ignore that hides future
-  hits. A rule-level `sonar.issue.ignore.multicriteria` entry in
-  `sonar-project.properties` only when a stronger owner is named and
-  scheduled to take the check over; until that owner's gate
-  is in CI, the entry carries the item number, and a builder must not copy the
-  pattern for a rule without such a named, scheduled owner. For a single
-  finding the mechanism is a rule-specific marker on the line —
-  `# NOSONAR(S8786) reason`, never a bare `# NOSONAR`, which silences every
-  rule on the line. The reason is written next to the entry and on the
-  distributor. *Example: `python:S5886`/`S5890` — the rule-level entry in
-  `sonar-project.properties` is allowed because pyright (a planned CI
-  gate) is named and scheduled as the stronger owner for type consistency; the
-  entry names that gate next to it until that gate is actually in CI.*
+  **builder** versions it as a `[[sonar.allow]]` entry in
+  `quality/config.toml`, one rule in one file, with the operator's ruling —
+  never a SonarCloud UI won't-fix, a `NOSONAR` comment or a
+  `sonar.issue.ignore.multicriteria` line in `sonar-project.properties`.
+  quality's `docs/sonar.md` owns the entry's form and the rules dropped in every
+  file. The reason also goes on the distributor. *Example: `shell:S8541` in a
+  packaged project ([rules by language](references/rules-by-language.md)).*
 - **(c) Frozen code** — code built ahead of its caller (code policy rule: frozen,
   not deleted; no hardening, no new tests). Action: the finding **stays open**,
   named against the item that will delete or pull that code, so the scanner
@@ -156,94 +197,40 @@ issues and a measurement pull request.
 
 ### Marker grammar
 
-- The rule key in a marker is bare — `# NOSONAR(S7503) reason`. A
-  `language:`-prefixed key is not parsed as a key: the prefixed form raises
-  `python:S7632` ("Fix the syntax of this issue suppression comment.") and
-  leaves `python:S7503` open; the bare form clears both.
-- The shell analyzer honours the same `# NOSONAR(<key>) reason` grammar —
-  the marker takes `shell:S8541` out of the PR analysis.
-- A `NOSONAR` marker is added only after the refused code route stands on the
-  distributor — class (b) says how.
-- A ruff `# noqa: <code>` takes no prose after the code. SonarPython raises
-  `python:S7632` on such a line whose prose holds a comma, while the "SonarCloud
-  Code Analysis" check still passes; only the repository's own findings step
-  catches it. The reason goes in a comment on the line above, whatever its prose holds.
+No `NOSONAR` comment in any language: a refused finding is class (b). A ruff
+`# noqa` keeps the form quality's `docs/rules.md` owns; a comma in its reason
+raises `python:S7632` while the "SonarCloud Code Analysis" check still passes,
+and only the repository's own findings step catches it.
 
 ### API access
 
 A scoped `api/issues/search` answers HTTP 200 with `total: 0` and no `errors`
-field whenever it was asked about nothing, and nothing in that response tells it
-apart from a clean project. It answers that way for a private project queried
-without a credential — where `api/measures/component` and `api/components/show`
-say 404 "Project doesn't exist" while the issue search stays cheerfully empty —
-and equally for a branch that was never analysed, a pull request number that
-does not exist, and a mistyped component key. So: **a query that answered about
-nothing must never read as clean.**
+field whenever it was asked about nothing: a private project read without a
+credential, a branch never analysed, a pull request number that does not exist,
+a mistyped component key. `api/measures/component` under the **same scope**
+answers 404 for each, so it is the scope proof, and **a query that answered
+about nothing must never read as clean.** `api/components/show` cannot stand in,
+because it is unscoped and resolves while the scope names nothing, nor can
+`api/authentication/validate`, which answers `valid: true` anonymously.
 
-One call proves credential, key and scope together: `api/measures/component`
-under the **same scope** as the issue search, 404 when any of the three does not
-resolve. The gate step and every pull make it first, and its failure names both
-causes — no analysis exists for this scope (an unanalysed branch, a pull request
-that does not exist, a mistyped key), or the credential cannot see the project.
-`api/components/show` cannot do the job because it is unscoped: it resolves
-while the scope names nothing, and `api/authentication/validate` proves nothing
-at all — it answers `valid: true` anonymously.
+**A derived scope is encoded into the query, never interpolated into it.** A
+branch name may carry a `+`, which a query string decodes as a space, or a `%`
+that starts no valid escape: `api/measures/component` answered such a scope 200
+with the project's measures, so the proof passes while the search drops the
+scope it could not read.
 
-Success says so, in one shape across the fleet, because a step that prints
-nothing on success cannot be shown to have run:
-`SonarCloud clean for '<key>' (<scope>): <n> open finding(s)`.
+The legacy `statuses` parameter drops an issue a person accepts or marks false
+positive, so every query asks by `issueStatuses`. `issues/search` cannot answer
+for security hotspots at all, so "zero open findings" excludes a class that a
+person can also silence in the interface.
 
-The rule is therefore not "authenticate when the project is private": **read
-with the same credential that produced the analysis you are reading, and assert
-the scope always.** A repository whose CI carries the scanner has Automatic
-Analysis off, so a fork pull request produces no analysis at all, and the
-question is never who may read but whether anything was written.
+A **skipped job** reads clean past every proof: where a fork pull request has no
+token, nothing is analysed or asserted, and a skipped check does not block, even
+where the gate is required. A fork's code is measured when it runs from a branch
+in the repository.
 
-Scopes come from the repository, never from a literal: `${GITHUB_REF_NAME}` in
-a workflow, and `api/project_branches/list` (`isMain`) in a pull. A copied
-`branch=main` in a repository whose main branch is `master` is the trap. **A
-derived scope is encoded into the query, never interpolated into it.** A ref
-name may legally carry a `+`, which a query string decodes as a space — the
-scope proof catches that one, because a branch nobody named does not resolve.
-The sharper case is a `%` that starts no valid escape: measured against the
-live service, `api/measures/component` answered such a scope 200
-with the project's measures, so the assertion passes and the findings query
-drops the scope it could not read — a zero that this section forbids reading as
-clean, waved through by the very call that exists to stop it. The scope proof
-is not the safety net here; the encoding is.
-
-**Every call carries a timeout, and the step carries a ceiling.** A SonarCloud
-that accepts the connection and then stops answering would otherwise hold the
-step until the runner's six-hour ceiling, burning a private repository's
-minutes while looking fine. The per-call timeout is what fails loudly: it names
-the timeout as the cause, apart from an unresolved scope and from open
-findings, and says to re-run before investigating, because a transient blip
-should not read as a verdict. It does not bound the step, though — the step
-pages, so a per-call bound multiplies by the page count — which is why the step
-carries a `timeout-minutes` of its own as the hard limit.
-
-A third way to read clean escapes both the credential and the scope proof: a
-**skipped job**. Where a fork pull request has no token, the scan step does not
-run, so nothing is analysed and nothing is asserted — and a skipped check does
-not block, even where the gate is required. A fork's code is measured when it
-runs from a branch in the repository.
-
-Every query asks for `issueStatuses=OPEN,CONFIRMED,ACCEPTED,FALSE_POSITIVE`,
-never the legacy `statuses` parameter, whose vocabulary drops an issue a person
-accepts or marks false positive in the UI — a finding still in the code that no
-query sees. The two holes compound, so the two fixes ship together: an
-authenticated gate still querying `statuses=OPEN` is blind in exactly that way,
-and a reader who repairs only the authentication is not done.
-
-`issues/search` cannot answer for security hotspots at all: it rejects
-`types=SECURITY_HOTSPOT` with "must be one of: [CODE_SMELL, BUG,
-VULNERABILITY]". "Zero open findings" therefore excludes a class that a person
-can also silence in the interface.
-
-A project's SonarCloud visibility is its own: SonarCloud follows the GitHub
-repository only when it auto-creates the project, and either can change
-afterwards. Read it from the API for the project at hand rather than inferring
-it.
+A project's SonarCloud visibility is its own: it follows the GitHub repository
+only when SonarCloud auto-creates the project, and either can change afterwards.
 
 ### Reading a pull request's own new findings without a token
 
@@ -292,15 +279,13 @@ standing rulings, which every review of a Sonar finding inherits:
   rejection ware, and the reviewer will argue with the rule instead of the code.
 - The quality gate checks **ratings, not counts**: a PR can merge green while
   adding findings — three landings added 16 unnoticed.
-  The control is a CI step in the sonar job, after the scan, that pages
-  `api/issues/search?componentKeys=<key>&pullRequest=<n>` with the
-  `issueStatuses`, the authentication, the scope proof, the timeout and the
-  scope encoding of "API access" above, and fails on a new finding. That logic is
-  owned once, by the reusable workflow overnightworks/quality publishes at
-  `.github/workflows/gate.yml`: its `sonar` job scans and then runs
-  `quality sonar findings` on the run's own analysis, red on new findings on a
-  pull request (legacy findings are counted, and `[gate] legacy` decides) and on
-  any open finding on the default branch, and its `verdict` job judges that job.
+  The control is a CI step in the sonar job, after the scan, that fails on a new
+  finding. That logic is owned once, by the reusable workflow
+  overnightworks/quality publishes at `.github/workflows/gate.yml`: its `sonar`
+  job scans and then runs `quality sonar findings` on the run's own analysis,
+  red on new findings on a pull request (legacy findings are counted, and
+  `[gate] legacy` decides) and on any open finding on the default branch, and
+  its `verdict` job judges that job.
   A repository on the CI scanner **calls** that workflow and copies nothing.
   quality's README (sections `gate.yml` and `quality sonar findings`) owns the
   caller form, the token and the `sonar-project.properties` it needs;

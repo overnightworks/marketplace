@@ -71,7 +71,11 @@ const SEATS = {
     leftovers: base => ` ${base}-envelope.json ${base}-settings.json`,
     prepare: base => [`printf %s '${AGY_SETTINGS}' > ${base}-settings.json`],
     afterBodies: diffAfterBodies,
-    run: (base, routing, worktree) => `bwrap --ro-bind / / --dev-bind /dev /dev --bind "$HOME/.gemini" "$HOME/.gemini" agy -p "$(cat ${base}-brief.md)" --model ${routing.model}-${routing.effort} --mode plan --sandbox --settings ${base}-settings.json --output-format json --json-schema ${base}-schema.json > ${base}-envelope.json && ${printerCall(worktree, 'judge', `${base}-envelope.json`, `${base}-out.json`, `${base}-schema.json`, 'judge')}`,
+    run: (base, routing, worktree) => {
+      const envelope = `${base}-envelope.json`
+      const judge = printerCall(worktree, 'judge', envelope, `${base}-out.json`, `${base}-schema.json`, 'judge')
+      return `bwrap --ro-bind / / --dev-bind /dev /dev --bind "$HOME/.gemini" "$HOME/.gemini" agy -p "$(cat ${base}-brief.md)" --model ${routing.model}-${routing.effort} --mode plan --sandbox --settings ${base}-settings.json --output-format json --json-schema ${base}-schema.json > ${envelope} && ${judge}`
+    },
     afterFailure: () => `4. Never start the seat again yourself after a failed run and never switch models: a gate stays on its model.\n`,
     stopLines: () => '',
   },

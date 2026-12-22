@@ -1,8 +1,0 @@
-claim_id = "cc70c90d09ff405a968286fc904714aa"
-agent = "Claude 8a0452f2-d03b-4a54-a3b9-16538c91efed"
-role = "builder"
-base = "6065049bea08e04cda8a4331e699f5669e753286"
-branch = "claude/issue-1522-brief-cutter-in-signed-printer"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "4d7843b0436facd165f60d52507113876196f345"
-whole_reason = "One behaviour, the brief cutter moving into the signed printer, across the lane modules it touches, the generated lane.js, lane.md and the harness tests."

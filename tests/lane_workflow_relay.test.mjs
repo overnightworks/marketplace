@@ -11,7 +11,7 @@ const BRANCH = 'lane'
 
 // Every test owns a temp tree. PATH, HOME and the git configuration are set in the child environment only, so the
 // operator's configuration never reaches git and the test never changes the process environment.
-function laneRepository(t, { onMain = false } = {}) {
+function laneRepository(t, { onMain = false, worktreeName = 'work' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-relay-'))
   t.after(() => fs.rmSync(root, { recursive: true }))
   const bin = path.join(root, 'bin')
@@ -32,7 +32,7 @@ function laneRepository(t, { onMain = false } = {}) {
     git(worktree, 'commit', '-m', name)
     return git(worktree, 'rev-parse', 'HEAD')
   }
-  const worktree = path.join(root, 'work')
+  const worktree = path.join(root, worktreeName)
   git(root, 'init', '-b', onMain ? 'main' : BRANCH, worktree)
   git(worktree, 'remote', 'add', 'origin', remote)
   if (onMain) {
@@ -92,6 +92,34 @@ test('the printer pushes the lane tip to a real remote and the lane goes on to r
     assert.ok(launchedAgents.includes('r0-review'), `${run}: ${launchedAgents.join()} ${result.reason}`)
   }
 })
+
+test('the shell and the launcher hand the printer a worktree path with a quote, a space and a $ unchanged', async (t) => {
+  const lane = laneRepository(t, { worktreeName: "the lane's $HOME" })
+  const { result, launchedAgents } = await runScopeStep(lane, liveClaim)
+  assert.ok(launchedAgents.includes('r0-review'), result.reason)
+  assert.equal(remoteTip(lane), lane.tip)
+})
+
+// Each case stands in for one program of a process of its own, which takes the harness and sends it one plain launcher line.
+// The process is named by its last argument, which build_lane.mjs reads to tell whether it is the program run.
+for (const [name, program, script] of [
+  ['that cannot start', 'python3', '#!/bin/sh\nexit 1\n'],
+  // The fake aco's parent is the printer, a child of the server.
+  ['that dies during a call', 'aco', '#!/bin/sh\nkill -9 "$(cut -d " " -f 4 "/proc/$PPID/stat")"\n'],
+]) {
+  test(`a printer server ${name} fails the call at once`, (t) => {
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-server-fake-'))
+    t.after(() => fs.rmSync(bin, { recursive: true }))
+    installFake(bin, program, script)
+    const sent = `
+      import os from 'node:os'
+      import { relayCommandOf, resigned, runCommandLine } from ${JSON.stringify(new URL('./lane_workflow_harness.mjs', import.meta.url).href)}
+      runCommandLine(relayCommandOf(resigned("atelier_relay.py ${'0'.repeat(40)} '/' 'show' '7' 'run' 'nonce' 0")), { cwd: os.tmpdir(), env: process.env })`
+    const ran = spawnSync(process.execPath, ['--input-type=module', '-e', sent, 'sent'], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8', timeout: 60_000 })
+    assert.equal(ran.status, 1, ran.stderr)
+    assert.match(ran.stderr, /the printer server ended/)
+  })
+}
 
 test('the scope line leaves off the exit code 0 and the empty list it would print', async (t) => {
   const lane = laneRepository(t)

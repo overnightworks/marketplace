@@ -530,7 +530,7 @@ def posts_screened_body(step: str, name: str, ran: Ran) -> bool:
 
 
 def holds_merge(output: str) -> bool:
-    """Whether aco land's output says the pull request is merged: its `merged:` line, or the sentence of a merge whose follow-up failed."""
+    """Whether aco land's output says the pull request is merged: its `merged:` line, the sentence of a merge whose follow-up failed, or `LANDED pull request #<n> already`."""
     return any(line.startswith(MERGE_LINE_PREFIXES) for line in land_lines(output))
 
 

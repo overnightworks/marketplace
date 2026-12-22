@@ -67,6 +67,7 @@ for (const [name, sentence] of [['refuses the pull request', 'ERROR: the pull re
     const { result, nowAppended, launchedAgents } = await landingRun({ land: { land_code: 2, land_output: sentence } })
     assert.deepEqual([result.status, result.stage], ['awaiting-head', 'land'])
     assert.ok(result.reason.includes(sentence), result.reason)
+    assert.ok(result.reason.includes(`land-${resumedLane.pr}-${resumeTip}.out`), result.reason)
     assert.deepEqual(nowAppended, [])
     assert.deepEqual(launchedAgents, ['land-checkout', 'land'])
   })
@@ -95,6 +96,7 @@ for (const [name, prefix] of [['plain', ''], ['printed as an error', 'ERROR: ']]
     const sentence = `${prefix}MERGED pull request #1 as ${MERGE_SHA}; follow-up incomplete: release (the claim is held by another session); re-run aco land 1 --head ${MERGE_SHA}`
     const { result, launchedAgents, nowAppended } = await landingRun({ land: { land_code: 2, land_output: sentence } })
     assert.equal(result.status, 'landed')
+    assert.ok(result.requiredHeadActions.some(action => action.includes('follow-up incomplete') && action.includes(`land-${resumedLane.pr}-${resumeTip}.out`)), JSON.stringify(result.requiredHeadActions))
     assert.equal(result.requiredHeadActions.filter(action => action.includes('follow-up incomplete')).length, 1, JSON.stringify(result.requiredHeadActions))
     assert.ok(result.requiredHeadActions.some(action => action.includes(sentence.slice(prefix.length))), JSON.stringify(result.requiredHeadActions))
     assert.ok(!('resume' in result) && !('noResume' in result))
@@ -125,6 +127,7 @@ test('a door that was killed and left the gate off ends landed with aco\'s resto
     assert.ok(result.requiredHeadActions.some(action => action.includes(killed)), JSON.stringify(result.requiredHeadActions))
     assert.ok(result.requiredHeadActions.some(action => action.includes('aco land exited 2 after the merge') && action.includes(output)), JSON.stringify(result.requiredHeadActions))
     assert.ok(fs.readFileSync(output, 'utf8').includes(door[0]))
+    assert.ok(!('next' in result), JSON.stringify(result.next))
   })
 })
 

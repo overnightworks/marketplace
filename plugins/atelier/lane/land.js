@@ -56,7 +56,7 @@ async function landRun(primaryCheckout) {
   if (!landing.finished) return landStop(`aco land has not ended within the step's bound and keeps running on its own; start the landing run again to read what it ends with, which lands nothing twice. When no aco land process for pull request #${pr} runs any more, it died without an exit code: check whether the pull request merged, remove ${landing.output} and start the landing run again.`)
   if (!landing.merged) {
     const cause = land.err ? `${land.err}. Remove the cause it names` : `it exited ${land.code} and printed no merged line. Find out why aco printed no merged line`
-    return landStop(`aco did not merge pull request #${pr} at ${tip}: ${cause}, then start the landing run again; when the pull request head moved, look at the new head first and start it with that tip, since a run at ${tip} is refused again.`)
+    return landStop(`aco did not merge pull request #${pr} at ${tip}: ${cause}, then start the landing run again; when the pull request head moved, look at the new head first and start it with that tip, since a run at ${tip} is refused again. aco's whole output, the quality door's lines included, is kept in ${landing.output}; read it before you start the next landing run, which clears it.`)
   }
   return await landed(step, read.values)
 }
@@ -69,12 +69,13 @@ async function landed(step, { landing, land, merged_head: mergedHead }) {
   const after = await step('aftermath', [A.item, sentence])
   const actions = [
     ...exitActions(land, landing),
-    ...incomplete.map(line => `aco merged the pull request but its follow-up is incomplete: ${line}`),
+    ...incomplete.map(line => `aco merged the pull request but its follow-up is incomplete: ${line}; its whole output is kept in ${landing.output}`),
     ...LAND_NOTE_PREFIXES.flatMap(prefix => lines.filter(line => line.startsWith(prefix) && line !== LAND_NO_ACTION_LINE)).map(line => `aco printed after the landing: ${line}`),
     ...headActions(landing, mergedHead),
     ...aftermathActions(after, sentence),
   ]
-  const next = linesWith(lines, 'next:')
+  // quality's door prints a bare next: above its indented steps.
+  const next = linesWith(lines, 'next:').filter(Boolean)
   const notes = lines.filter(line => line.startsWith('uncovered:'))
   return resultInOrder({
     status: 'landed', stage: LAND_STAGE, pr, tip, approvedTip: tip, landedHead: landing.head || null, merged: merge || null, freed, ...(next.length && { next: next.join('; ') }), ...(notes.length && { notes }),
@@ -82,7 +83,7 @@ async function landed(step, { landing, land, merged_head: mergedHead }) {
   })
 }
 
-// aco exits non-zero after a merge when the quality door failed, which can leave quality_gate off, or when a follow-up is incomplete, whose sentence incomplete already holds. The door's own lines, its next: lines among them, stand only in the kept output.
+// aco exits non-zero after a merge when the quality door failed, which can leave quality_gate off, or when a follow-up is incomplete, whose sentence incomplete already holds and whose action names the kept output itself. The door's own lines, its next: lines among them, stand only in the kept output.
 function exitActions(land, { incomplete, output }) {
   if (land.code === 0 || incomplete.some(line => land.err.includes(line))) return []
   return [`aco land exited ${land.code} after the merge: ${land.err}; its whole output, the quality door's lines included, is kept in ${output}`]

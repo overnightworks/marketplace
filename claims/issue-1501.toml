@@ -1,8 +1,0 @@
-claim_id = "13eeca60beee432daa765465987baf17"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "70db48d97baef79ffc84a2fe3b62ee83d3f95ca0"
-branch = "claude/issue-1501-last-child-does-not-stop-at-open"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "61db83aaa8277d17fb3e40b700c97c312d1a7722"
-whole_reason = "One stop of the lane with its text, its generated script and its tests."

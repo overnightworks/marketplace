@@ -422,8 +422,63 @@ def test_the_land_step_refuses_a_head_that_is_not_a_full_sha_before_aco_runs(tmp
     assert not (landing_tools / "calls").exists()
 
 
-def test_verifying_a_brief_file_that_is_missing_ends_with_the_mismatch_refusal(tmp_path: Path) -> None:
-    with pytest.raises(SystemExit) as refusal:
-        printer.verify_brief(str(tmp_path / "missing" / "brief.md"), "deadbeef")
+VERDICT_SCHEMA = {
+    "type": "object",
+    "required": ["verdict", "notes"],
+    "properties": {"verdict": {"type": "string", "enum": ["APPROVE", "REVISE"]}, "notes": {"type": "array", "items": {"type": "string"}}},
+}
+CLEAN_ENVELOPE = {"status": "SUCCESS", "denied_actions": [], "structured_output": {"verdict": "APPROVE", "notes": ["read"]}}
 
-    assert refusal.value.code == printer.SHARED["BRIEF_MISMATCH"]
+
+def judge(tmp_path: Path, envelope: str | None, schema: str | None) -> Path:
+    """Runs the judge step over the envelope and schema texts, a missing text leaving its file out, and returns the out file's path."""
+    for name, text in (("envelope.json", envelope), ("schema.json", schema)):
+        if text is not None:
+            (tmp_path / name).write_text(text)
+    run_printer(tmp_path, "judge", str(tmp_path / "envelope.json"), str(tmp_path / "out.json"), str(tmp_path / "schema.json"))
+    return tmp_path / "out.json"
+
+
+def test_the_judge_step_writes_the_verdict_of_a_clean_envelope(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    out = judge(tmp_path, json.dumps(CLEAN_ENVELOPE), json.dumps(VERDICT_SCHEMA))
+
+    assert json.loads(out.read_text()) == CLEAN_ENVELOPE["structured_output"]
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize(
+    ("envelope", "schema"),
+    [
+        (None, json.dumps(VERDICT_SCHEMA)),
+        ("agy: something broke", json.dumps(VERDICT_SCHEMA)),
+        ("[]", json.dumps(VERDICT_SCHEMA)),
+        ("\ufeff" + json.dumps(CLEAN_ENVELOPE), json.dumps(VERDICT_SCHEMA)),
+        (json.dumps(CLEAN_ENVELOPE), None),
+        (json.dumps(CLEAN_ENVELOPE), "{"),
+        (json.dumps(CLEAN_ENVELOPE), "{}"),
+    ],
+    ids=["missing-envelope", "envelope-not-json", "envelope-not-an-object", "envelope-behind-a-byte-order-mark", "missing-schema", "schema-not-json", "schema-without-a-type"],
+)
+def test_the_judge_step_ends_non_zero_and_writes_no_verdict_when_it_cannot_read_the_envelope_or_the_schema(tmp_path: Path, envelope: str | None, schema: str | None) -> None:
+    with pytest.raises((OSError, ValueError, AttributeError, KeyError)):
+        judge(tmp_path, envelope, schema)
+
+    assert not (tmp_path / "out.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("change", "status", "denied"),
+    [
+        ({"status": "ERROR"}, "ERROR", "[]"),
+        ({"denied_actions": ["Bash"]}, "SUCCESS", "['Bash']"),
+        ({"structured_output": {"verdict": "APPROVE", "notes": [1]}}, "SUCCESS", "[]"),
+        ({"structured_output": {"verdict": "approved", "notes": []}}, "SUCCESS", "[]"),
+    ],
+    ids=["status-not-success", "denied-action", "output-breaking-the-schema", "output-outside-the-enum"],
+)
+def test_the_judge_step_refuses_an_envelope_that_is_no_clean_verdict_naming_its_status_and_denied_actions(tmp_path: Path, change: dict[str, object], status: str, denied: str) -> None:
+    with pytest.raises(SystemExit) as refusal:
+        judge(tmp_path, json.dumps(CLEAN_ENVELOPE | change), json.dumps(VERDICT_SCHEMA))
+
+    assert refusal.value.code == f"the envelope is no clean verdict: status={status} denied_actions={denied}"
+    assert not (tmp_path / "out.json").exists()

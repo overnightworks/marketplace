@@ -129,6 +129,13 @@ export const courierBriefOf = (prompt) => {
 
 export const installFake = (directory, program, script) => fs.writeFileSync(path.join(directory, program), script, { mode: 0o755 })
 
+// The transcript of a courier under a home of its own: the printer's cut step reads the courier's brief out of the prompt it holds.
+export const writeCourierTranscript = (home, prompt, courier = 'courier') => {
+  const transcript = path.join(home, `.claude/projects/p/s/subagents/workflows/w/agent-${courier}.jsonl`)
+  fs.mkdirSync(path.dirname(transcript), { recursive: true })
+  fs.writeFileSync(transcript, `${JSON.stringify({ message: { content: prompt } })}\n`)
+}
+
 // A relay line as one run of a copying agent edits it: the payload changes and the printed CRC stays.
 export const copiedWith = (change) => (line) => {
   const [, crc, payload] = /^\{"crc":"(\w+)","v":(.*)\}$/.exec(line)
@@ -390,18 +397,16 @@ export async function runLane(args, answers = {}, options = {}) {
     const watcher = answers[label.replace('ci-read-', 'ci-')]
     return watcher && typeof watcher === 'object' ? { pr_head: watcher.head, checks: watcher.checks, required: watcher.requiredChecks, base_runs: watcher.baseChecks, base_log: watcher.base_log, changed_files: watcher.changedFiles } : {}
   }
-  // The command of a courier relay (the record's, the pull request body's) as the agent runs it: its brief is cut out of a transcript of the courier (in a home of its own) into the scratch directory (a temporary one in place of the lane's), and the file it wrote is kept for the test.
-  const recordDirectories = []
-  const recordPrinted = (prompt, line, env, scenario) => {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-record-'))
-    recordDirectories.push(directory)
-    const transcript = path.join(directory, 'home/.claude/projects/p/s/subagents/workflows/w/agent-courier.jsonl')
-    fs.mkdirSync(path.dirname(transcript), { recursive: true })
-    fs.writeFileSync(transcript, `${JSON.stringify({ message: { content: prompt } })}\n`)
+  // The command of a courier relay (the record's, the pull request body's) as the agent runs it: its brief is cut out of a transcript of the courier (in a home it shares with its reread, as the runtime keeps both transcripts) into the scratch directory (a temporary one in place of the lane's), and the file it wrote is kept for the test.
+  const recordHomes = {}
+  const recordPrinted = (prompt, line, env, scenario, label) => {
+    const directory = fs.mkdtempSync(path.join(fakeCommands(), 'record-'))
+    const home = (recordHomes[baseLabel(label)] ??= path.join(directory, 'home'))
+    writeCourierTranscript(home, prompt, label.endsWith(REREAD) ? 'courier-reread' : 'courier')
     const scratch = path.join(directory, 'scratch')
     // The lane's own working directory is absent here; the word boundary keeps a token ending in "cd" from being read as that command.
     const command = relayCommandOf(resigned(line.replaceAll(`'${args.scratch}'`, `'${scratch}'`).replaceAll(`'${args.scratch}/`, `'${scratch}/`)), options.printerTransform)
-    const printed = runCommandLine(scenario.record_command ? scenario.record_command(command) : command, { cwd: os.tmpdir(), shell: 'bash', env: { ...env, HOME: path.join(directory, 'home') } })
+    const printed = runCommandLine(scenario.record_command ? scenario.record_command(command) : command, { cwd: os.tmpdir(), shell: 'bash', env: { ...env, HOME: home } })
     const file = path.join(scratch, 'lane-record.json')
     if (fs.existsSync(file)) writtenRecords.push(fs.readFileSync(file, 'utf8'))
     return printed
@@ -424,7 +429,7 @@ export async function runLane(args, answers = {}, options = {}) {
     if ('printed' in scenario) return scenario.printed
     const line = prompt.split('\n').at(-1)
     const env = printerEnvironment(scenario, line)
-    if (label.startsWith('record-') || label.startsWith('patch-') || label === 'open') return editedBy(scenario, recordPrinted(prompt, line, env, scenario))
+    if (label.startsWith('record-') || label.startsWith('patch-') || label === 'open') return editedBy(scenario, recordPrinted(prompt, line, env, scenario, label))
     const typed = typedLine(scenario, reread, line)
     const asked = scenario.printerMode ? resigned(typed.replace(/ 'scope' .* ('[^']*') [0-9a-f]{8}$/, ` '${scenario.printerMode}' $1 0`)) : typed
     const printed = runCommandLine(relayCommandOf(scenario.nonce ? resigned(asked.replace(/'[^']*' [0-9a-f]{8}$/, `'${scenario.nonce}' 0`)) : asked, options.printerTransform), { cwd: os.tmpdir(), env })
@@ -459,7 +464,6 @@ export async function runLane(args, answers = {}, options = {}) {
     return { killed, result: structuredClone(result), createdPulls: loggedLines(fakeBin, 'gh.created'), checkedPulls: loggedLines(fakeBin, 'aco.checked'), pullBody: fakeBin && fs.existsSync(path.join(fakeBin, 'gh.body')) ? fs.readFileSync(path.join(fakeBin, 'gh.body'), 'utf8') : null, patchedPulls: loggedLines(fakeBin, 'gh.patched'), patchedBody: fakeBin && fs.existsSync(path.join(fakeBin, 'gh.patched-body')) ? fs.readFileSync(path.join(fakeBin, 'gh.patched-body'), 'utf8') : null, laneRecordCalls: loggedLines(fakeBin, 'aco.lane-record').map(line => line.split(' ')), recordingCalls: loggedLines(fakeBin, 'aco.recording'), landCalls: loggedLines(fakeBin, 'aco.land'), nowAppended: loggedLines(fakeBin, 'aco.now'), pushed: Boolean(fakeBin) && fs.existsSync(path.join(fakeBin, 'git.pushed')), calls: callsOf(fakeBin), launchedAgents, launchedPrompts, agentCalls, writtenRecords, rateLimitSleeps, rateProbeRounds: Number(readIfPresent(fakeBin && path.join(fakeBin, 'gh.rate-calls'))) }
   } finally {
     if (fakeBin) fs.rmSync(fakeBin, { recursive: true })
-    recordDirectories.forEach(directory => fs.rmSync(directory, { recursive: true, force: true }))
   }
 }
 

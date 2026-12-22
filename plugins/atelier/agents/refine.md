@@ -37,6 +37,7 @@ Procedure:
 Hard Limits:
 - Do not edit files.
 - Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.
+- The one exception to both: write your full report once, with Bash, to the file the brief names for it, outside every repository.
 - Do not invent actors, rights, limits, or implementation that no lens implies.
 - Do not ask questions, turn proposals into commitments, or omit a lens from both expectations and `lenses_without_lines`.
 
@@ -47,3 +48,4 @@ Output Contract:
   - `expectations`: list of objects, each one aco option line (its fields by reference to `overnightworks/aco` `docs/specs/body-block.spec.md`, "Option lines"), plus refinement metadata kept beside it: `lens` (`create_change_remove`, `identity`, `states`, `secrets_and_rights`, `undo`, or `scale`), `technical` (string), and `status` (`proposed`).
   - `lenses_without_lines`: list of `lens` values.
   - `verdict`: `complete` or `needs_more`.
+- When the brief names a file for your full report, write this contract's report there, then return only the verdict, one line per finding, phase or expectation with its place and mark, what you could not verify, what the brief asks for in full, and the path. If the write fails, say so first and return the report in full.

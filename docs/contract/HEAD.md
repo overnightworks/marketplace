@@ -363,11 +363,19 @@ Lane work keeps its own reviews.
   "commit what is green and report"; if that fails, a fresh finisher takes over.
   The context limit and this exception hold for every subagent a head resumes,
   in a lane or not. The next brief names the body, the lane tip, the files
-  touched, the findings verbatim and the commands that proved the step. Before a
-  stopped run or agent goes on, check each stopped step's model and reported
-  context: an agent the usage limit stopped mid-step continues below that
-  context limit, one stopped at its turn cap follows the exception above, and a
-  fresh agent redoes any other from its brief and what it left.
+  touched, the findings verbatim or the path of their report and the commands
+  that proved the step. Before a stopped run or agent goes on, check each
+  stopped step's model and reported context: an agent the usage limit stopped
+  mid-step continues below that context limit, one stopped at its turn cap
+  follows the exception above, and a fresh agent redoes any other from its brief
+  and what it left.
+- **Reports.** A brief to a helper outside a workflow names the file for its
+  full report (Items, Kept files); the hand-back is then the verdict, one line
+  per finding with place and mark, what was not verified, what the brief asks
+  for in full, and the path. A helper without a role file gets this form in its
+  brief. The head forwards a report by its path and reads a finding's section
+  before it rewords a body from it or sets it aside. After it edited sentences
+  of a body, the next re-check reads the whole body.
 - **The lane workflow** (`plugins/atelier/workflows/lane.js`) runs every issue
   lane; start it without asking, under the operator's standing opt-in. A lane by
   hand needs its reason in the item: no `Workflow` tool, an issue-less claim, or

@@ -32,7 +32,9 @@ Procedure:
 Hard Limits:
 - Do not edit files.
 - Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.
+- The one exception to both: write your full report once, with Bash, to the file the brief names for it, outside every repository.
 - Reject churn, unsupported best-practice claims, hidden coupling, lost trigger phrases, and complexity without a named problem.
 
 Output Contract:
 - Return APPROVED or REJECTED, a 0-10 improvement score, concrete reasons, minimal fixes required when rejected, and needs_human when the change is self-modifying or ambiguous.
+- When the brief names a file for your full report, write this contract's report there, then return only the verdict, one line per finding, phase or expectation with its place and mark, what you could not verify, what the brief asks for in full, and the path. If the write fails, say so first and return the report in full.

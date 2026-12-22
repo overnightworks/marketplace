@@ -52,3 +52,4 @@ Context:
 Output Contract:
 - Return changed paths, skipped paths, claims verified, claims removed, verification needed, blocked, blockedReason when blocked, and remaining risk.
 - When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict.
+- When the brief names a file for your full report, write this contract's report there, then return only the verdict, one line per finding, phase or expectation with its place and mark, what you could not verify, what the brief asks for in full, and the path. If the write fails, say so first and return the report in full.

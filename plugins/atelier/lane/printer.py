@@ -9,8 +9,9 @@ anything runs. Only the printer sees the full output of a command: the line hold
 values a decision reads, and leaves out each entry that equals its declared default (an agent that copies the line tends
 to tidy such entries away, and the reader puts them back once the CRC passed).
 
-A courier's brief step (`cut` or `verify`) runs under the same CRC but prints no line: it ends the courier's command chain with
-its refusal text, so the command after it never runs on a brief the script did not write.
+A courier's steps (`cut`, its brief, and `judge`, the envelope of an Antigravity seat) run under the same CRC but print no
+line: a refusal ends the courier's command chain non-zero, so no command runs on a brief the script did not write and no
+verdict file is written from an envelope that is no clean verdict.
 """
 
 from __future__ import annotations
@@ -35,7 +36,7 @@ from pathlib import Path
 # scripts/build_lane.mjs bakes this block into the lane script as RELAY_SHARED, so each value that the printer and the
 # lane script share has this one owner.
 # BRIEF_START and BRIEF_END are the words that open the two marker lines around a courier prompt's brief, each followed by the brief's token.
-# NO_BRIEF_RECORD and BRIEF_MISMATCH are the refusals of the brief steps, which the lane script reads from a courier's error output.
+# NO_BRIEF_RECORD and BRIEF_MISMATCH are the refusals of the cut step, which the lane script reads from a courier's error output.
 # ERROR_LINE_BUDGET is the characters of error text one relay line carries, shared by its failed commands: the longest
 # GitHub rate-limit answer to a run listing seen in the lane journals (533 characters, with the request id and the
 # request URL) plus the longest refusal aco printed there (212 characters; aco's own cap is 200 and a forge's foreign
@@ -717,21 +718,40 @@ def cut_brief(token: str, file: str, checksum: str) -> None:
     os.makedirs(os.path.dirname(file), exist_ok=True)
     with open(file, "w", encoding="utf-8") as written:
         written.write(textwrap.dedent(cuts[0]) + "\n")
-    verify_brief(file, checksum)
-
-
-def verify_brief(file: str, checksum: str) -> None:
-    """Ends the printer before its next command when the file is not the brief the script wrote."""
-    try:
-        with open(file, "rb") as brief:
-            content = brief.read()
-    except OSError:
-        sys.exit(SHARED["BRIEF_MISMATCH"])
-    if brief_checksum(content) != checksum:
+    if brief_checksum(Path(file).read_bytes()) != checksum:
         sys.exit(SHARED["BRIEF_MISMATCH"])
 
 
-BRIEF_STEPS: dict[str, Callable[..., None]] = {"cut": cut_brief, "verify": verify_brief}
+# --- the courier's judge of an Antigravity envelope ---
+
+SCHEMA_KINDS: dict[str, type] = {"object": dict, "array": list, "string": str, "boolean": bool}
+
+
+def satisfies(value: object, shape: dict[str, Json]) -> bool:
+    """Whether the value holds the verdict schema in the parts it uses: types, enums, closed objects with their required keys and array items."""
+    if not isinstance(value, SCHEMA_KINDS[shape["type"]]) or value not in shape.get("enum", [value]):
+        return False
+    if isinstance(value, dict):
+        return set(shape["required"]) <= set(value) <= set(shape["properties"]) and all(satisfies(value[key], shape["properties"][key]) for key in value)
+    if isinstance(value, list):
+        return all(satisfies(item, shape["items"]) for item in value)
+    return True
+
+
+def judge_envelope(envelope_file: str, out_file: str, schema_file: str) -> None:
+    """Writes the verdict of the envelope to the out file only for a SUCCESS status, no denied action and a structured_output that holds the schema.
+
+    Fail closed: any other envelope, and a file that cannot be read or parsed, ends non-zero and writes nothing.
+    """
+    envelope = json.loads(Path(envelope_file).read_text(encoding="utf-8"))
+    schema = json.loads(Path(schema_file).read_text(encoding="utf-8"))
+    verdict = envelope.get("structured_output")
+    if envelope.get("status") != "SUCCESS" or envelope.get("denied_actions") or not satisfies(verdict, schema):
+        sys.exit(f"the envelope is no clean verdict: status={envelope.get('status')} denied_actions={envelope.get('denied_actions')}")
+    Path(out_file).write_text(json.dumps(verdict), encoding="utf-8")
+
+
+SILENT_STEPS: dict[str, Callable[..., None]] = {"cut": cut_brief, "judge": judge_envelope}
 
 
 # --- the values of the printed line ---
@@ -1150,8 +1170,8 @@ def main(arguments: list[str]) -> None:
     worktree, step, *rest, nonce, crc = arguments
     if crc != crc_of(arguments[:-1]):
         sys.exit("the arguments are not those the lane built")
-    if step in BRIEF_STEPS:
-        BRIEF_STEPS[step](*rest)
+    if step in SILENT_STEPS:
+        SILENT_STEPS[step](*rest)
         return
     if step not in STEP_COMMANDS:
         sys.exit(f"no such step: {step}")

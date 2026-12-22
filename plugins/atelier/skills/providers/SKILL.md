@@ -223,6 +223,9 @@ finishes it. Run `agy conversations clean --dry-run <id>` first.
 - A Grok failure exits 1 with a JSON error on stdout (stderr repeats it).
 - Judge the exit status first, then the answer; a zero exit with an empty answer
   is a failed step.
+- `$OUT` holds the full report: `$BRIEF` asks for the verdict and one line per
+  finding first, the head reads only that part and forwards `$OUT` by path; a
+  `--json-schema` answer is read whole.
 
 ## Named risks
 

@@ -54,7 +54,7 @@ for (const replay of replays) {
   test(`a ready lane (${replay.nextReview} next) asks the head to route only the follow-ups still open`, async () => {
     const { result } = await runLane(replay.args, answersWith(replay, { kind: 'test-gap', mutation: true }))
     assert.equal(result.followups.length, replay.followupsToRoute)
-    assert.ok(result.requiredHeadActions.includes(`route ${replay.followupsToRoute} follow-up(s) to their owning items before landing`))
+    assert.ok(result.requiredHeadActions.includes(`route ${replay.followupsToRoute} follow-up(s) to their owning items before landing: a pullable one of a container as an uncut [[slice]] row, else a body line`))
   })
 }
 

@@ -198,11 +198,9 @@ it from its branch and claims after adoption.
   not yet dispatched), and no sentence gets an "overtaken on …" note. An epic
   without a terminal, checkable `Done when` gets one at dispatch or closes into
   its owning document.
-- **After every landing or plan pivot**, update each affected open item, and
-  the parent or epic of a landed child (a landing run appends only its sentence
-  to the parent's `Now`; a landing brief names this step), to a compact
-  projection: `Now`; exactly one concrete `Next`, linking the issue or pull
-  request it depends on; each open blocker recorded as a GitHub dependency
+- **After every landing or plan pivot**, update each affected open item to a
+  compact projection: `Now`; exactly one concrete `Next`, linking the issue or
+  pull request it depends on; each open blocker recorded as a GitHub dependency
   (`<owner>/<repo>#<n>` in another repository), never as a body line; `Done
   when`; and the labels. `aco next` computes from the dependencies and labels;
   the rest of a body is refreshed at its pull or dispatch. A blocker is only an
@@ -211,13 +209,15 @@ it from its branch and claims after adoption.
   is said only from `aco check`, read live. Close an item only when its `Done
   when` is met or it was folded into a bundle's lead. A `Done when` names only
   what an agent can prove; a landed item whose rest is an operator live check
-  closes, and the check becomes a step on a new task.
+  closes, and the check becomes a step on a new task. An epic's remaining work
+  is its children and its uncut `[[slice]]` rows, never prose.
 - **Comments** preserve evidence; the body, with its dependencies, is the
-  current handoff. Keep threads thin: the pull request carries the proof, and a
-  landing gets one close comment (PR link and merge SHA), never an evidence
-  dump. Comments hold only transient "changed because" notes and questions
-  during the build. A ruling given in a comment moves into the body. More than
-  about twenty comments before the build means the item must be sliced.
+  current handoff. Keep threads thin: the pull request carries plans, reviews
+  and the proof, and a landing gets one close comment (PR link and merge SHA),
+  never an evidence dump. Comments hold only transient "changed because" notes
+  and questions during the build. A ruling given in a comment moves into the
+  body. A head's answer is an edit of the body. More than about twenty comments
+  before the build means the item must be sliced.
 - **Kept files.** What must outlive its step but belongs in no repository (run
   evidence, a draft for him) lives in `~/git/tmp/<repository>/<item>/`, never a
   repository copy or dependency install; the brief and each open item that needs
@@ -331,13 +331,13 @@ Lane work keeps its own reviews.
 - **Cut before you dispatch.** A landing closes an item; one that cannot was cut
   too large. Beyond the slice limit, the phase planner cuts the item at its
   pull: the body states the invariants every slice keeps and an ordered outline,
-  one line per slice with its done-when; only the next slice carries files and
-  dependencies, each later one gets them at its own pull. A ruling or another
-  owner's work that would change the cut is asked at the pull, even for a far
-  slice. Dispatch one slice at a time; it becomes its own item when dispatched,
-  carrying the invariants it keeps, the ruled sentences it proves, its files and
-  its done-when, and is built, landed and closed. The parent's projection
-  records what is left; the parent closes when its children are done.
+  one `[[slice]]` row per slice with its done-when; only the next slice carries
+  files and dependencies, each later one gets them at its own pull. A ruling or
+  another owner's work that would change the cut is asked at the pull, even for
+  a far slice. Dispatch one slice at a time; it becomes its own item when
+  dispatched, carrying the invariants it keeps, the ruled sentences it proves,
+  its files and its done-when, and is built, landed and closed. The parent's
+  uncut rows record what is left; the parent closes when its children are done.
 - **Trace before the claim**, at the recorded revision: `git grep` the whole
   tree for each printed literal, key, spec ID, default value, command and
   public name the item changes; trace changed signatures to their callers and
@@ -430,8 +430,10 @@ Lane work keeps its own reviews.
   at the relevant mobile and desktop widths.
 - **Follow-ups** go to their owning item, or to the review's distributor issue
   when it has none, before the lane lands, without another review round or a
-  fresh item; a fix-in-place follow-up goes there unchanged when no batch
-  follows it. You may reclassify a finding, never drop it.
+  fresh item: as an uncut `[[slice]]` row when that owner is a container and the
+  work can be pulled, else as a line of its body, never as a comment; a
+  fix-in-place follow-up goes there unchanged when no batch follows it. You may
+  reclassify a finding, never drop it.
 - **A third consecutive `REVISE`** from the same plan review or gate on one
   item stops the fix loop: before the next batch, re-ask the pull question
   against the findings, then cut back to the declared sentences, re-cut the

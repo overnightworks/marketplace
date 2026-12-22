@@ -169,6 +169,10 @@ contract and this skill.
   in the fenced `aco` block (`docs/specs/check.spec.md`, `docs/specs/body-block.spec.md`).
 - `aco check <issue>` judges a written issue body's contract.
 - A slice becomes an item with `aco cut` (`docs/specs/cut.spec.md`).
+- A container's uncut slice is a `[[slice]]` row, written with `aco item edit`:
+  `index` (positive, unused), one-line `title`, optional one-line `done_when`,
+  optional `scope` list of paths; the first row replaces `slice = []`
+  (`docs/specs/body-block.spec.md`).
 - Before writing a card, and before deciding a line the operator may have ruled
   on another board, call the `read_rulings` tool of `aco mcp`
   (`docs/specs/mcp.spec.md`): it quotes his nearest ruled lines across the boards,

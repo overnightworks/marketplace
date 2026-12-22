@@ -68,7 +68,7 @@ SHARED = json.loads("""
   "LAND_POLL_SECONDS": 570,
   "LAND_ASK_TIMEOUT_SECONDS": 600,
   "defaults": {
-    "wait": {"rate":{"code":0,"err":""},"exhausted":[],"slept":0},
+    "wait": {"exhausted":[],"quotas":[],"slept":0,"until":0},
     "open": {"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},
     "patch": {"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},
     "branch": {"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},
@@ -122,6 +122,11 @@ FULL_SHA = re.compile(r"[0-9a-f]{40}")
 REMOTE_PREFIX = "origin/"
 MAIN_REF = REMOTE_PREFIX + "main"
 NETWORK_REFUSAL = re.compile("Could not resolve host|Failed to connect to|check your internet connection or https://githubstatus.com")
+# The wait step's cheapest real call per quota the lane uses, by GitHub's name of the quota: the answer's headers hold the quota's state, and --silent drops its body.
+RATE_PROBES: dict[str, tuple[str, ...]] = {
+    "core": ("gh", "api", "-i", "--silent", "user"),
+    "graphql": ("gh", "api", "-i", "--silent", "graphql", "-f", "query={viewer{login}}"),
+}
 RATE_LIMIT_REFUSAL = re.compile("API rate limit already exceeded|API rate limit exceeded|secondary rate limit|rate limit is reached")
 PLAIN_ARGUMENT = r"(?!-)[\s\S]*"
 # A failed-test line of a log, and what follows the test name on it: pytest's message, node's TAP comment and spec duration.
@@ -195,9 +200,9 @@ def reason_of(stdout: str) -> str | None:
 
 
 def is_refused(command: Command, process: subprocess.CompletedProcess[str]) -> bool:
-    """Whether the call was refused for a reason a retry or a wait can end."""
+    """Whether the call was refused for a reason a retry or a wait can end; a quota probe's rate limit refusal is its answer."""
     if RATE_LIMIT_REFUSAL.search(process.stderr):
-        return True
+        return command not in RATE_PROBES.values()
     if command[:2] == ("aco", "brief"):
         return reason_of(process.stdout) == "unreachable"
     return bool(NETWORK_REFUSAL.search(process.stderr))
@@ -400,8 +405,9 @@ def ci_commands(pull: str, repository: str, _paths: str) -> Plan:
     )
 
 
-def wait_commands() -> Plan:
-    return (("rate", ("gh", "api", "rate_limit")),)
+def wait_commands(until: str, _pause: str) -> Plan:
+    """The probes, or no command at all once a time to wait for is known."""
+    return () if int(until) else tuple(RATE_PROBES.items())
 
 
 REMOVE_TREES_SCRIPT = (
@@ -799,18 +805,51 @@ def parsed(ran: Ran, name: str) -> Json:
     return json.loads(ran[name].stdout) if name in ran and ran[name].returncode == 0 else None
 
 
-def wait_values(ran: Ran, commands: Commands) -> dict[str, Json]:
-    """The rate limit's exhausted resources and the seconds slept toward their reset, which are cut at the printer's own bound."""
-    resources = (parsed(ran, "rate") or {}).get("resources") or {}
-    exhausted = {name: resource["reset"] for name, resource in resources.items() if resource.get("remaining") == 0}
+def answer_headers(outcome: Outcome) -> dict[str, str] | None:
+    """The headers of a probe's answer by lower-case name, or None for an answer that says nothing about the quota: no headers, or a failure that is no rate limit refusal."""
+    status, *lines = outcome.stdout.splitlines() or [""]
+    if not status.startswith("HTTP/") or (outcome.returncode and not RATE_LIMIT_REFUSAL.search(outcome.stderr)):
+        return None
+    return {name.lower(): value.strip() for name, separator, value in (line.partition(":") for line in lines) if separator}
+
+
+def named_time(headers: dict[str, str], refused: bool, now: int) -> int | None:
+    """The time GitHub's headers name for an exhausted quota, in GitHub's order: retry-after, else the reset of a quota with nothing remaining; None when they name none."""
+    emptied = headers.get("x-ratelimit-remaining") == "0"
+    if not refused and not emptied:
+        return None
+    if (after := headers.get("retry-after", "")).isdigit():
+        return now + int(after)
+    reset = headers.get("x-ratelimit-reset", "")
+    return int(reset) if emptied and reset.isdigit() else None
+
+
+def probed(ran: Ran, now: int, pause: int) -> dict[str, Json] | None:
+    """What the readable probes' headers say: each quota's remaining calls, the quotas naming a time still ahead and the time to wait for (the pause from now when none names one), or None when an answer is unreadable and no other names such a time."""
+    answers = {name: (headers, ran[name].returncode != 0) for name in RATE_PROBES if (headers := answer_headers(ran[name])) is not None}
+    times = {name: found for name, (headers, refused) in answers.items() if (found := named_time(headers, refused, now)) and found > now}
+    if not times and len(answers) < len(RATE_PROBES):
+        return None
+    paused_until = now + pause if pause else 0
+    return {
+        "quotas": [f"{name} {headers['x-ratelimit-remaining']}" for name, (headers, _refused) in answers.items() if headers.get("x-ratelimit-remaining", "").isdigit()],
+        "exhausted": sorted(times),
+        "until": max(times.values()) if times else paused_until,
+    }
+
+
+def wait_values(ran: Ran, commands: Commands, until: int, pause: int) -> dict[str, Json]:
+    """The time the lane waits for and the seconds slept toward it, which are cut at the printer's own bound; no value when probed reads none."""
     now = int(time.time())
-    slept = 0
-    if exhausted and max(exhausted.values()) - now <= SHARED["RATE_LIMIT_WAIT_BOUND_SECONDS"] + SHARED["RATE_LIMIT_RESET_SKEW_SECONDS"]:
-        slept = max(0, min(max(exhausted.values()) - now, SHARED["RATE_LIMIT_SLEEP_SECONDS"] - int(commands.elapsed())))
-    time.sleep(slept)
-    if "rate" not in ran or ran["rate"].returncode != 0:
+    found = {"until": until} if until else probed(ran, now, pause)
+    if found is None:
         return {}
-    return {"now": now, "slept": slept, "exhausted": sorted(exhausted), **({"reset": max(exhausted.values())} if exhausted else {})}
+    ahead = found["until"] - now
+    slept = 0
+    if ahead <= SHARED["RATE_LIMIT_WAIT_BOUND_SECONDS"] + SHARED["RATE_LIMIT_RESET_SKEW_SECONDS"]:
+        slept = max(0, min(ahead, SHARED["RATE_LIMIT_SLEEP_SECONDS"] - int(commands.elapsed())))
+    time.sleep(slept)
+    return {**found, "now": now, "slept": slept}
 
 
 def verdict_job_ids(checked: list[dict[str, Json]]) -> list[str]:
@@ -1057,10 +1096,9 @@ def finishing_values(step: str, ran: Ran, rest: list[str]) -> dict[str, Json]:
 def printed_values(step: str, rest: list[str], word: str | None, nonce: str, commands: Commands) -> dict[str, Json]:
     ran = run_step_commands(step, rest, commands)
     run_verdict_reads(ran, rest, commands)
-    values = command_values(step, ran)
+    # A probe's error text is GitHub's own, so the wait step prints none of its commands' answers.
+    values = wait_values(ran, commands, *map(int, rest)) if step == "wait" else command_values(step, ran)
     values.update(path_values(ran))
-    if step == "wait":
-        values.update(wait_values(ran, commands))
     if step == "open":
         values["number"] = number(ran)
     if step == "branch":

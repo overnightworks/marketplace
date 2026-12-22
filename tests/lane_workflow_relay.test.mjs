@@ -478,7 +478,7 @@ for (const [name, briefExtras, told] of surfaceCases) {
 const stepsRun = { ...resumeArgs, foldIn: [tidy] }
 const stepFlow = { ...reachesTheEnd, 'fix-1': { ...unchangedFix, resolved: [satisfied(tidy)] } }
 const bareBegin = (prompt) => ({ printed: acoAnswer('begun', prompt.match(/'([0-9a-f]{32}(?:-\d+)?)'/)[1]) })
-const exhaustedRateLimit = { network_error: 'gh: API rate limit exceeded for user ID 1. (HTTP 403)', network_fails: 3, rate_exhausted_calls: 1, rate_reset_in: 1800 }
+const exhaustedRateLimit = { network_error: 'gh: API rate limit exceeded for user ID 1. (HTTP 403)', network_fails: 3, rate_exhausted_calls: 1, rate_reset_in: 900 }
 const relayStepRuns = {
   branch: (edit) => [stepsRun, { ...stepFlow, branch: { edit } }],
   sync: (edit) => [stepsRun, { ...stepFlow, sync: { edit } }],

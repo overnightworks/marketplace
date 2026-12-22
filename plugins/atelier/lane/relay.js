@@ -36,24 +36,28 @@ const commandRequest = ({ facts, ...request }) => {
 export const RELAY_TIMEOUT_EXIT_CODE = RELAY_SHARED.RELAY_TIMEOUT_EXIT_CODE
 // The instruction to the relaying agent, with the Bash timeout of its step: the land step waits for aco land, which the printer's poll bound lies inside.
 const relayAsk = (step) => `run this one command line exactly as written with a Bash timeout of ${(step === 'land' ? RELAY_SHARED.LAND_ASK_TIMEOUT_SECONDS : RELAY_SHARED.RELAY_ASK_TIMEOUT_SECONDS) * 1000} ms, without changing it or its directory, and return the line it prints unchanged as printed; when it prints no line, return its error output as printed:`
-// Runs one relay step and, when GitHub's rate limit refused a call of a step that changes nothing the lane could not repeat, waits for the reset GitHub names and runs the step again, repeating until the RATE_LIMIT_WAIT_BOUND_SECONDS total wait or the 16 wait calls end it; the callers see only the final read.
+// Runs one relay step and, when GitHub's rate limit refused a call of a step that changes nothing the lane could not repeat, waits for the time GitHub's answer headers name (else in growing pauses) and runs the step again, repeating until the RATE_LIMIT_WAIT_BOUND_SECONDS total wait, the pauses or the MAX_RATE_LIMIT_WAIT_CALLS wait calls end it; the callers see only the final read.
 export async function laneRelay(A) {
   const relayed = await relayStep(A)
-  return A.answerKind ? relayed : relayAfterReset(A, relayed, 0, 0)
+  return A.answerKind ? relayed : relayAfterReset(A, relayed, { spent: 0, waitCalls: 0, pauses: 0 })
 }
 
 // Waits and runs the step again for as long as the rate limit refuses it; each round adds wait calls, so the MAX_RATE_LIMIT_WAIT_CALLS bound ends it.
-async function relayAfterReset(A, relayed, spent, waitCalls) {
+async function relayAfterReset(A, relayed, before) {
   if (!relayed?.values?.limited?.length) return relayed
-  const waited = await waitForRateLimitReset(A, spent, waitCalls)
+  const waited = await waitForRateLimitReset(A, before)
   if (waited.stop) return { ...relayed, unreachable: `${relayed.unreachable} ${waited.stop}` }
-  return relayAfterReset(A, await relayStep(A), waited.spent, waited.waitCalls)
+  return relayAfterReset(A, await relayStep(A), waited)
 }
 
-// The most one lane step sleeps in total for a reset, the reset it accepts beyond that (clock skew), and the calls of the wait step, (bound + skew) / RATE_LIMIT_SLEEP_SECONDS (the printer's sleep per call) + 1, that end a loop a stuck clock would otherwise keep going.
+// The most one lane step sleeps in total for a reset and the reset it accepts beyond that (clock skew).
 const RATE_LIMIT_WAIT_BOUND_SECONDS = RELAY_SHARED.RATE_LIMIT_WAIT_BOUND_SECONDS
 const RATE_LIMIT_RESET_SKEW_SECONDS = RELAY_SHARED.RATE_LIMIT_RESET_SKEW_SECONDS
-const MAX_RATE_LIMIT_WAIT_CALLS = 16
+// The pause before the next try when GitHub names no time, doubled for each further one, and the most such pauses one lane step makes.
+const RATE_LIMIT_PAUSE_SECONDS = 60
+const MAX_RATE_LIMIT_PAUSES = 4
+// The calls of the wait step that end a loop a stuck clock would otherwise keep going: (bound + skew) / RATE_LIMIT_SLEEP_SECONDS (the printer's sleep per call) + 1, and one more for each pause, whose short sleep takes a whole call.
+const MAX_RATE_LIMIT_WAIT_CALLS = 16 + MAX_RATE_LIMIT_PAUSES
 // The command a relay call runs: the plugin's launcher, which resolves the printer by its blob id.
 const RELAY_LAUNCHER = 'atelier_relay.py'
 // One launcher call, the one form of every command a lane step or courier runs: the worktree and the printer's arguments each quoted, the CRC32 of them all last.
@@ -81,24 +85,36 @@ function failureSeen(printed) {
   return `; its first failed command exited ${seen[1]} with the error ${cutTo(text, HEAD_ERROR_FRONT)}`
 }
 
-// Runs the wait step, which reads `gh api rate_limit` (it costs no quota) and sleeps toward the named reset, until nothing is exhausted or the reset has passed; returns the seconds slept and the calls made, or why the lane stops waiting.
-async function waitForRateLimitReset(A, spentBefore, callsBefore) {
-  let spent = spentBefore
-  let waitCalls = callsBefore
-  const firstOfRound = callsBefore
+// Why the lane does not wait for the time the first wait call names, or '' when it does.
+const unwaitableReason = ({ until, now, exhausted }) => {
+  if (!until) return `GitHub names no reset and the refusal held after ${MAX_RATE_LIMIT_PAUSES} pauses.`
+  if (until - now > RATE_LIMIT_WAIT_BOUND_SECONDS + RATE_LIMIT_RESET_SKEW_SECONDS) return `The reset ${exhausted.join(', ')} names is more than ${RATE_LIMIT_WAIT_BOUND_SECONDS} seconds away.`
+  return ''
+}
+
+// Runs the wait step until the time the refusal is waited for has passed: the first call probes GitHub's answer headers for that time (else it takes the next pause) and the following ones only sleep toward it; returns the seconds slept, calls and pauses made so far, or why the lane stops waiting.
+async function waitForRateLimitReset(A, before) {
+  let { spent, waitCalls, pauses } = before
+  let until = 0
+  const pause = pauses < MAX_RATE_LIMIT_PAUSES ? RATE_LIMIT_PAUSE_SECONDS * 2 ** pauses : 0
+  const stop = (why) => ({ stop: `${why} The lane waited ${spent} seconds.` })
   while (waitCalls < MAX_RATE_LIMIT_WAIT_CALLS) {
     const nonce = `${A.nonce}-wait-${waitCalls}`
-    const waited = await relayStep({ delegatedLine: A.delegatedLine, worktree: A.worktree, agentOptions: A.agentOptions, reread: A.reread, ...commandRequest({ label: `${A.label}-wait-${waitCalls}`, phase: A.phase, step: 'wait', relayArgs: [nonce], nonce }) })
+    const waited = await relayStep({ delegatedLine: A.delegatedLine, worktree: A.worktree, agentOptions: A.agentOptions, reread: A.reread, ...commandRequest({ label: `${A.label}-wait-${waitCalls}`, phase: A.phase, step: 'wait', relayArgs: [until, pause, nonce], nonce }) })
     waitCalls++
-    if (!waited || waited.problem || waited.unreachable || waited.values.rate.code !== 0) return { stop: "Its rate limit could not be read with `gh api rate_limit`, so no reset is known." }
-    const { exhausted, now, reset, slept } = waited.values
+    if (!waited || waited.problem || waited.unreachable || !waited.values.now) return stop("Its rate limit could not be read from GitHub's answer headers, so no reset is known.")
+    const { exhausted, now, slept } = waited.values
     spent += slept
-    if (!exhausted.length) return waitCalls === firstOfRound + 1 ? { stop: '`gh api rate_limit` shows nothing exhausted any more, yet the call is still refused.' } : { spent, waitCalls }
-    if (reset - now > RATE_LIMIT_WAIT_BOUND_SECONDS + RATE_LIMIT_RESET_SKEW_SECONDS) return { stop: `The reset ${exhausted.join(', ')} names is more than ${RATE_LIMIT_WAIT_BOUND_SECONDS} seconds away.` }
-    if (now + slept >= reset) return { spent, waitCalls }
-    if (spent > RATE_LIMIT_WAIT_BOUND_SECONDS) return { stop: `The refusal held after waiting ${spent} seconds for the reset.` }
+    if (!until) {
+      until = waited.values.until
+      const unwaitable = unwaitableReason(waited.values)
+      if (unwaitable) return stop(unwaitable)
+      pauses += Number(!exhausted.length)
+    }
+    if (now + slept >= until) return { spent, waitCalls, pauses }
+    if (spent > RATE_LIMIT_WAIT_BOUND_SECONDS) return stop('The refusal held past the total wait bound.')
   }
-  return { stop: 'The refusal held after the most waits the lane makes for the reset.' }
+  return stop('The refusal held after the most waits the lane makes for the reset.')
 }
 
 // What a relay line leaves off: the value a key holds when it reports nothing (printer.py declares them per step). Copying agents tidy such values away,

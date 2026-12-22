@@ -35,12 +35,11 @@ test('gate-refusal: a gate routed to the stand-in by the head is named without a
   assert.doesNotMatch(action, /refused/)
 })
 
-test('gate-refusal: the record, the routing line, the result routing and the head actions name the stand-in as the gate', async () => {
+test('gate-refusal: the record, the result routing and the head actions name the stand-in as the gate', async () => {
   const run = await runLane(materialLane, refusedGate)
   const { result } = run
   const { model, effort } = result.routing.gate
   assert.deepEqual([model, effort], ['opus', 'high'])
-  assert.match(result.routingLine, new RegExp(`; gate ${model}/${effort}; land `))
   assert.equal(storedLane(run).stages.gate, `${model}/${effort}`)
   assert.equal(result.requiredHeadActions.filter(line => /stand-in as the final gate/.test(line)).length, 1)
   assert.match(result.requiredHeadActions.find(line => /stand-in as the final gate/.test(line)), /Codex refused the gate model/)
@@ -142,7 +141,6 @@ for (const [what, answers] of [['the sampled look', {}], ['the owed gate re-chec
     const { result, launchedAgents } = run
     assert.deepEqual([result.status, result.sampled], ['ready-to-land', true])
     assert.deepEqual(launchedAgents.filter(label => /^r0-/.test(label)), ['r0-review', 'r0-gate', 'r0-gate-standin'])
-    assert.match(result.routingLine, /; gate opus\/high; /)
     assert.equal(storedLane(run).stages.gate, 'opus/high')
     assert.equal(standInNamed(result).length, 1)
   })

@@ -61,7 +61,7 @@ function missPredicate(history, index, stage, approvedBefore) {
 }
 
 // Distinct findings of one round that share a text each count; a finding that comes back in a later round counts once, as often as the most it was raised in one round, and misses likewise.
-function blockingStages(history, approvedBefore = []) {
+function blockingStages(history, approvedBefore) {
   const found = new Map()
   history.forEach((entry, index) => {
     const stage = Array.isArray(entry.blocking) ? stageOf(entry.by) : null
@@ -260,7 +260,7 @@ const recordView = (written, earlier) => {
   return { record: written.file, ...(gap && { missesGap: `the record leaves misses out, so aco shows the lane's misses as unknown: ${gap}` }), ...(earlier && !gap && { storedRuns: { follows, approved } }) }
 }
 
-// An open result with a written record leaves the head either a resume or an abandon; a release reads the runs stored on the claim, and a claim without one records no per-stage counts, risk or misses, only outcome, wall time and what a `Routing:` line in the reason states.
+// An open result with a written record leaves the head either a resume or an abandon; a release reads the runs stored on the claim, and a claim without one records no per-stage counts, risk or misses, only outcome and wall time.
 const abandonActions = (item, written) => written?.file ? [`to abandon the lane instead, run \`aco release ${item} --abandoned REASON\``] : []
 
 const NO_BLOCKED_REASON = 'the agent reported blocked without a reason'

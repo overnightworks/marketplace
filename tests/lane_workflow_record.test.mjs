@@ -29,7 +29,6 @@ test('lane-record: a lane that is ready to land writes the stages it ran, no fin
     recut: false,
   })
   assert.ok(result.requiredHeadActions.some(action => action.includes(`land true, pr 1 and tip ${resumeTip}`) && action.includes(`aco land 1 --head ${resumeTip}`)))
-  assert.match(result.routingLine, /^Routing: /)
 })
 
 // The tag makes the record's CRC32 end in "cd", which the harness once cut out of the courier command together with the file argument after it.
@@ -80,6 +79,8 @@ test('lane-record: a material lane with fix rounds counts them and the findings 
   const run = await runLane(replay.args, answers)
   const record = writtenRecord(run)
   assert.equal(Object.values(record.fix_rounds).reduce((sum, count) => sum + count, 0), run.result.spent.total)
+  const { routing } = run.result
+  assert.deepEqual(record.stages, { build: modelAndEffort(routing, 'build'), fix: modelAndEffort(routing, 'fix'), review: modelAndEffort(routing, 'review'), test: modelAndEffort(routing, 'test'), gate: modelAndEffort(routing, 'gate'), land: modelAndEffort(routing, 'mechanical') })
   assert.ok(record.blocking.gate > 0)
   assert.equal(record.blocking.test, 1)
   assert.equal(record.risk, 'material')
@@ -88,6 +89,29 @@ test('lane-record: a material lane with fix rounds counts them and the findings 
   assert.ok(record.verdicts.every(verdict => /^[0-9a-f]{40}$/.test(verdict.sha)))
   run.writtenRecords.forEach(written => assert.doesNotMatch(written.trim(), /\s/))
 })
+
+test('lane-record: a fix batch that ran as mechanical names the mechanical model for fix', async () => {
+  const docsFinding = { ...finding('y.py:2', 'a docs defect'), kind: 'docs' }
+  const run = await runLane({ ...resumeArgs, fixFirst: [docsFinding] }, { 'fix-1': { ...resumeFix, regression: [] }, 'r1-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeFixedTip) })
+  assert.equal(run.result.status, 'ready-to-land', run.result.reason)
+  assert.equal(writtenRecord(run).stages.fix, modelAndEffort(run.result.routing, 'mechanical'))
+})
+
+const sharingOneLocation = (count) => Array.from({ length: count }, (_, n) => ({ ...finding('a.py:5', `defect ${n}`), kind: 'docs' }))
+const revised = (blocking) => ({ verdict: 'REVISE', blocking, followups: [] })
+for (const [name, rounds, counted] of [
+  ['distinct findings that share one location each count', [sharingOneLocation(30)], 30],
+  ['a finding that comes back in a later round counts once', [sharingOneLocation(1), sharingOneLocation(1)], 1],
+  ['a count stops at the 999 aco reads', [sharingOneLocation(1001)], 999],
+]) {
+  test(`lane-record: ${name}`, async () => {
+    const answers = { 'fix-1': { ...resumeFix, regression: [] }, 'fix-2': secondFix, 'fix-3': secondFix, 'e2e-0': PASS, 'ci-0': greenCi(secondFix.head) }
+    rounds.forEach((blocking, index) => { answers[`r${index + 1}-review`] = revised(blocking) })
+    answers[`r${rounds.length + 1}-review`] = APPROVE
+    const run = await runLane({ ...resumeArgs, fixFirst: [{ ...defectWithoutDraft }] }, answers)
+    assert.equal(storedLane(run).blocking.review, counted)
+  })
+}
 
 test('lane-record: a stand-in review counts as the gate in the record', async () => {
   const run = await runLane({ ...resumeArgs, risk: 'material', productionPaths: ['src/'], routing: { gate: { model: 'opus', effort: 'high' } } }, { ...reachesTheEnd, 'r0-review': APPROVE, 'r0-gate': APPROVE })

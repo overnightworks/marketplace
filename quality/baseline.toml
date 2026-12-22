@@ -20,9 +20,6 @@
 [function_lines."plugins/atelier/lane/review.js"]
 "laneReview" = 240
 
-[function_lines."plugins/atelier/lane/routing.js"]
-"laneRouting" = 61
-
 [function_lines."tests/lane_workflow_harness.mjs"]
 "runLane" = 113
 

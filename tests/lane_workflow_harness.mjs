@@ -14,12 +14,20 @@ import { blobId } from '../scripts/build_lane.mjs'
 const LANE_BUNDLE = new URL('../plugins/atelier/workflows/lane.js', import.meta.url)
 // `export ` becomes spaces, so the source keeps every character's offset.
 export const laneSource = () => fs.readFileSync(LANE_BUNDLE, 'utf8').replace(/^export const meta/m, `${' '.repeat('export '.length)}const meta`)
-// Makes the named part of the bundle (laneBuild, laneCi, laneRelay, laneReview, laneRouting, laneTest) run the given statements first, so a test can break one part.
+// Makes the named part of the bundle (laneBuild, laneCi, laneRelay, laneReview, laneTest) run the given statements first, so a test can break one part.
 export const partReplaced = (part, statements) => (source) => {
   const declaration = `async function ${part}(A) {`
   if (!source.includes(declaration)) throw new Error(`the bundle has no part ${part}`)
   return source.replace(declaration, `${declaration}\n${statements}\n`)
 }
+// Adds to every lane result a `probe` field holding what the expression yields over the lane's state, so a test can read one of the lane's own functions.
+export const resultProbed = (expression) => ({
+  transform: (source) => {
+    const declaration = 'const resultInOrder = (result) => {'
+    if (!source.includes(declaration)) throw new Error('the bundle has no resultInOrder')
+    return source.replace(declaration, `${declaration}\n  result.probe = ${expression}\n`)
+  },
+})
 
 // Stand-ins for the programs the printer runs, steered by environment variables the harness sets for the child only.
 const FAKE_GIT = `#!/bin/sh
@@ -829,9 +837,3 @@ export const reachesToCi = { 'fix-1': { ...unchangedFix, resolved: [satisfied(ti
 export const testerLabels = (launchedAgents) => launchedAgents.filter(label => /^e2e-\d+$/.test(label))
 // The printer-only agents a run launched to read a relay line a second time.
 export const rereadAgents = (result) => result.launchedAgents.filter(label => label.endsWith('-reread'))
-// The grammar of aco's docs/specs/lane-record.spec.md, LANREC-16 to LANREC-20, written out independently of lane.js; the lane's tests run in node without aco installed,
-// so this regex stands in for aco's parser and the counted form is read the same way (n× text is part of the free text before the arrow).
-const stageText = '[a-z][a-z0-9.-]*/[a-z0-9-]+'
-export const laneRecordLine = new RegExp(
-  `^Routing: build ${stageText}; fix (?:${stageText}|none); review ${stageText}; test (?:${stageText}|none); gate (?:${stageText}|none); land ${stageText}\\. ` +
-  `Fix rounds: \\d{1,3}\\.(?: Experiment: [a-z0-9-]{1,40}\\.)? Blocking: (?:none|(?:[^;]+ )?→ \\w+(?:; (?:[^;]+ )?→ \\w+)*)$`)

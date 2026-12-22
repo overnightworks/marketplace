@@ -290,13 +290,7 @@ missing, doubled or fenced line (`docs/specs/landing-grammar.spec.md`); a pass p
 classification, the closing reference, a claim on the head branch and the default-branch
 target, not that the work is reviewed or the checks are green.
 
-The lane writes and stores its record itself (`record` in the result; `workflows/lane.md`, Result); a lane outside the workflow stores its own (Land). One more line records the routing, beside the stored record until the paste is dropped: the head pastes the lane result's `routingLine` as is. Its
-grammar belongs to aco's `docs/specs/lane-record.spec.md` (LANREC-*), which is not copied here.
-The head pastes it into the pull request body before it starts the landing run (or the delegated landing task of a lane outside the workflow), because neither knows the routing; the landing run writes no pull request body line.
-The fix and gate slots each hold one value, the last model that ran; an earlier fixer or gate stays out.
-A hand-written lane record or routing line names each stage's model by the lane's routing name (a key of `MODEL_PROVIDER` in `plugins/atelier/lane/main.js`), never by a model id; aco's check accepts either, so the slip shows only in its stats.
-Identical blocking entries print in the counted form the grammar names. On a line too long to hold every entry,
-the lane keeps every count and drops the locations, and the full list stays in the lane result.
+The lane writes and stores its record itself (`record` in the result; `workflows/lane.md`, Result); a lane outside the workflow stores its own (Land).
 
 A head that changes how lanes run (routing, budgets, a brief) tags those lanes with the lane's `experiment`
 arg and judges the change with `aco stats tag:<tag> <FROM..TO before>` (`docs/specs/stats.spec.md`), where
@@ -352,6 +346,9 @@ such as `hand-1`, and `<file>` JSON you write:
 `verdicts` holds the independent review's verdict, `approve` or `revise`, `risk`
 is `material` or `normal`, `land` always names the landing model. A stage is
 `none` only when no agent did it, and otherwise names its `<model>/<effort>`.
+A hand-written record names each stage's model by the lane's routing name (a key
+of `MODEL_PROVIDER` in `plugins/atelier/lane/main.js`), never by a model id;
+aco's check accepts either, so the slip shows only in its stats.
 `--ran` names every stage the file does not call `none`, except `land` (`review`
 alone for a dependency update); a stage
 it leaves out is stored as `none`, `review` as unknown. A further run, as a new
@@ -399,11 +396,12 @@ verdicts, and `--ran` only its own stages, since aco adds the runs together
 
 If the merge worked but a step failed, `aco land` prints `follow-up incomplete`
 and the re-run command; re-run it, which resumes and never merges twice.
-Abandoned: `aco release <n> --abandoned REASON`, the item stays open; a claim with no stored run records no per-stage counts, risk or misses, only outcome, wall time and what a `Routing:` line in the reason states, so a head who wants those figures stores a run first. Until the routing line is dropped, the head
-starts the reason with the lane's `Routing:` line, on one line within 512 characters, since aco
-parses an abandoned lane's routing only then (the same slots and counting as in the pull request body: on a line too long
-for every entry the locations go and every count stays, and the full blocking list stays in the lane result);
-where the lane has an open pull request, the line goes into that body as usual.
+Abandoned: `aco release <n> --abandoned REASON`, the item stays open. A claim
+with no stored run records only outcome and wall time, so reviewed work not yet
+stored is stored first with the form above (`--start-tip` for a further run
+included): the end tip is the last reviewed tip, `verdicts` lists every review
+and gate verdict, oldest first, and `land` names the lane's landing choice,
+`haiku/low` unless set otherwise.
 
 ## Rename a repository
 

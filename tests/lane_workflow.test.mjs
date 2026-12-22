@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { laneRecordLine, reachesToCi, laneSource, keepsBundleLength, runLane, partReplaced, courierBriefOf, resumedLane, APPROVE, PASS, greenCi, finding, webauthTips, webauthReplay, agentProvidersReplay, answersWith, resumeTip, olderTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, secondFix, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, delegatedLineOfContract, noWait, briefStates, failedCourier, contradictoryCourier } from './lane_workflow_harness.mjs'
+import { reachesToCi, laneSource, keepsBundleLength, runLane, storedLane, partReplaced, courierBriefOf, resumedLane, APPROVE, PASS, greenCi, finding, webauthTips, webauthReplay, agentProvidersReplay, answersWith, resumeTip, olderTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, secondFix, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, delegatedLineOfContract, noWait, briefStates, failedCourier, contradictoryCourier } from './lane_workflow_harness.mjs'
 
 const misspelledChoices = [
   ['risk', 'Material'], ['risk', 'MATERIAL'], ['risk', 'high'],
@@ -29,6 +29,14 @@ const refusedInputs = [
   ['productionPaths that is no path list', { ...resumedLane, productionPaths: 'src/' }, /productionPaths must be a list/],
   ['ledgers that is no path list', { ...resumedLane, ledgers: [''] }, /ledgers must be a list/],
   ['a repo that is no owner/name', { ...resumedLane, repo: 'owner' }, /repo must be owner\/name/],
+  ...['Haiku', 'a b', '', 'x'.repeat(41), 'a;b'].map(experiment => [`the experiment ${JSON.stringify(experiment)}`, { ...resumeArgs, experiment }, /experiment must be 1 to 40 lowercase letters, digits or hyphens/]),
+  ...['not a sha', 'ABCDEF0', 'abcdef', `${resumeTip}0`].map(deltaFrom => [`the deltaFrom ${JSON.stringify(deltaFrom)}, no lowercase 7 to 40 hex sha,`, { ...resumeArgs, deltaFrom }, /^deltaFrom is not a sha$/]),
+  ...[
+    ['the full sha', resumeTip, {}],
+    ['a short sha', resumeTip.slice(0, 12), {}],
+    ['the full sha with empty fixFirst and foldIn', resumeTip, { fixFirst: [], foldIn: [] }],
+    ['a short sha with empty fixFirst and foldIn', resumeTip.slice(0, 7), { fixFirst: [], foldIn: [] }],
+  ].map(([what, deltaFrom, batch]) => [`a deltaFrom equal to the tip as ${what}, naming both resumes,`, { ...resumeArgs, ...batch, deltaFrom }, /without deltaFrom for a full review.*commit before the commits no reviewer has seen.*fixFirst or foldIn/]),
 ]
 
 for (const [name, lane, reason] of refusedInputs) {
@@ -131,7 +139,8 @@ const standInRoutings = [
 
 for (const [what, gate] of standInRoutings) {
   test(`a gate on ${what} on a material lane runs as a fresh Claude reviewer beside the first review, with no courier`, async () => {
-    const { agentCalls, launchedAgents, result } = await runLane({ ...resumeArgs, risk: 'material', routing: { gate } }, { 'r0-review': APPROVE, 'r0-gate': APPROVE, 'e2e-0': reachesTheEnd['e2e-0'], 'ci-0': reachesTheEnd['ci-0'] })
+    const run = await runLane({ ...resumeArgs, risk: 'material', routing: { gate } }, { 'r0-review': APPROVE, 'r0-gate': APPROVE, 'e2e-0': reachesTheEnd['e2e-0'], 'ci-0': reachesTheEnd['ci-0'] })
+    const { agentCalls, launchedAgents, result } = run
     const call = agentCalls['r0-gate']
     assert.deepEqual([call.options.agentType, call.options.model, call.options.effort], [agentCalls['r0-review'].options.agentType, 'opus', 'high'])
     assert.match(call.prompt, /final gate \(architecture, data safety, public contract\)/)
@@ -140,7 +149,7 @@ for (const [what, gate] of standInRoutings) {
     assert.deepEqual(result.routing.gate, { model: 'opus', effort: 'high' })
     assert.equal(result.status, 'ready-to-land')
     assert.equal(result.requiredHeadActions.filter(action => /stand-in/.test(action)).length, 1)
-    assert.match(result.routingLine, laneRecordLine)
+    assert.equal(storedLane(run).stages.gate, 'opus/high')
   })
 }
 
@@ -431,7 +440,7 @@ test('every e2e tester, the fallback and a later run create a directory of their
 
 test('harness-names-only-length-keeping-runs: a constant change keeps the bundle length and a part replacement does not', () => {
   assert.equal(keepsBundleLength(noWait.transform(laneSource())), true)
-  assert.equal(keepsBundleLength(partReplaced('laneRouting', 'one();')(laneSource())), false)
+  assert.equal(keepsBundleLength(partReplaced('laneCi', 'one();')(laneSource())), false)
 })
 
 // Coverage run over one scenario file, started as a top-level test run (a child of a test run would not report); each function V8 names must start on the line of the bundle that declares it.

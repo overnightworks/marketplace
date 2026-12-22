@@ -183,11 +183,10 @@ test('antigravity-gate: a seat silent past the limit twice ends awaiting-head na
   assert.match(agentCalls['r0-gate'].prompt, /a note that starts with "Antigravity run silent past the threshold and killed"/)
 })
 
-test('antigravity-gate: the record, the Routing line and the result name gemini-4-neon/high as the gate', async () => {
+test('antigravity-gate: the record and the result name gemini-4-neon/high as the gate', async () => {
   const { lane, seat } = scene()
   const run = await runLane(lane, gatedBy(seat(successEnvelope(approvedVerdict))))
   assert.deepEqual(run.result.routing.gate, antigravityGate)
-  assert.match(run.result.routingLine, /; gate gemini-4-neon\/high; land /)
   assert.equal(storedLane(run).stages.gate, 'gemini-4-neon/high')
 })
 

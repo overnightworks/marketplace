@@ -90,12 +90,13 @@ Does the skill beat the no-skill baseline (S1-S3)?
 ## Gaps
 
 Missing rules or checks come from misses: findings a later stage caught after
-an earlier review approved (the `Routing:` lines of landed pull requests, per
-the head contract's "Model routing": `docs/contract/HEAD.md` in the
-marketplace repository, else `HEAD.md` beside the resolved target of the
-installed contract link `~/.claude/CLAUDE.md`;
-default when neither exists: the reviews and CI failures of the last landed
-lanes).
+an earlier review approved, per the head contract's "Model routing"
+(`docs/contract/HEAD.md` in the marketplace repository, else `HEAD.md` beside
+the resolved target of the installed contract link `~/.claude/CLAUDE.md`).
+Find them in the release records on `refs/aco/state` with a `lane_misses_*`
+above 0: `lane_merge` names the merge, its pull request keeps the lane's
+commits, and the fix commits say what was missed (default when there are no
+such records: the reviews and CI failures of the last landed lanes).
 Do not propose a check from imagination.
 
 ## Output

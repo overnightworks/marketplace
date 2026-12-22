@@ -30,7 +30,7 @@ starts after its look (`land`, below); the result lists `requiredHeadActions`.
    defaults). The look is a measurement: one that ends without a verdict (the courier's `limited`,
    `hung`, `brief-mismatch`, `no-brief-record` or `failed`) or whose `routing.gate` is on the
    builder's provider is skipped, the lane goes on, the history holds no gate entry, and the record
-   and the Routing line show `gate none`. A re-check owed after a REVISE is never skipped.
+   shows `gate none`. A re-check owed after a REVISE is never skipped.
    A Claude reviewer that fails is started once more; only a second failure ends the round, with
    both texts in the reason. The first review is told that a tester drives the lane's `e2e` text
    (quoted, cut at `TESTER_DRIVE_LIMIT` characters) after it: a proof only that drive produces is
@@ -222,12 +222,12 @@ The design skill is advice and never blocks a landing:
   reads "It answers these follow-ups:". A fixer of such a round that returns no
   result or is blocked carries `foldIn` and `deltaFrom` in `resume`.
 - `experiment`: none. A tag of 1 to 40 lowercase letters, digits or hyphens,
-  appended to the Routing line as `Experiment: <tag>`.
+  written to the record as `experiment`.
 - `recut`: false. Pass `true` on the first run after a re-cut or a redone landing
   (the claim's first run after it, or the first lane of a redone landing); the record
   states `recut` true there and false otherwise. A value that is not a boolean is refused at input.
 
-- `land`: unset. `true` starts the landing run: the head's approval of the tip it looked at, given as `pr` and `tip` (the full 40-digit sha) beside the same `item`, `worktree`, `branch`, `contract`, `e2e` or `e2eNone`, `scratch` and `repo` as before; `build`, `fixFirst`, `foldIn`, `deltaFrom` and `answers` are refused at input, as is a `land` that is not `true`. The run syncs nothing, starts no builder, fixer, reviewer or tester, begins no run on the claim and stores no record. It passes `tip` unchanged to `aco land <pr> --head <tip>`, so aco's pin refuses a pull request whose head is any other commit, and a refusal ends `awaiting-head` at `land` with aco's sentence and `resume` the same landing run. Its `land` and `aftermath` steps run in the primary checkout, its `checkout` step in `scratch`, and no step in the worktree after the merge: the first landing run reads the checkout from the worktree before the merge and keeps it beside aco's output, and a later landing run takes it from there, so aco's removal of the merged worktree stops nothing; the `land` step reads the kept output of this landing (under `scratch`, by `pr` and `tip`), or else starts `aco land` once, detached, and waits for it up to 570 seconds; a landing still running then ends `awaiting-head` and a later landing run reads what it ended with and never lands twice, while a refusal is read again within the landing run that met it and cleared by the next landing run, which lands again; the `aftermath` step then appends the sentence `#<item> landed on <date> with PR #<pr> (<sha7>); freed: <labels, none or unknown>.` to the `now` of the item's parent (`aco item edit <parent> --now-append`, capped to one line of 512 characters, a repeat write a no-op) and reads the item's state, the claim and the parent's `next`. An item without a parent gets no sentence. A pull request body line (the Routing line, the notes) is the head's to paste before it starts the landing run.
+- `land`: unset. `true` starts the landing run: the head's approval of the tip it looked at, given as `pr` and `tip` (the full 40-digit sha) beside the same `item`, `worktree`, `branch`, `contract`, `e2e` or `e2eNone`, `scratch` and `repo` as before; `build`, `fixFirst`, `foldIn`, `deltaFrom` and `answers` are refused at input, as is a `land` that is not `true`. The run syncs nothing, starts no builder, fixer, reviewer or tester, begins no run on the claim and stores no record. It passes `tip` unchanged to `aco land <pr> --head <tip>`, so aco's pin refuses a pull request whose head is any other commit, and a refusal ends `awaiting-head` at `land` with aco's sentence and `resume` the same landing run. Its `land` and `aftermath` steps run in the primary checkout, its `checkout` step in `scratch`, and no step in the worktree after the merge: the first landing run reads the checkout from the worktree before the merge and keeps it beside aco's output, and a later landing run takes it from there, so aco's removal of the merged worktree stops nothing; the `land` step reads the kept output of this landing (under `scratch`, by `pr` and `tip`), or else starts `aco land` once, detached, and waits for it up to 570 seconds; a landing still running then ends `awaiting-head` and a later landing run reads what it ended with and never lands twice, while a refusal is read again within the landing run that met it and cleared by the next landing run, which lands again; the `aftermath` step then appends the sentence `#<item> landed on <date> with PR #<pr> (<sha7>); freed: <labels, none or unknown>.` to the `now` of the item's parent (`aco item edit <parent> --now-append`, capped to one line of 512 characters, a repeat write a no-op) and reads the item's state, the claim and the parent's `next`. An item without a parent gets no sentence. A pull request body line a head action names is the head's to write before it starts the landing run.
 - `e2eAfterCi`: false. Pass `true` on a lane whose `e2e` has no local entry point, so
   the tester would only read CI (a CI-only lane); see stage 4 for where its tester starts.
   A value that is not a boolean is refused at input.
@@ -271,7 +271,7 @@ The design skill is advice and never blocks a landing:
   look and the owed re-check included, the lane then runs the opus/high stand-in itself, a fresh
   Claude reviewer with the gate's brief, in the same round as the review, whose verdict is kept.
   The stand-in holds for the rest of the run: later gate rounds run on it with no new Codex
-  courier, and the Routing line, the record, `routing` and the head actions name opus/high as
+  courier, and the record, `routing` and the head actions name opus/high as
   the gate. The head names it in the pull request on every risk class. A new run tries Codex
   first. A Codex review seat (`reviewer` codex) refused for its model is replaced the same way:
   the opus/high stand-in runs with the review's brief in the same round and is held for the rest
@@ -616,8 +616,7 @@ reaches it) the head's own `deltaFrom` with his `answers`, none when he gave non
 A new run with exactly these arguments starts at the fixer and reviews only its
 commits.
 
-The result carries `routingLine`, the one Routing line the head pastes as is,
-`record` and `requiredHeadActions`.
+The result carries `record` and `requiredHeadActions`.
 
 `record` is the path of the lane record, `<scratch>/lane-record.json`, which aco reads
 (its `docs/specs/lane-record.spec.md` owns the schema). The script builds the record from its own
@@ -668,5 +667,4 @@ Any other refused begin or add, or one whose tip git cannot resolve, ends the ru
 and reason the run would have ended with. Once a run is begun, aco
 computes the record from the stored runs: the landing run runs `aco land <pr> --head <tip>` and an abandoned
 lane is released with `aco release <n> --abandoned REASON`. A run that never began (it ended at `sync` or at its scope check before any fixer, or aco refused its begin) is released
-with the same command, which, unless earlier runs of the claim are stored, records no per-stage counts, risk or misses, only outcome, wall time and what a `Routing:` line in the reason states; a head who wants those figures stores a run first. The Routing line is still printed, and pasted beside the record until aco stops
-reading it.
+with the same command, which, unless earlier runs of the claim are stored, records only outcome and wall time; reviewed work not yet stored is stored first, as the aco skill says.

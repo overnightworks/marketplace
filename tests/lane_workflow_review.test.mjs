@@ -198,7 +198,7 @@ absoluteWhereCases.push(
 )
 const leakedRoots = [resumedLane.worktree + '/', mainCheckout, resolvedWorktree]
 const assertNoRoots = (result) => {
-  const stored = JSON.stringify([result.history, result.followups, result.folded, result.routingLine, result.disputed, result.resolved])
+  const stored = JSON.stringify([result.history, result.followups, result.folded, result.disputed, result.resolved])
   for (const root of leakedRoots) assert.ok(!stored.includes(root), `${root} in ${stored}`)
   assert.ok(stored.includes('src/leak.py:9'), stored)
 }

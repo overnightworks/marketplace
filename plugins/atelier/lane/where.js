@@ -1,4 +1,4 @@
-// A finding's `where` leaves the lane (history, follow-ups, routing line, pull request body) as a path relative to the repository root:
+// A finding's `where` leaves the lane (history, follow-ups, pull request body) as a path relative to the repository root:
 // an agent may return an absolute path, which would carry the operator's home directory into a public text.
 const withoutTrailingSlashes = (path) => {
   let end = path.length

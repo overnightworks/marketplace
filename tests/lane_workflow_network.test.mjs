@@ -199,6 +199,8 @@ for (const [name, scenario] of [['fails', { rate_error: 'gh: HTTP 500' }], ['can
   })
 }
 
+const defaultBound = withConstants({ NETWORK_WAIT_SECONDS: 0 })
+
 // A clock that never passes the reset: every wait call reports nothing slept.
 const stuckClock = withConstants({ ...NO_WAIT, RATE_LIMIT_SLEEP_SECONDS: 0 })
 
@@ -207,6 +209,12 @@ test('a clock that never reaches the reset ends the lane awaiting-head after the
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
   assert.equal(waitsOf(launchedAgents, 'scope-resume'), MAX_WAIT_CALLS)
   assert.match(result.reason, /after the most waits/)
+})
+
+// The skipped sleep leaves the clock standing, so only the total bound or the cap of waits can end the wait for the reset.
+test('pauses before a named reset leave enough wait calls for the total bound to end the wait', async () => {
+  const { result } = await runLane(resumeArgs, { 'scope-resume': { ...refused, network_fails: 'always', rate_open_rounds: 2, rate_exhausted_calls: 1000, rate_reset_in: WAIT_BOUND - FIRST_PAUSE * 3 } }, defaultBound)
+  assert.match(result.reason, /past the total wait bound/)
 })
 
 // A one-second total bound with a skew that keeps the reset within it makes the total reachable; the harness skips the printer's sleep, so the seconds the printer reports as slept are read from the run.
@@ -220,8 +228,6 @@ test('wait calls toward a known reset ask GitHub nothing more, add up their seco
   assert.deepEqual(rateLimitSleeps, [1, 1])
   assert.equal(rateProbeRounds, 1)
 })
-
-const defaultBound = withConstants({ NETWORK_WAIT_SECONDS: 0 })
 
 // The printer sleeps toward a time at most the total bound plus the skew ahead and reports nothing slept for a later one.
 for (const [name, resetIn, sleeps] of [['at the bound sleeps', WAIT_BOUND, true], ['beyond the bound plus the skew skips the sleep', WAIT_BOUND + 2 * WAIT_SKEW, false]]) {

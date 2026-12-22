@@ -36,7 +36,7 @@ const commandRequest = ({ facts, ...request }) => {
 export const RELAY_TIMEOUT_EXIT_CODE = RELAY_SHARED.RELAY_TIMEOUT_EXIT_CODE
 // The instruction to the relaying agent, with the Bash timeout of its step: the land step waits for aco land, which the printer's poll bound lies inside.
 const relayAsk = (step) => `run this one command line exactly as written with a Bash timeout of ${(step === 'land' ? RELAY_SHARED.LAND_ASK_TIMEOUT_SECONDS : RELAY_SHARED.RELAY_ASK_TIMEOUT_SECONDS) * 1000} ms, without changing it or its directory, and return the line it prints unchanged as printed; when it prints no line, return its error output as printed:`
-// Runs one relay step and, when GitHub's rate limit refused a call of a step that changes nothing the lane could not repeat, waits for the time GitHub's answer headers name (else in growing pauses) and runs the step again, repeating until the RATE_LIMIT_WAIT_BOUND_SECONDS total wait, the pauses or the 16 wait calls end it; the callers see only the final read.
+// Runs one relay step and, when GitHub's rate limit refused a call of a step that changes nothing the lane could not repeat, waits for the time GitHub's answer headers name (else in growing pauses) and runs the step again, repeating until the RATE_LIMIT_WAIT_BOUND_SECONDS total wait, the pauses or the MAX_RATE_LIMIT_WAIT_CALLS wait calls end it; the callers see only the final read.
 export async function laneRelay(A) {
   const relayed = await relayStep(A)
   return A.answerKind ? relayed : relayAfterReset(A, relayed, { spent: 0, waitCalls: 0, pauses: 0 })
@@ -50,13 +50,14 @@ async function relayAfterReset(A, relayed, before) {
   return relayAfterReset(A, await relayStep(A), waited)
 }
 
-// The most one lane step sleeps in total for a reset, the reset it accepts beyond that (clock skew), and the calls of the wait step, (bound + skew) / RATE_LIMIT_SLEEP_SECONDS (the printer's sleep per call) + 1, that end a loop a stuck clock would otherwise keep going.
+// The most one lane step sleeps in total for a reset and the reset it accepts beyond that (clock skew).
 const RATE_LIMIT_WAIT_BOUND_SECONDS = RELAY_SHARED.RATE_LIMIT_WAIT_BOUND_SECONDS
 const RATE_LIMIT_RESET_SKEW_SECONDS = RELAY_SHARED.RATE_LIMIT_RESET_SKEW_SECONDS
-const MAX_RATE_LIMIT_WAIT_CALLS = 16
 // The pause before the next try when GitHub names no time, doubled for each further one, and the most such pauses one lane step makes.
 const RATE_LIMIT_PAUSE_SECONDS = 60
 const MAX_RATE_LIMIT_PAUSES = 4
+// The calls of the wait step that end a loop a stuck clock would otherwise keep going: (bound + skew) / RATE_LIMIT_SLEEP_SECONDS (the printer's sleep per call) + 1, and one more for each pause, whose short sleep takes a whole call.
+const MAX_RATE_LIMIT_WAIT_CALLS = 16 + MAX_RATE_LIMIT_PAUSES
 // The command a relay call runs: the plugin's launcher, which resolves the printer by its blob id.
 const RELAY_LAUNCHER = 'atelier_relay.py'
 // One launcher call, the one form of every command a lane step or courier runs: the worktree and the printer's arguments each quoted, the CRC32 of them all last.

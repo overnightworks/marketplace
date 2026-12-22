@@ -1,0 +1,8 @@
+claim_id = "f46c5a0508e242b19435cb0d863df772"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "f3cf763100851983afb01996ee7ceab7dc1196b9"
+branch = "claude/issue-1558-wait-for-the-reset-headers-name"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows", "tests"]
+opened_commit = "e7c6f40d6b08827cc7543e92ef64154fad703743"
+whole_reason = "One wait of the relay with its printer values, its generated script and its tests."

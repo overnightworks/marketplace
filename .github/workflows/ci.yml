@@ -91,7 +91,7 @@ jobs:
       - name: Install the test dependencies from the lockfile
         run: uv sync --locked --no-build
       # The lcov report carries the JavaScript coverage the quality gate's Sonar scan reads.
-      # The lane bundle is measured with the scripts; the floors below hold each at its own percentage.
+      # The lane bundle is measured with the scripts; its record is then mapped to the lane sources.
       # The lane's relay calls run the Python printer through its launcher; the harness runs the first call of each
       # scenario under coverage.py when COVERAGE_RCFILE is set, and the data files it writes beside .coverage are
       # combined into the pytest run's report below, which measures printer.py.
@@ -105,12 +105,15 @@ jobs:
           --test-reporter=spec --test-reporter-destination=stdout
           --test-reporter=lcov --test-reporter-destination=lcov.info
           tests/*.test.mjs
-      # The lane bundle is the sources under plugins/atelier/lane/ joined, so its branches are theirs.
+      # The lane bundle is the sources under plugins/atelier/lane/ joined; this rewrites its record into one
+      # per source, so the floor, the log and the Sonar scan name the source lines.
+      - name: Map the lane bundle's coverage to its sources
+        run: node scripts/map_lane_coverage.mjs lcov.info
       # A floor only rises: when the measurement printed here is higher, raise the percentage to it, rounded down.
       - name: Hold the branch coverage of the scripts
         run: node scripts/check_branch_floor.mjs lcov.info 100 scripts/
       - name: Hold the branch coverage of the lane
-        run: node scripts/check_branch_floor.mjs lcov.info 100 plugins/atelier/workflows/lane.js
+        run: node scripts/check_branch_floor.mjs lcov.info 100 plugins/atelier/lane/
       # Claude Code stops every session on a settings file it cannot use, so
       # the shipped managed file and this project's own must pass the published
       # settings schema.

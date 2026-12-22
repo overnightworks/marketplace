@@ -555,6 +555,17 @@ def test_a_repository_with_an_idle_live_head_is_left_alone(machine, capsys, argu
     assert tabbed(machine) == {"beta"}
 
 
+def test_a_second_live_head_in_the_keepers_repository_is_not_named_as_left_alone(machine, capsys):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    machine.session(20, "keeper-2", machine.checkout("keeper"))
+    stopped(machine, "keeper", "keeper-old", written=COMMON_STOP)
+
+    _, printed = machine.run("--stopped-at", moment(COMMON_STOP), capsys=capsys)
+
+    assert "keeper: stays with this session" in printed
+    assert "left alone" not in printed
+
+
 def test_the_transcript_of_a_live_head_does_not_move_the_window(machine, capsys):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     machine.session(20, "alpha-1", machine.checkout("alpha"))

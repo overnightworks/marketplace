@@ -247,10 +247,10 @@ ranked list of cuts and never executes them.
    `references/tests.md`.
 4. **Report** the distributor text. The head finds the goal's latest
    `Distributor:` item, open or closed, as the delta rule above says, or the
-   newest issue with the audit's label; if none exists it opens the labelled
-   distributor as a container
-   (`aco item new --kind container --audit <entry name>`) with one uncut
-   `[[slice]]` row per dispatchable finding (Distributor hand-off). Shape:
+   newest issue with the audit's label; if none exists it opens the
+   distributor as a container (`aco item new --kind container`, with
+   `--audit <entry name>` only for a run an `[[audit]]` entry declares) with one
+   uncut `[[slice]]` row per dispatchable finding (Distributor hand-off). Shape:
 
    ```text
    Measurements: <counts, counting rule, commands, growth per area>

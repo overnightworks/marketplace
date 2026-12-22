@@ -104,6 +104,12 @@ def test_a_planted_key_is_reported_as_file_line_and_rule_and_no_value_is_written
     assert not (scene.state / scan_home.SCRATCH_DIRECTORY).exists()
 
 
+def test_a_finding_quality_gives_no_line_for_is_shown_with_its_rule_and_count_only(scene):
+    scene.plant("lineless.txt", f"token = {FAKE_KEY}\n")
+    assert scene.run() == 1
+    assert "- ~/lineless.txt  aws-access-token ×1" in scene.page.splitlines()
+
+
 def test_a_run_on_a_github_runner_is_judged_like_any_other(scene, monkeypatch):
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
     scene.plant("notes/config.txt", f"token = {FAKE_KEY}\n")

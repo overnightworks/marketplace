@@ -1,0 +1,7 @@
+claim_id = "800cf2226bf14133a0a4acbe94c2a102"
+agent = "Claude 8a0452f2-d03b-4a54-a3b9-16538c91efed"
+role = "builder"
+base = "acaa0b30694e2ab0b8a8cdd56dd97573eaa8b072"
+branch = "claude/issue-1533-the-aco-skill-says-an-operator-s-wish-ne"
+scope = ["plugins/atelier/skills/aco/SKILL.md"]
+opened_commit = "a86f9c8d6bb33f3d81d18763b680bb92e85f63ac"

@@ -485,13 +485,14 @@ high.
   the review approved in the same round, or one only a deterministic check
   caught (a size or baseline ratchet, a clone pair, lint, format, a coverage
   floor, a Sonar code-smell rule, a missing ID marker) whose fix changes no
-  behaviour, its `Routing:` stage naming that check. A failing test, a secret
-  or advisory scan, and a scanner bug or vulnerability finding stay misses.
-- **Re-measurement.** Every landed or abandoned lane's pull request body
-  carries one `Routing:` line, written by you before the landing (form: the
-  `aco` skill): each role's model and effort, the number of fix rounds, from the
-  third round on what made the work hard, and the stage that found each
-  blocking finding. One normal lane in ten, picked by the lane workflow, also
+  behaviour. A failing test, a secret or advisory scan, and a scanner bug or
+  vulnerability finding stay misses.
+- **Re-measurement.** The release record of a landed lane, or one abandoned
+  after a review, holds each stage's model and effort, the risk, and per stage
+  the counts of fix rounds, blocking findings and misses. aco writes it from
+  the lane's stored runs; the lane workflow stores its own, and you store
+  reviewed work it did not store, before you land or abandon the lane (form:
+  the `aco` skill). One normal lane in ten, picked by the lane workflow, also
   gets the final gate; the blocking findings only that gate raises are the leak
   of one review. As soon as the lanes landed since the last measurement reach
   the count it named, compare each risk class's misses, leak, fix rounds and

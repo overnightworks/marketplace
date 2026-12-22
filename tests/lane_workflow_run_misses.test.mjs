@@ -1,7 +1,7 @@
 // A run's misses see the review approvals of the earlier runs stored on the claim, which its begin reads back through aco lane-record show.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, partReplaced, storedOwnRun, storedEarlierRun, resumeArgs, resumeTip, olderTip, resumeFixedTip, tidy, defectWithoutDraft, resumeFix, secondFix, APPROVE, gateRaises } from './lane_workflow_harness.mjs'
+import { runLane, resultProbed, storedOwnRun, storedEarlierRun, resumeArgs, resumeTip, olderTip, resumeFixedTip, tidy, defectWithoutDraft, resumeFix, secondFix, APPROVE, gateRaises } from './lane_workflow_harness.mjs'
 
 const materialRun = { ...resumeArgs, risk: 'material', productionPaths: ['src/'], routing: { gate: { model: 'opus', effort: 'high' } }, foldIn: [tidy] }
 const reviewRaises = { verdict: 'REVISE', blocking: [{ ...defectWithoutDraft, where: 't.py:2' }], followups: [] }
@@ -73,9 +73,9 @@ test('run-misses: stored runs the printer cannot read count as a failed read', a
 
 // The review precedes the tester and CI in every run, so no entry point shows a finding of theirs before this run's own approval; the rule is driven on a history built for it.
 const missesOf = async (history, earlier) => {
-  const probe = `return JSON.stringify(laneRecord({ routing: ROUTING, history: ${JSON.stringify(history)}, fixRole: null, fixRounds: { review: 0, gate: 0, ci: 0, test: 0 }, risk: 'normal', earlier: ${JSON.stringify(earlier)} }))`
-  const { result } = await runLane(resumeArgs, {}, { transform: partReplaced('laneRouting', probe) })
-  return JSON.parse(result.routingLine).misses
+  const probe = `laneRecord({ routing: ROUTING, history: ${JSON.stringify(history)}, fixRole: null, fixRounds: { review: 0, gate: 0, ci: 0, test: 0 }, risk: 'normal', earlier: ${JSON.stringify(earlier)} })`
+  const { result } = await runLane(resumeArgs, {}, resultProbed(probe))
+  return result.probe.misses
 }
 const unapprovedRound = [{ after: 1, by: 'review', tip: resumeTip, verdict: 'REVISE', blocking: ['t.py:9'] }]
 const followingApproval = { follows: true, approved: [olderTip] }

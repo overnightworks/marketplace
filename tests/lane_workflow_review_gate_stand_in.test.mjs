@@ -1,7 +1,7 @@
 // A fresh reviewer stands in for a gate whose re-check is limited, and for an Opus gate.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, APPROVE, PASS, greenCi, finding, resumeArgs, resumeTip, resumeFixedTip, resumeFix, secondFix, tidy, limitLine, limited, reviewFinding, gateFinding } from './lane_workflow_harness.mjs'
+import { runLane, storedLane, APPROVE, PASS, greenCi, finding, resumeArgs, resumeTip, resumeFixedTip, resumeFix, secondFix, tidy, limitLine, limited, reviewFinding, gateFinding } from './lane_workflow_harness.mjs'
 
 // ---- a limited gate re-check of a test-only delta is stood in for by a fresh reviewer at the review routing
 const gateRevise = { verdict: 'REVISE', blocking: [gateFinding], followups: [], codexExit: 0 }
@@ -29,18 +29,19 @@ test('gate-stand-in: a lane without productionPaths stands in for a limited gate
   assert.ok(launchedAgents.includes('r1-standin'))
 })
 
-test('routingLine: a blocking finding of the stand-in reviewer counts under the gate stage', async () => {
+test('gate-stand-in: the record counts a blocking finding of the stand-in reviewer under the gate stage', async () => {
   const standInFinding = finding('src/standin.py:9', 'the stand-in finding')
-  const { result } = await standInRun({}, { 'r1-standin': { verdict: 'REVISE', blocking: [standInFinding], followups: [] } })
-  assert.ok(result.history.some(entry => entry.by === 'standin' && entry.blocking.length))
-  assert.ok(result.routingLine.includes('src/standin.py:9 → gate'))
+  const run = await standInRun({}, { 'r1-standin': { verdict: 'REVISE', blocking: [standInFinding], followups: [] } })
+  assert.ok(run.result.history.some(entry => entry.by === 'standin' && entry.blocking.length))
+  const { blocking } = storedLane(run)
+  assert.deepEqual([blocking.gate, blocking.review], [2, 0])  // the gate's own finding and the stand-in's
 })
 
-test('routingLine: a stand-in gate round names the model that ran it for gate, not the routed gate or none', async () => {
-  const { result, agentCalls } = await standInRun()
-  const { model, effort } = agentCalls['r1-standin'].options
-  assert.match(result.routingLine, new RegExp(`; gate ${model}/${effort}; land `))
-  assert.ok(!result.routingLine.includes(`gate ${result.routing.gate.model}`))
+test('gate-stand-in: the record names the model that ran the stand-in for the gate stage, not the routed gate or none', async () => {
+  const run = await standInRun()
+  const { model, effort } = run.agentCalls['r1-standin'].options
+  assert.notEqual(model, run.result.routing.gate.model)
+  assert.equal(storedLane(run).stages.gate, `${model}/${effort}`)
 })
 
 const standInRefused = [

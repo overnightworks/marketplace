@@ -53,7 +53,6 @@ for (const [ending, answers] of [['limited', { 'r0-gate': limitedCourier }], ['f
     assert.ok(result.sampledReason)
     assert.equal(storedLane(run).sample, 'skipped')
     assert.ok(run.launchedAgents.includes('e2e-0'))
-    assert.match(result.routingLine, /gate none/)
     assert.deepEqual(run.writtenRecords.map(text => JSON.parse(text).stages.gate), run.writtenRecords.map(() => 'none'))
     assert.deepEqual(ranOfAdds(run.laneRecordCalls), [['review'], ['test']])
   })

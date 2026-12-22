@@ -244,7 +244,7 @@ def test_a_compacted_head_is_ordered_to_read_the_whole_head_file(machine: Machin
 
     hint = machine.start(source="compact")
 
-    assert str(machine.contract_directory / "HEAD.md") in hint
+    assert f"Read the whole file {machine.contract_directory / 'HEAD.md'}" in hint
     assert "with the Read tool before your next step" in hint
 
 

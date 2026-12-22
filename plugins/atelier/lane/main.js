@@ -751,7 +751,8 @@ while (true) {
     const lost = ci ? `the CI watcher ${ci.problem}` : 'the CI watcher returned no result'
     const reason = secondWatch ? `CI was still pending at the first watch, ${firstPendingWatchName()}, and the second watch, ci-${n - 1}, gave no answer: ${lost}.` : lost
     // At a Claude usage limit no pending stop: the failed path turns it into the limit's own stop, which keeps the head from resuming into the limit.
-    return await (secondWatch && !claudeLimit ? pendingStop(reason) : openResult('failed', 'ci', { reason }))
+    if (secondWatch && !claudeLimit) return await pendingStop(reason)
+    return await openResult('failed', 'ci', { reason })
   }
   if (!sameCommit(ci.head, tip)) return await openResult('failed', 'ci', { reason: `the pull request head ${ci.head} is not the lane tip ${tip}` })
   const { shared, withheld = [], unproven, ownRed, sharedOnly } = ci

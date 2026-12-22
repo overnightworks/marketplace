@@ -6,7 +6,6 @@ import pwd
 import re
 import shutil
 import stat
-import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -91,8 +90,8 @@ def assert_value_free(value: str, *texts: str) -> None:
 @pytest.mark.parametrize(
     ("relative", "text", "value", "row"),
     [
-        ("notes/config.txt", f"first\nsecond\ntoken = {FAKE_KEY}\n", FAKE_KEY, "~/notes/config.txt:3  aws-access-token"),
-        ("notes/id.pem", "header\n" + pem_key(), PEM_BODY_LINE, "~/notes/id.pem:2  private-key"),
+        ("notes/config.txt", f"first\nsecond\ntoken = {FAKE_KEY}\n", FAKE_KEY, "~/notes/config.txt  aws-access-token ×1 (line 3)"),
+        ("notes/id.pem", "header\n" + pem_key(), PEM_BODY_LINE, "~/notes/id.pem  private-key ×1 (line 2)"),
     ],
     ids=["one-line key", "multi-line private key"],
 )
@@ -105,11 +104,17 @@ def test_a_planted_key_is_reported_as_file_line_and_rule_and_no_value_is_written
     assert not (scene.state / scan_home.SCRATCH_DIRECTORY).exists()
 
 
+def test_a_finding_quality_gives_no_line_for_is_shown_with_its_rule_and_count_only(scene):
+    scene.plant("lineless.txt", f"token = {FAKE_KEY}\n")
+    assert scene.run() == 1
+    assert "- ~/lineless.txt  aws-access-token ×1" in scene.page.splitlines()
+
+
 def test_a_run_on_a_github_runner_is_judged_like_any_other(scene, monkeypatch):
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
     scene.plant("notes/config.txt", f"token = {FAKE_KEY}\n")
     assert scene.run() == 1
-    assert "~/notes/config.txt:1  aws-access-token" in scene.page
+    assert "~/notes/config.txt  aws-access-token ×1 (line 1)" in scene.page
 
 
 def test_an_interrupted_scan_says_so_in_one_line_keeps_the_earlier_state_and_empties_the_scratch(scene):
@@ -242,21 +247,21 @@ def test_a_finding_stands_at_the_new_path_after_a_parent_rename_and_leaves_when_
     (scene.home / "gone" / "third.txt").unlink()
     assert scene.run() == 1
     assert scene.handed() == []
-    assert "~/new/config.txt:1  aws-access-token" in scene.page
+    assert "~/new/config.txt  aws-access-token ×1 (line 1)" in scene.page
     assert "~/old" not in scene.page
     assert "third.txt" not in scene.page
     scene.plant("new/config.txt", "clean now\n")
     scene.run()
     assert "~/new/config.txt" not in scene.page
-    assert "~/keep/other.txt:1  aws-access-token" in scene.page
+    assert "~/keep/other.txt  aws-access-token ×1 (line 1)" in scene.page
 
 
 @pytest.mark.parametrize(
     ("destination", "row"),
     [
-        (".cache/deep/moved", "~/.cache/deep/moved/key.txt:1  aws-access-token"),
-        ("node_modules/moved", "~/node_modules/moved/key.txt:1  aws-access-token"),
-        (None, "~/work/key.txt:1  aws-access-token"),
+        (".cache/deep/moved", "~/.cache/deep/moved/key.txt  aws-access-token ×1 (line 1)"),
+        ("node_modules/moved", "~/node_modules/moved/key.txt  aws-access-token ×1 (line 1)"),
+        (None, "~/work/key.txt  aws-access-token ×1 (line 1)"),
     ],
     ids=["pruned cache", "pruned dependencies", "directory that became a profile"],
 )
@@ -392,7 +397,7 @@ def test_a_file_named_with_a_key_refuses_page_and_state_by_section_and_field_and
     scene.plant(f"{FAKE_KEY}.txt", f"token = {FAKE_KEY}\n")
     assert scene.run() == 2
     refusal = scene.refusal()
-    assert re.search(r"page\.md \(hit at line \d+ in section findings by rule aws-access-token\)", refusal)
+    assert re.search(r"page\.md \(.*hit at line \d+ in section findings by rule aws-access-token.*\), state", refusal)
     assert re.search(r"state\.json \(hit at line \d+ in field path by rule aws-access-token\)", refusal)
     assert refusal.endswith("; nothing was kept, the next run repeats the scan\n")
     assert scene.kept() == earlier
@@ -482,6 +487,63 @@ def test_a_state_file_that_is_not_this_scripts_stops_the_run_and_is_left_alone(s
     assert (scene.state / scan_home.STATE_FILE).read_text() == damage
 
 
+@pytest.mark.parametrize(
+    ("text", "row", "hits"),
+    [
+        ("header\n" + f"token = {FAKE_KEY}\n" * 812, "aws-access-token ×812 (lines 2, 3, 4, ...)", 812),
+        (f"{FAKE_KEY} {FAKE_KEY} {FAKE_KEY}\n\n\n\n{FAKE_KEY}\n\n\n\n{FAKE_KEY}\n",
+         "aws-access-token ×5 (lines 1, 5, 9, ...)", 5),
+        (" ".join([FAKE_KEY] * 5) + "\n", "aws-access-token ×5 (line 1)", 5),
+    ],
+    ids=["a hit on each of many lines", "several hits on the first of three lines", "every hit on one line"],
+)
+def test_many_hits_in_one_file_are_one_finding_with_their_count_and_first_three_line_numbers(scene, text, row, hits):
+    scene.plant("notes/keys.txt", text)
+    assert scene.run() == 1
+    assert [line for line in scene.page.splitlines() if line.startswith("- ~/notes/")] == [f"- ~/notes/keys.txt  {row}"]
+    assert f"- ~/notes  1 file, {hits} hits" in scene.page
+    assert "findings standing: 1;" in scene.streams()
+    kept = scene.page
+    assert scene.run() == 1
+    assert scene.handed() == []
+    assert kept.split("## Places", 1)[1] == scene.page.split("## Places", 1)[1]
+
+
+def test_a_place_shows_twenty_files_most_rules_first_counts_the_rest_and_shows_them_once_the_earlier_ones_are_fixed(scene):
+    for number in range(22):
+        scene.plant(f"notes/key{number:02}.txt", f"token = {FAKE_KEY}\n")
+    scene.plant("notes/zz.txt", f"token = {FAKE_KEY}\n" + pem_key())
+    scene.plant("loose.txt", f"token = {FAKE_KEY}\n")
+    assert scene.run() == 1
+
+    def part() -> list[str]:
+        return scene.page.split("### ~/notes\n", 1)[1].split("\n## ", 1)[0].split("\n### ", 1)[0].strip().splitlines()
+
+    assert part() == [
+        "- ~/notes/zz.txt  aws-access-token ×1 (line 1); private-key ×1 (line 2)",
+        *(f"- ~/notes/key{number:02}.txt  aws-access-token ×1 (line 1)" for number in range(19)),
+        "- 3 more files stand here",
+    ]
+    assert "- ~/loose.txt  1 file, 1 hit\n- ~/notes  23 files, 24 hits\n" in scene.page
+    assert "### ~/loose.txt\n\n- ~/loose.txt  aws-access-token ×1 (line 1)\n" in scene.page
+    for number in range(3):
+        (scene.home / "notes" / f"key{number:02}.txt").unlink()
+    assert scene.run() == 1
+    assert scene.handed() == []
+    assert part()[-3:] == [f"- ~/notes/key{number:02}.txt  aws-access-token ×1 (line 1)" for number in range(19, 22)]
+
+
+def test_a_state_of_version_1_is_read_as_no_earlier_scan(scene):
+    scene.plant("a.txt", f"token = {FAKE_KEY}\n")
+    scene.state.mkdir()
+    (scene.state / scan_home.STATE_FILE).write_text(json.dumps(
+        {"version": 1, "scanner": "0.30.0", "last_full": time.time(), "mark": time.time_ns() * 2, "found": [], "unread": []}
+    ))
+    assert scene.run() == 1
+    assert "scan: full (no earlier full scan)" in scene.streams()
+    assert scene.handed() == ["a.txt"]
+
+
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads every directory")
 @pytest.mark.parametrize(
     ("mode", "counted"), [(0, "directories not readable"), (0o600, "entries not readable")],
@@ -494,7 +556,7 @@ def test_an_unreadable_directory_is_counted_and_keeps_the_findings_below_it(scen
     try:
         assert scene.run() == 1
         assert f"- {counted}: 1" in scene.page
-        assert "~/locked/config.txt:1  aws-access-token" in scene.page
+        assert "~/locked/config.txt  aws-access-token ×1 (line 1)" in scene.page
     finally:
         (scene.home / "locked").chmod(0o700)
 
@@ -525,7 +587,7 @@ def test_a_state_directory_holding_anything_not_the_scripts_is_refused_and_left_
 def test_control_and_bidi_characters_in_a_name_are_escaped_on_the_page(scene):
     scene.plant(HOSTILE_NAME, f"token = {FAKE_KEY}\n")
     assert scene.run() == 1
-    assert "~/k\\x1b\\u202e.txt:1" in scene.page
+    assert "~/k\\x1b\\u202e.txt  aws-access-token ×1 (line 1)" in scene.page
     assert not {"\x1b", "\u202e"} & set(scene.page)
 
 
@@ -553,5 +615,5 @@ def test_the_installed_quality_finds_a_planted_key_and_judges_the_repeat_run_the
     scene.plant("project/readme.txt")
     for _ in range(2):
         assert scene.run() == 1
-        assert "~/project/config.txt:2  aws-access-token" in scene.page
+        assert "~/project/config.txt  aws-access-token ×1 (line 2)" in scene.page
         assert_value_free(FAKE_KEY, scene.streams(), scene.written())

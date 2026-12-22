@@ -250,10 +250,10 @@ def readable_size(size: int) -> str:
 
 def describe(home: Path, entry: Entry, owners: dict[str, Path], state_directory: Path, scratch: Path,
              clock: Callable[[], float]) -> tuple[list[str], int]:
-    """The page lines of one listed entry and the number of secrets standing in it."""
+    """The page lines of one listed entry and the number of its files with a finding."""
     extent = measure(entry.path, home, clock)
     found, skipped = scan_home.scan_entry(home, entry.path, state_directory, scratch)
-    secrets = [scan_home.finding_text(home, file, hit) for file in found for hit in file.hits]
+    secrets = [scan_home.finding_text(home, file) for file in found]
     not_scanned = scan_home.skipped_text(skipped)
     lines = [
         f"### {scan_home.shown(home, entry.path)}", "",
@@ -261,7 +261,7 @@ def describe(home: Path, entry: Entry, owners: dict[str, Path], state_directory:
         f"- size: {readable_size(extent.size)}{'' if extent.complete else ' or more (not measured to the end)'}; "
         f"last change: {scan_home.stamp(extent.newest)}",
         *(f"- creator ({hint})" for hint in creator_hints(entry.path, extent, owners)),
-        f"- secrets (file, line and rule; a value is never shown): {len(secrets) or 'none'}",
+        f"- secrets (files with a finding; a value is never shown): {len(secrets) or 'none'}",
         *(f"  - {line}" for line in secrets),
         *(f"- not scanned, {line}" for line in not_scanned),
         f"- proposal: {propose(entry, extent, clock())}"

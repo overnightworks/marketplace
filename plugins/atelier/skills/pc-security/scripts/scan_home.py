@@ -2,9 +2,12 @@
 """Find secrets lying in the files of a home directory, and print no value.
 
 The script selects the files, quality's `secrets --files0-from -` judges them,
-and a page names what it found by file, line and rule only. Nothing here reads a
-file's content: quality opens, copies and scans each file under its own value
-boundary, and a row names a file by its position in the list the script handed.
+and a finding is one file with, per rule, the number of hits and the first three
+line numbers. The page names, per top-level entry of the home, its files and hits
+and at most twenty of its files; the state keeps every file, one line each. A
+value is never shown. Nothing here reads a file's content: quality opens, copies
+and scans each file under its own value boundary, and a row names a file by its
+position in the list the script handed.
 
 The script keeps a state directory: the mark of the last scan, the findings that
 stand and the last full scan. A routine run hands quality only the files whose
@@ -65,7 +68,10 @@ BATCH_TIMEOUT_SECONDS = 600  # quality bounds its own run to 540 seconds; a hung
 FULL_SCAN_AGE_SECONDS = 30 * 24 * 3600
 # The kernel stamps files with a clock that lags time.time() by up to a few milliseconds.
 MARK_SLACK_SECONDS = 2
-STATE_VERSION = 1
+STATE_VERSION = 2
+PER_HIT_STATE_VERSION = 1  # read as no earlier scan, so a full scan rebuilds it
+SHOWN_LINES = 3  # line numbers a finding keeps for each rule
+SHOWN_FILES = 20  # files the page shows for each top-level entry of the home
 STATE_FILE = "state.json"
 PAGE_FILE = "page.md"
 TIDY_PAGE_FILE = "tidy.md"  # the page /pc-tidy keeps in the same directory
@@ -101,7 +107,7 @@ CLEAN_ROW = re.compile(r"✓ clean · (\d+) files? · \S.*")
 FINDINGS_ROW = re.compile(r"! \d+ findings? in (\d+) files?(?: · (\d+) files? clean)? · \S.*")
 VERSION_LINE = re.compile(r"quality (\S+)")
 PAGE_HEADING = re.compile(r"## ([^(]+)(?: \(.*)?")  # the heading's words before any parenthesis
-STATE_KEY = re.compile(r' *"([a-z_]+)": ')
+STATE_KEY = re.compile(r' *\{?"([a-z_]+)": ')  # a file's line opens its record with the key
 NOT_A_NAME = re.compile(r"[^a-z0-9]+")
 # What a refused keep leaves behind, by the files it kept.
 KEEP_OUTCOMES = {
@@ -123,9 +129,22 @@ class Hit:
 
 
 @dataclass(frozen=True)
+class RuleHits:
+    rule: str
+    count: int
+    lines: tuple[int, ...]  # the first of them
+
+
+@dataclass(frozen=True)
 class Found:
+    """One file that holds a finding."""
+
     path: Path
-    hits: tuple[Hit, ...]
+    rules: tuple[RuleHits, ...]
+
+    @property
+    def hit_count(self) -> int:
+        return sum(hits.count for hits in self.rules)
 
 
 @dataclass(frozen=True)
@@ -381,14 +400,23 @@ def scan_files(paths: Sequence[Path], scratch: Path) -> Rows:
     return read_rows(ask_quality(HANDED_FILES, names, scratch), len(paths))
 
 
-def judge(survey: Survey, scratch: Path) -> dict[Candidate, tuple[Hit, ...] | None]:
-    """Hands the survey's files to quality in batches: findings per file, None for a file quality could not read."""
-    judged: dict[Candidate, tuple[Hit, ...] | None] = {}
+def per_rule(hits: Sequence[Hit]) -> tuple[RuleHits, ...]:
+    lines: dict[str, list[int | None]] = {}
+    for hit in hits:
+        lines.setdefault(hit.rule, []).append(hit.line)
+    return tuple(
+        RuleHits(rule, len(found), tuple(sorted({line for line in found if line})[:SHOWN_LINES])) for rule, found in sorted(lines.items())
+    )
+
+
+def judge(survey: Survey, scratch: Path) -> dict[Candidate, tuple[RuleHits, ...] | None]:
+    """Hands the survey's files to quality in batches: hits per rule for each file, None for a file quality could not read."""
+    judged: dict[Candidate, tuple[RuleHits, ...] | None] = {}
     for batch in batches(survey.handed):
         rows = scan_files([candidate.path for candidate in batch], scratch)
         for position, candidate in enumerate(batch, start=1):
-            judged[candidate] = None if position in rows.unchecked else rows.hits.get(position, ())
-    survey.skipped["files quality could not read"] += sum(hits is None for hits in judged.values())
+            judged[candidate] = None if position in rows.unchecked else per_rule(rows.hits.get(position, ()))
+    survey.skipped["files quality could not read"] += sum(rules is None for rules in judged.values())
     return judged
 
 
@@ -396,7 +424,7 @@ def scan_entry(home: Path, entry: Path, state_directory: Path, scratch: Path) ->
     """The findings in one entry of the home, as a full scan would judge it, and what was left unopened by reason."""
     survey = Survey(home, State(), True, state_directory).walk_entry(entry)
     judged = judge(survey, scratch)
-    return tuple(Found(candidate.path, hits) for candidate, hits in judged.items() if hits), survey.skipped
+    return tuple(Found(candidate.path, rules) for candidate, rules in judged.items() if rules), survey.skipped
 
 
 def why_full(previous: State, version: str, now: float, requested: bool) -> str | None:
@@ -416,10 +444,13 @@ def load_state(path: Path) -> State:
         return State()
     try:
         record = json.loads(path.read_text())
+        if record["version"] == PER_HIT_STATE_VERSION:
+            return State()
         if record["version"] != STATE_VERSION:
             raise ValueError("version")
         found = {
-            (entry["device"], entry["inode"]): Found(Path(entry["path"]), tuple(Hit(line, rule) for line, rule in entry["hits"]))
+            (entry["device"], entry["inode"]): Found(
+                Path(entry["path"]), tuple(RuleHits(rule, count, tuple(lines)) for rule, count, lines in entry["rules"]))
             for entry in record["found"]
         }
         return State(record["scanner"], record["last_full"], record["mark"], found,
@@ -429,28 +460,32 @@ def load_state(path: Path) -> State:
 
 
 def dump_state(state: State) -> str:
-    """The state, one field per line, so a line quality flags names one field."""
-    return json.dumps({
-        "version": STATE_VERSION, "scanner": state.scanner, "last_full": state.last_full, "mark": state.mark,
-        "found": [{"device": device, "inode": inode, "path": str(found.path), "hits": [[hit.line, hit.rule] for hit in found.hits]}
-                  for (device, inode), found in state.found.items()],
-        "unread": sorted(state.unread),
-    }, indent=2)
+    """The state, one line per field and per file, so a line quality flags names its field; a file's line starts with its path."""
+    files = ",\n".join(
+        "  " + json.dumps({"path": str(found.path), "device": device, "inode": inode,
+                           "rules": [[hits.rule, hits.count, hits.lines] for hits in found.rules]})
+        for (device, inode), found in state.found.items()
+    )
+    fields = {
+        "version": json.dumps(STATE_VERSION), "scanner": json.dumps(state.scanner), "last_full": json.dumps(state.last_full),
+        "mark": json.dumps(state.mark), "found": f"[\n{files}\n ]", "unread": json.dumps(sorted(state.unread)),
+    }
+    return "{\n" + ",\n".join(f' "{key}": {value}' for key, value in fields.items()) + "\n}"
 
 
-def next_found(previous: State, survey: Survey, judged: dict[Candidate, tuple[Hit, ...] | None]) -> dict[Key, Found]:
+def next_found(previous: State, survey: Survey, judged: dict[Candidate, tuple[RuleHits, ...] | None]) -> dict[Key, Found]:
     """Findings leave only when their file was scanned clean or is gone; a file seen at a new path keeps its finding there."""
     found: dict[Key, Found] = {}
     for key, old in previous.found.items():
         if key in survey.seen:
-            found[key] = Found(survey.seen[key], old.hits)
+            found[key] = Found(survey.seen[key], old.rules)
         elif not survey.complete:
             found[key] = old
-    for candidate, hits in judged.items():
-        if hits is not None:
+    for candidate, rules in judged.items():
+        if rules is not None:
             found.pop(candidate.key, None)
-            if hits:
-                found[candidate.key] = Found(candidate.path, hits)
+            if rules:
+                found[candidate.key] = Found(candidate.path, rules)
     return found
 
 
@@ -462,8 +497,35 @@ def shown(home: Path, path: Path) -> str:
     return escaped(f"~/{path.relative_to(home)}")
 
 
-def finding_text(home: Path, found: Found, hit: Hit) -> str:
-    return f"{shown(home, found.path)}{f':{hit.line}' if hit.line else ''}  {hit.rule}"
+def counted(number: int, noun: str) -> str:
+    return f"{number} {noun}{'' if number == 1 else 's'}"
+
+
+def rule_text(hits: RuleHits) -> str:
+    if not hits.lines:
+        return f"{hits.rule} ×{hits.count}"
+    further = len(hits.lines) == SHOWN_LINES and hits.count > SHOWN_LINES  # fewer numbers kept are all the lines there are
+    numbers = ", ".join(map(str, hits.lines)) + (", ..." if further else "")
+    return f"{hits.rule} ×{hits.count} ({'line' if len(hits.lines) == 1 else 'lines'} {numbers})"
+
+
+def finding_text(home: Path, found: Found) -> str:
+    return f"{shown(home, found.path)}  {'; '.join(map(rule_text, found.rules))}"
+
+
+def findings_by_place(home: Path, found: Sequence[Found]) -> list[tuple[Path, list[Found]]]:
+    """The files under each top-level entry of the home, those with the most rules first and then by path."""
+    places: dict[Path, list[Found]] = {}
+    for file in sorted(found, key=lambda file: (-len(file.rules), str(file.path))):
+        places.setdefault(home / file.path.relative_to(home).parts[0], []).append(file)
+    return sorted(places.items(), key=lambda place: str(place[0]))
+
+
+def place_part(home: Path, place: Path, files: Sequence[Found]) -> list[str]:
+    left = len(files) - SHOWN_FILES
+    verb = "stands" if left == 1 else "stand"
+    more = [f"- {counted(left, 'more file')} {verb} here"] if left > 0 else []
+    return ["", f"### {shown(home, place)}", "", *(f"- {finding_text(home, file)}" for file in files[:SHOWN_FILES]), *more]
 
 
 def skipped_text(skipped: Mapping[str, int]) -> list[str]:
@@ -472,10 +534,12 @@ def skipped_text(skipped: Mapping[str, int]) -> list[str]:
 
 def render_page(home: Path, state: State, survey: Survey, kind: str, owner_names: Callable[[int], str],
                 facts: Sequence[Fact] = ()) -> str:
-    findings = [
-        f"- {finding_text(home, found, hit)}"
-        for found in sorted(state.found.values(), key=lambda found: str(found.path)) for hit in found.hits
+    places = findings_by_place(home, list(state.found.values()))
+    totals = [
+        f"- {shown(home, place)}  {counted(len(files), 'file')}, {counted(sum(file.hit_count for file in files), 'hit')}"
+        for place, files in places
     ]
+    parts = [line for place, files in places for line in place_part(home, place, files)]
     skipped = [f"- {text}" for text in skipped_text(survey.skipped)]
     stores = [
         f"- {shown(home, store.path)}  mode {store.mode:o}  owner {escaped(owner_names(store.owner))}  modified {stamp(store.modified)}"
@@ -486,8 +550,10 @@ def render_page(home: Path, state: State, survey: Survey, kind: str, owner_names
         f"- scan: {kind}",
         f"- last full scan: {stamp(state.last_full)}",
         f"- files handed to quality: {len(survey.handed)}; unchanged since the mark and not handed: {survey.unchanged}",
-        "", "## Findings (file, line and rule; a value is never shown)", "",
-        *(findings or ["- none"]),
+        "", "## Places with findings (files and hits per top-level entry of the home)", "",
+        *(totals or ["- none"]),
+        "", "## Findings (each file's rules, hits and first lines; a value is never shown)",
+        *(parts or ["", "- none"]),
         "", "## Not scanned", "",
         *skipped, "- binary files and archives are not looked into",
         "", "## Stores (listed by name, mode, owner and date; never opened or scanned)", "",
@@ -597,14 +663,14 @@ def scan(home: Path, state_directory: Path, requested_full: bool, clock: Callabl
             started if full else previous.last_full,
             int((started - MARK_SLACK_SECONDS) * 1e9),
             next_found(previous, survey, judged),
-            frozenset(candidate.key for candidate, hits in judged.items() if hits is None),
+            frozenset(candidate.key for candidate, rules in judged.items() if rules is None),
         )
         kind = f"full ({reason})" if full else f"changed files since {stamp(previous.mark / 1e9)}"
         page = render_page(home, state, survey, kind, owner_name, collect_facts(home))
         keep(state_directory, scratch, {PAGE_FILE: page, STATE_FILE: dump_state(state)})
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
-    print(f"scan: {kind}; findings standing: {sum(len(found.hits) for found in state.found.values())}; "
+    print(f"scan: {kind}; findings standing: {len(state.found)}; "
           f"page: {state_directory / PAGE_FILE}")
     return 1 if state.found else 0
 

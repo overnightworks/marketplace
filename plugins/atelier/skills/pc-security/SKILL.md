@@ -1,6 +1,6 @@
 ---
 name: pc-security
-description: Find keys, tokens and passwords lying in the operator's home where they should not, and check ports, updates, disk encryption, apps and rights, in one private page; a secret is reported as file, line and rule, never as a value. Use only when the operator types /pc-security.
+description: Find keys, tokens and passwords lying in the operator's home where they should not, and check ports, updates, disk encryption, apps and rights, in one private page; a secret is reported as file, rule and line numbers, never as a value. Use only when the operator types /pc-security.
 disable-model-invocation: true
 ---
 
@@ -24,15 +24,18 @@ request or claude.ai.
    on the first run, after quality changed and once a month. `--full` forces
    one; a full scan of a large home takes long and keeps nothing until it ends.
 2. Read the page, `page.md` in `${XDG_STATE_HOME:-~/.local/state}/pc-security`.
-   It holds the scan kind, the last full scan, the findings as file, line and
-   rule, what was not scanned by reason, and the stores. Stores such as `~/.ssh`
-   and browser profiles are listed by name, mode, owner and date and never
-   opened. After them come one section each for listening ports, pending
-   updates, disk volumes and encryption, installed apps (apt by hand, snap,
-   flatpak) and files in the home anyone may write. The commands run without a
-   model, a shell or root. A missing tool, a failing one or one that outlasts
-   its timeout reads "not checked" with the reason, and the page names what
-   needs root (Lynis) as not checked.
+   It holds the scan kind, the last full scan, then per top-level entry of the
+   home the number of files with a finding and of hits, and under each of these
+   entries at most twenty files (each with its rules, their hits and first three
+   lines) and how many more stand there; those appear once the shown ones are
+   fixed. It also holds what was not scanned by reason, and the stores. Stores
+   such as `~/.ssh` and browser profiles are listed by name, mode, owner and date
+   and never opened. After them come one section each for listening ports,
+   pending updates, disk volumes and encryption, installed apps (apt by hand,
+   snap, flatpak) and files in the home anyone may write. The commands run
+   without a model, a shell or root. A missing tool, a failing one or one that
+   outlasts its timeout reads "not checked" with the reason, and the page names
+   what needs root (Lynis) as not checked.
 3. Tell the operator the findings, the rights that are too broad, the open
    ports, the pending updates, the disk encryption and the apps; which apps are
    unneeded is his judgement, so list them. For a finding the fix is to rotate

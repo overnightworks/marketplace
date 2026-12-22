@@ -13,7 +13,8 @@ from hook_fixtures import install_fake
 FAKE_KEY = "AK" + "IAQYLPMTYX3QZ5ABCD"  # assembled so this repository's own secret scan stays green
 
 # A stand-in for quality that follows the handed-files contract: it reads the names on stdin, judges each file by
-# content, prints rows by position and logs what it was handed. FAKE_MODE makes it hostile or old, and
+# content, prints rows by position (without a line number for a file named lineless.txt) and logs what it was handed.
+# FAKE_MODE makes it hostile or old, and
 # `unchecked:NAME` reports every handed file of that name as not checked, with the reason FAKE_REASON (default `gone`).
 FAKE_QUALITY_BODY = '''
 import json, os, re, signal, sys, time
@@ -48,9 +49,9 @@ for position, name in enumerate(names, 1):
     text = open(name, "rb").read().decode("utf-8", "replace")
     contents.append(text)
     for number, line in enumerate(text.splitlines(), 1):
-        if re.search("AK" + "IA[A-Z0-9]{16}", line):
-            hits.append((position, number, "aws-access-token"))
-        elif re.search("BEGIN [A-Z ]*PRIVATE KEY", line):
+        keys = len(re.findall("AK" + "IA[A-Z0-9]{16}", line))
+        hits += [(position, number, "aws-access-token")] * keys
+        if not keys and re.search("BEGIN [A-Z ]*PRIVATE KEY", line):
             hits.append((position, number, "private-key"))
 echo = "".join(contents)
 closing = "✓ clean · %d files · <1s" % len(names)
@@ -84,7 +85,8 @@ if mode == "stranger":
     print("  ! 99:1  secret         gitleaks rule aws-access-token · value not shown\\n! 1 finding in 1 file · <1s")
     sys.exit(1)
 for position, number, rule in hits:
-    print("  ! %d:%d  secret         gitleaks rule %s · value not shown" % (position, number, rule))
+    place = str(position) if names[position - 1].endswith("lineless.txt") else "%d:%d" % (position, number)
+    print("  ! %s  secret         gitleaks rule %s · value not shown" % (place, rule))
 if hits:
     print("      fix: rotate it, then remove it from the file")
 for position in gone:

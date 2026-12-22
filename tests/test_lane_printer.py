@@ -152,10 +152,3 @@ def test_verifying_a_brief_file_that_is_missing_ends_with_the_mismatch_refusal(t
         printer.verify_brief(str(tmp_path / "missing" / "brief.md"), "deadbeef")
 
     assert refusal.value.code == printer.SHARED["BRIEF_MISMATCH"]
-
-
-def test_a_brief_file_whose_words_match_the_checksum_passes_the_verification_whatever_its_spacing(tmp_path: Path) -> None:
-    brief_file = tmp_path / "brief.md"
-    brief_file.write_text("  Review the diff.\n\n\nGive every   finding its file:line.\n")
-
-    printer.verify_brief(str(brief_file), printer.brief_checksum(b"Review the diff.\nGive every finding its file:line."))

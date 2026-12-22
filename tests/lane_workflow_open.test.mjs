@@ -91,7 +91,7 @@ for (const [name, ciAnswers] of [
     const { result } = await runLane(untested, { ...builtApproved, open: { check_error: lastChild }, ...ciAnswers }, noWait)
     assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'], result.reason)
     assert.match(result.requiredHeadActions[0], /`Closes o\/n#231`/)
-    assert.match([result.reason, ...result.requiredHeadActions.slice(1)].join('\n'), /landing run|once it answers/)
+    assert.match([result.reason, ...result.requiredHeadActions.slice(1)].join('\n'), /landing run/)
   })
 }
 

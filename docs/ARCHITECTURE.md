@@ -117,8 +117,12 @@ the committed Markdown files of the contract directory the contract link points
 into with the blobs the session last saw, and injects the changed lines with
 the subjects of the commits that changed them, once per change. A subagent, a
 workflow agent and a session whose first prompt opens with the delegated line
-(read from the contract's "Head or helper" blockquote) get nothing. Per-session
-state, only commit and blob ids and the role, lives in the plugin's data
+(read from the contract's "Head or helper" blockquote) get nothing. After a
+compaction the hook gives a head, which a session without a stored role counts
+as, the absolute path of `HEAD.md` and the order to read the whole file with the
+Read tool before its next step; the compaction moves no stored state, so a
+change the session has not seen is still told. Per-session state, only commit
+and blob ids, the role and the last failure line, lives in the plugin's data
 directory.
 
 A second hook, `plugins/atelier/hooks/fleet_plans.py`, runs at each prompt. When

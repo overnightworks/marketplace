@@ -226,12 +226,48 @@ def test_a_session_start_tolerates_a_state_file_that_vanishes_before_pruning(mac
     assert "new-session" in {file.stem for file in machine.state_files}
 
 
+def unprompted_session(machine: Machine) -> None:
+    machine.start()
+
+
+def session_without_state(machine: Machine) -> None:
+    pass
+
+
+@pytest.mark.parametrize(
+    "arrange_session",
+    [Machine.running_head, unprompted_session, session_without_state],
+    ids=["decided head", "no role yet", "no state"],
+)
+def test_a_compacted_head_is_ordered_to_read_the_whole_head_file(machine: Machine, arrange_session) -> None:
+    arrange_session(machine)
+
+    hint = machine.start(source="compact")
+
+    assert str(machine.contract_directory / "HEAD.md") in hint
+    assert "with the Read tool before your next step" in hint
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [{"session": "helper-session"}, {"agent_id": "agent-1"}],
+    ids=["helper session", "subagent"],
+)
+def test_a_compacted_helper_or_subagent_gets_nothing(machine: Machine, fields: dict[str, str]) -> None:
+    machine.running_head()
+    machine.start("helper-session")
+    machine.prompt(DELEGATED_LINE, "helper-session")
+
+    assert machine.fire("SessionStart", source="compact", **fields) == ""
+
+
 @pytest.mark.parametrize("event", ["prompt", "batch"])
-def test_compaction_does_nothing(machine: Machine, event: str) -> None:
+def test_a_change_not_seen_before_a_compaction_is_still_told_after_it(machine: Machine, event: str) -> None:
     machine.running_head()
     machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change the rule")
 
-    assert machine.start(source="compact") == ""
+    machine.start(source="compact")
+
     assert "Change the rule" in read_events(machine)[event]()
 
 
@@ -307,6 +343,7 @@ def test_a_missing_or_regular_contract_file_keeps_the_hook_silent(machine: Machi
 
     link.write_text("a regular file\n")
     assert machine.batch() == ""
+    assert machine.start(source="compact") == ""
     assert machine.state_files[0].exists()
 
 
@@ -353,6 +390,18 @@ def test_a_failed_contract_read_gives_one_line_once_per_session(machine: Machine
     assert first != ""
     assert "\n" not in first
     assert second == ""
+
+
+@pytest.mark.parametrize("break_contract", [break_the_link, link_another_file_name, link_outside_a_work_tree])
+def test_a_contract_that_cannot_be_located_is_told_once_at_a_compaction(machine: Machine, break_contract) -> None:
+    machine.running_head()
+    break_contract(machine)
+
+    first = machine.start(source="compact")
+
+    assert first.startswith("Contract hook:")
+    assert "\n" not in first
+    assert machine.batch() == ""
 
 
 def test_a_second_distinct_failure_is_told_again(machine: Machine) -> None:

@@ -1,8 +1,0 @@
-claim_id = "4309b6d24a5443b18124e85ba93de5e2"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "d86d6196b3970d34f95f3868264eec0bdfa09cc1"
-branch = "claude/issue-1527-lanes-outside-the-workflow-store-runs"
-scope = ["plugins/atelier/lane", "plugins/atelier/skills/aco/SKILL.md", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "caac925f0df2f097fce9e31d300cf93c71deb810"
-whole_reason = "The skill, the workflow text and the lane's printed actions name one way to hand over the record, so they change together."

@@ -189,3 +189,17 @@ test('ci-pending: the second watch starts no second tester when the first tester
   })
   assert.deepEqual(testerLabels(launchedAgents), ['e2e-0'])
 })
+
+const failedTester = { verdict: 'FAIL', blocking: [{ where: 'x.py:9', kind: 'defect', text: 'the save button does nothing', rule: 'r', evidence: 'e' }], followups: [], testedTip: resumeTip }
+const stopsAfterSecondWatch = [
+  ['a second pending read', pendingAtTip],
+  ['an unreachable second watch', { ...pendingAtTip, unreachable: 'GitHub is unreachable.' }],
+]
+for (const [what, secondAnswer] of stopsAfterSecondWatch) {
+  test(`ci-pending: ${what} carries the findings of a tester that failed during the second watch`, tolerates, async () => {
+    const tester = heldTester()
+    const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': tester.answer, 'ci-0': pendingAtTip, 'ci-1': () => { tester.resolve(failedTester); return secondAnswer } })
+    assert.equal(result.status, 'awaiting-head', result.reason)
+    assert.deepEqual([result.testerAtStop?.verdict, result.testerAtStop?.blocking[0].text], ['FAIL', 'the save button does nothing'])
+  })
+}

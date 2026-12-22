@@ -762,6 +762,7 @@ while (true) {
     // Another watch after a re-run would re-run the job again, or lose the flake batch that is consumed by now.
     if (!firstPendingWatch && !ci.reran) {
       firstPendingWatch = { number: n - 1, tip }
+      carryHeldFindingsToStop()
       log(`CI is still pending at ${tip}; watching it once more`)
       continue
     }

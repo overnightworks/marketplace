@@ -1,0 +1,7 @@
+claim_id = "1ceaaca9d4484ae88631571246cdbeec"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "e84c705b92560f76444cff18523e5a8b41ce3e90"
+branch = "claude/issue-1579-close-on-failed-pull"
+scope = ["docs/contract/HEAD.md", "plugins/atelier/skills/board-hygiene/SKILL.md"]
+opened_commit = "710fc94ffae35a89089617c0a6d875c01f6d56c7"

@@ -1,8 +1,0 @@
-claim_id = "81928bda0f414010b23cbdb8011208d2"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "6ffa478cb5730e27925e85e3cf02c68fb6f859f1"
-branch = "claude/issue-1512-pc-security-the-page-and-the-state-of-a"
-scope = ["plugins/atelier/skills/pc-security/SKILL.md", "plugins/atelier/skills/pc-security/scripts/scan_home.py", "plugins/atelier/skills/pc-tidy/scripts/tidy_home.py", "tests/test_pc_security_scan.py", "tests/test_pc_tidy_list.py", "tests/test_pc_tidy_trash.py"]
-opened_commit = "44dce0fad2960111da53eb6a9505fd1e489c0493"
-whole_reason = "The record of a finding, the page and state that hold it, and /pc-tidy, which shows the same record, change together with their tests."

@@ -303,6 +303,11 @@
         "sample": "none",
         "recut": false
       }
+    },
+    {
+      "run": "ffaa2c2aadc341aca94ae145ca470f8e-4",
+      "start_tip": "6078b36cd915c2646c1b68efba79e3c51b2fae77",
+      "follows": true
     }
   ]
 }

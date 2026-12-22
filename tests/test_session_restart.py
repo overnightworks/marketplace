@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 from datetime import datetime, timezone
@@ -18,6 +19,8 @@ restart = load_script("restart_sessions", REPOSITORY_ROOT / "plugins" / "atelier
 OWN_NAMESPACE = "pid:[4026531836]"
 OTHER_NAMESPACE = "pid:[4026539999]"
 BOOT = 2_000_000
+HOUR = 3600
+TODAY = BOOT + 7 * 24 * HOUR
 KEEPER_PID = 10
 
 
@@ -30,6 +33,7 @@ class Machine:
         self.sessions = root / "sessions"
         self.projects = root / "projects"
         self.checkouts = root / "checkouts"
+        self.scratch = root / "git" / "tmp"
         self.signals: list[tuple[int, int]] = []
         self.tabs: list[tuple[Path, str]] = []
         self.boards = 0
@@ -49,7 +53,8 @@ class Machine:
 
     def host(self):
         return restart.Host(self.proc, self.sessions, self.projects, self.signal, self.open_tab,
-                            self.open_board, self.sleep, lambda: self.now, lambda: self.contract)
+                            self.open_board, self.sleep, lambda: self.now, lambda: self.contract,
+                            lambda: TODAY, self.scratch)
 
     def signal(self, pid: int, number: int) -> None:
         if pid in self.failing_signal:
@@ -433,6 +438,150 @@ def test_an_empty_plan_says_that_it_is_empty(machine, capsys, arguments, hinted)
     assert status == 0
     assert "nothing to restart" in printed
     assert ("--after-reboot" in printed) is hinted
+
+
+def moment(timestamp: float) -> str:
+    """The time as --stopped-at takes it."""
+    return datetime.fromtimestamp(timestamp).strftime("%Y-%m-%d %H:%M")
+
+
+COMMON_STOP = BOOT - 45 * HOUR
+
+
+def arrange_an_earlier_common_stop(machine: Machine) -> None:
+    """Two heads stopped together, and a later session ran on for almost two days."""
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    stopped(machine, "alpha", "alpha-1", written=COMMON_STOP - 100)
+    stopped(machine, "beta", "beta-1", written=COMMON_STOP)
+    stopped(machine, "ran-on", "ran-on-1", written=BOOT - 100)
+
+
+def test_stopped_at_plans_the_heads_of_an_earlier_common_stop_while_a_later_session_ran_on(machine, capsys):
+    arrange_an_earlier_common_stop(machine)
+
+    status, printed = machine.run("--stopped-at", moment(COMMON_STOP), "--apply", capsys=capsys)
+
+    assert status == 0
+    assert tabbed(machine) == {"alpha", "beta"}
+    assert "ran-on" not in printed
+    assert "--after-reboot" not in printed
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        pytest.param((), id="no-live-session"),
+        pytest.param(("--after-reboot",), id="after-reboot"),
+    ],
+)
+def test_a_plan_that_leaves_out_older_stops_names_the_moment_that_plans_them(machine, capsys, arguments):
+    arrange_an_earlier_common_stop(machine)
+    _, first = machine.run(*arguments, capsys=capsys)
+    [hinted] = re.findall(r'--stopped-at "([^"]+)"', first)
+
+    _, second = machine.run("--stopped-at", hinted, capsys=capsys)
+
+    assert hinted == moment(COMMON_STOP)
+    assert "alpha: reopens" not in first
+    assert "alpha: reopens alpha-1.jsonl" in second
+    assert "beta: reopens beta-1.jsonl" in second
+
+
+@pytest.mark.parametrize(
+    "older",
+    [
+        pytest.param(None, id="nothing-older"),
+        pytest.param({"name": "ran-on"}, id="only-a-predecessor-in-a-listed-repository"),
+        pytest.param({"name": "alpha", "content": f"{DELEGATED_LINE} x"}, id="only-a-helper"),
+        pytest.param({"name": "keeper"}, id="only-in-the-keepers-repository"),
+    ],
+)
+def test_a_plan_that_leaves_out_no_older_head_names_no_moment(machine, capsys, older):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    stopped(machine, "ran-on", "ran-on-2", written=BOOT - 100)
+    if older:
+        options = dict(older)
+        stopped(machine, options.pop("name"), "older", written=COMMON_STOP, **options)
+
+    _, printed = machine.run(capsys=capsys)
+
+    assert "--stopped-at" not in printed
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        pytest.param(("--stopped-at", moment(BOOT - 100)), id="stopped-at"),
+        pytest.param(("--after-reboot",), id="after-reboot"),
+    ],
+)
+def test_a_repository_with_an_idle_live_head_is_left_alone(machine, capsys, arguments):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    machine.session(20, "alpha-1", machine.checkout("alpha"))
+    stopped(machine, "alpha", "alpha-old", written=BOOT - 200)
+    stopped(machine, "beta", "beta-1", written=COMMON_STOP)
+
+    status, printed = machine.run(*arguments, "--apply", capsys=capsys)
+
+    assert status == 0
+    assert "alpha: left alone, alpha-1 (pid 20) is live there" in printed
+    assert machine.signals == []
+    assert "alpha" not in tabbed(machine)
+
+
+def test_the_transcript_of_a_live_head_does_not_move_the_window(machine, capsys):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    machine.session(20, "alpha-1", machine.checkout("alpha"))
+    stopped(machine, "beta", "beta-1", written=COMMON_STOP)
+
+    _, printed = machine.run("--stopped-at", moment(BOOT), capsys=capsys)
+
+    assert "beta: reopens beta-1.jsonl" in printed
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        pytest.param((), id="live-plan"),
+        pytest.param(("--after-reboot",), id="stopped-plan"),
+    ],
+)
+def test_a_directory_under_the_scratch_directory_is_no_repository(machine, capsys, arguments):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    scratch = machine.scratch / "kept-files"
+    scratch.mkdir(parents=True)
+    machine.session(20, "scratch-1", scratch)
+    if arguments:
+        (machine.proc / "20" / "stat").unlink()
+    else:
+        machine.session(21, "alpha-1", machine.checkout("alpha"))
+    stopped(machine, "beta", "beta-1", written=COMMON_STOP)
+
+    status, printed = machine.run(*arguments, "--apply", capsys=capsys)
+
+    assert status == 0
+    assert "kept-files" not in printed
+    assert 20 not in [pid for pid, _ in machine.signals]
+    assert tabbed(machine) == ({"beta"} if arguments else {"alpha"})
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        pytest.param(("--stopped-at", "yesterday"), id="no-time"),
+        pytest.param(("--stopped-at", "1970-01-22"), id="a-date-without-a-time"),
+        pytest.param(("--stopped-at", "1970-13-01 10:00"), id="no-such-date"),
+        pytest.param(("--stopped-at", moment(TODAY + HOUR)), id="in-the-future"),
+        pytest.param(("--stopped-at", moment(BOOT), "--after-reboot"), id="together-with-after-reboot"),
+    ],
+)
+def test_the_parser_refuses_a_stop_moment_it_cannot_plan(machine, capsys, arguments):
+    with pytest.raises(SystemExit) as refusal:
+        machine.run(*arguments, "--apply", capsys=capsys)
+
+    assert refusal.value.code == 2
+    assert "argument --stopped-at" in capsys.readouterr().err
+    assert machine.tabs == []
 
 
 def fake_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **scripts: str) -> Path:

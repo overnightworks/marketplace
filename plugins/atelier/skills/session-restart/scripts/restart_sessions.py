@@ -8,11 +8,14 @@ By default the script closes every live interactive session and reopens it.
 When no session is live (an account switch, a crash, a reboot or a power-off ended
 them) it reopens the sessions that were running when they stopped, found from
 their transcripts. --after-reboot additionally leaves out every repository whose
-session wrote after the boot.
+session wrote after the boot, and --stopped-at does the same for a moment the operator
+names, to reopen the sessions that had stopped by then. Neither reopens a repository
+where a session is live. A directory under ~/git/tmp/ is no repository.
 
 Dry run by default; --apply closes and starts.
 
-    restart_sessions.py --keep <pid> --order "<operator's words>" [--after-reboot] [--apply]
+    restart_sessions.py --keep <pid> --order "<operator's words>"
+        [--after-reboot | --stopped-at "YYYY-MM-DD HH:MM"] [--apply]
 """
 # ruff: noqa: T201 - this script's job is printing its plan
 import argparse
@@ -37,6 +40,7 @@ import contract_change
 # A head waiting on the operator can stay silent for hours, so a repository counts as
 # running at the shutdown when its last session wrote within a day of the last write.
 RUNNING_AT_SHUTDOWN_SECONDS = 24 * 3600
+STOPPED_AT_FORMAT = "%Y-%m-%d %H:%M"
 CLOSE_WAIT_SECONDS = 10
 POLL_SECONDS = 0.5
 # Field 22 of /proc/<pid>/stat is the start time, the 20th after the ") " that ends the name.
@@ -85,6 +89,8 @@ class Host:
     sleep: Callable[[float], None]
     clock: Callable[[], float]
     contract_file: Callable[[], Path | None]
+    wall_clock: Callable[[], float]
+    scratch_dir: Path
 
 
 @dataclass(frozen=True)
@@ -135,6 +141,11 @@ def is_that_session(host: Host, record: dict) -> bool:
     return same_domain and process_start(host, record["pid"]) == int(record["procStart"])
 
 
+def is_repository(host: Host, cwd: Path) -> bool:
+    """Whether a session's directory is a repository; the scratch directory holds kept files, not checkouts."""
+    return not cwd.is_relative_to(host.scratch_dir)
+
+
 def session_of(host: Host, record: dict) -> LiveSession:
     cwd = Path(record["cwd"])
     transcript = host.projects_dir / str(cwd).replace("/", "-") / f"{record['sessionId']}.jsonl"
@@ -144,11 +155,14 @@ def session_of(host: Host, record: dict) -> LiveSession:
 
 
 def live_sessions(host: Host, keep: int) -> tuple[list[LiveSession], list[str]]:
-    """The interactive sessions that are running, and a line for each record whose process is not its session."""
+    """The interactive repository sessions that are running, and a line for each record whose process is not
+    its session."""
     sessions, stale = [], []
     for record_file in host.sessions_dir.glob("*.json"):
         record = json.loads(record_file.read_text())
         if record["pid"] == keep or record.get("kind") != "interactive" or record.get("entrypoint") != "cli":
+            continue
+        if not is_repository(host, Path(record["cwd"])):
             continue
         if is_that_session(host, record):
             sessions.append(session_of(host, record))
@@ -195,38 +209,48 @@ def operator_session(transcript: Path, contract_file: Path) -> StoppedSession | 
 
 
 def stopped_sessions(
-    host: Host, own_transcript: Path, contract_file: Path, cutoff: float
-) -> dict[Path, list[StoppedSession]]:
-    """Per repository, the sessions that were running when the heads stopped.
+    host: Host, running: set[Path], contract_file: Path, cutoff: float
+) -> tuple[dict[Path, list[StoppedSession]], StoppedSession | None]:
+    """Per repository, the sessions that were running when the heads stopped, and the newest
+    stopped session of another repository that is too old for that, if there is one.
 
-    That is the newest transcript written before the cutoff, plus every older one that
-    was still written after it started, since two sessions may share a repository. A
-    repository where another session ran after the cutoff is left alone. Only operator
-    sessions count, for the window of the last writes too.
+    The heads stopped with the newest transcript written before the cutoff; every older one of its
+    repository that was still written after it started ran beside it, since two sessions may share
+    a repository. A repository where another session ran after the cutoff is left alone. Only
+    operator sessions in a repository count, for the window of the last writes too. The
+    transcripts of running sessions have not stopped, and their project directories hold no
+    session that is left out.
     """
-    written = {path: path.stat().st_mtime for path in host.projects_dir.glob("*/*.jsonl") if path != own_transcript}
+    written = {path: path.stat().st_mtime for path in host.projects_dir.glob("*/*.jsonl") if path not in running}
     since = -math.inf
+    accounted = {path.parent for path in running}
     by_cwd: dict[Path, list[StoppedSession]] = {}
-    # Newest first, so the transcripts older than the window are never opened.
+    left_out = None
+    # Newest first: past the window, only a directory not yet accounted for is opened.
     for path in sorted(written, key=written.__getitem__, reverse=True):
-        if written[path] <= since:
-            break
-        session = operator_session(path, contract_file)
-        if session is None:
+        beyond_window = written[path] <= since
+        if beyond_window and path.parent in accounted:
             continue
+        session = operator_session(path, contract_file)
+        if session is None or not is_repository(host, session.cwd):
+            continue
+        if beyond_window:
+            left_out = session
+            break
         if since == -math.inf and session.last_write < cutoff:
             since = session.last_write - RUNNING_AT_SHUTDOWN_SECONDS
         by_cwd.setdefault(session.cwd, []).append(session)
-    running = {}
+        accounted.add(path.parent)
+    stopped = {}
     for cwd, sessions in by_cwd.items():
         newest = max(sessions, key=lambda session: session.last_write)
         if newest.last_write >= cutoff:
             continue
-        running[cwd] = sorted(
+        stopped[cwd] = sorted(
             (session for session in sessions if session.last_write > newest.started),
             key=lambda session: session.started,
         )
-    return dict(sorted(running.items(), key=lambda item: str(item[0])))
+    return dict(sorted(stopped.items(), key=lambda item: str(item[0]))), left_out
 
 
 def first_message(cwd: Path, order: str, transcripts: list[Path]) -> str:
@@ -291,8 +315,30 @@ def open_board() -> None:
     print("opened the aco board in the browser")
 
 
-def clock_text(timestamp: float) -> str:
-    return time.strftime("%d.%m. %H:%M", time.localtime(timestamp))
+def clock_text(timestamp: float, form: str = "%d.%m. %H:%M") -> str:
+    return time.strftime(form, time.localtime(timestamp))
+
+
+def stop_cutoff(value: str, now: float) -> float:
+    """The end of the minute --stopped-at names, in local time."""
+    try:
+        moment = datetime.strptime(value, STOPPED_AT_FORMAT).timestamp()
+    except ValueError:
+        raise argparse.ArgumentTypeError(f'"{value}" is no time of the form "YYYY-MM-DD HH:MM"') from None
+    if moment > now:
+        raise argparse.ArgumentTypeError(f'"{value}" lies in the future')
+    return moment + 60
+
+
+def session_names(sessions: list[LiveSession]) -> str:
+    return ", ".join(f"{session.name} (pid {session.pid})" for session in sessions)
+
+
+def by_repository(sessions: list[LiveSession]) -> dict[Path, list[LiveSession]]:
+    by_cwd: dict[Path, list[LiveSession]] = {}
+    for session in sessions:
+        by_cwd.setdefault(session.cwd, []).append(session)
+    return by_cwd
 
 
 def plan_stopped(host: Host, keep: int, cutoff: float) -> list[Repository]:
@@ -300,32 +346,39 @@ def plan_stopped(host: Host, keep: int, cutoff: float) -> list[Repository]:
     if contract_file is None:
         raise contract_change.ContractFailure("session restart: no contract link at ~/.claude/CLAUDE.md")
     keeper = own_session(host, keep)
+    live = by_repository(live_sessions(host, keep)[0])
+    running = {keeper.transcript} | {session.transcript for sessions in live.values() for session in sessions}
+    stopped, left_out = stopped_sessions(host, running, contract_file, cutoff)
+    for cwd, sessions in live.items():
+        if cwd != keeper.cwd:
+            print(f"{cwd.name}: left alone, {session_names(sessions)} is live there")
     plan = []
-    for cwd, sessions in stopped_sessions(host, keeper.transcript, contract_file, cutoff).items():
+    for cwd, sessions in stopped.items():
         written = ", ".join(
             f"{session.transcript.name} (last write {clock_text(session.last_write)})"
             for session in sessions
         )
         if cwd == keeper.cwd:
             print(f"{cwd.name}: stays with this session, which reads {written}")
-            continue
-        plan.append(Repository(cwd, f"reopens {written}", (), tuple(s.transcript for s in sessions)))
+        elif cwd not in live:
+            plan.append(Repository(cwd, f"reopens {written}", (), tuple(s.transcript for s in sessions)))
+    if left_out is not None:
+        print("older sessions are left out by the one-day window; to plan them: "
+              f'--stopped-at "{clock_text(left_out.last_write, STOPPED_AT_FORMAT)}"')
     return plan
 
 
 def plan_live(host: Host, keep: int) -> list[Repository]:
     sessions, stale = live_sessions(host, keep)
     print(*stale, sep="\n", end="\n" if stale else "")
-    by_cwd: dict[Path, list[LiveSession]] = {}
-    for session in sessions:
-        by_cwd.setdefault(session.cwd, []).append(session)
+    by_cwd = by_repository(sessions)
     if not by_cwd:
         print("no live session; listing the sessions that stopped")
         return plan_stopped(host, keep, math.inf)
     return [
         Repository(
             cwd,
-            "replaces " + ", ".join(f"{s.name} (pid {s.pid})" for s in sessions),
+            f"replaces {session_names(sessions)}",
             tuple(sessions),
             tuple(s.transcript for s in sessions),
         )
@@ -333,9 +386,9 @@ def plan_live(host: Host, keep: int) -> list[Repository]:
     ]
 
 
-def print_plan(repositories: list[Repository], after_reboot: bool) -> None:
+def print_plan(repositories: list[Repository], cutoff_named: bool) -> None:
     if not repositories:
-        hint = "" if after_reboot else "; after a reboot, run again with --after-reboot"
+        hint = "" if cutoff_named else "; after a reboot, run again with --after-reboot"
         print(f"nothing to restart: the plan is empty{hint}")
     for repository in repositories:
         missing = [path for path in repository.transcripts if not path.exists()]
@@ -374,6 +427,8 @@ REAL_HOST = Host(
     sleep=time.sleep,
     clock=time.monotonic,
     contract_file=contract_change.locate_contract_file,
+    wall_clock=time.time,
+    scratch_dir=Path.home() / "git" / "tmp",
 )
 
 
@@ -381,17 +436,22 @@ def main(argv: list[str] | None = None, host: Host = REAL_HOST) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--keep", type=int, required=True, help="pid of the session that runs this")
     parser.add_argument("--order", required=True, help="the operator's words, quoted in each first message")
-    parser.add_argument("--after-reboot", action="store_true",
+    moment = parser.add_mutually_exclusive_group()
+    moment.add_argument("--after-reboot", action="store_true",
                         help="reopen only the sessions that stopped with the last boot")
+    moment.add_argument("--stopped-at", type=lambda value: stop_cutoff(value, host.wall_clock()),
+                        metavar='"YYYY-MM-DD HH:MM"',
+                        help="reopen the sessions that had stopped by the end of this minute, local time")
     parser.add_argument("--apply", action="store_true")
     arguments = parser.parse_args(argv)
 
     try:
-        plan = plan_stopped(host, arguments.keep, boot_time(host)) if arguments.after_reboot else plan_live(host, arguments.keep)
+        cutoff = boot_time(host) if arguments.after_reboot else arguments.stopped_at
+        plan = plan_live(host, arguments.keep) if cutoff is None else plan_stopped(host, arguments.keep, cutoff)
     except contract_change.ContractFailure as failure:
         print(failure)
         return 1
-    print_plan(plan, arguments.after_reboot)
+    print_plan(plan, cutoff is not None)
     if not arguments.apply:
         print("dry run; add --apply to close and restart")
         return 0

@@ -1,0 +1,8 @@
+claim_id = "369b421e7d1c40369610945782b452c4"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "be66168f0f62f792021c947ce5b5c0667aa78157"
+branch = "claude/issue-1267-short-run-pulls-main"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows", "tests"]
+opened_commit = "b42b1e8d9e8946956870eebf8314214ce076057a"
+whole_reason = "The run form, the proof that a merge is mechanical and what it lets the lane skip are one rule and change together."

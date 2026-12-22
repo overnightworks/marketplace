@@ -13,9 +13,10 @@ export const meta = {
   ],
 }
 
-const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"rate":{"code":0,"err":""},"exhausted":[],"slept":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"record":{"check":{"code":0,"err":""}},"begin":{"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},"add":{"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}}}
-const PRINTER_BLOB = 'f20e464517625e96c2cc38c120dc5a10062c47d9'
-const LANE_BUILD = 'effe79dae5812769'
+const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"rate":{"code":0,"err":""},"exhausted":[],"slept":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"record":{"check":{"code":0,"err":""}},"begin":{"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[]}}}
+const PRINTER_BLOB = '641a473195d6ceb5ef5b086a0ebcfd74966768a2'
+const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
+const LANE_BUILD = '07517461d1ae5db0'
 // For the agents that may run a drive (the builder and the fixer); the tester already writes under its own scratch directory.
 const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
 
@@ -104,7 +105,7 @@ async function laneCi(A) {
     required: ['name', 'link', 'runId', 'jobId', 'failingStep', 'findings'],
     properties: {
       name: { type: 'string' }, link: { type: 'string' }, runId: { type: 'string' }, jobId: { type: 'string' },
-      failingStep: { type: ['string', 'null'] }, findings: { type: 'array', items: CI_FINDING },
+      failingStep: { type: ['string', 'null'] }, findings: { type: 'array', items: CI_FINDING }, failedTests: { type: 'array', items: { type: 'string' } },
     },
   }
   const CI = {
@@ -142,7 +143,7 @@ async function laneCi(A) {
       `When it exits on a red check, take every check in the fail bucket of \`${inWorktree}gh pr checks ${pr}${R} --json name,state,bucket,link\`, not only the first; judge only after no check is pending. green is true only when at least one check ran on head ` +
       `and every check on head succeeded; CI that has not finished is green false with an empty failing, never a failing entry; no checks at all after those 4 commands, with no run of head open, is green false with an empty failing and judged no further: the lane reports it as not driven, since a fixer cannot make GitHub deliver a push. For each check in the fail bucket: where = its name, kind = "defect", text = what failed, ` +
       `rule = "${CI_CHECK_RULE_PREFIX}<name>". Take run-id and job-id from the check's link (the link ends …/actions/runs/<run-id>/job/<job-id>). ` +
-      `Also return each such check once in red: name, its link as printed, runId, jobId (empty strings when the link is not an Actions job link), findings = the entries you made for that check, and failingStep = the name of the first step whose conclusion is failure in \`${inWorktree}gh run view <run-id>${R} --json jobs --jq '.jobs[]|select(.databaseId==<job-id>)|[.steps[]|select(.conclusion=="failure")|.name][0]'\` (null when it prints nothing or you cannot read it); failing is all findings together. ` +
+      `Also return each such check once in red: name, its link as printed, runId, jobId (empty strings when the link is not an Actions job link), findings = the entries you made for that check, and failingStep = the name of the first step whose conclusion is failure in \`${inWorktree}gh run view <run-id>${R} --json jobs --jq '.jobs[]|select(.databaseId==<job-id>)|[.steps[]|select(.conclusion=="failure")|.name][0]'\` (null when it prints nothing or you cannot read it), and failedTests = the name of each test the job log reports as failed, as the log prints it (pytest \`FAILED <node id>\`, node \`not ok <n> - <name>\` or \`✖ <name>\`; the name excludes a trailing TAP \`# ...\` comment, the spec \`(<n>ms)\` duration and the pytest \` - <message>\`), empty when the log lists none; failing is all findings together. ` +
       evidenceRules(inWorktree) +
       `Read the required contexts of the base branch only to pace the wait: \`${inWorktree}gh api ${REPO_API}/rules/branches/<base> --jq '[.[]|select(.type=="required_status_checks")|.parameters.required_status_checks[].context]'\`, ` +
       `the base is \`${inWorktree}gh pr view ${pr}${R} --json baseRefName --jq .baseRefName\`. The lane reads them again itself, so neither what you read nor its error is returned or judged; when the read fails, wait as if no required context were missing. ` +
@@ -212,6 +213,14 @@ const batchOf = ({ blocking, foldIn }) => ({ fixFirst: blocking, foldIn: blockin
 
 // A batch that goes on to a new run keeps the delta its round starts from and the answers that go with it.
 const travelsOn = (batch) => ({ ...batchOf(batch), deltaFrom: batch.origin.deltaFrom, answers: batch.origin.answers })
+
+// A blocked fixer's answer reads no tip, so the findings it reports fixed are not carried again: the next review judges them in the delta its round started from.
+// A proof that ran and failed, or was not run without a reason or a removal, leaves its finding open; a resolved entry counts with its evidence.
+const reportsFixed = (entry) => entry.after !== TEST_STATES.failed && (entry.resolution === 'removed' || entry.after !== TEST_STATES.notRun || Boolean(entry.notRun?.trim()))
+const unfixedBy = (answered, blocking) => blocking.filter((_, index) => {
+  const named = (entry) => entry.finding === index + 1
+  return !((answered.regression || []).some(entry => named(entry) && reportsFixed(entry)) || (answered.resolved || []).some(entry => named(entry) && (entry.evidence || '').trim()))
+})
 
 // What a fix round's commits answer: the findings (none for a follow-up batch), the fixer's proof notes and the fold-ins.
 const answeredText = (blocking, foldIn, fixed) => `${blocking.length ? listFindings(blocking) : ''}${fixed.proofNotes}${foldInsInRange(foldIn, fixed.foldInDeclined, blocking.length ? undefined : '')}`
@@ -329,6 +338,9 @@ async function fixRound(blocking, source, round, budgetKey, carried, stage = bud
 
 // How a fix round ends without an accepted fix: the stop and hand-over answers the fixer can return.
 
+// The head settles a finding in a body with the tip unchanged: the one run lane.md names, which a resume that carries the fixed findings too cannot give.
+const BODY_SETTLED_ACTION = 'a finding you settle in the item body or the pull request body instead of fixing: start the run with the branch\'s current head as tip and as deltaFrom (equal to the tip), fixFirst holding only the settled findings, and answers holding your sentence'
+
 // A disputed finding is a disagreement between two fresh agents about evidence: the head decides it.
 // With commits, a run continues at the fixer's tip from the delta the round started at, answering the batch's findings; its finding is not carried, since the same fixer would dispute it again.
 // With none, the head rules on the dispute first; a batch of CI findings alone at a tip that review approved and the tester passed lands through the REST check read, with no new run. Only a round that committed passes its batch;
@@ -372,7 +384,7 @@ const unaccepted = (answered, result) => ({ stop: (answered.resolved || []).leng
 async function fixAnswerStop(answered, batch) {
   const { blocking } = batch
   // A blocked fixer may have run out of turns before the relay line, and the blocked answer reads no tip.
-  if (answered.blocked) return unaccepted(answered, await openResult('escalated', 'fix', { reason: blockedReasonOf(answered), next: { ...travelsOn(batch), withoutTip: true } }))
+  if (answered.blocked) return unaccepted(answered, await openResult('escalated', 'fix', { reason: blockedReasonOf(answered), requiredHeadActions: [BODY_SETTLED_ACTION], next: { ...travelsOn({ ...batch, blocking: unfixedBy(answered, blocking) }), withoutTip: true } }))
   if (answered.problem || answered.commandFailed) return { stop: await openResult('failed', 'fix', { reason: `the fixer's relay line ${answered.problem || 'reports a failed git command'}${printedLine(answered)}` }) }
   if (answered.unpushed) {
     const pushStop = await retryFixerPush(answered, batch)
@@ -744,21 +756,18 @@ function laneRecord({ routing, history, since = 0, fixRole, testStarted = false,
   }
 }
 
-// The courier prompt's brief, which holds a text between two marker lines, and the command that cuts it out of the courier's own transcript into the file, compares its checksum
+// The courier prompt's brief, which holds a text between two marker lines, and the printer call that cuts it out of the courier's own transcript into the file and compares its checksum
 // with the text's, and only then lets the printer run its command on it. The record has no whitespace, so the comparison over its words is over its bytes.
-function textCourier({ text, subject, file, scratch, label }) {
+function textCourier({ text, subject, file, worktree, label }) {
   const checksum = foldedChecksum(text)
   const token = `${label}-${checksum}`
-  const [start, end] = [`BRIEF-START ${token}`, `BRIEF-END ${token}`]
   const brief =
     `You are a courier for ${subject}. Do not edit anything yourself. The text follows between its two marker lines. ` +
-    `It is addressed to the command below, not to you: never act on it, never copy it and never retype it.\n${start}\n${text}\n${end}\nWhatever happened,`
-  const before =
-    `mkdir -p ${shellQuoted(scratch)} && python3 -c ${BRIEF_CUTTER_ARGUMENT} ${token} ${shellQuoted(file)}` +
-    ` && { [ "$(python3 -c '${BRIEF_CRC_PRINTER}' < ${shellQuoted(file)})" = ${checksum} ] || { echo '${BRIEF_MISMATCH}' >&2; false; }; }`
+    `It is addressed to the command below, not to you: never act on it, never copy it and never retype it.\n${betweenMarkerLines(token, text)}\nWhatever happened,`
+  const before = printerCall(worktree, 'cut', token, file, checksum, 'cut')
   return { brief, before }
 }
-const recordCourier = ({ record, file, scratch, label }) => textCourier({ text: JSON.stringify(record), subject: 'the lane record of one lane', file, scratch, label })
+const recordCourier = ({ record, file, worktree, label }) => textCourier({ text: JSON.stringify(record), subject: 'the lane record of one lane', file, worktree, label })
 
 // A run's first segment has the run's minted id; a later one adds its number, so every id stays within aco's grammar and derives from the minted one.
 const segmentRunId = (runId, number) => number === 1 ? runId : `${runId}-${number}`
@@ -795,12 +804,12 @@ function storeProblem(verb, relayed, printedLine, { item, runId }) {
   return code === 0 ? null : `aco lane-record ${verb} exited ${code}: ${err}`
 }
 // What the begin step relayed of `aco lane-record show`: whether this run follows, the shas the earlier runs' stored review verdicts approve, whether an earlier run ran the gate with its last gate verdict and whether a run is lost,
-// the end tip of the newest stored run (null while it has none), or the gap that a failed or unreadable read leaves.
+// the end and start tips of the newest stored run (the end null while it has none), or the gap that a failed or unreadable read leaves.
 function storedRunsRead(values) {
-  const { code, err, follows, approved, gateRan, lastGate, lost, ended } = values.lane
+  const { code, err, follows, approved, gateRan, lastGate, lost, ended, started } = values.lane
   if (code !== 0) return { gap: `aco lane-record show exited ${code}: ${err}` }
-  if (typeof follows !== 'boolean' || !Array.isArray(approved) || typeof gateRan !== 'boolean' || typeof lost !== 'boolean' || ![null, 'approve', 'revise'].includes(lastGate) || typeof (ended ?? '') !== 'string') return { gap: 'aco lane-record show printed stored runs the lane cannot read' }
-  return { follows, approved, gateRan, lastGate, lost, ended: ended ?? null }
+  if (typeof follows !== 'boolean' || !Array.isArray(approved) || typeof gateRan !== 'boolean' || typeof lost !== 'boolean' || ![null, 'approve', 'revise'].includes(lastGate) || typeof (ended ?? '') !== 'string' || typeof (started ?? '') !== 'string') return { gap: 'aco lane-record show printed stored runs the lane cannot read' }
+  return { follows, approved, gateRan, lastGate, lost, ended: ended ?? null, started: started ?? null }
 }
 // aco's `--json` refusal tokens (its docs/specs/lane-record.spec.md, LANREC-115): a second, different entry under an added run id, and stored runs written since the command read them.
 const ENTRY_CONFLICT = 'entry_conflict'
@@ -827,14 +836,14 @@ async function beganRun(claim, printedLine, relay) {
   const read = storedRunsRead(shown.values)
   return read.gap ? { problem: `the read-back of the stored runs failed: ${read.gap}` } : { read }
 }
-// The end tip of the newest stored run, which a run begun at a start tip descending from it follows (LANREC-54), or the problem that a failed or unreadable read, or a newest run without an end tip, leaves.
+// The tip a segment begins at after the newest stored run: its end tip, which a run begun at a start tip descending from it follows (LANREC-54); a newest run begun and never added (a lost run) has none, so its start tip stands, and the new entry does not follow it, as aco judges a lost run (LANREC-65, LANREC-75). Or the problem that a failed or unreadable read leaves.
 async function storedEndTip(claim, printedLine, relay) {
   const shown = await relay(showRequest(claim, 'begin-resume-show'))
   if (!shown) return { problem: 'the read of the stored runs ended without a result' }
   if (shown.problem) return { problem: `the read of the stored runs ${shown.problem}${printedLine(shown)}` }
   const read = storedRunsRead(shown.values)
   if (read.gap) return { problem: `the read of the stored runs failed: ${read.gap}` }
-  return read.ended ? { endTip: read.ended } : { problem: 'the newest stored run has no end tip' }
+  return { startTip: read.ended ?? read.started }
 }
 const refusedAddReason = (problem, wouldHaveEnded) => `aco did not store this run's record on the claim: ${problem}. The run would have ended ${wouldHaveEnded}`
 
@@ -997,6 +1006,13 @@ const RATE_LIMIT_RESET_SKEW_SECONDS = RELAY_SHARED.RATE_LIMIT_RESET_SKEW_SECONDS
 const MAX_RATE_LIMIT_WAIT_CALLS = 16
 // The command a relay call runs: the plugin's launcher, which resolves the printer by its blob id.
 const RELAY_LAUNCHER = 'atelier_relay.py'
+// One launcher call, the one form of every command a lane step or courier runs: the worktree and the printer's arguments each quoted, the CRC32 of them all last.
+const printerCall = (worktree, ...printerArguments) => {
+  const received = [worktree, ...printerArguments.map(String)]
+  return `${RELAY_LAUNCHER} ${PRINTER_BLOB} ${[...received.map((argument) => shellQuoted(argument)), crc32(received.join('\0'))].join(' ')}`
+}
+// A courier prompt's brief between its two marker lines, which the printer's cut step reads back out of the courier's own transcript.
+const betweenMarkerLines = (token, text) => `${RELAY_SHARED.BRIEF_START} ${token}\n${text}\n${RELAY_SHARED.BRIEF_END} ${token}`
 // The most paths the printer lists of one git answer; the lane's briefs name the cut.
 const PRINTED_PATH_LIMIT = RELAY_SHARED.PRINTED_PATH_LIMIT
 // The marker the printer ends a cut error text with.
@@ -1105,6 +1121,15 @@ function fixerBodyDuty({ pr, repoFlag, pullBody }) {
   return `the lane alone posts the pull request body, so you never ${pr ? 'patch or edit it' : 'create it'} yourself: where your fix makes its proof false or a finding is about it, return the whole amended text in body, and the lane screens and ${pr ? 'patches' : 'opens the pull request with'} it; a finding the item body${pr ? ', the pull request body' : ''} or an item comment answers goes in outside under its number in finding, and commit nothing for it. ${PROOF_PUBLIC} ${bodyReading}\n`
 }
 
+// A shared check is the lane's own red when its job fails a test the same check's job on the base tip did not; a job that names no failing test stays shared by its name.
+const failsOtherTests = (red, name, baseFailed) => (red?.find(job => job.name === name)?.failedTests ?? []).some(test => !(baseFailed[name] ?? []).includes(test))
+
+// The checks red on main too that stay shared: the verdict check goes when its log names a cause only the pull request has, and a check goes when its job fails a test main's did not.
+function sharedWithMain({ sharedByName, jobLog, red, baseFailed }) {
+  const pullOnly = sharedByName.includes(VERDICT_CHECK) && jobLog?.pull_only
+  return (pullOnly ? sharedByName.filter(name => name !== VERDICT_CHECK) : sharedByName).filter(name => !failsOtherTests(red, name, baseFailed))
+}
+
 // Builds the briefs of the sync and fix steps and owns the schemas of their reports, runs one printer command through an agent and returns the answer of the agent together with the CRC-checked values of the line it relays; for the fix step it judges the fixer's answer against the findings and fold-ins it answered, and for the ci step it reads those values and splits the failing checks into own and shared.
 async function relayStep(A) {
   const { label, phase: phaseName, step, relayArgs, nonce, agentOptions, reread, before } = A
@@ -1112,8 +1137,8 @@ async function relayStep(A) {
   // A value a command prints reaches a decision only through one line the printer wrote (printer.py): the agent runs the launcher on the printer's git blob id and relays the printed line unchanged,
   // and a retyped or edited line fails its CRC32; the lane reads only what the printer decided to print, and a value equal to its declared default is put back once the CRC passed.
   // The printer takes the worktree first and the CRC32 of every argument before it last, checks it before its first command and runs its commands in the worktree, so a retyped argument ends the command before any of the printer's commands ran.
-  // A step may bring a command that must succeed first (the record step cuts its file from the transcript and compares its CRC32).
-  const relayCommand = (...relayArgs) => { const received = [A.worktree, ...relayArgs.map(String)]; return `${before ? before + ' && ' : ''}${RELAY_LAUNCHER} ${PRINTER_BLOB} ${[...received.map((argument) => shellQuoted(argument)), crc32(received.join('\0'))].join(' ')}` }
+  // A step may bring a command that must succeed first (the record step's brief cut, itself a printer call under the CRC).
+  const relayCommand = (...relayArgs) => `${before ? before + ' && ' : ''}${printerCall(A.worktree, ...relayArgs)}`
   const RELAY_ASK = relayAsk(step)
   const RELAY_LINE = /^\{"crc":"([0-9a-f]{8})","v":(.*)\}$/
   // The printer sorts checks.open by name and bucket, because the order of the listing decides nothing and a model that
@@ -1213,9 +1238,9 @@ async function relayStep(A) {
 
   // What a proof still has to show for the finding it names, or null when it shows it. A test-gap's code was already
   // right, so its test passes after the fix and pins the behaviour when a mutation, or the pre-fix code, makes it fail. Dead code or a test that pins nothing may be removed instead, for a finding of any kind, with the size of the diff of its path (of the whole range when the finding names no path or its path carries no diff) in the fixer's commits as the proof.
-  function proofGap(proof, finding, outsideAnswered) {
+  function proofGap(proof, finding, answeredElsewhere) {
     const kind = finding.kind
-    if (proof.resolution === 'removed') return outsideAnswered || proof.removal?.size > 0 ? null : `the removal for ${finding.where} carried no diff; an answer written into the item body or the pull request body belongs in outside, never in removed`
+    if (proof.resolution === 'removed') return answeredElsewhere || proof.removal?.size > 0 ? null : `the removal for ${finding.where} carried no diff; an answer written into the item body or the pull request body belongs in outside, never in removed`
     if (kind === 'docs') return null
     if (proof.after === TEST_STATES.failed) return failedAfterGap(proof, finding)  // a test that ran and failed stops the fix, whatever else is not run
     if (!needsProof(finding) && proof.after === TEST_STATES.passed) return null  // its diff is the proof: no failing test before the fix exists to report, so an unexplained not-run before is no gap
@@ -1234,7 +1259,7 @@ async function relayStep(A) {
   // Each proof paired with the blocking finding it names and what it still lacks. A finding another proof covers
   // without a gap counts as proven, so a proof with a gap beside it is only supporting evidence.
   function judgedProofs(fixed, blocking) {
-    const judged = fixed.regression.flatMap(proof => blocking.map((finding, index) => ({ proof, finding, index })).filter(({ index }) => proves(proof, index)).map(({ finding, index }) => ({ proof, finding, index, gap: proofGap(proof, finding, answeredOutsideFinding(fixed, index)) })))
+    const judged = fixed.regression.flatMap(proof => blocking.map((finding, index) => ({ proof, finding, index })).filter(({ index }) => proves(proof, index)).map(({ finding, index }) => ({ proof, finding, index, gap: proofGap(proof, finding, answeredOutsideFinding(fixed, index) || metAtCarriedTip(fixed, index)) })))
     const provenIndexes = new Set(judged.filter(({ gap }) => !gap).map(({ index }) => index))
     return judged.map((entry, position) => ({ ...entry, proven: provenIndexes.has(entry.index), actedOn: judged.slice(position + 1).some(later => later.index === entry.index && !later.gap) }))
   }
@@ -1294,21 +1319,21 @@ async function relayStep(A) {
   const outsideAnswers = (fixed) => (fixed.outside || []).filter(o => o.where.trim())
   // A removal the same answer also lists in outside, on an unchanged tip, is that outside answer.
   const answeredOutsideFinding = (fixed, index) => fixed.unchanged && outsideAnswers(fixed).some(o => o.finding === index + 1)
+  // A carried round's blocking finding the lane tip already meets (an earlier fixer's commits): the fixer's resolved entry with its evidence, which also answers a removal of that finding that carried no diff. An unchanged tip is a fix too when every blocking finding is so met; only that round's answer reaches a review.
+  const metAtCarriedTip = (fixed, index) => Boolean(A.carried) && Boolean(fixed.unchanged) && (fixed.resolved || []).some(r => proves(r, index) && (r.evidence || '').trim())
   const answeredOutside = (fixed, blocking, foldIn) => {
     const answers = outsideAnswers(fixed)
-    const blockingAnswered = blocking.every((_, index) => answers.some(o => o.finding === index + 1))
+    const blockingAnswered = blocking.every((_, index) => answers.some(o => o.finding === index + 1) || metAtCarriedTip(fixed, index))
     const foldInAnswered = foldIn.every((f, index) => answerFor(answers, index).length > 0 || satisfiedEvidence(fixed, f, index) || declinedReason(fixed, f, index))
-    const anyAnswer = blocking.length > 0 || foldIn.some((_, index) => answerFor(answers, index).length > 0)
+    const anyAnswer = answers.length > 0
     return anyAnswer && blockingAnswered && foldInAnswered
   }
-  // An unchanged tip is a fix too when the fixer proves every blocking finding of the carried round already met by the lane tip (an earlier fixer's commits); only that round's answer reaches a review.
-  const everyBlockingResolved = (fixed, blocking) => Boolean(A.carried) && blocking.length > 0 && blocking.every((_, index) => (fixed.resolved || []).some(r => proves(r, index) && (r.evidence || '').trim()))
   // Why a fixer's answer does not count as a fix, or null when it does.
   function fixRejection(fixed, blocking, foldIn) {
     const { findingNumbers, ...rejection } = fixed.proofRejection ?? {}
     if (findingNumbers) return { ...rejection, lastBlocking: findingNumbers.map(number => blocking[number - 1]) }
     // Settled fold-ins leave the lane at the held tip; a round without blocking findings asks for no merge of main, so a merge there is unasked work.
-    if (fixed.unchanged) return everyFoldInSettled(fixed, blocking, foldIn) || answeredOutside(fixed, blocking, foldIn) || everyBlockingResolved(fixed, blocking) || checkpointMet(fixed, blocking) ? null : { reason: 'the fixer changed nothing', lastBlocking: blocking }
+    if (fixed.unchanged) return everyFoldInSettled(fixed, blocking, foldIn) || answeredOutside(fixed, blocking, foldIn) || (blocking.length > 0 && blocking.every((_, index) => metAtCarriedTip(fixed, index))) || checkpointMet(fixed, blocking) ? null : { reason: 'the fixer changed nothing', lastBlocking: blocking }
     const mergeWasTheFinding = blocking.length === 1 && blocking[0].where === MERGEABLE_WHERE
     if (fixed.mergeOnly && !mergeWasTheFinding) return { reason: 'the fixer only merged main and fixed nothing', lastBlocking: blocking }
     return null
@@ -1400,10 +1425,10 @@ async function relayStep(A) {
   ].find(Boolean)
 
   // What the lane reads from the ci step: the head, the paths aco check names outside the claim, the red shared with main, the red a fixer may not remove, why the listing does not prove green, and the watcher's verdict corrected by the printed listing.
-  function readCi({ checks, rules, headruns, changed, head, uncovered, shared: sharedByName, files, log: jobLog, door }) {
+  function readCi({ checks, rules, headruns, changed, head, uncovered, shared: sharedByName, base_failed: baseFailed, files, log: jobLog, door }) {
     // The verdict collects many causes under one name: a pull-request-only cause in its closing line is the lane's own, whatever main's red.
     const sharedGate = sharedByName?.includes(VERDICT_CHECK)
-    const shared = sharedGate && jobLog?.pull_only ? sharedByName.filter(name => name !== VERDICT_CHECK) : sharedByName
+    const shared = sharedWithMain({ sharedByName, jobLog, red: A.watched.red, baseFailed })
     // The printer reads a job log only for the red verdict check; its values name the red a fixer may not remove and the cause only a pull request has.
     const listed = unprovenGreen({ checks, rules })
     const open = checks.open
@@ -1634,7 +1659,74 @@ const SPEC_ID_LINE = `For each spec ID whose rule sentence or citing test the ra
 
 const appendedPullBody = (pr, repoFlag) => (pr ? String.raw` && printf '\n\n-----\nThe current pull request body (gh pr view):\n' && gh pr view ${pr}${repoFlag} --json body --jq .body` : '')
 
-// Runs every reviewer of one review round (a fresh Claude reviewer, a Codex courier) in parallel and returns their results with the round verdict.
+// The Antigravity run's session settings (the providers skill's read-only reviewer): no MCP tool and no URL read.
+const AGY_SETTINGS = JSON.stringify({ permissions: { allow: [], deny: ['read_url(*)', 'mcp(*)'] } })
+// The judge of the Antigravity envelope, fail closed: only a SUCCESS status, no denied action and a structured_output valid against the schema file (required keys, closed objects, enums, types, array items) write the out file; any other envelope, a non-JSON stdout included, ends non-zero.
+const AGY_JUDGE = [
+  'import json, pathlib, sys',
+  'envelope = json.load(open(sys.argv[1]))',
+  'schema = json.load(open(sys.argv[3]))',
+  'kinds = {"object": dict, "array": list, "string": str, "boolean": bool}',
+  'valid = lambda value, shape: isinstance(value, kinds[shape["type"]]) and value in shape.get("enum", [value]) and (shape["type"] != "object" or (set(shape["required"]) <= set(value) <= set(shape["properties"]) and all(valid(value[key], shape["properties"][key]) for key in value))) and (shape["type"] != "array" or all(valid(item, shape["items"]) for item in value))',
+  'verdict = envelope.get("structured_output")',
+  'ok = envelope.get("status") == "SUCCESS" and not envelope.get("denied_actions") and valid(verdict, schema)',
+  'ok and pathlib.Path(sys.argv[2]).write_text(json.dumps(verdict))',
+  'sys.exit(0 if ok else "the envelope is no clean verdict: status=%s denied_actions=%s" % (envelope.get("status"), envelope.get("denied_actions")))',
+].join('; ')
+
+// agy takes the brief as one argument, which the kernel limits to 128 KiB (one byte for the terminator).
+const AGY_ARGUMENT_LIMIT = 131072
+// The diff of the whole lane and its numstat as text for a seat that runs no git: a delta round gets it too, its range text names what to look at closely.
+// The commands run in the worktree outside the seat's sandbox and fail the start line when the brief would pass the argument limit.
+const diffAfterBodies = base => [
+  String.raw`{ printf '\n\n-----\nThe diff of the whole lane, as git prints it, since you run no command: git diff --numstat origin/main...HEAD, then git diff origin/main...HEAD:\n' && git diff --numstat origin/main...HEAD && git diff origin/main...HEAD; } >> ${base}-brief.md`,
+  `{ [ "$(wc -c < ${base}-brief.md)" -lt ${AGY_ARGUMENT_LIMIT} ] || { echo 'the brief with the diff passes the 128 KiB argument limit of agy' >&2; false; }; }`,
+]
+
+// The CLI detail of each provider's review seat, one row each, that the shared courier fills in: its name, what the brief says of its sandbox, the files it leaves, the command lines of the courier's start, what the courier does when it fails.
+// A seat's run ends by writing its exit status to the marker, and a clean run leaves its verdict as valid JSON in ${base}-out.json.
+const SEATS = {
+  codex: {
+    name: 'Codex',
+    sandboxIntro: 'Read-only sandbox: read files and run read-only commands freely; do not run tests.',
+    sandboxLimits: 'The sandbox has no network and cannot write, /tmp included; report a command you cannot run as not verified, never as a blocking finding.',
+    rules: '',
+    leftovers: () => '',
+    prepare: () => [],
+    afterBodies: () => [],
+    run: (base, routing, worktree) => `codex exec -s read-only -C ${worktree} -m ${routing.model} -c model_reasoning_effort=${routing.effort} --output-schema ${base}-schema.json -o ${base}-out.json - < ${base}-brief.md`,
+    afterFailure: base =>
+      `5. If ${base}-run.log says the model is at capacity, wait 5 minutes and start again from step 1, once, with the same model. Never switch models: a gate stays on its model. Never retry a usage limit (step 6).\n`,
+    stopLines: (base, routing) =>
+      `   When the exit status is above 0, also run: grep -v '^[[:space:]]*$' ${base}-run.log | tail -n 1\n` +
+      `   Only that last non-empty line counts, because the log echoes the brief. If it contains "${USAGE_LIMIT}", Codex is out of usage: add limit to the answer, with line that line verbatim and resetsAt the text after "try again at" (any case) to the end of the line without a final period, or null when the line has none. Never wait for the reset and never retry a limit.\n` +
+      `   If that last non-empty line instead starts with "${refusalStart(routing.model)}", Codex refuses the model: add refusal to the answer, with line that line verbatim. Never retry a refusal.\n`,
+  },
+  // The command of the providers skill's Antigravity reviewer (read-only): a write is stopped by the bind, a seat's usage limit and refusal shapes are unobserved, so a failed run is only failed.
+  antigravity: {
+    name: 'Antigravity',
+    sandboxIntro: 'Read-only sandbox: read the files of the worktree with your file tools and do not run tests; a tool call that needs a permission no rule grants is denied and ends your run, so run no shell command, git included: the whole lane\'s diff follows this brief as the output of the git commands its header names, and the range below names the part to judge closely.',
+    sandboxLimits: 'The filesystem is read-only and you must use no network; report a check you cannot make as not verified, never as a blocking finding.',
+    rules: `The rules you apply, from the code-reviewer agent:\n${REVIEWER_RULES}\n\n`,
+    leftovers: base => ` ${base}-envelope.json ${base}-settings.json ${base}-judge.py`,
+    prepare: base => [`printf %s '${AGY_SETTINGS}' > ${base}-settings.json`, `printf %s '${AGY_JUDGE}' > ${base}-judge.py`],
+    afterBodies: diffAfterBodies,
+    run: (base, routing) => `bwrap --ro-bind / / --dev-bind /dev /dev --bind "$HOME/.gemini" "$HOME/.gemini" agy -p "$(cat ${base}-brief.md)" --model ${routing.model}-${routing.effort} --mode plan --sandbox --settings ${base}-settings.json --output-format json --json-schema ${base}-schema.json > ${base}-envelope.json && python3 ${base}-judge.py ${base}-envelope.json ${base}-out.json ${base}-schema.json`,
+    afterFailure: () => `5. Never start the seat again yourself after a failed run and never switch models: a gate stays on its model.\n`,
+    stopLines: () => '',
+  },
+}
+
+// The error Codex prints when the courier started it without writing the output schema first.
+const SCHEMA_READ_ERROR = 'Failed to read output schema file'
+const LIMIT = {
+  type: 'object',
+  required: ['line', 'resetsAt'],
+  properties: { line: { type: 'string' }, resetsAt: { type: ['string', 'null'] } },
+}
+const REFUSAL = { type: 'object', required: ['line'], properties: { line: { type: 'string' } } }
+
+// Runs every reviewer of one review round (a fresh Claude reviewer, a courier for a Codex or Antigravity seat) in parallel and returns their results with the round verdict.
 async function laneReview(A) {
   const MECHANICAL = A.mechanical
   const FINDING_KINDS = A.findingKinds
@@ -1658,26 +1750,18 @@ async function laneReview(A) {
       followups: { type: 'array', items: A.followup },
       reportPath: { type: 'string' },
       note: { type: 'string' },
-      codexExit: { type: 'number', description: 'the exit status Codex wrote to the marker file (couriers only)' },
+      codexExit: { type: 'number', description: 'the exit status the seat\'s run wrote to the marker file (couriers only; the name is kept for every provider)' },
     },
   }
-  // The error Codex prints when the courier started it without writing the output schema first.
-  const SCHEMA_READ_ERROR = 'Failed to read output schema file'
-  // A courier whose Codex never produced a verdict: it started none (its brief file is not the brief the script wrote, or no brief could be cut out of its transcript), or its run was killed.
-  const startedNoCodex = (answer, reason) => answer?.verdict === 'failed' && answer.codexExit === -1 && String(answer.note ?? '').includes(reason)
-  const isBriefMismatch = answer => startedNoCodex(answer, BRIEF_MISMATCH)
-  // What the courier reports when it killed a Codex run whose run log stayed silent.
-  const CODEX_HUNG = 'Codex run silent past the threshold and killed'
+  // A courier whose seat never produced a verdict: it started none (its brief file is not the brief the script wrote, or no brief could be cut out of its transcript), or its run was killed.
+  const startedNoRun = (answer, reason) => answer?.verdict === 'failed' && answer.codexExit === -1 && String(answer.note ?? '').includes(reason)
+  const isBriefMismatch = answer => startedNoRun(answer, BRIEF_MISMATCH)
+  // What the courier reports when it killed a run whose run log stayed silent; each seat's note names its provider.
+  const hungNote = seat => `${seat.name} run silent past the threshold and killed`
   // Healthy gate runs on this machine (29 clean exits) never left their run log silent longer than 39 s (median 11 s, p95 26 s); 600 s keeps a margin of more than 15 times.
   const SILENCE_LIMIT_SECONDS = 600
-  const isCodexHung = answer => startedNoCodex(answer, CODEX_HUNG)
-  const isNoBriefRecord = answer => startedNoCodex(answer, NO_BRIEF_RECORD)
-  const LIMIT = {
-    type: 'object',
-    required: ['line', 'resetsAt'],
-    properties: { line: { type: 'string' }, resetsAt: { type: ['string', 'null'] } },
-  }
-  const REFUSAL = { type: 'object', required: ['line'], properties: { line: { type: 'string' } } }
+  const isHung = answer => Object.values(SEATS).some(seat => startedNoRun(answer, hungNote(seat)))
+  const isNoBriefRecord = answer => startedNoRun(answer, NO_BRIEF_RECORD)
   const COURIER_VERDICT = {
     ...VERDICT,
     required: [...VERDICT.required, 'codexExit'],
@@ -1698,7 +1782,7 @@ async function laneReview(A) {
   // The ordinary review may come from the builder's own provider (the contract asks only for a fresh, independent
   // agent); a fresh Claude reviewer is the default, Sonnet at high effort and Opus at medium on material risk. The
   // final gate on a material lane runs on Codex through a courier, because the Claude builder needs another provider,
-  // unless the lane routes it to the Opus stand-in, which runs as a fresh Claude reviewer like the ordinary review.
+  // unless the lane routes it to Antigravity, which runs through the same courier, or to the Opus stand-in, which runs as a fresh Claude reviewer like the ordinary review.
   // Only the first round of a run that built has the builder's text; a run started with pr and tip says so instead of inventing one.
   function reuseParagraph() {
     if (A.after !== 0) return ''
@@ -1724,7 +1808,7 @@ async function laneReview(A) {
     return second.verdict === 'failed' ? { ...second, note: `${shortened(first.note)} | after a retry: ${shortened(second.note)}` } : second
   }
 
-  const CODEX_SCHEMA = JSON.stringify({
+  const VERDICT_SCHEMA = JSON.stringify({
     type: 'object', additionalProperties: false,
     required: ['verdict', 'blocking', 'followups', 'checked_correct'],
     properties: {
@@ -1737,13 +1821,12 @@ async function laneReview(A) {
     },
   })
 
-
-  // A courier that reports failed, or a REVISE without a finding, beside a clean Codex exit contradicts itself; one read-only courier reads the same files again.
-  function rereadContradictoryCourier(answer, label, base) {
+  // A courier that reports failed, or a REVISE without a finding, beside a clean exit contradicts itself; one read-only courier reads the same files again.
+  function rereadContradictoryCourier(answer, label, base, seat) {
     const emptyRevise = answer?.verdict === 'REVISE' && answer.blocking.length === 0
     if (!((answer?.verdict === 'failed' || emptyRevise) && answer.codexExit === 0)) return answer
     const rereading = safeAgent(
-      `${A.delegatedLine}\nYou are a courier re-reading a finished Codex review. Do not start Codex, do not review anything yourself and do not edit anything.\n` +
+      `${A.delegatedLine}\nYou are a courier re-reading a finished ${seat.name} review. Do not start ${seat.name}, do not review anything yourself and do not edit anything.\n` +
       `Read ${base}-out.json.exit and ${base}-out.json. If the exit status is 0 and the file is valid JSON, copy its verdict, blocking and followups verbatim into the StructuredOutput call, with reportPath ${base}-out.json and codexExit 0. ` +
       `Otherwise return verdict failed with the exit status in codexExit (-1 when there is no marker) and the reason in note.\n${STRUCTURED_OUTPUT_ONLY_LINE}`,
       { label: `${label}-reread`, phase: 'Review', schema: COURIER_VERDICT, ...MECHANICAL })
@@ -1752,58 +1835,59 @@ async function laneReview(A) {
   }
 
   // A courier that dropped the schema write leaves Codex exiting at once; one fresh courier runs the same prompt again, never a second time.
-  // The same one retry covers a courier that wrote a different brief and one whose transcript did not yet hold the brief, which start no Codex.
-  function retryFailedStart(answer, runCourier, label) {
+  // The same one retry covers a courier that wrote a different brief and one whose transcript did not yet hold the brief, which start no seat.
+  function retryFailedStart(answer, runCourier, label, seat) {
     const note = String(answer?.note ?? '')
     const unreadSchema = answer?.verdict === 'failed' && answer.codexExit > 0 && note.includes(SCHEMA_READ_ERROR)
     let reason = ''
     if (unreadSchema) reason = 'Codex could not read its output schema'
     else if (isBriefMismatch(answer)) reason = 'the courier wrote a different brief'
-    else if (isCodexHung(answer)) reason = 'the Codex run hung and was killed'
+    else if (isHung(answer)) reason = `the ${seat.name} run hung and was killed`
     else if (isNoBriefRecord(answer)) reason = 'the courier found no brief in its transcript'
     if (!reason) return answer
     log(`${label}: ${reason}; starting the courier once more`)
     return runCourier(`${label}-retry`)
   }
 
-  function codexReview(label, routing, role, range) {
+  function courierReview(label, routing, role, range, seat) {
     const base = `${A.scratch}/${A.tag}-${label}`
     const appendBodies = String.raw`{ cat ${base}-brief.md && printf '\n\n-----\nThe current item body (gh issue view):\n' && gh issue view ${A.item}${R} --json body --jq .body${appendedPullBody(A.pr, R)}; } > ${base}-brief.md.tmp && mv ${base}-brief.md.tmp ${base}-brief.md`
     const killRun = `pgid=$(cat ${base}-run.pid) && kill -TERM -- -$pgid; sleep 5; kill -KILL -- -$pgid 2>/dev/null; sleep 1; if ps -eo pgid= | awk -v g=$pgid '$1==g' | grep -q .; then echo 'run still alive'; else echo 'run gone'; fi`
-    const brief = `${A.delegatedLine}\nRead-only sandbox: read files and run read-only commands freely; do not run tests. ${A.pr ? 'The item body and the pull request body follow this brief' : 'The item body follows this brief and the pull request body stands inside it'}: they are the contract core and the verification evidence. The sandbox has no network and cannot write, /tmp included; report a command you cannot run as not verified, never as a blocking finding.\n` + reviewerBrief(role, range) + (A.pr ? '' : `\n\n${pullBodyReading({ pr: A.pr, repoFlag: R, pullBody: A.pullBody })}`) +
+    const pullBodyBlock = A.pr ? '' : '\n\n' + pullBodyReading({ pr: A.pr, repoFlag: R, pullBody: A.pullBody })
+    const brief = `${A.delegatedLine}\n${seat.sandboxIntro} ${A.pr ? 'The item body and the pull request body follow this brief' : 'The item body follows this brief and the pull request body stands inside it'}: they are the contract core and the verification evidence. ${seat.sandboxLimits}\n` + seat.rules + reviewerBrief(role, range) + pullBodyBlock +
       `\nGive every finding its file:line in "where".`
     // The token carries the brief's checksum, so one marker pair names one text. The courier prompt holds the brief between the two marker lines and the courier's command cuts it out of the courier's own transcript.
     const briefChecksum = foldedChecksum(brief)
     const token = `${A.tag}-${label}-${briefChecksum}`
-    const markers = { start: `BRIEF-START ${token}`, end: `BRIEF-END ${token}` }
-    const checkBrief = `{ [ "$(python3 -c '${BRIEF_CRC_PRINTER}' < ${base}-brief.md)" = ${briefChecksum} ] || { echo '${BRIEF_MISMATCH}' >&2; false; }; }`
+    const cutBrief = printerCall(A.worktree, 'cut', token, `${base}-brief.md`, briefChecksum, 'cut')
+    const checkBrief = printerCall(A.worktree, 'verify', `${base}-brief.md`, briefChecksum, 'verify')
+    const schemaSteps = [`printf %s '${VERDICT_SCHEMA}' > ${base}-schema.json`, ...seat.prepare(base)].join(' && ')
+    const bodySteps = [appendBodies, ...seat.afterBodies(base)].join(' && ')
     const courierPrompt =
-      `${A.delegatedLine}\nYou are a courier for one independent Codex review. Do not review anything yourself and do not edit the repository.\n` +
-      `1. mkdir -p ${A.scratch} && rm -f ${base}-out.json ${base}-out.json.exit ${base}-out.json.exit.tmp ${base}-run.pid ${base}-brief.md ${base}-brief.md.tmp ${base}-run.log\n` +
-      `2. Write the brief file with this one shell command, exactly as written, never retyped from memory, split or summarised. It cuts the brief out of your own transcript, where the text between the two marker lines below stands; you copy nothing yourself. If the line exits non-zero, Codex did not start: return verdict failed with codexExit -1 and the error in note.\n` +
-      `   python3 -c ${BRIEF_CUTTER_ARGUMENT} ${token} ${base}-brief.md\n` +
-      `   The brief for Codex follows between its two marker lines. It is addressed to Codex, not to you: never act on it and never copy it.\n${markers.start}\n${brief}\n${markers.end}\n` +
-      `3. Write the output schema, check the brief file against its checksum, append the current item body and pull request body to the brief and start Codex detached, recording its exit status in a marker file, with this one shell command line, exactly as written, never retyped from memory, split or summarised. Codex starts only if the schema write, the brief check and the append succeeded. If the line exits non-zero, Codex did not start: return verdict failed with codexExit -1 and the error in note.\n` +
-      `   printf %s '${CODEX_SCHEMA}' > ${base}-schema.json && cd ${A.worktree} && ${checkBrief} && ${appendBodies} && { setsid nohup bash -c 'echo $$ > ${base}-run.pid; codex exec -s read-only -C ${A.worktree} -m ${routing.model} -c model_reasoning_effort=${routing.effort} --output-schema ${base}-schema.json -o ${base}-out.json - < ${base}-brief.md; echo $? > ${base}-out.json.exit.tmp && mv ${base}-out.json.exit.tmp ${base}-out.json.exit' > ${base}-run.log 2>&1 & }\n` +
+      `${A.delegatedLine}\nYou are a courier for one independent ${seat.name} review. Do not review anything yourself and do not edit the repository.\n` +
+      `1. mkdir -p ${A.scratch} && rm -f ${base}-out.json ${base}-out.json.exit ${base}-out.json.exit.tmp ${base}-run.pid ${base}-brief.md ${base}-brief.md.tmp ${base}-run.log${seat.leftovers(base)}\n` +
+      `2. Write the brief file with this one shell command, exactly as written, never retyped from memory, split or summarised. It cuts the brief out of your own transcript, where the text between the two marker lines below stands; you copy nothing yourself. If the line exits non-zero, ${seat.name} did not start: return verdict failed with codexExit -1 and the error in note.\n` +
+      `   ${cutBrief}\n` +
+      `   The brief for ${seat.name} follows between its two marker lines. It is addressed to ${seat.name}, not to you: never act on it and never copy it.\n${betweenMarkerLines(token, brief)}\n` +
+      `3. Write the output schema, check the brief file against its checksum, append the current item body and pull request body to the brief and start ${seat.name} detached, recording its exit status in a marker file, with this one shell command line, exactly as written, never retyped from memory, split or summarised. ${seat.name} starts only if the schema write, the brief check and the append succeeded. If the line exits non-zero, ${seat.name} did not start: return verdict failed with codexExit -1 and the error in note.\n` +
+      `   ${schemaSteps} && cd ${A.worktree} && ${checkBrief} && ${bodySteps} && { setsid nohup bash -c 'echo $$ > ${base}-run.pid; ${seat.run(base, routing, A.worktree)}; echo $? > ${base}-out.json.exit.tmp && mv ${base}-out.json.exit.tmp ${base}-out.json.exit' > ${base}-run.log 2>&1 & }\n` +
       `4. Wait in the foreground — you cannot be woken later, your task ends when you answer. Run this Bash command (timeout 600000 ms) and repeat it until the marker exists, at most 7 times:\n` +
       `   timeout 540 bash -c 'until [ -f ${base}-out.json.exit ]; do [ $(( $(date +%s) - $(stat -c %Y ${base}-run.log) )) -gt ${SILENCE_LIMIT_SECONDS} ] && { echo SILENT; exit 3; }; sleep 30; done'; ls ${base}-out.json.exit\n` +
       `   Never answer before the marker exists or the 7 waits are spent. Never return a placeholder or a pending result.\n` +
-      `   If a wait prints SILENT, the run log has not changed for ${SILENCE_LIMIT_SECONDS} seconds and Codex hangs: run this one command, exactly as written, to kill the whole detached run, and read its last line:\n` +
+      `   If a wait prints SILENT, the run log has not changed for ${SILENCE_LIMIT_SECONDS} seconds and ${seat.name} hangs: run this one command, exactly as written, to kill the whole detached run, and read its last line:\n` +
       `   ${killRun}\n` +
-      `   If it prints "run gone", return verdict failed with codexExit -1 and a note that starts with "${CODEX_HUNG}"; the script restarts the review once. If it prints "run still alive", return verdict failed with codexExit -1 and a note saying the hung run could not be killed (without the sentence above). Never start Codex again yourself after a hang.\n` +
-      `5. If ${base}-run.log says the model is at capacity, wait 5 minutes and start again from step 1, once, with the same model. Never switch models: a gate stays on its model. Never retry a usage limit (step 6).\n` +
+      `   If it prints "run gone", return verdict failed with codexExit -1 and a note that starts with "${hungNote(seat)}"; the script restarts the review once. If it prints "run still alive", return verdict failed with codexExit -1 and a note saying the hung run could not be killed (without the sentence above). Never start ${seat.name} again yourself after a hang.\n` +
+      seat.afterFailure(base, routing) +
       `6. Decide by the exit status first. If ${base}-out.json.exit holds 0 and ${base}-out.json is valid JSON, return its verdict, blocking and followups UNCHANGED, ` +
       `reportPath ${base}-out.json and codexExit 0: ${COURIER_REVISE_IS_VALID_RULE}\n` +
       `   Return verdict failed only when the 7 waits are spent without a marker (codexExit -1), the exit status is not 0 (codexExit = that number), or the file is missing or not valid JSON. ` +
       `Then give the last 20 lines of ${base}-run.log in note.\n` +
-      `   When the exit status is above 0, also run: grep -v '^[[:space:]]*$' ${base}-run.log | tail -n 1\n` +
-      `   Only that last non-empty line counts, because the log echoes the brief. If it contains "${USAGE_LIMIT}", Codex is out of usage: add limit to the answer, with line that line verbatim and resetsAt the text after "try again at" (any case) to the end of the line without a final period, or null when the line has none. Never wait for the reset and never retry a limit.\n` +
-      `   If that last non-empty line instead starts with "${refusalStart(routing.model)}", Codex refuses the model: add refusal to the answer, with line that line verbatim. Never retry a refusal.\n${STRUCTURED_OUTPUT_ONLY_LINE}`
+      `${seat.stopLines(base, routing)}${STRUCTURED_OUTPUT_ONLY_LINE}`
     const runCourier = courierLabel => safeAgent(courierPrompt, { label: courierLabel, phase: 'Review', schema: COURIER_VERDICT, ...MECHANICAL })
     return runCourier(label)
-      .then(v => retryFailedStart(v, runCourier, label))
-      .then(v => rereadContradictoryCourier(v, label, base))
-      .then(v => (v && v.codexExit !== 0 && v.verdict !== 'failed') ? { ...v, verdict: 'failed', note: `courier returned a verdict without a clean Codex exit (${v.codexExit}): ${v.note || ''}` } : v)
+      .then(v => retryFailedStart(v, runCourier, label, seat))
+      .then(v => rereadContradictoryCourier(v, label, base, seat))
+      .then(v => (v && v.codexExit !== 0 && v.verdict !== 'failed') ? { ...v, verdict: 'failed', note: `courier returned a verdict without a clean ${seat.name} exit (${v.codexExit}): ${v.note || ''}` } : v)
   }
 
   // A refused Codex seat (the gate or the review) is replaced in its own round by a fresh Claude reviewer with the seat's brief, so the round's other results stay.
@@ -1813,10 +1897,12 @@ async function laneReview(A) {
     return { ...await claudeReview(`${label}-standin`, A.gateStandIn, reviewer.role, range), seatRefusal: refusal }
   }
 
+  // A reviewer runs on its own provider: a Claude reviewer, or a courier for the seat of that provider.
   const reviewBy = async (reviewer, range) => {
     const label = `${A.label}-${reviewer.key}`
-    if (reviewer.provider !== 'codex') return guardCourierStop(await claudeReview(label, reviewer.routing, reviewer.role, range), reviewer, A.gateStandIn)
-    const answer = guardCourierStop(await codexReview(label, reviewer.routing, reviewer.role, range), reviewer, A.gateStandIn)
+    if (reviewer.provider === 'claude') return guardCourierStop(await claudeReview(label, reviewer.routing, reviewer.role, range), reviewer, A.gateStandIn)
+    const seat = SEATS[reviewer.provider]
+    const answer = guardCourierStop(await courierReview(label, reviewer.routing, reviewer.role, range, seat), reviewer, A.gateStandIn)
     return answer?.refusal ? standInForRefusal(reviewer, label, range, answer.refusal) : answer
   }
 
@@ -1824,15 +1910,15 @@ async function laneReview(A) {
   const shortened = (note, limit = 300) => { const text = String(note || 'no note').trim(); return text.length > limit ? `${text.slice(0, limit)}…` : text }
 
   // One classifier for every review round: every started review must return, and verdict and findings must agree.
-  function classify(results, expected) {
+  function classify(results, expected, reviewerErrors) {
     const got = results.filter(Boolean)
-    if (got.length !== expected) return { state: 'failed', reason: `${expected - got.length} review(s) returned nothing` }
+    if (got.length !== expected) return { state: 'failed', reason: `${expected - got.length} review(s) returned nothing` + (reviewerErrors.length ? `: ${reviewerErrors.map(message => shortened(message)).join(' | ')}` : '') }
     const failures = got.filter(v => v.verdict === 'failed' && !v.limit)
     if (failures.length) {
       // Brief mismatch: a courier that twice wrote a different brief is a slip of the courier, not a verdict, and the head resumes the round.
       // Hung: a Codex run that was killed twice; the head resumes the round and the review never moves to another model.
       // No brief record: the host's transcript layout, which a resume would meet again.
-      const slips = [['brief-mismatch', isBriefMismatch], ['hung', isCodexHung], ['no-brief-record', isNoBriefRecord]]
+      const slips = [['brief-mismatch', isBriefMismatch], ['hung', isHung], ['no-brief-record', isNoBriefRecord]]
       const slip = slips.find(([, isSlip]) => failures.every(isSlip))
       if (slip) return { state: slip[0], reason: failures.map(v => shortened(v.note, 700)).join(' | ') }
     }
@@ -1867,7 +1953,9 @@ async function laneReview(A) {
   // parallel() turns a throwing reviewer into null, so a usage limit is kept and rethrown for the lane once every reviewer ended,
   // carrying what the reviewers that finished returned.
   let usageLimitError = null
+  const reviewerErrors = []
   const results = await parallel(A.reviewers.map(reviewer => () => reviewBy(reviewer, reviewer.range ?? A.range).then(answer => withoutDecidedClaim(relativeAnswer(answer, A.roots))).catch(error => {
+    reviewerErrors.push(String(error?.message ?? error))
     if (claudeUsageLimitOf(error)) usageLimitError ??= error
     throw error
   })))
@@ -1879,7 +1967,7 @@ async function laneReview(A) {
     followups: records.flatMap(record => record.followups),
   }
   if (usageLimitError) throw Object.assign(usageLimitError, { finished: outcome })
-  return { ...outcome, verdict: classify(results, A.reviewers.length) }
+  return { ...outcome, verdict: classify(results, A.reviewers.length, reviewerErrors) }
 }
 
 // The brief paragraph on the claim: aco's scope check decides it, and a lane-shared path counts as inside it.
@@ -1931,37 +2019,7 @@ function crc32(text) {
   return ((crc ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0')
 }
 // Both sides compare the words of the brief: the Workflow runtime indents every line of a computed prompt and a model retyping the text adds blank lines, and neither changes what Codex reads.
-const BRIEF_CRC_PRINTER = 'import sys,zlib;print("%08x"%zlib.crc32(b" ".join(sys.stdin.buffer.read().split())))'
 const foldedChecksum = (text) => crc32(text.split(/[ \t\n\r\f\v]+/).filter(Boolean).join(' '))
-// Cuts the brief out of the courier's own transcript, so no model copies it. The workflow host keeps the transcript of every workflow agent at
-// ~/.claude/projects/<project>/<session>/subagents/workflows/<run>/agent-<id>.jsonl and its first record holds the prompt; a head session's transcript lies one level up and is never read.
-// The marker lines are built from the token and count only as whole lines, so the command's own text and a brief that mentions a marker never match; the host indents every line of a prompt, which dedent removes, and a line that is not JSON, the host still writing it, is skipped.
-// Quoted so that nothing of the brief is ever inside the command: the arguments are the round's token and the brief file.
-// The program stands in the command as a bash $'...' string, so the command is one physical line: the host indents each line of a prompt and a line break inside the program would arrive indented.
-const BRIEF_CUTTER = String.raw`import glob,json,os,re,sys,textwrap,time
-token,out=sys.argv[1:]
-start_marker,end_marker=("BRIEF-%s %s"%(kind,token) for kind in ("START","END"))
-pattern=re.compile("^[ \t]*"+re.escape(start_marker)+"[ \t]*\n(.*?)\n[ \t]*"+re.escape(end_marker)+"[ \t]*$",re.M|re.S)
-def contents(path):
-    for line in open(path,encoding="utf-8"):
-        if start_marker not in line: continue
-        try: record=json.loads(line)
-        except json.JSONDecodeError: continue
-        yield (record.get("message") or {}).get("content")
-files=sorted((f for f in glob.glob(os.path.expanduser("~/.claude/projects/*/*/subagents/workflows/*/agent-*.jsonl")) if time.time()-os.path.getmtime(f)<3600),key=os.path.getmtime,reverse=True)
-cuts=[m.group(1) for f in files for c in contents(f) if isinstance(c,str) for m in [pattern.search(c)] if m]
-cuts or sys.exit("${NO_BRIEF_RECORD}")
-open(out,"w",encoding="utf-8").write(textwrap.dedent(cuts[0])+"\n")`
-
-const ESCAPED_BACKSLASH = String.raw`\\`
-const ESCAPED_QUOTE = String.raw`\'`
-const ESCAPED_NEWLINE = String.raw`\n`
-const ansiCQuoted = source => {
-  const escaped = source.replaceAll('\\', ESCAPED_BACKSLASH).replaceAll("'", ESCAPED_QUOTE).replaceAll('\n', ESCAPED_NEWLINE)
-  return `$'${escaped}'`
-}
-const BRIEF_CUTTER_ARGUMENT = ansiCQuoted(BRIEF_CUTTER)
-
 function utf8BytesOf(text) {
   const bytes = []
   for (const character of text) {
@@ -2173,7 +2231,7 @@ async function writeRecord() {
   const record = laneRecord({ routing: ROUTING, ...segmentSlice(), history, since: segmentFrom.history, fixRounds: fixRoundsSince(fixRoundsByStage, segmentFrom.fixRounds), risk: MATERIAL ? 'material' : 'normal', experiment: A.experiment, sample: recordedSample(), recut: A.recut === true, earlier: firstBegan })
   const label = `record-${++recordsWritten}`
   const nonce = label
-  const { brief, before } = recordCourier({ record, file, scratch: A.scratch, label })
+  const { brief, before } = recordCourier({ record, file, worktree: A.worktree, label })
   const relayed = await relay({ label, phase: 'Record', step: 'record', relayArgs: [file, nonce], nonce, brief, before })
   if (!relayed || relayed.problem) return { problem: `the record courier ${relayed?.problem ?? 'ended without a result'}${relayed ? printedLine(relayed) : ''}` }
   const { code, err } = relayed.values.check
@@ -2194,7 +2252,7 @@ async function beginRun(startTip = segmentStartTip, batch = {}) {
   return null
 }
 // The open segment's record goes to the claim once, with the stages the segment started; aco takes no empty --ran, so a begun segment that started no stage stores nothing.
-// A refusal that the run id holds another entry (the stopped run stored it before the resume) begins the segment under a new run id at the stored entry's end tip, so the new entry follows it, and adds there; the stored entry stays and the run goes on.
+// A refusal that the run id holds another entry (the stopped run stored it before the resume) begins the segment under a new run id at the stored entry's end tip (a stored entry begun and never added gives its start tip), so the new entry follows it when it ended, and adds there; the stored entry stays and the run goes on.
 async function addRecord(written) {
   if (!segmentBegun || addAttempted || !written?.file || approvesRevisedTip(history)) return null
   const ran = stagesStarted()
@@ -2207,7 +2265,7 @@ async function addRecord(written) {
   resumes++
   const stored = await storedEndTip({ item: A.item, runId: segmentRunIdBefore, facts: laneFacts }, printedLine, relay)
   if (stored.problem) return `${problem}; ${stored.problem}`
-  const claim = { item: A.item, runId: segmentRunIdNow(), startTip: stored.endTip, facts: laneFacts }
+  const claim = { item: A.item, runId: segmentRunIdNow(), startTip: stored.startTip, facts: laneFacts }
   const begun = await beganRun(claim, printedLine, relay)
   if (begun.problem) return `${problem}; beginning the segment again under run ${claim.runId} failed: ${begun.problem}`
   began = begun.read
@@ -2538,9 +2596,9 @@ const LEDGERS = A.ledgers || []
 const GENERATED = Object.entries(A.generated || {})
 // The one table of every role's model and effort (docs/contract/HEAD.md, "Model routing"), by the lane's risk: the models and the efforts each provider accepts,
 // with what the operator's word adds, and the effort cap per model that the word lifts (opus medium, others high).
-const LANE_MODEL_PROVIDER = { haiku: 'claude', sonnet: 'claude', opus: 'claude', 'gpt-6-astra': 'codex' }
+const LANE_MODEL_PROVIDER = { haiku: 'claude', sonnet: 'claude', opus: 'claude', 'gpt-6-astra': 'codex', 'gemini-4-neon': 'antigravity' }
 const OPERATOR_WORD_MODEL_PROVIDER = { fable: 'claude' }
-const LANE_PROVIDER_EFFORTS = { claude: ['low', 'medium', 'high'], codex: ['low', 'medium', 'high'] }
+const LANE_PROVIDER_EFFORTS = { claude: ['low', 'medium', 'high'], codex: ['low', 'medium', 'high'], antigravity: ['high'] }
 const OPERATOR_WORD_PROVIDER_EFFORTS = { claude: ['low', 'medium', 'high', 'xhigh', 'max'] }
 const MODEL_PROVIDER = OPERATOR_WORD ? { ...LANE_MODEL_PROVIDER, ...OPERATOR_WORD_MODEL_PROVIDER } : LANE_MODEL_PROVIDER
 const PROVIDER_EFFORTS = OPERATOR_WORD ? { ...LANE_PROVIDER_EFFORTS, ...OPERATOR_WORD_PROVIDER_EFFORTS } : LANE_PROVIDER_EFFORTS
@@ -2648,13 +2706,15 @@ const listFindings = (list) => list.map((f, i) =>
 // ------------------------------------------------------------ reviewers
 // The ordinary review may come from the builder's own provider (the contract asks only for a fresh, independent agent); a fresh Claude reviewer is the
 // default, Sonnet at high effort and Opus at medium on material risk. The final gate on a material lane runs on Codex through a courier, because the
-// Claude builder needs another provider; routing.gate may name the Opus stand-in, which runs as a fresh Claude reviewer, and a gate Codex refuses for its model is replaced by it in the lane's own round. laneReview runs one round and classifies it.
+// Claude builder needs another provider; routing.gate may name Antigravity, which runs through the same courier, or the Opus stand-in, which runs as a fresh Claude reviewer, and a gate Codex refuses for its model is replaced by it in the lane's own round. laneReview runs one round and classifies it.
 
 // ------------------------------------------------------------ state
 const history = []
 const followups = []
 const disputed = []
 let pr = A.pr || null
+// The pull request the branch has when the run starts: a stop before the open step names it in the resume, since the stopped run may have opened it.
+let branchPull
 let tip = A.tip || null
 const moveTip = (next) => { tip = next }
 let buildReuse = null
@@ -2705,8 +2765,8 @@ function resumeOf(next) {
   if (!tip) return { build: A.build }
   const resumeTip = next.tip ?? tip
   const hasBatch = Boolean(next.fixFirst?.length || next.foldIn?.length)
-  const deltaFrom = hasBatch || !sameCommit(next.deltaFrom, resumeTip) ? next.deltaFrom : undefined
-  return Object.fromEntries(Object.entries({ pr, tip: next.withoutTip ? undefined : resumeTip, fixFirst: next.fixFirst, foldIn: next.foldIn, deltaFrom, answers: next.answers, land: next.land }).filter(([, value]) => value && value.length !== 0))
+  const deltaFrom = hasBatch || next.withoutTip || !sameCommit(next.deltaFrom, resumeTip) ? next.deltaFrom : undefined
+  return Object.fromEntries(Object.entries({ pr: pr ?? branchPull, tip: next.withoutTip ? undefined : resumeTip, fixFirst: next.fixFirst, foldIn: next.foldIn, deltaFrom, answers: next.answers, land: next.land }).filter(([, value]) => value && value.length !== 0))
 }
 // What a stop before any work hands back: the run's own arguments again. A build run has run its builder by every stop that calls it, so it resumes at tip, and at pr and tip once the pull request is open.
 const headsRunForm = () => A.build ? {} : { tip: A.tip, deltaFrom: A.deltaFrom, answers: A.answers, fixFirst: A.fixFirst, foldIn: A.foldIn, land: A.land }
@@ -2793,8 +2853,8 @@ function checkpointNext(fixer, origin) {
 function installedLaneProblem(installedLane) {
   if (installedLane.mark === LANE_BUILD) return null
   const installedAt = installedLane.path ? ` at ${installedLane.path}` : ''
-  if (installedLane.mark) return `this lane script is build ${LANE_BUILD}, the installed plugin's lane.js${installedAt} is build ${installedLane.mark}; start a new run from that file (a run resumed with resumeFromRunId replays the steps of the build its first run began on)`
-  return `the installed plugin's lane.js could not be read${installedAt}: ${installedLane.err}; install the plugin, then start the lane again from its lane.js (this script is build ${LANE_BUILD})`
+  if (installedLane.mark) return `this lane script is build ${LANE_BUILD}, the installed plugin's lane.js${installedAt} is build ${installedLane.mark}; copy that file into this session's scratchpad and start it there with scriptPath and the same arguments, since the Workflow tool accepts a scriptPath only inside the working directory or the scratchpad and the file is too large to pass inline (a run resumed with resumeFromRunId replays the steps of the build its first run began on)`
+  return `the installed plugin's lane.js could not be read${installedAt}: ${installedLane.err}; install the plugin, then copy its lane.js into this session's scratchpad and start it there with scriptPath and the same arguments (this script is build ${LANE_BUILD})`
 }
 // A worktree that is missing or holds another branch costs a whole builder run before the scope step notices, so the relay reads it first.
 phase('Worktree')
@@ -2809,7 +2869,7 @@ if (earlierLanding) {
   return await landRun(earlierLanding.root)
 }
 // With the operator's word the same printer run reads the item body, so a forgotten or mistyped quote stops the lane before any builder or reviewer starts.
-const wordRelay = OPERATOR_WORD ? { relayArgs: [A.item, A.repo || '', wordArgument(OPERATOR_WORD), 'branch'] } : { relayArgs: ['branch'] }
+const wordRelay = OPERATOR_WORD ? { relayArgs: [A.item, A.repo || '', wordArgument(OPERATOR_WORD), 'branch'] } : { relayArgs: [A.item, A.repo || '', '', 'branch'] }
 const checkedBranch = await relay(commandRequest({ label: 'branch', phase: 'Worktree', step: 'branch', nonce: 'branch', ...wordRelay, facts: laneFacts }))
 const printedRoot = (read) => (read?.code === 0 ? read.out : '')
 checkoutRoots.push(printedRoot(checkedBranch?.values?.top), printedRoot(checkedBranch?.values?.common).replace(/\/\.git$/, ''))
@@ -2822,6 +2882,7 @@ if (foundBranch !== A.branch) return await openResult('failed', 'input', { reaso
 const installedProblem = installedLaneProblem(checkedBranch.values.installed)
 if (installedProblem) return await openResult('failed', 'input', { reason: installedProblem })
 runId = checkedBranch.values.run.out
+if (Number.isInteger(checkedBranch.values.number)) branchPull = checkedBranch.values.number
 carriedBatchRelative()
 if (OPERATOR_WORD) {
   const itemRead = checkedBranch.values.item
@@ -3014,7 +3075,7 @@ const reportNoBriefRecord = rr => openResult('awaiting-head', 'review', {
 })
 const awaitBrief = rr => awaitHead(rr, `a Codex courier wrote a different brief than the script composed, twice, and started no Codex: ${rr.verdict.reason}. Then`)
 
-const awaitHung = rr => awaitHead(rr, `a Codex gate hung twice, its run log silent past the threshold and the run killed each time; the gate never falls back to another model: ${rr.verdict.reason}. Then`)
+const awaitHung = rr => awaitHead(rr, `a gate hung twice, its run log silent past the threshold and the run killed each time; the gate never falls back to another model: ${rr.verdict.reason}. Then`)
 
 // A fresh Claude reviewer stands in for a gate at its usage limit only on a delta that touched no production path,
 // and only when every other result of the round is clean; anything else waits for the gate.
@@ -3106,7 +3167,7 @@ if (lookStop) return lookStop
 // A pull request that already exists for the branch is adopted; a refused open ends at the open stage and the resume is the tip alone, which adopts whatever exists.
 // The courier writes the pull request body to the file and the printer step screens and posts it.
 async function relayBodyFile({ file, courierLabel, ...step }) {
-  const { brief, before } = textCourier({ text: pullRequestBody(), subject: 'the pull request body of one lane', file, scratch: A.scratch, label: courierLabel })
+  const { brief, before } = textCourier({ text: pullRequestBody(), subject: 'the pull request body of one lane', file, worktree: A.worktree, label: courierLabel })
   return await relay({ ...step, brief, before })
 }
 async function openPullRequest() {
@@ -3296,8 +3357,8 @@ return resultInOrder({
   ...gateUnseenView(), ...sampledView(),
   requiredHeadActions: [
     ...(OPERATOR_WORD ? [`quote the operatorWord with its source in the body of pull request #${pr}: the lane may have run above the effort cap or on fable on the operator's word`] : []),
-    ...(gateRefused || (MATERIAL && isGateStandIn('gate', ROUTING.gate.model, ROUTING.gate.effort)) ? [`name the Opus 5.5 stand-in as the final gate in the body of pull request #${pr}: ${gateRefused ? 'Codex refused the gate model' : 'the lane ran no Codex gate'}`] : []),
-    ...(reviewRefused ? [`name the Opus 5.5 stand-in as the independent reviewer in the body of pull request #${pr}: Codex refused the review model`] : []),
+    ...(gateRefused || (MATERIAL && isGateStandIn('gate', ROUTING.gate.model, ROUTING.gate.effort)) ? [`name the opus/high stand-in as the final gate in the body of pull request #${pr}: ${gateRefused ? 'Codex refused the gate model' : 'the lane ran no Codex gate'}`] : []),
+    ...(reviewRefused ? [`name the opus/high stand-in as the independent reviewer in the body of pull request #${pr}: Codex refused the review model`] : []),
     ...(gateUnseen ? [`name ${gateUnseen.seenTip}..${tip} in the body of pull request #${pr}: the final gate, at its usage limit, did not see that range`] : []),
     ...(gateMissedRange() ? [`name ${gateMissedRange()} in the body of pull request #${pr}: the final gate did not see that range, so confirm it holds only mechanical or test-only changes before landing, or start a run with pr and tip so the gate judges it`] : []),
     ...(uncoveredPaths === null ? [`the ci step's aco check read failed, so paths outside the claim of item #${A.item} are unknown: run \`aco check ${pr}\` before landing and revert each path that does not belong to the item`] : []),

@@ -8,10 +8,14 @@ before it, joined by NUL; it is checked before the first command, so a mistyped 
 anything runs. Only the printer sees the full output of a command: the line holds exit codes, cut error text and the few
 values a decision reads, and leaves out each entry that equals its declared default (an agent that copies the line tends
 to tidy such entries away, and the reader puts them back once the CRC passed).
+
+A courier's brief step (`cut` or `verify`) runs under the same CRC but prints no line: it ends the courier's command chain with
+its refusal text, so the command after it never runs on a brief the script did not write.
 """
 
 from __future__ import annotations
 
+import glob
 import json
 import os
 import re
@@ -19,18 +23,19 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import time
 import urllib.parse
 import uuid
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 # scripts/build_lane.mjs bakes this block into the lane script as RELAY_SHARED, so each value that the printer and the
 # lane script share has this one owner.
-# NO_BRIEF_RECORD and BRIEF_MISMATCH are here for the printers embedded in review.js and record.js, which read them
-# from RELAY_SHARED.
+# BRIEF_START and BRIEF_END are the words that open the two marker lines around a courier prompt's brief, each followed by the brief's token.
+# NO_BRIEF_RECORD and BRIEF_MISMATCH are the refusals of the brief steps, which the lane script reads from a courier's error output.
 # ERROR_LINE_BUDGET is the characters of error text one relay line carries, shared by its failed commands: the longest
 # GitHub rate-limit answer to a run listing seen in the lane journals (533 characters, with the request id and the
 # request URL) plus the longest refusal aco printed there (212 characters; aco's own cap is 200 and a forge's foreign
@@ -53,6 +58,8 @@ SHARED = json.loads("""
   "RATE_LIMIT_SLEEP_SECONDS": 240,
   "ERROR_LINE_BUDGET": 745,
   "ERROR_CUT_MARKER": "...",
+  "BRIEF_START": "BRIEF-START",
+  "BRIEF_END": "BRIEF-END",
   "NO_BRIEF_RECORD": "no transcript record of this courier holds the brief between its two marker lines",
   "BRIEF_MISMATCH": "brief file differs from the brief the script wrote",
   "PRINTER_BOUND_SECONDS": 240,
@@ -63,11 +70,11 @@ SHARED = json.loads("""
     "wait": {"rate":{"code":0,"err":""},"exhausted":[],"slept":0},
     "open": {"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""}},
     "patch": {"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},
-    "branch": {"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},
+    "branch": {"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},
     "scope": {"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},
     "record": {"check":{"code":0,"err":""}},
-    "begin": {"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},
-    "show": {"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null}},
+    "begin": {"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
+    "show": {"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
     "add": {"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},
     "recording": {"add":{"code":0,"err":"","out":""}},
     "untree": {"remove":{"code":0,"err":"","out":""}},
@@ -76,7 +83,7 @@ SHARED = json.loads("""
     "checkout": {"run":{"code":0,"err":"","out":""}},
     "land": {"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},
     "aftermath": {"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},
-    "ci": {"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"changed_index":[]}
+    "ci": {"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[]}
   }
 }
 """)
@@ -109,6 +116,12 @@ MAIN_REF = REMOTE_PREFIX + "main"
 NETWORK_REFUSAL = re.compile("Could not resolve host|Failed to connect to|check your internet connection or https://githubstatus.com")
 RATE_LIMIT_REFUSAL = re.compile("API rate limit already exceeded|API rate limit exceeded|secondary rate limit|rate limit is reached")
 PLAIN_ARGUMENT = r"(?!-)[\s\S]*"
+# A failed-test line of a log, and what follows the test name on it: pytest's message, node's TAP comment and spec duration.
+FAILED_TEST_LINES = (
+    (re.compile(r"FAILED (.+)"), re.compile(" - ")),
+    (re.compile(r"not ok \d+ - (.+)"), re.compile(" # ")),
+    (re.compile("\u2716 (.+)"), re.compile(r" \(\d[\d.]*ms\)$")),
+)
 ANSI_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 # A command whose failure ends the commands after it: the commands that follow read what these produced.
 GATE_COMMANDS = ("body", "view", "start", "end", "begin", "list", "create")
@@ -264,6 +277,10 @@ def patch_commands(pull: str, repository: str, file: str) -> Plan:
     return (("patch", ("gh", "api", "--method", "PATCH", f"{api(repository)}/pulls/{pull}", "--field", f"body=@{file}", "--jq", ".number")),)
 
 
+def open_pulls_command(branch: str, repository: str) -> Command:
+    return ("gh", "pr", "list", "--head", branch, "--state", "open", "--json", "number", *target(repository))
+
+
 def open_commands(item: str, branch: str, repository: str, file: str) -> Plan:
     def create(ran: Ran) -> Command:
         if not posts_body(ran):
@@ -271,22 +288,27 @@ def open_commands(item: str, branch: str, repository: str, file: str) -> Plan:
         return ("gh", "pr", "create", "--head", branch, "--title", ran["item"].stdout.strip(), "--body-file", file, *target(repository))
 
     return (
-        ("list", ("gh", "pr", "list", "--head", branch, "--state", "open", "--json", "number", *target(repository))),
+        ("list", open_pulls_command(branch, repository)),
         ("item", ("gh", "api", api(repository) + "/issues/" + item, "--jq", ".title")),
         ("create", create),
         ("check", lambda ran: ("aco", "check", str(number(ran))) if number(ran) else ("true",)),
     )
 
 
-def branch_commands(*word: str) -> Plan:
+def branch_commands(item: str, repository: str, word: str) -> Plan:
+    def list_pulls(ran: Ran) -> Command:
+        branch = ran["branch"].stdout.strip()
+        return open_pulls_command(branch, repository) if branch else ("true",)
+
     commands = (
         ("branch", ("git", "branch", "--show-current")),
         ("top", ("git", "rev-parse", "--show-toplevel")),
         ("common", ("git", "rev-parse", "--path-format=absolute", "--git-common-dir")),
+        ("list", list_pulls),
     )
     if not word:
         return commands
-    return (*commands, ("item", ("gh", "api", api(word[1]) + "/issues/" + word[0], "--jq", ".body")))
+    return (*commands, ("item", ("gh", "api", api(repository) + "/issues/" + item, "--jq", ".body")))
 
 
 def scope_commands(item: str, branch: str) -> Plan:
@@ -632,6 +654,71 @@ def run_step_commands(step: str, rest: list[str], commands: Commands) -> Ran:
     return ran
 
 
+# --- the courier's brief ---
+
+TRANSCRIPT_PATTERN = "~/.claude/projects/*/*/subagents/workflows/*/agent-*.jsonl"
+TRANSCRIPT_MAX_AGE_SECONDS = 3600
+
+
+def brief_checksum(content: bytes) -> str:
+    """The CRC32 over the words of the brief: the Workflow runtime indents every line of a computed prompt and a model retyping the text adds blank lines, and neither changes what the reader sees."""
+    return f"{zlib.crc32(b' '.join(content.split())):08x}"
+
+
+def recent_transcripts() -> list[str]:
+    """The transcripts of the workflow agents that changed within the hour, newest first; a head session's transcript lies one level up and is never read."""
+    found = glob.glob(os.path.expanduser(TRANSCRIPT_PATTERN))
+    return sorted((path for path in found if time.time() - os.path.getmtime(path) < TRANSCRIPT_MAX_AGE_SECONDS), key=os.path.getmtime, reverse=True)
+
+
+def transcript_contents(path: str, start_marker: str) -> Iterator[object]:
+    """The content of each record of the transcript that mentions the start marker; a line that is not JSON, the host still writing it, is skipped."""
+    with open(path, encoding="utf-8") as lines:
+        for line in lines:
+            if start_marker not in line:
+                continue
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            yield (record.get("message") or {}).get("content")
+
+
+def cut_brief(token: str, file: str, checksum: str) -> None:
+    """Cuts the brief out of the courier's own transcript, so no model copies it, and writes it to the file when its checksum is the script's.
+
+    The marker lines are built from the token and count only as whole lines, so the courier's command and a brief that mentions a marker never match; the host indents every line of a prompt, which dedent removes.
+    """
+    start_marker, end_marker = (f"{SHARED[word]} {token}" for word in ("BRIEF_START", "BRIEF_END"))
+    pattern = re.compile("^[ \t]*" + re.escape(start_marker) + "[ \t]*\n(.*?)\n[ \t]*" + re.escape(end_marker) + "[ \t]*$", re.MULTILINE | re.DOTALL)
+    cuts = [
+        found.group(1)
+        for path in recent_transcripts()
+        for content in transcript_contents(path, start_marker)
+        if isinstance(content, str) and (found := pattern.search(content))
+    ]
+    if not cuts:
+        sys.exit(SHARED["NO_BRIEF_RECORD"])
+    os.makedirs(os.path.dirname(file), exist_ok=True)
+    with open(file, "w", encoding="utf-8") as written:
+        written.write(textwrap.dedent(cuts[0]) + "\n")
+    verify_brief(file, checksum)
+
+
+def verify_brief(file: str, checksum: str) -> None:
+    """Ends the printer before its next command when the file is not the brief the script wrote."""
+    try:
+        with open(file, "rb") as brief:
+            content = brief.read()
+    except OSError:
+        sys.exit(SHARED["BRIEF_MISMATCH"])
+    if brief_checksum(content) != checksum:
+        sys.exit(SHARED["BRIEF_MISMATCH"])
+
+
+BRIEF_STEPS: dict[str, Callable[..., None]] = {"cut": cut_brief, "verify": verify_brief}
+
+
 # --- the values of the printed line ---
 
 
@@ -752,11 +839,28 @@ def check_values(ran: Ran, values: dict[str, Json], listing: list[dict[str, Json
     return {name: {**values[name], **value} for name, value in found if value is not None}
 
 
-def failed_on_base(ran: Ran) -> set[str]:
-    """The checks whose latest completed run on the base tip failed."""
+def failed_on_base(ran: Ran) -> dict[str, dict[str, Json]]:
+    """The latest completed run on the base tip of each check that failed, by check name."""
     runs = (check_run for page in parsed(ran, "runs") or [] for check_run in page["check_runs"] if check_run["status"] == "completed")
     latest = {check_run["name"]: check_run for check_run in sorted(runs, key=lambda check_run: (check_run.get("completed_at") or "", check_run["id"]))}
-    return {name for name, check_run in latest.items() if check_run["conclusion"] == "failure"}
+    return {name: check_run for name, check_run in latest.items() if check_run["conclusion"] == "failure"}
+
+
+def log_lines(log: str) -> list[str]:
+    """The content lines of a `gh run view --log` text: each line without its `<job>\t<step>\t<timestamp> ` prefix and ANSI colour."""
+    return [re.sub(r"^[^\t]*\t[^\t]*\t\S+ ", "", plain(line)) for line in log.splitlines()]
+
+
+def failed_tests(log: str) -> list[str]:
+    """The names of the tests a job log reports as failed: pytest's `FAILED` lines and node's `not ok` and `\u2716` lines."""
+    lines = (line.strip() for line in log_lines(log))
+    return sorted({trailer.split(found[1], maxsplit=1)[0] for line in lines for pattern, trailer in FAILED_TEST_LINES if (found := pattern.match(line))})
+
+
+def base_failed_tests(shared: list[str], failed: dict[str, dict[str, Json]], repository: str, commands: Commands) -> dict[str, Json]:
+    """Per red shared check, the tests its job on the base tip failed: one log read each, so a branch failing another test shows."""
+    reads = {name: commands.run("gh", "run", "view", "--job", str(failed[name]["id"]), *target(repository), "--log") for name in shared}
+    return {name: failed_tests(read.stdout) for name, read in reads.items() if read.returncode == 0}
 
 
 def uncovered_paths(ran: Ran) -> str | None:
@@ -767,7 +871,7 @@ def uncovered_paths(ran: Ran) -> str | None:
     return next((line.removeprefix("uncovered: ") for line in lines if line.startswith("uncovered: ")), "")
 
 
-def pull_values(ran: Ran, values: dict[str, Json], paths: list[str]) -> dict[str, Json]:
+def pull_values(ran: Ran, values: dict[str, Json], paths: list[str], failed: dict[str, dict[str, Json]]) -> dict[str, Json]:
     listing = sorted_checks(ran)
     found: dict[str, Json] = check_values(ran, values, listing)
     unfinished = sorted({check_run["name"] for check_run in parsed(ran, "headruns") or [] if check_run["status"] != "completed"})
@@ -776,7 +880,6 @@ def pull_values(ran: Ran, values: dict[str, Json], paths: list[str]) -> dict[str
     view = parsed(ran, "view")
     if view:
         changed = {file["filename"] for page in parsed(ran, "changed") or [] for file in page}
-        failed = failed_on_base(ran)
         found.update(
             head=view["headRefOid"],
             changed_index=[index for index, path in enumerate(paths) if path in changed],
@@ -810,6 +913,7 @@ def stored_runs_view(listing: str, run: str) -> dict[str, Json]:
             "lastGate": gates[-1]["verdict"] if gates else None,
             "lost": lost_runs(others),
             "ended": runs[-1]["end_tip"],
+            "started": runs[-1]["start_tip"],
         }
     except (ValueError, LookupError, TypeError, AttributeError, StopIteration):
         return {}
@@ -817,7 +921,7 @@ def stored_runs_view(listing: str, run: str) -> dict[str, Json]:
 
 def log_values(ran: Ran, values: dict[str, Json]) -> dict[str, Json]:
     """Whether a red verdict names only a pull request's own undeclared loosenings, and whether it accepts only declared ones."""
-    lines = [re.sub(r"^[^\t]*\t[^\t]*\t\S+ ", "", plain(line)) for line in ran["log"].stdout.splitlines()]
+    lines = log_lines(ran["log"].stdout)
     pull_only = any(line.startswith("! red ") and re.search(r"\d (undeclared loosenings?|declarations? unmatched)\b", line) for line in lines)
     loosenings = any(re.search(r"^! red\b", line) and "only declared loosenings" in line for line in lines)
     return {"log": {**values["log"], "pull_only": pull_only, "loosenings": loosenings}}
@@ -909,12 +1013,17 @@ def printed_values(step: str, rest: list[str], word: str | None, nonce: str, com
         values.update(wait_values(ran, commands))
     if step == "open":
         values["number"] = number(ran)
+    if step == "branch":
+        values["number"] = next((pull["number"] for pull in opened(ran)), None)
     if step in RUN_STEPS:
         values["installed"] = installed_lane()
     if step == "ci":
         values["uncovered"] = uncovered_paths(ran)
     values.update(finishing_values(step, ran, rest))
-    values.update(pull_values(ran, values, decoded_paths(rest[2]) if step == "ci" else []))
+    failed = failed_on_base(ran)
+    values.update(pull_values(ran, values, decoded_paths(rest[2]) if step == "ci" else [], failed))
+    if step == "ci" and values.get("shared"):
+        values["base_failed"] = base_failed_tests(values["shared"], failed, rest[1], commands)
     if "lane" in ran and ran["lane"].returncode == 0:
         values["lane"] = {**values["lane"], **stored_runs_view(ran["lane"].stdout, rest[1])}
     if "log" in ran:
@@ -974,11 +1083,14 @@ def main(arguments: list[str]) -> None:
     worktree, step, *rest, nonce, crc = arguments
     if crc != crc_of(arguments[:-1]):
         sys.exit("the arguments are not those the lane built")
+    if step in BRIEF_STEPS:
+        BRIEF_STEPS[step](*rest)
+        return
     if step not in STEP_COMMANDS:
         sys.exit(f"no such step: {step}")
     # A branch step's quoted word is only searched for in the item body and reaches no command.
-    word = urllib.parse.unquote(rest[2]) if step == "branch" and len(rest) > 2 else None
-    command_arguments = [command_argument(argument) for argument in (rest[:2] if step == "branch" else rest)]
+    word = urllib.parse.unquote(rest[2]) if step == "branch" else None
+    command_arguments = [command_argument(argument) for argument in (rest[:3] if step == "branch" else rest)]
     values = cut_errors(printed_values(step, command_arguments, word, nonce, Commands(existing_directory(worktree), worktree)))
     print(relay_line(without_defaults(values, SHARED["defaults"][step])))
 

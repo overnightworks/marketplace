@@ -44,9 +44,9 @@ const LEDGERS = A.ledgers || []
 const GENERATED = Object.entries(A.generated || {})
 // The one table of every role's model and effort (docs/contract/HEAD.md, "Model routing"), by the lane's risk: the models and the efforts each provider accepts,
 // with what the operator's word adds, and the effort cap per model that the word lifts (opus medium, others high).
-const LANE_MODEL_PROVIDER = { haiku: 'claude', sonnet: 'claude', opus: 'claude', 'gpt-6-astra': 'codex' }
+const LANE_MODEL_PROVIDER = { haiku: 'claude', sonnet: 'claude', opus: 'claude', 'gpt-6-astra': 'codex', 'gemini-4-neon': 'antigravity' }
 const OPERATOR_WORD_MODEL_PROVIDER = { fable: 'claude' }
-const LANE_PROVIDER_EFFORTS = { claude: ['low', 'medium', 'high'], codex: ['low', 'medium', 'high'] }
+const LANE_PROVIDER_EFFORTS = { claude: ['low', 'medium', 'high'], codex: ['low', 'medium', 'high'], antigravity: ['high'] }
 const OPERATOR_WORD_PROVIDER_EFFORTS = { claude: ['low', 'medium', 'high', 'xhigh', 'max'] }
 const MODEL_PROVIDER = OPERATOR_WORD ? { ...LANE_MODEL_PROVIDER, ...OPERATOR_WORD_MODEL_PROVIDER } : LANE_MODEL_PROVIDER
 const PROVIDER_EFFORTS = OPERATOR_WORD ? { ...LANE_PROVIDER_EFFORTS, ...OPERATOR_WORD_PROVIDER_EFFORTS } : LANE_PROVIDER_EFFORTS
@@ -154,13 +154,15 @@ const listFindings = (list) => list.map((f, i) =>
 // ------------------------------------------------------------ reviewers
 // The ordinary review may come from the builder's own provider (the contract asks only for a fresh, independent agent); a fresh Claude reviewer is the
 // default, Sonnet at high effort and Opus at medium on material risk. The final gate on a material lane runs on Codex through a courier, because the
-// Claude builder needs another provider; routing.gate may name the Opus stand-in, which runs as a fresh Claude reviewer, and a gate Codex refuses for its model is replaced by it in the lane's own round. laneReview runs one round and classifies it.
+// Claude builder needs another provider; routing.gate may name Antigravity, which runs through the same courier, or the Opus stand-in, which runs as a fresh Claude reviewer, and a gate Codex refuses for its model is replaced by it in the lane's own round. laneReview runs one round and classifies it.
 
 // ------------------------------------------------------------ state
 const history = []
 const followups = []
 const disputed = []
 let pr = A.pr || null
+// The pull request the branch has when the run starts: a stop before the open step names it in the resume, since the stopped run may have opened it.
+let branchPull
 let tip = A.tip || null
 const moveTip = (next) => { tip = next }
 let buildReuse = null
@@ -211,8 +213,8 @@ function resumeOf(next) {
   if (!tip) return { build: A.build }
   const resumeTip = next.tip ?? tip
   const hasBatch = Boolean(next.fixFirst?.length || next.foldIn?.length)
-  const deltaFrom = hasBatch || !sameCommit(next.deltaFrom, resumeTip) ? next.deltaFrom : undefined
-  return Object.fromEntries(Object.entries({ pr, tip: next.withoutTip ? undefined : resumeTip, fixFirst: next.fixFirst, foldIn: next.foldIn, deltaFrom, answers: next.answers, land: next.land }).filter(([, value]) => value && value.length !== 0))
+  const deltaFrom = hasBatch || next.withoutTip || !sameCommit(next.deltaFrom, resumeTip) ? next.deltaFrom : undefined
+  return Object.fromEntries(Object.entries({ pr: pr ?? branchPull, tip: next.withoutTip ? undefined : resumeTip, fixFirst: next.fixFirst, foldIn: next.foldIn, deltaFrom, answers: next.answers, land: next.land }).filter(([, value]) => value && value.length !== 0))
 }
 // What a stop before any work hands back: the run's own arguments again. A build run has run its builder by every stop that calls it, so it resumes at tip, and at pr and tip once the pull request is open.
 const headsRunForm = () => A.build ? {} : { tip: A.tip, deltaFrom: A.deltaFrom, answers: A.answers, fixFirst: A.fixFirst, foldIn: A.foldIn, land: A.land }
@@ -299,8 +301,8 @@ function checkpointNext(fixer, origin) {
 function installedLaneProblem(installedLane) {
   if (installedLane.mark === LANE_BUILD) return null
   const installedAt = installedLane.path ? ` at ${installedLane.path}` : ''
-  if (installedLane.mark) return `this lane script is build ${LANE_BUILD}, the installed plugin's lane.js${installedAt} is build ${installedLane.mark}; start a new run from that file (a run resumed with resumeFromRunId replays the steps of the build its first run began on)`
-  return `the installed plugin's lane.js could not be read${installedAt}: ${installedLane.err}; install the plugin, then start the lane again from its lane.js (this script is build ${LANE_BUILD})`
+  if (installedLane.mark) return `this lane script is build ${LANE_BUILD}, the installed plugin's lane.js${installedAt} is build ${installedLane.mark}; copy that file into this session's scratchpad and start it there with scriptPath and the same arguments, since the Workflow tool accepts a scriptPath only inside the working directory or the scratchpad and the file is too large to pass inline (a run resumed with resumeFromRunId replays the steps of the build its first run began on)`
+  return `the installed plugin's lane.js could not be read${installedAt}: ${installedLane.err}; install the plugin, then copy its lane.js into this session's scratchpad and start it there with scriptPath and the same arguments (this script is build ${LANE_BUILD})`
 }
 // A worktree that is missing or holds another branch costs a whole builder run before the scope step notices, so the relay reads it first.
 phase('Worktree')
@@ -315,7 +317,7 @@ if (earlierLanding) {
   return await landRun(earlierLanding.root)
 }
 // With the operator's word the same printer run reads the item body, so a forgotten or mistyped quote stops the lane before any builder or reviewer starts.
-const wordRelay = OPERATOR_WORD ? { relayArgs: [A.item, A.repo || '', wordArgument(OPERATOR_WORD), 'branch'] } : { relayArgs: ['branch'] }
+const wordRelay = OPERATOR_WORD ? { relayArgs: [A.item, A.repo || '', wordArgument(OPERATOR_WORD), 'branch'] } : { relayArgs: [A.item, A.repo || '', '', 'branch'] }
 const checkedBranch = await relay(commandRequest({ label: 'branch', phase: 'Worktree', step: 'branch', nonce: 'branch', ...wordRelay, facts: laneFacts }))
 const printedRoot = (read) => (read?.code === 0 ? read.out : '')
 checkoutRoots.push(printedRoot(checkedBranch?.values?.top), printedRoot(checkedBranch?.values?.common).replace(/\/\.git$/, ''))
@@ -328,6 +330,7 @@ if (foundBranch !== A.branch) return await openResult('failed', 'input', { reaso
 const installedProblem = installedLaneProblem(checkedBranch.values.installed)
 if (installedProblem) return await openResult('failed', 'input', { reason: installedProblem })
 runId = checkedBranch.values.run.out
+if (Number.isInteger(checkedBranch.values.number)) branchPull = checkedBranch.values.number
 carriedBatchRelative()
 if (OPERATOR_WORD) {
   const itemRead = checkedBranch.values.item
@@ -520,7 +523,7 @@ const reportNoBriefRecord = rr => openResult('awaiting-head', 'review', {
 })
 const awaitBrief = rr => awaitHead(rr, `a Codex courier wrote a different brief than the script composed, twice, and started no Codex: ${rr.verdict.reason}. Then`)
 
-const awaitHung = rr => awaitHead(rr, `a Codex gate hung twice, its run log silent past the threshold and the run killed each time; the gate never falls back to another model: ${rr.verdict.reason}. Then`)
+const awaitHung = rr => awaitHead(rr, `a gate hung twice, its run log silent past the threshold and the run killed each time; the gate never falls back to another model: ${rr.verdict.reason}. Then`)
 
 // A fresh Claude reviewer stands in for a gate at its usage limit only on a delta that touched no production path,
 // and only when every other result of the round is clean; anything else waits for the gate.
@@ -612,7 +615,7 @@ if (lookStop) return lookStop
 // A pull request that already exists for the branch is adopted; a refused open ends at the open stage and the resume is the tip alone, which adopts whatever exists.
 // The courier writes the pull request body to the file and the printer step screens and posts it.
 async function relayBodyFile({ file, courierLabel, ...step }) {
-  const { brief, before } = textCourier({ text: pullRequestBody(), subject: 'the pull request body of one lane', file, scratch: A.scratch, label: courierLabel })
+  const { brief, before } = textCourier({ text: pullRequestBody(), subject: 'the pull request body of one lane', file, worktree: A.worktree, label: courierLabel })
   return await relay({ ...step, brief, before })
 }
 async function openPullRequest() {
@@ -802,8 +805,8 @@ return resultInOrder({
   ...gateUnseenView(), ...sampledView(),
   requiredHeadActions: [
     ...(OPERATOR_WORD ? [`quote the operatorWord with its source in the body of pull request #${pr}: the lane may have run above the effort cap or on fable on the operator's word`] : []),
-    ...(gateRefused || (MATERIAL && isGateStandIn('gate', ROUTING.gate.model, ROUTING.gate.effort)) ? [`name the Opus 5.5 stand-in as the final gate in the body of pull request #${pr}: ${gateRefused ? 'Codex refused the gate model' : 'the lane ran no Codex gate'}`] : []),
-    ...(reviewRefused ? [`name the Opus 5.5 stand-in as the independent reviewer in the body of pull request #${pr}: Codex refused the review model`] : []),
+    ...(gateRefused || (MATERIAL && isGateStandIn('gate', ROUTING.gate.model, ROUTING.gate.effort)) ? [`name the opus/high stand-in as the final gate in the body of pull request #${pr}: ${gateRefused ? 'Codex refused the gate model' : 'the lane ran no Codex gate'}`] : []),
+    ...(reviewRefused ? [`name the opus/high stand-in as the independent reviewer in the body of pull request #${pr}: Codex refused the review model`] : []),
     ...(gateUnseen ? [`name ${gateUnseen.seenTip}..${tip} in the body of pull request #${pr}: the final gate, at its usage limit, did not see that range`] : []),
     ...(gateMissedRange() ? [`name ${gateMissedRange()} in the body of pull request #${pr}: the final gate did not see that range, so confirm it holds only mechanical or test-only changes before landing, or start a run with pr and tip so the gate judges it`] : []),
     ...(uncoveredPaths === null ? [`the ci step's aco check read failed, so paths outside the claim of item #${A.item} are unknown: run \`aco check ${pr}\` before landing and revert each path that does not belong to the item`] : []),

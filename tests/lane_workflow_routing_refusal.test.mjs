@@ -15,6 +15,11 @@ const refusedRoutings = [
   ['a Codex builder', { build: { model: 'gpt-6-astra' } }],
   ['an inherited property name as the gate model', { gate: { model: 'constructor' } }],
   ['a non-string model', { build: { model: ['sonnet'] } }],
+  ['an Antigravity gate at medium', { gate: { model: 'gemini-4-neon', effort: 'medium' } }],
+  ['an Antigravity gate at low', { gate: { model: 'gemini-4-neon', effort: 'low' } }],
+  ['an Antigravity review', { review: { model: 'gemini-4-neon', effort: 'high' } }],
+  ['an Antigravity build', { build: { model: 'gemini-4-neon', effort: 'high' } }],
+  ['an Antigravity fix', { fix: { model: 'gemini-4-neon', effort: 'high' } }],
   ['an inherited property name as the role', { constructor: { effort: 'low' } }],
 ]
 
@@ -64,4 +69,12 @@ test('AC-gate-standin-refusal: opus above medium stays refused for every other r
   const { result } = await runLane({ ...resumedLane, risk: 'material', routing: { gate: { model: 'opus', effort: 'high' }, build: { model: 'opus', effort: 'high' } } })
   assert.deepEqual([result.status, result.stage], ['failed', 'input'])
   assert.match(result.reason, /build.*opus.*capped at medium/)
+})
+
+test('AC-gate-antigravity: routing.gate gemini-4-neon at high passes the input checks and starts the gate on that model', async () => {
+  const gate = { model: 'gemini-4-neon', effort: 'high' }
+  const { result, launchedAgents } = await runLane({ ...resumedLane, risk: 'material', routing: { gate } })
+  assert.notEqual(result.stage, 'input')
+  assert.deepEqual(result.routing.gate, gate)
+  assert.ok(launchedAgents.includes('r0-gate'))
 })

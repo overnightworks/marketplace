@@ -28,6 +28,11 @@ def usage_of_total(total: int) -> dict[str, int]:
     return {**SMALL_USAGE, "input_tokens": total - 90}
 
 
+def usage_limit_stop_line() -> dict[str, object]:
+    """The entry the runtime writes itself when the usage limit stops an agent."""
+    return {"type": "assistant", "message": {"model": "<synthetic>", "usage": dict.fromkeys(SMALL_USAGE, 0)}}
+
+
 COMPACTED = [assistant_line(SMALL_USAGE), {"type": "system", "subtype": "compact_boundary"}, assistant_line(SMALL_USAGE)]
 FINISHED = {"finished": True}
 
@@ -70,6 +75,12 @@ def decision(output: dict[str, object]) -> str:
 # Each case is (transcript lines, meta file, recipient, message); the recipient defaults to the arranged agent.
 REFUSED = {
     "context one token over the cap": ([assistant_line(usage_of_total(CAP + 1))], FINISHED, AGENT, "Revise."),
+    "agent past the cap that the usage limit stopped": (
+        [assistant_line(usage_of_total(OVER_CAP)), usage_limit_stop_line()], FINISHED, AGENT, "Revise."
+    ),
+    "agent stopped by the usage limit before the model reported a size": (
+        [usage_limit_stop_line()], FINISHED, AGENT, "Revise."
+    ),
     "compacted agent that reports a small context": (COMPACTED, FINISHED, AGENT, "Revise."),
     "usage with a missing field": ([assistant_line({"input_tokens": 1})], FINISHED, AGENT, "Revise."),
     "usage that is not numbers": ([assistant_line(dict.fromkeys(SMALL_USAGE, "many"))], FINISHED, AGENT, "Revise."),
@@ -85,6 +96,9 @@ PASSED = {
     "context exactly at the cap": ([assistant_line(usage_of_total(CAP))], FINISHED, AGENT, "Revise."),
     "last assistant line counts, not an earlier larger one": (
         [assistant_line(usage_of_total(OVER_CAP)), assistant_line(SMALL_USAGE)], FINISHED, AGENT, "Revise."
+    ),
+    "agent within the cap that the usage limit stopped": (
+        [assistant_line(SMALL_USAGE), usage_limit_stop_line()], FINISHED, AGENT, "Revise."
     ),
     "running agent past the cap": ([assistant_line(usage_of_total(OVER_CAP))], {"finished": False}, AGENT, "Revise."),
     "agent whose meta file is missing": ([assistant_line(usage_of_total(OVER_CAP))], None, AGENT, "Revise."),

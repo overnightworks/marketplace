@@ -78,7 +78,10 @@ names the call and its reason.
 - **Quality gate.** With `quality/config.toml` and a workflow using
   `overnightworks/quality/.github/workflows/gate.yml`, the shared gate owns
   the thresholds only (its `size` rule). Its `quality report` is not a
-  measurement of this area: measure and say so.
+  measurement of this area: measure and say so. A secrets allowance in
+  `quality/config.toml` is judged by whether `quality check secrets -v` reports
+  it used or unused, never by whether its path still exists, because that check
+  scans the git history.
 - **Refute before reporting.** Every subagent's mandate is to disprove the
   claim or suspicion: read the code, trace the path, then look for the check,
   bound or precondition that stops it. Report only what survives; heuristic
@@ -167,27 +170,26 @@ names the call and its reason.
   (aco anchors on the newest issue with the label, so the old sha would keep the
   entry due), and folds the still-open rows of the previous one into it or names
   it; a run outside a standing entry still sharpens the one that exists. Its
-  distributor text, also when the run closes it at once, names the repository's largest baseline entry (the one with
-  the most debt in the ratchet baselines of quality's `size` and `clone` rules,
-  or the repository's own baseline) and its owner, so the head can cut it as an
-  owned slice; a run with no baseline says so in one line. The
+  distributor text, even when closed at once, names the repository's largest baseline entry (the one with
+  the most debt in quality's `size` and `clone` ratchet baselines or the
+  repository's own) and its owner, so the head can cut it as an
+  owned slice; a run with no baseline says so. The
   `tests` and `ownership` lenses run together as one audit; these starting
-  numbers are stated here once, and the other lenses' references give the
-  numbers a repository puts into its own entry:
+  numbers are stated here once; `platform.md` and `standards.md` give their own:
 
   ```toml
   [[audit]]
   name = "tests-and-ownership"
   label = "audit-tests-ownership"
-  landings = 50
-  days = 7
+  landings = 100
+  days = 30
   run = "Run the atelier audit skill with the tests and ownership lenses."
 
   [[audit]]
   name = "architecture"
   label = "audit-architecture"
-  landings = 100
-  days = 7
+  landings = 200
+  days = 30
   run = "Run the atelier audit skill with the architecture check goal."
   ```
 - **Prevention check.** A lens whose reference names one closes its report

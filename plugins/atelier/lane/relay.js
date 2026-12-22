@@ -56,6 +56,13 @@ const RATE_LIMIT_RESET_SKEW_SECONDS = RELAY_SHARED.RATE_LIMIT_RESET_SKEW_SECONDS
 const MAX_RATE_LIMIT_WAIT_CALLS = 16
 // The command a relay call runs: the plugin's launcher, which resolves the printer by its blob id.
 const RELAY_LAUNCHER = 'atelier_relay.py'
+// One launcher call, the one form of every command a lane step or courier runs: the worktree and the printer's arguments each quoted, the CRC32 of them all last.
+const printerCall = (worktree, ...printerArguments) => {
+  const received = [worktree, ...printerArguments.map(String)]
+  return `${RELAY_LAUNCHER} ${PRINTER_BLOB} ${[...received.map((argument) => shellQuoted(argument)), crc32(received.join('\0'))].join(' ')}`
+}
+// A courier prompt's brief between its two marker lines, which the printer's cut step reads back out of the courier's own transcript.
+const betweenMarkerLines = (token, text) => `${RELAY_SHARED.BRIEF_START} ${token}\n${text}\n${RELAY_SHARED.BRIEF_END} ${token}`
 // The most paths the printer lists of one git answer; the lane's briefs name the cut.
 const PRINTED_PATH_LIMIT = RELAY_SHARED.PRINTED_PATH_LIMIT
 // The marker the printer ends a cut error text with.
@@ -164,6 +171,15 @@ function fixerBodyDuty({ pr, repoFlag, pullBody }) {
   return `the lane alone posts the pull request body, so you never ${pr ? 'patch or edit it' : 'create it'} yourself: where your fix makes its proof false or a finding is about it, return the whole amended text in body, and the lane screens and ${pr ? 'patches' : 'opens the pull request with'} it; a finding the item body${pr ? ', the pull request body' : ''} or an item comment answers goes in outside under its number in finding, and commit nothing for it. ${PROOF_PUBLIC} ${bodyReading}\n`
 }
 
+// A shared check is the lane's own red when its job fails a test the same check's job on the base tip did not; a job that names no failing test stays shared by its name.
+const failsOtherTests = (red, name, baseFailed) => (red?.find(job => job.name === name)?.failedTests ?? []).some(test => !(baseFailed[name] ?? []).includes(test))
+
+// The checks red on main too that stay shared: the verdict check goes when its log names a cause only the pull request has, and a check goes when its job fails a test main's did not.
+function sharedWithMain({ sharedByName, jobLog, red, baseFailed }) {
+  const pullOnly = sharedByName.includes(VERDICT_CHECK) && jobLog?.pull_only
+  return (pullOnly ? sharedByName.filter(name => name !== VERDICT_CHECK) : sharedByName).filter(name => !failsOtherTests(red, name, baseFailed))
+}
+
 // Builds the briefs of the sync and fix steps and owns the schemas of their reports, runs one printer command through an agent and returns the answer of the agent together with the CRC-checked values of the line it relays; for the fix step it judges the fixer's answer against the findings and fold-ins it answered, and for the ci step it reads those values and splits the failing checks into own and shared.
 async function relayStep(A) {
   const { label, phase: phaseName, step, relayArgs, nonce, agentOptions, reread, before } = A
@@ -171,8 +187,8 @@ async function relayStep(A) {
   // A value a command prints reaches a decision only through one line the printer wrote (printer.py): the agent runs the launcher on the printer's git blob id and relays the printed line unchanged,
   // and a retyped or edited line fails its CRC32; the lane reads only what the printer decided to print, and a value equal to its declared default is put back once the CRC passed.
   // The printer takes the worktree first and the CRC32 of every argument before it last, checks it before its first command and runs its commands in the worktree, so a retyped argument ends the command before any of the printer's commands ran.
-  // A step may bring a command that must succeed first (the record step cuts its file from the transcript and compares its CRC32).
-  const relayCommand = (...relayArgs) => { const received = [A.worktree, ...relayArgs.map(String)]; return `${before ? before + ' && ' : ''}${RELAY_LAUNCHER} ${PRINTER_BLOB} ${[...received.map((argument) => shellQuoted(argument)), crc32(received.join('\0'))].join(' ')}` }
+  // A step may bring a command that must succeed first (the record step's brief cut, itself a printer call under the CRC).
+  const relayCommand = (...relayArgs) => `${before ? before + ' && ' : ''}${printerCall(A.worktree, ...relayArgs)}`
   const RELAY_ASK = relayAsk(step)
   const RELAY_LINE = /^\{"crc":"([0-9a-f]{8})","v":(.*)\}$/
   // The printer sorts checks.open by name and bucket, because the order of the listing decides nothing and a model that
@@ -272,9 +288,9 @@ async function relayStep(A) {
 
   // What a proof still has to show for the finding it names, or null when it shows it. A test-gap's code was already
   // right, so its test passes after the fix and pins the behaviour when a mutation, or the pre-fix code, makes it fail. Dead code or a test that pins nothing may be removed instead, for a finding of any kind, with the size of the diff of its path (of the whole range when the finding names no path or its path carries no diff) in the fixer's commits as the proof.
-  function proofGap(proof, finding, outsideAnswered) {
+  function proofGap(proof, finding, answeredElsewhere) {
     const kind = finding.kind
-    if (proof.resolution === 'removed') return outsideAnswered || proof.removal?.size > 0 ? null : `the removal for ${finding.where} carried no diff; an answer written into the item body or the pull request body belongs in outside, never in removed`
+    if (proof.resolution === 'removed') return answeredElsewhere || proof.removal?.size > 0 ? null : `the removal for ${finding.where} carried no diff; an answer written into the item body or the pull request body belongs in outside, never in removed`
     if (kind === 'docs') return null
     if (proof.after === TEST_STATES.failed) return failedAfterGap(proof, finding)  // a test that ran and failed stops the fix, whatever else is not run
     if (!needsProof(finding) && proof.after === TEST_STATES.passed) return null  // its diff is the proof: no failing test before the fix exists to report, so an unexplained not-run before is no gap
@@ -293,7 +309,7 @@ async function relayStep(A) {
   // Each proof paired with the blocking finding it names and what it still lacks. A finding another proof covers
   // without a gap counts as proven, so a proof with a gap beside it is only supporting evidence.
   function judgedProofs(fixed, blocking) {
-    const judged = fixed.regression.flatMap(proof => blocking.map((finding, index) => ({ proof, finding, index })).filter(({ index }) => proves(proof, index)).map(({ finding, index }) => ({ proof, finding, index, gap: proofGap(proof, finding, answeredOutsideFinding(fixed, index)) })))
+    const judged = fixed.regression.flatMap(proof => blocking.map((finding, index) => ({ proof, finding, index })).filter(({ index }) => proves(proof, index)).map(({ finding, index }) => ({ proof, finding, index, gap: proofGap(proof, finding, answeredOutsideFinding(fixed, index) || metAtCarriedTip(fixed, index)) })))
     const provenIndexes = new Set(judged.filter(({ gap }) => !gap).map(({ index }) => index))
     return judged.map((entry, position) => ({ ...entry, proven: provenIndexes.has(entry.index), actedOn: judged.slice(position + 1).some(later => later.index === entry.index && !later.gap) }))
   }
@@ -353,21 +369,21 @@ async function relayStep(A) {
   const outsideAnswers = (fixed) => (fixed.outside || []).filter(o => o.where.trim())
   // A removal the same answer also lists in outside, on an unchanged tip, is that outside answer.
   const answeredOutsideFinding = (fixed, index) => fixed.unchanged && outsideAnswers(fixed).some(o => o.finding === index + 1)
+  // A carried round's blocking finding the lane tip already meets (an earlier fixer's commits): the fixer's resolved entry with its evidence, which also answers a removal of that finding that carried no diff. An unchanged tip is a fix too when every blocking finding is so met; only that round's answer reaches a review.
+  const metAtCarriedTip = (fixed, index) => Boolean(A.carried) && Boolean(fixed.unchanged) && (fixed.resolved || []).some(r => proves(r, index) && (r.evidence || '').trim())
   const answeredOutside = (fixed, blocking, foldIn) => {
     const answers = outsideAnswers(fixed)
-    const blockingAnswered = blocking.every((_, index) => answers.some(o => o.finding === index + 1))
+    const blockingAnswered = blocking.every((_, index) => answers.some(o => o.finding === index + 1) || metAtCarriedTip(fixed, index))
     const foldInAnswered = foldIn.every((f, index) => answerFor(answers, index).length > 0 || satisfiedEvidence(fixed, f, index) || declinedReason(fixed, f, index))
-    const anyAnswer = blocking.length > 0 || foldIn.some((_, index) => answerFor(answers, index).length > 0)
+    const anyAnswer = answers.length > 0
     return anyAnswer && blockingAnswered && foldInAnswered
   }
-  // An unchanged tip is a fix too when the fixer proves every blocking finding of the carried round already met by the lane tip (an earlier fixer's commits); only that round's answer reaches a review.
-  const everyBlockingResolved = (fixed, blocking) => Boolean(A.carried) && blocking.length > 0 && blocking.every((_, index) => (fixed.resolved || []).some(r => proves(r, index) && (r.evidence || '').trim()))
   // Why a fixer's answer does not count as a fix, or null when it does.
   function fixRejection(fixed, blocking, foldIn) {
     const { findingNumbers, ...rejection } = fixed.proofRejection ?? {}
     if (findingNumbers) return { ...rejection, lastBlocking: findingNumbers.map(number => blocking[number - 1]) }
     // Settled fold-ins leave the lane at the held tip; a round without blocking findings asks for no merge of main, so a merge there is unasked work.
-    if (fixed.unchanged) return everyFoldInSettled(fixed, blocking, foldIn) || answeredOutside(fixed, blocking, foldIn) || everyBlockingResolved(fixed, blocking) || checkpointMet(fixed, blocking) ? null : { reason: 'the fixer changed nothing', lastBlocking: blocking }
+    if (fixed.unchanged) return everyFoldInSettled(fixed, blocking, foldIn) || answeredOutside(fixed, blocking, foldIn) || (blocking.length > 0 && blocking.every((_, index) => metAtCarriedTip(fixed, index))) || checkpointMet(fixed, blocking) ? null : { reason: 'the fixer changed nothing', lastBlocking: blocking }
     const mergeWasTheFinding = blocking.length === 1 && blocking[0].where === MERGEABLE_WHERE
     if (fixed.mergeOnly && !mergeWasTheFinding) return { reason: 'the fixer only merged main and fixed nothing', lastBlocking: blocking }
     return null
@@ -459,10 +475,10 @@ async function relayStep(A) {
   ].find(Boolean)
 
   // What the lane reads from the ci step: the head, the paths aco check names outside the claim, the red shared with main, the red a fixer may not remove, why the listing does not prove green, and the watcher's verdict corrected by the printed listing.
-  function readCi({ checks, rules, headruns, changed, head, uncovered, shared: sharedByName, files, log: jobLog, door }) {
+  function readCi({ checks, rules, headruns, changed, head, uncovered, shared: sharedByName, base_failed: baseFailed, files, log: jobLog, door }) {
     // The verdict collects many causes under one name: a pull-request-only cause in its closing line is the lane's own, whatever main's red.
     const sharedGate = sharedByName?.includes(VERDICT_CHECK)
-    const shared = sharedGate && jobLog?.pull_only ? sharedByName.filter(name => name !== VERDICT_CHECK) : sharedByName
+    const shared = sharedWithMain({ sharedByName, jobLog, red: A.watched.red, baseFailed })
     // The printer reads a job log only for the red verdict check; its values name the red a fixer may not remove and the cause only a pull request has.
     const listed = unprovenGreen({ checks, rules })
     const open = checks.open

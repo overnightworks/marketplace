@@ -363,12 +363,76 @@ def test_after_reboot_finds_nothing_when_no_transcript_predates_the_boot(machine
     assert "alpha" not in printed
 
 
+def test_after_reboot_takes_the_window_from_before_the_boot_not_from_a_later_session(machine, capsys):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    stopped(machine, "alpha", "alpha-1", written=BOOT - 100)
+    stopped(machine, "later", "after-1", written=BOOT + 25 * 3600)
+
+    _, printed = machine.run("--after-reboot", capsys=capsys)
+
+    assert "alpha: reopens alpha-1.jsonl" in printed
+
+
 def test_a_proc_without_boot_time_fails_loud(machine, capsys):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     (machine.proc / "stat").write_text("cpu 1 2 3\n")
 
     with pytest.raises(RuntimeError, match="btime"):
         machine.run("--after-reboot", capsys=capsys)
+
+
+@pytest.mark.parametrize(
+    "newest",
+    [
+        pytest.param(None, id="without-a-user-message"),
+        pytest.param({"content": f"{DELEGATED_LINE} x"}, id="of-a-helper"),
+        pytest.param({"user": {"entrypoint": "sdk-cli"}}, id="of-an-sdk-run"),
+        pytest.param({"user": {"isMeta": True}, "content": "## Context Usage"},
+                     id="with-only-a-harness-written-user-record"),
+    ],
+)
+def test_a_newer_transcript_that_is_no_operator_session_does_not_move_the_window(machine, capsys, newest):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    stopped(machine, "alpha", "alpha-1", written=BOOT - 5 * 24 * 3600)
+    later = stopped(machine, "other", "later", **(newest or {}))
+    if newest is None:
+        later.write_text(json.dumps({"type": "system", "subtype": "local_command"}) + "\n")
+        os.utime(later, (BOOT - 100, BOOT - 100))
+
+    _, printed = machine.run(capsys=capsys)
+
+    assert "alpha: reopens alpha-1.jsonl" in printed
+    assert "other: reopens" not in printed
+
+
+def test_a_typed_message_after_a_harness_written_user_record_makes_an_operator_session(machine, capsys):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    transcript = stopped(machine, "alpha", "alpha-1", user={"isMeta": True})
+    typed = json.loads(transcript.read_text().splitlines()[-1]) | {"isMeta": False}
+    with transcript.open("a") as handle:
+        handle.write(json.dumps(typed) + "\n")
+    os.utime(transcript, (BOOT - 100, BOOT - 100))
+
+    _, printed = machine.run(capsys=capsys)
+
+    assert "alpha: reopens alpha-1.jsonl" in printed
+
+
+@pytest.mark.parametrize(
+    ("arguments", "hinted"),
+    [
+        pytest.param((), True, id="plain-call-names-after-reboot"),
+        pytest.param(("--after-reboot",), False, id="after-reboot-call-has-no-hint"),
+    ],
+)
+def test_an_empty_plan_says_that_it_is_empty(machine, capsys, arguments, hinted):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+
+    status, printed = machine.run(*arguments, capsys=capsys)
+
+    assert status == 0
+    assert "nothing to restart" in printed
+    assert ("--after-reboot" in printed) is hinted
 
 
 def fake_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **scripts: str) -> Path:
@@ -414,6 +478,23 @@ def test_a_tab_opens_in_the_directory_with_the_message_quoted(tmp_path, monkeypa
     arguments = recorded(bin_directory, "gnome-terminal")
     assert "--working-directory=/work/alpha" in arguments
     assert arguments[-1] == "claude 'it'\"'\"'s the order'; exec bash"
+
+
+@pytest.mark.parametrize("variable", [
+    "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID", "CLAUDECODE", "CLAUDE_PID", "ACO_ROLE",
+    "GIT_EDITOR", "COREPACK_ENABLE_AUTO_PIN", "NoDefaultCurrentDirectoryInExePath",
+])
+def test_a_new_tab_does_not_inherit_the_session_variables_of_its_opener(tmp_path, monkeypatch, variable):
+    environment = tmp_path / "environment"
+    fake_commands(tmp_path, monkeypatch, **{"gnome-terminal": f'/usr/bin/env > "{environment}"'})
+    monkeypatch.setenv(variable, "the-opener")
+    monkeypatch.setenv("CLAUDE_CODE_FORCE_SESSION_PERSISTENCE", "the-operators")
+
+    restart.open_tab(Path("/work/alpha"), "order")
+
+    inherited = dict(line.split("=", 1) for line in environment.read_text().splitlines() if "=" in line)
+    assert variable not in inherited
+    assert inherited["CLAUDE_CODE_FORCE_SESSION_PERSISTENCE"] == "the-operators"
 
 
 def test_the_first_message_points_at_the_documents_that_own_the_takeover():

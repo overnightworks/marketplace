@@ -332,3 +332,10 @@ def test_the_land_step_refuses_a_head_that_is_not_a_full_sha_before_aco_runs(tmp
         run_printer(tmp_path, "land", "1", tip, str(scratch), "", "run-1")
 
     assert not (landing_tools / "calls").exists()
+
+
+def test_verifying_a_brief_file_that_is_missing_ends_with_the_mismatch_refusal(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit) as refusal:
+        printer.verify_brief(str(tmp_path / "missing" / "brief.md"), "deadbeef")
+
+    assert refusal.value.code == printer.SHARED["BRIEF_MISMATCH"]

@@ -187,9 +187,9 @@ def test_creator_hints_come_from_the_name_the_date_and_the_nearby_repositories(f
 
 @pytest.mark.parametrize(("name", "proposal"), [
     ("~/.npm", "add to the README"),
-    ("~/old-dir", "move to the Trash later: nothing in it changed for 90 days"),
+    ("~/old-dir", "move to the Trash: nothing in it changed for 90 days"),
     ("~/fresh-dir", "keep"),
-    ("~/git/tmp/wanderer", "move to the Trash later: kept files belong in `<repository>/<item>`"),
+    ("~/git/tmp/wanderer", "move to the Trash: kept files belong in `<repository>/<item>`"),
     ("~/secret-dir", "keep: it changed within 90 days; a secret stands in it: rotate the key first"),
 ])
 def test_each_entry_gets_one_proposal(furnished, name, proposal):
@@ -203,7 +203,7 @@ def test_each_entry_gets_one_proposal(furnished, name, proposal):
     (".config/gh/hosts.yml", "~/.config", "keep"),
     (".docker/config.json", "~/.docker", "keep"),
     ("browser-data/Default/Cookies", "~/browser-data", "keep"),
-    ("old-notes/a.txt", "~/old-notes", "move to the Trash later"),
+    ("old-notes/a.txt", "~/old-notes", "move to the Trash"),
 ], ids=["hidden-file", "key-store", "holds-key-store", "tool-state-holding-key-store", "browser-profile", "plain-visible"])
 def test_a_stale_entry_is_proposed_for_the_trash_only_when_it_is_visible_and_holds_no_key_store_or_profile(
     scene, planted, name, proposal,
@@ -222,6 +222,19 @@ def test_an_unknown_entry_is_scanned_through_the_wrapper_and_a_secret_shows_as_f
     streams = furnished.streams()
     assert "secrets standing: 1" in streams
     assert FAKE_KEY not in furnished.page + streams
+
+
+def test_a_key_in_an_entry_name_refuses_the_tidy_page_by_line_section_and_rule_and_keeps_nothing(scene):
+    scene.plant("README.md", README_TABLE)
+    scene.plant(f"{FAKE_KEY}.txt")
+    assert scene.run() == 2
+    streams = scene.streams()
+    assert re.search(
+        r"error: the self-check refused tidy\.md \(hit at line \d+ in section entries-no-row-of-the-readme-names "
+        r"by rule aws-access-token\); nothing was kept, the next run repeats the scan\n", streams,
+    ), streams
+    written = "".join(path.read_text(errors="replace") for path in scene.state.rglob("*") if path.is_file())
+    assert (FAKE_KEY in streams + written, (scene.state / scan_home.TIDY_PAGE_FILE).exists()) == (False, False)
 
 
 def test_only_the_unknown_entries_are_handed_to_the_scanner(furnished):

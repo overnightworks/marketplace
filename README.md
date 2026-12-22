@@ -28,6 +28,11 @@ Licensed under the [MIT License](LICENSE).
   at an out-of-memory kill the session and what it started rank with the
   platform's BestEffort pods. `resume_cap.py` refuses a `SendMessage` resume
   of a finished subagent past the context limit of `HEAD.md`, Steps.
+  `kill_scope.py` refuses a kill by name or pattern that would reach another
+  session's process, and `trash_ask.py` makes the operator confirm each batch
+  `/pc-tidy`'s trash script would move, showing every path (it refuses a call
+  over 4,000 characters, a limit that keeps a margin below where the prompt stops showing a command whole); both parse the
+  command with `command_words.py`.
   `child_process.py` is the shared starter of child processes that the hooks, session restart and the scripts import.
 - `plugins/atelier/.mcp.json` registers aco's MCP server (`aco mcp`) for Claude
   Code, Codex and Antigravity (the installer writes it as `mcp_config.json` in
@@ -56,12 +61,18 @@ Licensed under the [MIT License](LICENSE).
 - A head starts the lane by its name, `atelier:lane`, with the Workflow tool.
   The name resolves to the plugin version the session loaded at its start: after
   an install, a running session runs the new version only once the operator types
-  `/reload-plugins`, or in a new session. The lane runs as one script, bundled
+  `/reload-plugins`, or in a new session, whatever the checkout or the plugin
+  cache holds meanwhile. The lane's input check compares its script with the
+  installed build the cache names, so a head in a long-lived session whose named
+  lane is refused copies the installed `workflows/lane.js` the refusal names into
+  its scratchpad and starts that copy with `scriptPath` and the same arguments.
+  The lane runs as one script, bundled
   from `plugins/atelier/lane/` into `plugins/atelier/workflows/lane.js` by
   `node scripts/build_lane.mjs` and snapshotted when a run starts, so a
   `/reload-plugins` cannot swap a part of a running lane. A run from a checkout
-  first installs the checkout with `python3 scripts/install_marketplace.py --from-checkout`;
-  without that flag the published copy runs.
+  first installs the checkout with `python3 scripts/install_marketplace.py --from-checkout`.
+  An install keeps a marketplace's existing source, so a marketplace added with
+  that flag stays the checkout.
 
 ## Install And Update
 

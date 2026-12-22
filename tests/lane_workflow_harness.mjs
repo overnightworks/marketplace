@@ -40,9 +40,10 @@ case "$1 $2" in
   "rev-parse origin/"*) printf '%s\\n' "$FAKE_REMOTE" ;;
 esac
 `
-// A fake program counts its calls in a file beside itself; while FAKE_NETWORK_ERROR is set it prints that error (and FAKE_NETWORK_STDOUT on stdout) and fails its first FAKE_NETWORK_FAILS calls, or every call for 'always'.
+// A fake program counts its calls in a file beside itself; while FAKE_NETWORK_ERROR is set it prints that error (and FAKE_NETWORK_STDOUT on stdout) and fails its first FAKE_NETWORK_FAILS calls made while it is set (calls of steps without it count only in the total), or every call for 'always'.
 const NETWORK_DOWN = `calls=$(( $(cat "$0.calls" 2>/dev/null || echo 0) + 1 )); echo "$calls" > "$0.calls"
-if [ -n "$FAKE_NETWORK_ERROR" ] && { [ "$FAKE_NETWORK_FAILS" = always ] || [ "$calls" -le "$FAKE_NETWORK_FAILS" ]; }; then [ -z "$FAKE_NETWORK_STDOUT" ] || printf '%s\\n' "$FAKE_NETWORK_STDOUT"; printf '%s\\n' "$FAKE_NETWORK_ERROR" >&2; exit 1; fi
+[ -z "$FAKE_NETWORK_ERROR" ] || { down_calls=$(( $(cat "$0.down-calls" 2>/dev/null || echo 0) + 1 )); echo "$down_calls" > "$0.down-calls"; }
+if [ -n "$FAKE_NETWORK_ERROR" ] && { [ "$FAKE_NETWORK_FAILS" = always ] || [ "$down_calls" -le "$FAKE_NETWORK_FAILS" ]; }; then [ -z "$FAKE_NETWORK_STDOUT" ] || printf '%s\\n' "$FAKE_NETWORK_STDOUT"; printf '%s\\n' "$FAKE_NETWORK_ERROR" >&2; exit 1; fi
 `
 // api rate_limit costs no quota and counts apart from the other calls: the first FAKE_RATE_EXHAUSTED_CALLS calls show the core quota at zero with its reset FAKE_RATE_RESET_IN seconds ahead, later ones a refilled quota except call number FAKE_RATE_EXHAUSTED_AGAIN_AT, which shows it at zero again; FAKE_RATE_ERROR makes it fail.
 // run view logs its arguments in a file beside the fake and prints the file FAKE_RUN_LOG, or fails with FAKE_RUN_VIEW_CODE.
@@ -131,13 +132,15 @@ export const withoutEmptyEntries = (values) => Object.fromEntries(Object.entries
 export const withoutEmpty = copiedWith(withoutEmptyEntries)
 // A relay command line whose arguments a harness rewrites on purpose (the scratch directory of the record courier, the nonce a scenario prints), signed again with the CRC32 of the new arguments: only a scenario's typedCommand leaves its line unsigned.
 const SHELL_WORD = /'(?:[^']|'\\'')*'|[^\s']+/g
-const LAUNCHER_CALL = /atelier_relay\.py [0-9a-f]{40}/
-export const resigned = (line) => {
-  const [, command, tail] = /^(.*atelier_relay\.py [0-9a-f]{40} )(.*)$/s.exec(line)
+const LAUNCHER_CALL = /atelier_relay\.py [0-9a-f]{40}/g
+const resignedCall = (call) => {
+  const [, command, tail] = /^(.*atelier_relay\.py [0-9a-f]{40} )(.*)$/s.exec(call)
   const words = tail.match(SHELL_WORD)
   const values = words.slice(0, -1).map(word => word.startsWith("'") ? word.slice(1, -1).replaceAll("'\\''", "'") : word)
   return `${command}${words.slice(0, -1).join(' ')} ${zlib.crc32(values.join('\0')).toString(16).padStart(8, '0')}`
 }
+// A line may chain launcher calls (the record courier's brief cut, then the record step), each under a CRC of its own.
+export const resigned = (line) => line.split(' && ').map(resignedCall).join(' && ')
 
 // The relay command runs the plugin's launcher, which finds the printer by its git blob id in the launcher's own plugin root. A test runs the real launcher in a temporary root of its own, whose printer.py is a transformed copy of
 // the real one: the lane's worktree is absent in a test and the printer's sleeps would hold the run, so the copy skips both (a line-keeping edit, so a coverage run still attributes to the true lines), and a test may change the copy further
@@ -171,12 +174,12 @@ export const realRelayCommandOf = (line) => line.replace('atelier_relay.py', fil
 // The relay command line of a lane step as it runs against the temporary root.
 export const relayCommandOf = (line, printerTransform = (text) => text) => {
   const { directory, blob } = printerRootOf(printerTransform)
-  assert.match(line, LAUNCHER_CALL, 'the command line calls the launcher')
+  assert.ok(line.match(LAUNCHER_CALL), 'the command line calls the launcher')
   return line.replace(LAUNCHER_CALL, `python3 ${directory}/bin/atelier_relay.py ${blob}`)
 }
 
 // A CI run that measures coverage (COVERAGE_RCFILE) runs the launcher of the temporary root under coverage.py, which writes one data file per call, for the first call of each scenario in a test process only: a call that gives the same
-// printer, step, arguments, fake answers and fake state as one already measured in this process (the ids, tips and temporary paths of a test aside) takes the same path through the printer and runs plain. The scenario holds
+// printer, command line, fake answers and fake state as one already measured in this process (the ids, tips and temporary paths of a test aside) takes the same path through the printer and runs plain. The scenario holds
 // every input that steers the printer, so the measured paths do not depend on which of equal calls comes first; the set lives in the process that runs the tests and is read by nothing else, so no test sees another's measure.
 const TEMPORARY_LAUNCHER = /python3 (?=\S*\/lane-printer-[^/\s]+\/bin\/atelier_relay\.py [0-9a-f]{40} )/
 const TEMPORARY_PATH = new RegExp(`${os.tmpdir()}/[^\\s'",\\\\]*`, 'g')
@@ -190,9 +193,9 @@ const fakeStateOf = (env) => {
   return [...kept, `adds=${adds}`, readIfPresent(env.FAKE_RUN_LOG)].join('\n')
 }
 const scenarioOf = (line, env) => {
-  const [, blob, tail] = /atelier_relay\.py ([0-9a-f]{40}) (.*)$/s.exec(line)
+  const [, blob] = /atelier_relay\.py ([0-9a-f]{40}) /.exec(line)
   const answers = Object.entries(env).filter(([name]) => name.startsWith('FAKE_')).sort().join('\n')
-  const stable = `${tail}\n${answers}\n${fakeStateOf(env)}`.replace(TEMPORARY_PATH, '/tmp').replace(/[0-9a-f]{7,}/g, (hex) => 'h'.repeat(hex.length))
+  const stable = `${line}\n${answers}\n${fakeStateOf(env)}`.replace(TEMPORARY_PATH, '/tmp').replace(/[0-9a-f]{7,}/g, (hex) => 'h'.repeat(hex.length))
   return createHash('sha256').update(`${blob}\n${stable}`).digest('hex')
 }
 const measuredScenarios = new Set()
@@ -202,7 +205,10 @@ const isFirstOfItsScenario = (line, env) => {
   measuredScenarios.add(scenario)
   return true
 }
-const measured = (line, env) => process.env.COVERAGE_RCFILE && TEMPORARY_LAUNCHER.test(line) && isFirstOfItsScenario(line, env) ? line.replace(TEMPORARY_LAUNCHER, 'python3 -m coverage run --parallel-mode ') : line
+// Every launcher call of the line: a chained line's later step is measured too. The global copy leaves `.test` on the shared pattern without a lastIndex.
+// A test whose printer reads what the scenario does not hold, a transcript under its own home, runs its line through this directly.
+export const underCoverage = (line) => process.env.COVERAGE_RCFILE ? line.replace(new RegExp(TEMPORARY_LAUNCHER, 'g'), 'python3 -m coverage run --parallel-mode ') : line
+const measured = (line, env) => process.env.COVERAGE_RCFILE && TEMPORARY_LAUNCHER.test(line) && isFirstOfItsScenario(line, env) ? underCoverage(line) : line
 const editedBy = (scenario, printed) => scenario.edit ? scenario.edit(printed) : printed
 
 // Runs a command line the way the agent does and returns what it printed (its error output when it printed nothing).
@@ -305,8 +311,16 @@ const namingItsTip = (label, prompt, answer) => {
   return label.startsWith('e2e-') ? Promise.resolve(answer).then(named) : answer
 }
 
+// What the fake `gh run view --log` prints: the log of a red job on the base tip, none without a scenario log.
+const baseLogEnv = (text) => {
+  if (text === undefined) return {}
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lane-base-log-')), 'log')
+  fs.writeFileSync(file, text)
+  return { FAKE_RUN_VIEW_CODE: 0, FAKE_RUN_LOG: file }
+}
+
 // The gh side of a ci-read answer: pr_head, view_code/view_error, checks (the listing), checks_code/checks_error, required
-// (the contexts of the rules), rules_code/rules_error and base_runs (the base tip's check runs, one page each).
+// (the contexts of the rules), rules_code/rules_error, base_runs (the base tip's check runs, one page each) and base_log (the text a red base job's log prints).
 const ghEnv = (scenario, tip) => ({
   FAKE_PR_HEAD: scenario.pr_head ?? tip, FAKE_VIEW_CODE: scenario.view_code ?? 0, FAKE_VIEW_ERROR: scenario.view_error ?? '',
   FAKE_CHECKS: JSON.stringify(scenario.checks ?? []), FAKE_CHECKS_CODE: scenario.checks_code ?? 0, FAKE_CHECKS_ERROR: scenario.checks_error ?? '',
@@ -316,6 +330,7 @@ const ghEnv = (scenario, tip) => ({
   FAKE_CHANGED_CODE: scenario.changed_code ?? 0, FAKE_CHANGED_ERROR: scenario.changed_error ?? '',
   FAKE_RUNLIST: JSON.stringify(scenario.head_runs ?? []), FAKE_RUNLIST_CODE: scenario.runlist_code ?? 0, FAKE_RUNLIST_ERROR: scenario.runlist_error ?? '',
   FAKE_BASE_RUNS: JSON.stringify((scenario.base_runs ?? []).map(run => ({ check_runs: [run] }))),
+  ...baseLogEnv(scenario.base_log),
 })
 
 // answers holds each agent's result by its label; an agent without one ends without a result. Without answers only
@@ -363,7 +378,7 @@ export async function runLane(args, answers = {}, options = {}) {
   // A ci-read answer defaults to the world the same round's watcher answer describes with its head, checks, requiredChecks and baseChecks, which the lane must not read from the watcher.
   const ciWorldOf = (label) => {
     const watcher = answers[label.replace('ci-read-', 'ci-')]
-    return watcher && typeof watcher === 'object' ? { pr_head: watcher.head, checks: watcher.checks, required: watcher.requiredChecks, base_runs: watcher.baseChecks, changed_files: watcher.changedFiles } : {}
+    return watcher && typeof watcher === 'object' ? { pr_head: watcher.head, checks: watcher.checks, required: watcher.requiredChecks, base_runs: watcher.baseChecks, base_log: watcher.base_log, changed_files: watcher.changedFiles } : {}
   }
   // The command of a courier relay (the record's, the pull request body's) as the agent runs it: its brief is cut out of a transcript of the courier (in a home of its own) into the scratch directory (a temporary one in place of the lane's), and the file it wrote is kept for the test.
   const recordDirectories = []
@@ -646,6 +661,9 @@ export const withConstants = (constants) => ({
     return declaration ? edited(text, declaration, value, false) : text
   }, printer),
 })
+// Renames the brief's marker words where they are declared as quoted strings, in the bundle and in the printer, so a side that spells a marker itself no longer meets the other; the new word is as long, so the bundle keeps its length.
+const renameMarkers = (text) => text.replace(/("BRIEF_(?:START|END)":\s*")BRIEF-/g, '$1MARKS-')
+export const renamedBriefMarkers = { transform: renameMarkers, printerTransform: renameMarkers }
 // Zeroes the wait before a retry of an unreachable forge and the sleep of the rate-limit wait step.
 export const NO_WAIT = { NETWORK_WAIT_SECONDS: 0, RATE_LIMIT_SLEEP_SECONDS: 0 }
 export const noWait = withConstants(NO_WAIT)

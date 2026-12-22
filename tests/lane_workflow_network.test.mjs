@@ -9,6 +9,8 @@ const ghDown = 'Could not resolve host: github.com'
 const throughCi = { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
 // A retried read adds exactly the one failed attempt to the gh calls of a clean run.
 const RETRIED_READS = 1
+// The branch step's one gh call (the open pull request list) precedes every other gh call of a run.
+const BRANCH_READS = 1
 async function cleanRunGhCalls() {
   const { calls } = await runLane(resumeArgs, throughCi, noWait)
   return calls.gh
@@ -122,7 +124,7 @@ test('AC-rate-limit-retry: the head action names no landing when a clean merge o
 test('AC-rate-limit-retry: a pull request read that fails with another error ends the lane failed after one call', async () => {
   const { result, calls } = await runLane(resumeArgs, { 'ci-read-0': { view_code: 1, view_error: 'gh: HTTP 500' }, ...throughCi }, noWait)
   assert.deepEqual([result.status, result.stage], ['failed', 'ci'])
-  assert.equal(calls.gh, 1)
+  assert.equal(calls.gh, BRANCH_READS + 1)
 })
 
 // A read refused on each of the printer's three tries, then the rate limit shows its quota at zero for the first RATE_EXHAUSTED_CALLS waits and refilled after.

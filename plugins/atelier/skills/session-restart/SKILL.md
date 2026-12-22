@@ -31,7 +31,8 @@ nothing is lost, because the transcript and the items hold everything.
    power-off) the dry run itself lists the sessions that stopped: per repository,
    the newest operator transcript with its last write time, plus any session that
    ran beside it there. Only repositories whose last write is within a day of the
-   newest write are listed. `--after-reboot` lists the same, but leaves out a
+   newest write of an operator session are listed; an empty plan says so.
+   `--after-reboot` lists the same, but leaves out a
    repository where a session ran after the boot. Your own repository's old
    transcript stays with you: read its end. If the operator closed the tabs on
    purpose, ask him before `--apply`.

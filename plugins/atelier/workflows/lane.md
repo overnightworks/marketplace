@@ -147,8 +147,8 @@ The design skill is advice and never blocks a landing:
   (see the CRC of the arguments below) twice, ends the lane `failed` at `input`. The
   check proves the item holds the word, not who said it. The result carries
   `operatorWord`, and its `requiredHeadActions` tell the head to quote it with
-  its source in the pull request body before landing; the record and the Routing
-  line hold no quote.
+  its source in the pull request body before landing; the record
+  holds no quote.
 - `repo`: none by default; every `gh` call then targets the worktree's own
   repository. Pass `owner/name` when the head runs elsewhere.
 - `productionPaths`: none by default; every changed path then counts as production except tests (a `tests/`

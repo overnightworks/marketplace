@@ -62,12 +62,13 @@ async function landRun(primaryCheckout) {
 }
 
 // The pull request is merged: whatever follows is the head's to read in landed's actions, never a stop.
-async function landed(step, { landing, merged_head: mergedHead }) {
+async function landed(step, { landing, land, merged_head: mergedHead }) {
   const { lines, merge, incomplete } = landing
   const freed = linesWith(lines, 'freed:')[0] ?? 'unknown'
   const sentence = parentSentence({ item: A.item, date: landing.date, number: pr, merge, freed })
   const after = await step('aftermath', [A.item, sentence])
   const actions = [
+    ...exitActions(land, incomplete),
     ...incomplete.map(line => `aco merged the pull request but its follow-up is incomplete: ${line}`),
     ...LAND_NOTE_PREFIXES.flatMap(prefix => lines.filter(line => line.startsWith(prefix) && line !== LAND_NO_ACTION_LINE)).map(line => `aco printed after the landing: ${line}`),
     ...headActions(landing.head, mergedHead),
@@ -79,6 +80,12 @@ async function landed(step, { landing, merged_head: mergedHead }) {
     status: 'landed', stage: LAND_STAGE, pr, tip, approvedTip: tip, landedHead: landing.head || null, merged: merge, freed, ...(next.length && { next: next.join('; ') }), ...(notes.length && { notes }),
     ...(actions.length && { requiredHeadActions: actions }),
   })
+}
+
+// aco exits non-zero after a merge when the quality door failed, which can leave quality_gate off, or when a follow-up is incomplete, whose sentence incomplete already holds.
+function exitActions(land, incomplete) {
+  if (land.code === 0 || incomplete.some(line => land.err.includes(line))) return []
+  return [`aco land exited ${land.code} after the merge: ${land.err}`]
 }
 
 // The head GitHub holds for the pull request after the merge, which aco pinned to the approved tip: a head that cannot be read or differs is the head's to judge at once.

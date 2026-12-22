@@ -94,11 +94,22 @@ for (const [name, prefix] of [['plain', ''], ['printed as an error', 'ERROR: ']]
     const sentence = `${prefix}MERGED pull request #1 as ${MERGE_SHA}; follow-up incomplete: release (the claim is held by another session); re-run aco land 1 --head ${MERGE_SHA}`
     const { result, launchedAgents, nowAppended } = await landingRun({ land: { land_code: 2, land_output: sentence } })
     assert.equal(result.status, 'landed')
+    assert.equal(result.requiredHeadActions.filter(action => action.includes('follow-up incomplete')).length, 1, JSON.stringify(result.requiredHeadActions))
     assert.ok(result.requiredHeadActions.some(action => action.includes(sentence.slice(prefix.length))), JSON.stringify(result.requiredHeadActions))
     assert.ok(!('resume' in result) && !('noResume' in result))
     assert.ok(!result.requiredHeadActions.some(action => /abandon|aco release/.test(action) || goOnLine.test(action)))
     assert.deepEqual(launchedAgents, READS)
     assert.match(nowAppended[0], /freed: unknown\.$/)
+  })
+}
+
+for (const code of [2, 130]) {
+  test(`an aco that exits ${code} after the merge ends landed with its exit code and its sentence first among the actions, without a resume`, async () => {
+    const sentence = 'ERROR: pull request #1 merged through quality merge, which exited 2; do what its next: lines say, quality_gate first'
+    const { result } = await landingRun({ land: { land_code: code, land_output: ['freed: none', 'next: none', `merged: ${MERGE_SHA}`, sentence].join('\n') } })
+    assert.equal(result.status, 'landed')
+    assert.ok(result.requiredHeadActions?.[0].includes(`aco land exited ${code} after the merge: ${sentence}`), JSON.stringify(result.requiredHeadActions))
+    assert.ok(!('resume' in result))
   })
 }
 

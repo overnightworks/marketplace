@@ -19,7 +19,7 @@ function fail(message) {
 
 // An entry's last field is its count: 0, or - for a branch whose block never ran, is not hit.
 const hits = (entries) => entries.filter(([, rest]) => !/(^|,)[0-]$/.test(rest)).length
-const total = (record, key) => Number(new RegExp(`^${key}:(\\d+)$`, 'm').exec(record)[1])
+const total = (record, key) => Number(new RegExp(String.raw`^${key}:(\d+)$`, 'm').exec(record)[1])
 
 const records = fs.readFileSync(report, 'utf8').split(/(?<=^end_of_record\n)/m)
 const at = records.findIndex(record => [...record.matchAll(SOURCE_FILE)].some(([, file]) => path.resolve(file) === BUNDLE_PATH))

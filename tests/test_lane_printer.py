@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -59,10 +60,66 @@ def test_a_worktree_step_or_argument_the_printer_cannot_use_ends_it_before_a_com
 
 
 def test_an_existing_worktree_lets_the_printer_run_the_step_s_commands_and_print_their_line(tmp_path: Path, recorded_commands: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    run_printer(tmp_path, "wait")
+    run_printer(tmp_path, "wait", "0", "60")
 
-    assert recorded_commands.read_text() == "api rate_limit\n"
+    assert recorded_commands.read_text() == "api -i --silent user\napi -i --silent graphql -f query={viewer{login}}\n"
     assert '"step":"wait"' in capsys.readouterr().out
+
+
+@pytest.fixture
+def probed_gh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Path]:
+    """A `gh` that answers each probe with the given status, headers and error text and records the calls; returns the record."""
+    bin_directory = tmp_path / "bin"
+    bin_directory.mkdir()
+    record = tmp_path / "recorded"
+    monkeypatch.setenv("PATH", f"{bin_directory}{os.pathsep}{os.environ['PATH']}")
+
+    def answering(status: str, headers: str, error: str = "") -> Path:
+        fake = bin_directory / "gh"
+        ending = f"printf '%s\\n' '{error}' >&2\nexit 1\n" if error else ""
+        fake.write_text(f"#!/bin/sh\necho \"$4\" >> '{record}'\nprintf 'HTTP/2.0 {status}\\n{headers}\\n'\n{ending}")
+        fake.chmod(0o755)
+        return record
+
+    return answering
+
+
+def printed_line(capsys: pytest.CaptureFixture[str]) -> dict[str, object]:
+    return json.loads(capsys.readouterr().out)["v"]
+
+
+def test_a_wait_step_with_nothing_exhausted_prints_both_quotas_and_nothing_else_of_the_answers(tmp_path: Path, probed_gh: Callable[..., Path], capsys: pytest.CaptureFixture[str]) -> None:
+    probed_gh("200 OK", "X-Ratelimit-Remaining: 4204\\nX-Ratelimit-Reset: 1797961355\\nX-Oauth-Scopes: repo\\n")
+
+    run_printer(tmp_path, "wait", "0", "0")
+
+    line = printed_line(capsys)
+    assert line.pop("now")
+    assert line == {"step": "wait", "nonce": "nonce", "quotas": ["core 4204", "graphql 4204"]}
+
+
+def test_a_refused_probe_is_asked_once_and_leaves_its_error_text_out_of_the_line(tmp_path: Path, probed_gh: Callable[..., Path], capsys: pytest.CaptureFixture[str]) -> None:
+    record = probed_gh("403 Forbidden", "Retry-After: 30\\n", "gh: API rate limit exceeded for user ID 44832414. (HTTP 403)")
+
+    run_printer(tmp_path, "wait", "0", "0")
+
+    assert record.read_text() == "user\ngraphql\n"
+    line = printed_line(capsys)
+    assert line["exhausted"] == ["core", "graphql"]
+    assert line["until"] - line["now"] == 30
+    assert "44832414" not in json.dumps(line)
+
+
+def test_a_wait_step_that_knows_the_time_asks_github_nothing(tmp_path: Path, recorded_commands: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(printer.time, "sleep", lambda _seconds: None)
+    until = int(printer.time.time()) + 100
+
+    run_printer(tmp_path, "wait", str(until), "0")
+
+    assert not recorded_commands.exists()
+    line = printed_line(capsys)
+    assert line["until"] == until
+    assert 0 < line["slept"] <= 100
 
 
 @pytest.fixture

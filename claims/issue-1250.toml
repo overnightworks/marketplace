@@ -1,0 +1,8 @@
+claim_id = "37bb5b0c0db042bb884a8f272adf7c4b"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "f3cf763100851983afb01996ee7ceab7dc1196b9"
+branch = "claude/issue-1250-short-reports-point-to-their-full-text"
+scope = ["docs/contract/HEAD.md", "plugins/atelier/.codex/agents", "plugins/atelier/agents", "plugins/atelier/skills/providers/SKILL.md"]
+opened_commit = "61123444e861fbcef072a25117a98bfbc4a40203"
+whole_reason = "The seven helper contracts, their generated Codex copies, the head's bullet and the providers line state one report rule from both sides and are measured together."

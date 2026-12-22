@@ -609,6 +609,8 @@ def test_a_directory_under_the_scratch_directory_is_no_repository(machine, capsy
         pytest.param(("--stopped-at", "1970-01-22"), id="a-date-without-a-time"),
         pytest.param(("--stopped-at", "1970-13-01 10:00"), id="no-such-date"),
         pytest.param(("--stopped-at", moment(TODAY + HOUR)), id="in-the-future"),
+        pytest.param(("--stopped-at", "0001-01-01 00:00"), id="the-first-minute-of-the-calendar"),
+        pytest.param(("--stopped-at", "9999-12-31 23:59"), id="the-last-minute-of-the-calendar"),
         pytest.param(("--stopped-at", moment(BOOT), "--after-reboot"), id="together-with-after-reboot"),
     ],
 )
@@ -617,7 +619,9 @@ def test_the_parser_refuses_a_stop_moment_it_cannot_plan(machine, capsys, argume
         machine.run(*arguments, "--apply", capsys=capsys)
 
     assert refusal.value.code == 2
-    assert "argument --stopped-at" in capsys.readouterr().err
+    error = capsys.readouterr().err
+    assert "argument --stopped-at" in error
+    assert "<lambda>" not in error
     assert machine.tabs == []
 
 

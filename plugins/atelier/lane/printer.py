@@ -891,6 +891,15 @@ def unclosed_parent(ran: Ran) -> str | None:
     return "" if ran["check"].returncode == 0 or REFUSAL_LINE.search(stderr) else None
 
 
+def aco_check_values(step: str, ran: Ran) -> dict[str, Json]:
+    """What the open and ci steps read off aco check: the unclosed parent it refuses for, and in ci the paths it names outside the claim."""
+    if step == "open":
+        return {"unclosed_parent": unclosed_parent(ran)}
+    if step == "ci":
+        return {"uncovered": uncovered_paths(ran), "unclosed_parent": unclosed_parent(ran)}
+    return {}
+
+
 def pull_values(ran: Ran, values: dict[str, Json], paths: list[str], failed: dict[str, dict[str, Json]]) -> dict[str, Json]:
     listing = sorted_checks(ran)
     found: dict[str, Json] = check_values(ran, values, listing)
@@ -1038,10 +1047,7 @@ def printed_values(step: str, rest: list[str], word: str | None, nonce: str, com
         values["number"] = next((pull["number"] for pull in opened(ran)), None)
     if step in RUN_STEPS:
         values["installed"] = installed_lane()
-    if step == "ci":
-        values["uncovered"] = uncovered_paths(ran)
-    if step in ("open", "ci"):
-        values["unclosed_parent"] = unclosed_parent(ran)
+    values.update(aco_check_values(step, ran))
     values.update(finishing_values(step, ran, rest))
     failed = failed_on_base(ran)
     values.update(pull_values(ran, values, decoded_paths(rest[2]) if step == "ci" else [], failed))

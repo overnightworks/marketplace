@@ -1,8 +1,0 @@
-claim_id = "cb6b295359e845f184f084263f3c00b7"
-agent = "Claude 8a0452f2-d03b-4a54-a3b9-16538c91efed"
-role = "builder"
-base = "acaa0b30694e2ab0b8a8cdd56dd97573eaa8b072"
-branch = "claude/issue-1497-session-restart-reopens-heads-that-stopp"
-scope = ["plugins/atelier/skills/session-restart", "tests/test_session_restart.py"]
-opened_commit = "55e4eaab2763018d4d38375c3dff6fe3ca6be67b"
-whole_reason = "The restart script, its skill text and its tests change together."

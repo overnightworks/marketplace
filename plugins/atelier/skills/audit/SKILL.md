@@ -163,9 +163,11 @@ names the call and its reason.
 - **Standing audit.** A recurring audit is declared as an `[[audit]]` entry in
   the repository's `.aco/board.toml`, and `aco next` names it when due (grammar
   and due rule: aco's `docs/specs/storage-pin.spec.md` and `docs/specs/next.spec.md`). The
-  run opens its distributor issue at its start, with the entry's label and a
-  line of its own `audited through <full sha of the trunk tip it reads>`; a run
-  that finds nothing closes that issue at once, so the anchor stays. A standing
+  run opens its distributor issue at its start with
+  `aco item new --kind container --audit <entry name>`, which sets the entry's
+  label, and a line of its own
+  `audited through <full sha of the trunk tip it reads>`; a run that finds
+  nothing closes that issue at once, so the anchor stays. A standing
   run always opens a new labelled distributor, never sharpens the last one
   (aco anchors on the newest issue with the label, so the old sha would keep the
   entry due), and folds the still-open rows of the previous one into it or names
@@ -246,8 +248,9 @@ ranked list of cuts and never executes them.
 4. **Report** the distributor text. The head finds the goal's latest
    `Distributor:` item, open or closed, as the delta rule above says, or the
    newest issue with the audit's label; if none exists it opens the labelled
-   distributor as a container with one uncut `[[slice]]` row per dispatchable
-   finding (Distributor hand-off). Shape:
+   distributor as a container
+   (`aco item new --kind container --audit <entry name>`) with one uncut
+   `[[slice]]` row per dispatchable finding (Distributor hand-off). Shape:
 
    ```text
    Measurements: <counts, counting rule, commands, growth per area>

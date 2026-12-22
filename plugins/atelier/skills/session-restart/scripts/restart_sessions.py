@@ -214,12 +214,10 @@ def stopped_sessions(
     """Per repository, the sessions that were running when the heads stopped, and the newest
     stopped session of another repository that is too old for that, if there is one.
 
-    The heads stopped with the newest transcript written before the cutoff; every older one of its
-    repository that was still written after it started ran beside it, since two sessions may share
-    a repository. A repository where another session ran after the cutoff is left alone. Only
-    operator sessions in a repository count, for the window of the last writes too. The
-    transcripts of running sessions have not stopped, and their project directories hold no
-    session that is left out.
+    The heads stopped with the newest transcript written before the cutoff. Only operator
+    sessions in a repository count, for the window of the last writes too. The transcripts of
+    running sessions have not stopped, and their project directories hold no session that is
+    left out.
     """
     written = {path: path.stat().st_mtime for path in host.projects_dir.glob("*/*.jsonl") if path not in running}
     since = -math.inf
@@ -241,6 +239,16 @@ def stopped_sessions(
             since = session.last_write - RUNNING_AT_SHUTDOWN_SECONDS
         by_cwd.setdefault(session.cwd, []).append(session)
         accounted.add(path.parent)
+    return ran_at_the_stop(by_cwd, cutoff), left_out
+
+
+def ran_at_the_stop(
+    by_cwd: dict[Path, list[StoppedSession]], cutoff: float
+) -> dict[Path, list[StoppedSession]]:
+    """Per repository, its newest session and every older one still written after that one started,
+    since two sessions may share a repository. A repository where a session ran after the cutoff is
+    left alone.
+    """
     stopped = {}
     for cwd, sessions in by_cwd.items():
         newest = max(sessions, key=lambda session: session.last_write)
@@ -250,7 +258,7 @@ def stopped_sessions(
             (session for session in sessions if session.last_write > newest.started),
             key=lambda session: session.started,
         )
-    return dict(sorted(stopped.items(), key=lambda item: str(item[0]))), left_out
+    return dict(sorted(stopped.items(), key=lambda item: str(item[0])))
 
 
 def first_message(cwd: Path, order: str, transcripts: list[Path]) -> str:

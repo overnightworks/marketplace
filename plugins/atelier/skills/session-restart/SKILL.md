@@ -33,9 +33,17 @@ nothing is lost, because the transcript and the items hold everything.
    ran beside it there. Only repositories whose last write is within a day of the
    newest write of an operator session are listed; an empty plan says so.
    `--after-reboot` lists the same, but leaves out a
-   repository where a session ran after the boot. Your own repository's old
-   transcript stays with you: read its end. If the operator closed the tabs on
-   purpose, ask him before `--apply`.
+   repository where a session ran after the boot. For heads that stopped
+   earlier, while a session ran on, add `--stopped-at "YYYY-MM-DD HH:MM"`
+   (local time, also while sessions are live) with the moment the operator
+   names or the dry run shows for the sessions it left out. A repository written
+   after that minute is left alone without a line, so name a minute after the
+   heads stopped, round a vague time later, and check the listed last-write
+   times against the operator's words. Neither flag reopens a repository with a
+   live session. A directory under `~/git/tmp/` is no repository: no plan lists
+   it and no session there is closed. Your own repository's old transcript stays
+   with you: read its end. If the operator closed the tabs on purpose, ask him
+   before `--apply`.
 3. Run the same command with `--apply`. It goes one repository at a time. It
    closes the repository's tabs: it hangs up each tab's `bash -c` shell and
    terminates claude, then waits up to 10 seconds until no process with that pid

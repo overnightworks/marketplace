@@ -286,7 +286,7 @@ missing, doubled or fenced line (`docs/specs/landing-grammar.spec.md`); a pass p
 classification, the closing reference, a claim on the head branch and the default-branch
 target, not that the work is reviewed or the checks are green.
 
-The lane writes its record file (`record` in the result, `<scratch>/lane-record.json`) itself and checks it with `aco lane-record check`; a lane whose record fails the check ends `awaiting-head` at `record`. Each run also stores its record on the claim (`aco lane-record begin` and `add`, which aco's `docs/specs/lane-record.spec.md` owns); a refused begin or add ends the run `awaiting-head` at `record`. A lane outside the workflow (run by hand, issue-less, or an adopted `--no-item` lane) can store its runs with `aco lane-record begin` and `add` given `--branch <branch>` in place of the item, and land without `--record`; or it writes `lane-record.json` itself, with its independent review's verdict on the landed head and `risk` `material` or `normal` and its `sample` and `recut` (LANREC-107 to LANREC-111), runs `aco lane-record check` on it and lands with `--record` (Land; `docs/specs/lane-record.spec.md`, LANREC-102). An adopted lane a dependency bot built writes `"build": "none"` (aco's `docs/specs/lane-record.spec.md` owns the grammar). One more line records the routing, beside the file until the paste is dropped: the head pastes the lane result's `routingLine` as is. Its
+The lane writes and stores its record itself (`record` in the result; `workflows/lane.md`, Result); a lane outside the workflow stores its own (Land). One more line records the routing, beside the stored record until the paste is dropped: the head pastes the lane result's `routingLine` as is. Its
 grammar belongs to aco's `docs/specs/lane-record.spec.md` (LANREC-*), which is not copied here.
 The head pastes it into the pull request body before it starts the landing run (or the delegated landing task of a lane outside the workflow), because neither knows the routing; the landing run writes no pull request body line.
 The fix and gate slots each hold one value, the last model that ran; an earlier fixer or gate stays out.
@@ -309,7 +309,7 @@ becomes its own item first (`aco cut`).
 
 A workflow lane lands through its landing run: after its look the head starts the lane again with `land: true`, the same `pr` and the `tip` it looked at (`workflows/lane.md`, `land`), which runs `aco land <pr> --head <tip>` once in the primary checkout, appends the sentence to the parent's `now` with `aco item edit <parent> --now-append`, and ends `landed` with the closing of the item and the release of the claim left to aco; the head stays with the look, the pull request body lines, routing follow-ups, `next` of the parent and dispatching what the landing freed. The rest of this section is the delegated landing task, which stays for lanes outside the workflow (issue-less, adopted or by hand); the precondition below is aco's for both.
 
-Gates are green, or red only as step 2 allows, and you hold the tip the reviewers saw. After a merge of the default branch into a ready-to-land lane the tip changed, so the head re-runs the lane with `pr`, the new `tip` and `deltaFrom` the judged tip, which yields a fresh stored record; a lane that stored its record lands without `--record`, which aco refuses on a claim with stored runs; a lane without stored runs lands with `--record <file>`, since aco refuses a landing on a claim with neither (`docs/specs/lane-record.spec.md`, LANREC-100). A run that stopped awaiting-head or was lost may already be approved at the head: the landing path is in `workflows/lane.md`, Awaiting-head results. Landing is delegated as a
+Gates are green, or red only as step 2 allows, and you hold the tip the reviewers saw. After a merge of the default branch into a ready-to-land lane the tip changed, so the head re-runs the lane with `pr`, the new `tip` and `deltaFrom` the judged tip, which yields a fresh stored record; aco refuses a landing on a claim with no stored run. A run that stopped awaiting-head or was lost may already be approved at the head: the landing path is in `workflows/lane.md`, Awaiting-head results. Landing is delegated as a
 named task, but the precondition is aco's. The landing task runs under the claim's
 identity. A subagent of the claiming head's own provider inherits it and passes neither
 `ACO_AGENT` nor `--agent`; an agent started through another provider's CLI (`grok`,
@@ -322,9 +322,39 @@ once, then lands, releases and rescopes as the holder (`docs/specs/handover.spec
 `aco handover --branch <branch> --from '<holder>' --reason '<why>'`, then lands,
 releases and rescopes it as the holder with no override (docs/specs/handover.spec.md HANDOVER-16..HANDOVER-22).
 
+A lane outside the workflow (dependency, issue-less or by hand) stores its record
+under the claim's identity, then lands; an issue lane names `<n>` in place of
+`--branch <branch>`:
+
+```sh
+aco lane-record begin --branch <branch> --run <run>
+aco lane-record add --branch <branch> <file> --run <run> --end-tip <sha> --ran <stage>...
+aco land <pr> --head <sha>
+```
+
+`<sha>` is the reviewed head in 40 digits (aco refuses `HEAD`), `<run>` a new id
+such as `hand-1`, and `<file>` JSON you write:
+
+```json
+{"version": 1,
+ "stages": {"build": "none", "fix": "none", "review": "<model>/<effort>", "test": "none", "gate": "none", "land": "<model>/<effort>"},
+ "fix_rounds": {"review": 0, "gate": 0, "ci": 0, "test": 0},
+ "blocking": {"review": 0, "gate": 0, "ci": 0, "test": 0},
+ "misses": {"review": 0, "gate": 0, "ci": 0, "test": 0},
+ "verdicts": [{"stage": "review", "verdict": "approve", "sha": "<sha>"}],
+ "risk": "normal", "sample": "none", "recut": false}
+```
+
+`verdicts` holds the independent review's verdict, `risk` is `material` or
+`normal`, `land` is the landing model. `--ran` names every stage the file does
+not call `none`, except `land` (`review` alone for a dependency update); a stage
+it leaves out is stored as `none`, `review` as unknown. A further run, as a new
+tip needs, adds `--start-tip <last sha>` to `begin`, else its counts read as
+unknown (aco's `docs/specs/lane-record.spec.md` owns the grammar).
+
 1. Stand in a clean checkout of the default branch — the primary checkout, never the
    lane worktree.
-2. `aco land <pr> --head <sha>` (the lane's `requiredHeadActions` spell the command, without `--record` once the lane stored its record; a lane without stored runs adds `--record <file>`) merges only if the PR head is that sha, then runs
+2. `aco land <pr> --head <sha>` (a workflow lane's `requiredHeadActions` spell the command) merges only if the PR head is that sha, then runs
    the release for you: claim released, clean merged worktree and branch removed
    (`--keep-worktree` keeps them). `docs/specs/land.spec.md`. `aco land` has already
    released the claim; after a land, the head's release step is verifying that
@@ -361,8 +391,7 @@ releases and rescopes it as the holder with no override (docs/specs/handover.spe
 
 If the merge worked but a step failed, `aco land` prints `follow-up incomplete`
 and the re-run command; re-run it, which resumes and never merges twice.
-Abandoned: `aco release <n> --abandoned REASON`, the item stays open; only a lane without stored runs (a workflow lane that never began a run: it ended at `sync` or at the scope check, or aco refused its begin; or a lane outside the workflow that stored no runs) passes `--record <file>`, the lane result's `record` path or the lane's own file, and a workflow lane's `requiredHeadActions` say so. A lane stopped
-by the Claude usage limit writes no record, and the release goes without `--record`. Until the routing line is dropped, the head
+Abandoned: `aco release <n> --abandoned REASON`, the item stays open; a claim with no stored run records outcome and wall time only, so a head who wants figures stores a run first. Until the routing line is dropped, the head
 starts the reason with the lane's `Routing:` line, on one line within 512 characters, since aco
 parses an abandoned lane's routing only then (the same slots and counting as in the pull request body: on a line too long
 for every entry the locations go and every count stays, and the full blocking list stays in the lane result);

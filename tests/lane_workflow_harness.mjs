@@ -128,13 +128,15 @@ export const withoutEmptyEntries = (values) => Object.fromEntries(Object.entries
 export const withoutEmpty = copiedWith(withoutEmptyEntries)
 // A relay command line whose arguments a harness rewrites on purpose (the scratch directory of the record courier, the nonce a scenario prints), signed again with the CRC32 of the new arguments: only a scenario's typedCommand leaves its line unsigned.
 const SHELL_WORD = /'(?:[^']|'\\'')*'|[^\s']+/g
-const LAUNCHER_CALL = /atelier_relay\.py [0-9a-f]{40}/
-export const resigned = (line) => {
-  const [, command, tail] = /^(.*atelier_relay\.py [0-9a-f]{40} )(.*)$/s.exec(line)
+const LAUNCHER_CALL = /atelier_relay\.py [0-9a-f]{40}/g
+const resignedCall = (call) => {
+  const [, command, tail] = /^(.*atelier_relay\.py [0-9a-f]{40} )(.*)$/s.exec(call)
   const words = tail.match(SHELL_WORD)
   const values = words.slice(0, -1).map(word => word.startsWith("'") ? word.slice(1, -1).replaceAll("'\\''", "'") : word)
   return `${command}${words.slice(0, -1).join(' ')} ${zlib.crc32(values.join('\0')).toString(16).padStart(8, '0')}`
 }
+// A line may chain launcher calls (the record courier's brief cut, then the record step), each under a CRC of its own.
+export const resigned = (line) => line.split(' && ').map(resignedCall).join(' && ')
 
 // The relay command runs the plugin's launcher, which finds the printer by its git blob id in the launcher's own plugin root. A test runs the real launcher in a temporary root of its own, whose printer.py is a transformed copy of
 // the real one: the lane's worktree is absent in a test and the printer's sleeps would hold the run, so the copy skips both (a line-keeping edit, so a coverage run still attributes to the true lines), and a test may change the copy further
@@ -168,12 +170,12 @@ export const realRelayCommandOf = (line) => line.replace('atelier_relay.py', fil
 // The relay command line of a lane step as it runs against the temporary root.
 export const relayCommandOf = (line, printerTransform = (text) => text) => {
   const { directory, blob } = printerRootOf(printerTransform)
-  assert.match(line, LAUNCHER_CALL, 'the command line calls the launcher')
+  assert.ok(line.match(LAUNCHER_CALL), 'the command line calls the launcher')
   return line.replace(LAUNCHER_CALL, `python3 ${directory}/bin/atelier_relay.py ${blob}`)
 }
 
 // A CI run that measures coverage (COVERAGE_RCFILE) runs the launcher of the temporary root under coverage.py, which writes one data file per call, for the first call of each scenario in a test process only: a call that gives the same
-// printer, step, arguments, fake answers and fake state as one already measured in this process (the ids, tips and temporary paths of a test aside) takes the same path through the printer and runs plain. The scenario holds
+// printer, command line, fake answers and fake state as one already measured in this process (the ids, tips and temporary paths of a test aside) takes the same path through the printer and runs plain. The scenario holds
 // every input that steers the printer, so the measured paths do not depend on which of equal calls comes first; the set lives in the process that runs the tests and is read by nothing else, so no test sees another's measure.
 const TEMPORARY_LAUNCHER = /python3 (?=\S*\/lane-printer-[^/\s]+\/bin\/atelier_relay\.py [0-9a-f]{40} )/
 const TEMPORARY_PATH = new RegExp(`${os.tmpdir()}/[^\\s'",\\\\]*`, 'g')
@@ -187,9 +189,9 @@ const fakeStateOf = (env) => {
   return [...kept, `adds=${adds}`, readIfPresent(env.FAKE_RUN_LOG)].join('\n')
 }
 const scenarioOf = (line, env) => {
-  const [, blob, tail] = /atelier_relay\.py ([0-9a-f]{40}) (.*)$/s.exec(line)
+  const [, blob] = /atelier_relay\.py ([0-9a-f]{40}) /.exec(line)
   const answers = Object.entries(env).filter(([name]) => name.startsWith('FAKE_')).sort().join('\n')
-  const stable = `${tail}\n${answers}\n${fakeStateOf(env)}`.replace(TEMPORARY_PATH, '/tmp').replace(/[0-9a-f]{7,}/g, (hex) => 'h'.repeat(hex.length))
+  const stable = `${line}\n${answers}\n${fakeStateOf(env)}`.replace(TEMPORARY_PATH, '/tmp').replace(/[0-9a-f]{7,}/g, (hex) => 'h'.repeat(hex.length))
   return createHash('sha256').update(`${blob}\n${stable}`).digest('hex')
 }
 const measuredScenarios = new Set()
@@ -199,7 +201,10 @@ const isFirstOfItsScenario = (line, env) => {
   measuredScenarios.add(scenario)
   return true
 }
-const measured = (line, env) => process.env.COVERAGE_RCFILE && TEMPORARY_LAUNCHER.test(line) && isFirstOfItsScenario(line, env) ? line.replace(TEMPORARY_LAUNCHER, 'python3 -m coverage run --parallel-mode ') : line
+// Every launcher call of the line: a chained line's later step is measured too. The global copy leaves `.test` on the shared pattern without a lastIndex.
+// A test whose printer reads what the scenario does not hold, a transcript under its own home, runs its line through this directly.
+export const underCoverage = (line) => process.env.COVERAGE_RCFILE ? line.replace(new RegExp(TEMPORARY_LAUNCHER, 'g'), 'python3 -m coverage run --parallel-mode ') : line
+const measured = (line, env) => process.env.COVERAGE_RCFILE && TEMPORARY_LAUNCHER.test(line) && isFirstOfItsScenario(line, env) ? underCoverage(line) : line
 const editedBy = (scenario, printed) => scenario.edit ? scenario.edit(printed) : printed
 
 // Runs a command line the way the agent does and returns what it printed (its error output when it printed nothing).
@@ -641,6 +646,9 @@ export const withConstants = (constants) => ({
     return declaration ? edited(text, declaration, value, false) : text
   }, printer),
 })
+// Renames the brief's marker words where they are declared as quoted strings, in the bundle and in the printer, so a side that spells a marker itself no longer meets the other; the new word is as long, so the bundle keeps its length.
+const renameMarkers = (text) => text.replace(/("BRIEF_(?:START|END)":\s*")BRIEF-/g, '$1MARKS-')
+export const renamedBriefMarkers = { transform: renameMarkers, printerTransform: renameMarkers }
 // Zeroes the wait before a retry of an unreachable forge and the sleep of the rate-limit wait step.
 export const NO_WAIT = { NETWORK_WAIT_SECONDS: 0, RATE_LIMIT_SLEEP_SECONDS: 0 }
 export const noWait = withConstants(NO_WAIT)

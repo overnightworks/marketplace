@@ -8,10 +8,14 @@ before it, joined by NUL; it is checked before the first command, so a mistyped 
 anything runs. Only the printer sees the full output of a command: the line holds exit codes, cut error text and the few
 values a decision reads, and leaves out each entry that equals its declared default (an agent that copies the line tends
 to tidy such entries away, and the reader puts them back once the CRC passed).
+
+A courier's brief step (`cut` or `verify`) runs under the same CRC but prints no line: it ends the courier's command chain with
+its refusal text, so the command after it never runs on a brief the script did not write.
 """
 
 from __future__ import annotations
 
+import glob
 import json
 import os
 import re
@@ -19,18 +23,19 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import time
 import urllib.parse
 import uuid
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 # scripts/build_lane.mjs bakes this block into the lane script as RELAY_SHARED, so each value that the printer and the
 # lane script share has this one owner.
-# NO_BRIEF_RECORD and BRIEF_MISMATCH are here for the printers embedded in review.js and record.js, which read them
-# from RELAY_SHARED.
+# BRIEF_START and BRIEF_END are the words that open the two marker lines around a courier prompt's brief, each followed by the brief's token.
+# NO_BRIEF_RECORD and BRIEF_MISMATCH are the refusals of the brief steps, which the lane script reads from a courier's error output.
 # ERROR_LINE_BUDGET is the characters of error text one relay line carries, shared by its failed commands: the longest
 # GitHub rate-limit answer to a run listing seen in the lane journals (533 characters, with the request id and the
 # request URL) plus the longest refusal aco printed there (212 characters; aco's own cap is 200 and a forge's foreign
@@ -52,6 +57,8 @@ SHARED = json.loads("""
   "RATE_LIMIT_SLEEP_SECONDS": 240,
   "ERROR_LINE_BUDGET": 745,
   "ERROR_CUT_MARKER": "...",
+  "BRIEF_START": "BRIEF-START",
+  "BRIEF_END": "BRIEF-END",
   "NO_BRIEF_RECORD": "no transcript record of this courier holds the brief between its two marker lines",
   "BRIEF_MISMATCH": "brief file differs from the brief the script wrote",
   "PRINTER_BOUND_SECONDS": 240,
@@ -480,6 +487,71 @@ def run_step_commands(step: str, rest: list[str], commands: Commands) -> Ran:
     return ran
 
 
+# --- the courier's brief ---
+
+TRANSCRIPT_PATTERN = "~/.claude/projects/*/*/subagents/workflows/*/agent-*.jsonl"
+TRANSCRIPT_MAX_AGE_SECONDS = 3600
+
+
+def brief_checksum(content: bytes) -> str:
+    """The CRC32 over the words of the brief: the Workflow runtime indents every line of a computed prompt and a model retyping the text adds blank lines, and neither changes what the reader sees."""
+    return f"{zlib.crc32(b' '.join(content.split())):08x}"
+
+
+def recent_transcripts() -> list[str]:
+    """The transcripts of the workflow agents that changed within the hour, newest first; a head session's transcript lies one level up and is never read."""
+    found = glob.glob(os.path.expanduser(TRANSCRIPT_PATTERN))
+    return sorted((path for path in found if time.time() - os.path.getmtime(path) < TRANSCRIPT_MAX_AGE_SECONDS), key=os.path.getmtime, reverse=True)
+
+
+def transcript_contents(path: str, start_marker: str) -> Iterator[object]:
+    """The content of each record of the transcript that mentions the start marker; a line that is not JSON, the host still writing it, is skipped."""
+    with open(path, encoding="utf-8") as lines:
+        for line in lines:
+            if start_marker not in line:
+                continue
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            yield (record.get("message") or {}).get("content")
+
+
+def cut_brief(token: str, file: str, checksum: str) -> None:
+    """Cuts the brief out of the courier's own transcript, so no model copies it, and writes it to the file when its checksum is the script's.
+
+    The marker lines are built from the token and count only as whole lines, so the courier's command and a brief that mentions a marker never match; the host indents every line of a prompt, which dedent removes.
+    """
+    start_marker, end_marker = (f"{SHARED[word]} {token}" for word in ("BRIEF_START", "BRIEF_END"))
+    pattern = re.compile("^[ \t]*" + re.escape(start_marker) + "[ \t]*\n(.*?)\n[ \t]*" + re.escape(end_marker) + "[ \t]*$", re.MULTILINE | re.DOTALL)
+    cuts = [
+        found.group(1)
+        for path in recent_transcripts()
+        for content in transcript_contents(path, start_marker)
+        if isinstance(content, str) and (found := pattern.search(content))
+    ]
+    if not cuts:
+        sys.exit(SHARED["NO_BRIEF_RECORD"])
+    os.makedirs(os.path.dirname(file), exist_ok=True)
+    with open(file, "w", encoding="utf-8") as written:
+        written.write(textwrap.dedent(cuts[0]) + "\n")
+    verify_brief(file, checksum)
+
+
+def verify_brief(file: str, checksum: str) -> None:
+    """Ends the printer before its next command when the file is not the brief the script wrote."""
+    try:
+        with open(file, "rb") as brief:
+            content = brief.read()
+    except OSError:
+        sys.exit(SHARED["BRIEF_MISMATCH"])
+    if brief_checksum(content) != checksum:
+        sys.exit(SHARED["BRIEF_MISMATCH"])
+
+
+BRIEF_STEPS: dict[str, Callable[..., None]] = {"cut": cut_brief, "verify": verify_brief}
+
+
 # --- the values of the printed line ---
 
 
@@ -808,6 +880,9 @@ def main(arguments: list[str]) -> None:
     worktree, step, *rest, nonce, crc = arguments
     if crc != crc_of(arguments[:-1]):
         sys.exit("the arguments are not those the lane built")
+    if step in BRIEF_STEPS:
+        BRIEF_STEPS[step](*rest)
+        return
     if step not in STEP_COMMANDS:
         sys.exit(f"no such step: {step}")
     # A branch step's quoted word is only searched for in the item body and reaches no command.

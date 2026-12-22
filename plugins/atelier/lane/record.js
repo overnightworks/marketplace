@@ -260,7 +260,7 @@ const recordView = (written, earlier) => {
   return { record: written.file, ...(gap && { missesGap: `the record leaves misses out, so aco shows the lane's misses as unknown: ${gap}` }), ...(earlier && !gap && { storedRuns: { follows, approved } }) }
 }
 
-// An open result with a written record leaves the head either a resume or an abandon; a release reads the runs stored on the claim, and a claim without one records outcome and wall time only.
+// An open result with a written record leaves the head either a resume or an abandon; a release reads the runs stored on the claim, and a claim without one records no per-stage counts, risk or misses, only outcome, wall time and what a `Routing:` line in the reason states.
 const abandonActions = (item, written) => written?.file ? [`to abandon the lane instead, run \`aco release ${item} --abandoned REASON\``] : []
 
 const NO_BLOCKED_REASON = 'the agent reported blocked without a reason'

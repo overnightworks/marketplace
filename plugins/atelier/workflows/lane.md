@@ -664,5 +664,5 @@ Any other refused begin or add, or one whose tip git cannot resolve, ends the ru
 and reason the run would have ended with. Once a run is begun, aco
 computes the record from the stored runs: the landing run runs `aco land <pr> --head <tip>` and an abandoned
 lane is released with `aco release <n> --abandoned REASON`. A run that never began (it ended at `sync` or at its scope check before any fixer, or aco refused its begin) is released
-with the same command, which records outcome and wall time only unless earlier runs of the claim are stored; a head who wants figures stores a run first. The Routing line is still printed, and pasted beside the record until aco stops
+with the same command, which, unless earlier runs of the claim are stored, records no per-stage counts, risk or misses, only outcome, wall time and what a `Routing:` line in the reason states; a head who wants those figures stores a run first. The Routing line is still printed, and pasted beside the record until aco stops
 reading it.

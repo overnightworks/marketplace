@@ -391,7 +391,7 @@ unknown (aco's `docs/specs/lane-record.spec.md` owns the grammar).
 
 If the merge worked but a step failed, `aco land` prints `follow-up incomplete`
 and the re-run command; re-run it, which resumes and never merges twice.
-Abandoned: `aco release <n> --abandoned REASON`, the item stays open; a claim with no stored run records outcome and wall time only, so a head who wants figures stores a run first. Until the routing line is dropped, the head
+Abandoned: `aco release <n> --abandoned REASON`, the item stays open; a claim with no stored run records no per-stage counts, risk or misses, only outcome, wall time and what a `Routing:` line in the reason states, so a head who wants those figures stores a run first. Until the routing line is dropped, the head
 starts the reason with the lane's `Routing:` line, on one line within 512 characters, since aco
 parses an abandoned lane's routing only then (the same slots and counting as in the pull request body: on a line too long
 for every entry the locations go and every count stays, and the full blocking list stays in the lane result);

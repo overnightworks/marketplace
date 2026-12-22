@@ -512,9 +512,8 @@ named landing task instead (the `aco` skill says how). After the merge, judge
 the result and do what it names. A landing run reads the item's state and the
 claim itself; after a landing task, confirm with `aco status` that the claim is
 released, and close the item; an abandoned lane releases its claim and leaves
-the item open unless its `Done when` is met. A landing is not finished until
-every item it freed (aco prints them) is dispatched or deferred with one
-sentence why.
+the item open unless Items closes it. A landing is not finished until every item
+it freed (aco prints them) is dispatched or deferred with one sentence why.
 
 Where the target branch has a merge queue, `aco land` waits for it. A red queue
 run drops the entry: read its failing job. If the lane already contains main,

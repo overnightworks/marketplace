@@ -172,6 +172,8 @@ the bracketed field.
   recently unless independently proven landed, or a real dependency from
   GitHub's `blocked_by` relation for `close` and `merge` (its wait is still
   tested). Idle age alone is never proof of completion.
+- An item quoting the operator's wish is never a clear `close` for its cost;
+  only his newer word ends it.
 - One pass, one report. No loops, no fixes, no persistent marker, tracking
   issue, or state-ref write.
 - In doubt between keep and close, the line is `unclear`, recommends close with

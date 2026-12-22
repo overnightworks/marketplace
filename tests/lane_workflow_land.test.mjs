@@ -161,6 +161,18 @@ test('an item read that fails after the merge leaves the run landed with the fai
   assert.ok(result.requiredHeadActions.some(action => action.includes('the store is locked') && /#1 landed on/.test(action)), JSON.stringify(result.requiredHeadActions))
 })
 
+for (const [name, aftermath, action] of [
+  ['claim', { claim: { role: 'builder' }, brief_error: 'ERROR: claim state unreadable' }, /claim of item #1 could not be read.*ERROR: claim state unreadable.*aco status/],
+  ['claim after a failed item read', { item_show_error: 'ERROR: the store is locked', brief_error: 'ERROR: claim state unreadable' }, /claim of item #1 could not be read.*ERROR: claim state unreadable.*aco status/],
+  ['parent\'s next', { parent_error: 'ERROR: the parent body is unreadable' }, /next of the parent aco-parent could not be read.*ERROR: the parent body is unreadable/],
+]) {
+  test(`a ${name} that cannot be read after the merge leaves the run landed with aco's error among the actions, never as released or updated`, async () => {
+    const { result } = await landingRun({ aftermath })
+    assert.equal(result.status, 'landed')
+    assert.ok(result.requiredHeadActions?.some(entry => action.test(entry)), JSON.stringify(result.requiredHeadActions))
+  })
+}
+
 test('an aftermath step whose line cannot be read twice leaves the run landed with the sentence among the actions', async () => {
   const { result, nowAppended } = await landingRun({ aftermath: { printed: 'not a relay line' } })
   assert.equal(result.status, 'landed')

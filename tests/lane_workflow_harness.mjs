@@ -119,6 +119,13 @@ export const courierBriefOf = (prompt) => {
 
 export const installFake = (directory, program, script) => fs.writeFileSync(path.join(directory, program), script, { mode: 0o755 })
 
+// The transcript of a courier under a home of its own: the printer's cut step reads the courier's brief out of the prompt it holds.
+export const writeCourierTranscript = (home, prompt) => {
+  const transcript = path.join(home, '.claude/projects/p/s/subagents/workflows/w/agent-courier.jsonl')
+  fs.mkdirSync(path.dirname(transcript), { recursive: true })
+  fs.writeFileSync(transcript, `${JSON.stringify({ message: { content: prompt } })}\n`)
+}
+
 // A relay line as one run of a copying agent edits it: the payload changes and the printed CRC stays.
 export const copiedWith = (change) => (line) => {
   const [, crc, payload] = /^\{"crc":"(\w+)","v":(.*)\}$/.exec(line)
@@ -385,9 +392,7 @@ export async function runLane(args, answers = {}, options = {}) {
   const recordPrinted = (prompt, line, env, scenario) => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-record-'))
     recordDirectories.push(directory)
-    const transcript = path.join(directory, 'home/.claude/projects/p/s/subagents/workflows/w/agent-courier.jsonl')
-    fs.mkdirSync(path.dirname(transcript), { recursive: true })
-    fs.writeFileSync(transcript, `${JSON.stringify({ message: { content: prompt } })}\n`)
+    writeCourierTranscript(path.join(directory, 'home'), prompt)
     const scratch = path.join(directory, 'scratch')
     // The lane's own working directory is absent here; the word boundary keeps a token ending in "cd" from being read as that command.
     const command = relayCommandOf(resigned(line.replaceAll(`'${args.scratch}'`, `'${scratch}'`).replaceAll(`'${args.scratch}/`, `'${scratch}/`)), options.printerTransform)

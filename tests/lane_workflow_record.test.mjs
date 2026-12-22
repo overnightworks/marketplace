@@ -205,8 +205,16 @@ test('lane-record: the record courier types no Python source', async () => {
   assert.doesNotMatch(agentCalls['record-1'].prompt, /python3 -c/)
 })
 
+const retypedRecordPath = (command) => command.replaceAll('lane-record.json', 'lane-record-retyped.json')
+
+test('lane-record: the one reread recovers after a single courier retyped its cut', async () => {
+  const { result } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, 'record-1': { record_command: retypedRecordPath }, 'record-2': {} })
+  assert.equal(result.record, recordFile)
+  assert.equal(result.recordProblem, undefined)
+})
+
 test('lane-record: a record file path the courier retyped is refused before any command runs, so aco lane-record check never sees it', async () => {
-  const retyped = { ...refusedRecord, record_command: (command) => command.replaceAll('lane-record.json', 'lane-record-retyped.json') }
+  const retyped = { ...refusedRecord, record_command: retypedRecordPath }
   const { result, laneRecordCalls } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, 'record-1': retyped, 'record-2': retyped })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
   assert.match(result.recordProblem, /the arguments are not those the lane built/)

@@ -26,7 +26,8 @@ async function courierRound(contract = 'a contract\n    an indented line\n\t- a 
   const [home, scratch] = ['home', 'scratch'].map(name => fs.mkdirSync(path.join(root, name)) ?? path.join(root, name))
   const { agentCalls } = await runLane({ ...resumedLane, contract, scratch, risk: 'material' }, { 'r0-review': APPROVE }, options)
   const prompt = agentCalls['r0-gate'].prompt
-  const command = commandLinesOf(indented(prompt)).find(line => line.startsWith('atelier_relay.py '))
+  const startLine = commandLinesOf(indented(prompt)).find(line => line.includes('atelier_relay.py '))
+  const [command] = startLine.match(/atelier_relay\.py [0-9a-f]{40}(?: '[^']*')+ [0-9a-f]{8}/)
   const [, , token, briefFile] = [...command.matchAll(/'([^']*)'/g)].map(quoted => quoted[1])
   const place = (relative, content, { ageSeconds = 0 } = {}) => {
     const file = path.join(home, '.claude', relative)
@@ -61,7 +62,7 @@ for (const [name, hostText] of [
 test('courier-cuts-brief: every command line of the prompt the host indents is one complete shell command', async () => {
   const { prompt } = await courierRound()
   const commands = commandLinesOf(indented(prompt))
-  assert.deepEqual(commands.map(command => command.split(' ')[0]), ['mkdir', 'atelier_relay.py', 'printf', 'timeout', 'grep'])
+  assert.deepEqual(commands.map(command => command.split(' ')[0]), ['mkdir', 'printf', 'timeout', 'grep'])
   for (const command of commands) {
     const checked = spawnSync('bash', ['-n', '-c', command], { encoding: 'utf8' })
     assert.equal(checked.status, 0, `${command.slice(0, 60)}: ${checked.stderr}`)

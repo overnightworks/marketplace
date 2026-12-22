@@ -24,7 +24,7 @@ const refusedRoutings = [
 ]
 
 for (const [what, routing] of refusedRoutings) {
-  test(`AC-routing-refusal: refuses a routing override with ${what} before any agent starts`, async () => {
+  test(`refuses a routing override with ${what} before any agent starts`, async () => {
     const { __reviewer, ...overrides } = routing
     const { result, launchedAgents } = await runLane({ ...resumedLane, risk: 'material', reviewer: __reviewer, routing: overrides })
     assert.deepEqual([result.status, result.stage], ['failed', 'input'])
@@ -41,7 +41,7 @@ const refusedRoutingShapes = [
 ]
 
 for (const [what, routing] of refusedRoutingShapes) {
-  test(`AC-routing-refusal: refuses a routing of ${what}, which is not an object of {model, effort} per role, before any agent starts`, async () => {
+  test(`refuses a routing of ${what}, which is not an object of {model, effort} per role, before any agent starts`, async () => {
     const { result, launchedAgents } = await runLane({ ...resumedLane, routing })
     assert.deepEqual([result.status, result.stage], ['failed', 'input'])
     assert.deepEqual(launchedAgents, [])
@@ -57,7 +57,7 @@ const refusedClaudeGates = [
 ]
 
 for (const [what, gate] of refusedClaudeGates) {
-  test(`AC-gate-standin-refusal: refuses a gate on ${what} at input, naming the one Opus stand-in`, async () => {
+  test(`refuses a gate on ${what} at input, naming the one Opus stand-in`, async () => {
     const { result, launchedAgents } = await runLane({ ...resumedLane, risk: 'material', routing: { gate } })
     assert.deepEqual([result.status, result.stage], ['failed', 'input'])
     assert.match(result.reason, /stand-in.*opus.*high/)
@@ -65,13 +65,13 @@ for (const [what, gate] of refusedClaudeGates) {
   })
 }
 
-test('AC-gate-standin-refusal: opus above medium stays refused for every other role', async () => {
+test('opus above medium stays refused for every role but the gate', async () => {
   const { result } = await runLane({ ...resumedLane, risk: 'material', routing: { gate: { model: 'opus', effort: 'high' }, build: { model: 'opus', effort: 'high' } } })
   assert.deepEqual([result.status, result.stage], ['failed', 'input'])
   assert.match(result.reason, /build.*opus.*capped at medium/)
 })
 
-test('AC-gate-antigravity: routing.gate gemini-4-neon at high passes the input checks and starts the gate on that model', async () => {
+test('routing.gate gemini-4-neon at high passes the input checks and starts the gate on that model', async () => {
   const gate = { model: 'gemini-4-neon', effort: 'high' }
   const { result, launchedAgents } = await runLane({ ...resumedLane, risk: 'material', routing: { gate } })
   assert.notEqual(result.stage, 'input')

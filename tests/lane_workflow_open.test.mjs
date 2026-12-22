@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { runLane, built, builtLane, builtBody, resumeArgs, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, docsFinding, defectWithoutDraft, goOnLine, OPENED_PULL, courierBriefOf, noWait, homeProbe, withHome, withWorktree, required, check, ciAnswer } from './lane_workflow_harness.mjs'
+import { runLane, built, builtLane, builtBody, resumeArgs, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, docsFinding, defectWithoutDraft, goOnLine, OPENED_PULL, courierBriefOf, noWait, homeProbe, withHome, withWorktree, required, check, ciAnswer, verdictLink, verdictFailing, declaredOnly } from './lane_workflow_harness.mjs'
 
 const tipOnly = { ...resumeArgs, pr: undefined }
 const reviewApproved = { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
@@ -78,9 +78,8 @@ for (const [form, args, answers, ciCheckError = lastChild] of [
   })
 }
 
-// The verdict job log of a red that only quality's door can merge; the fake door refuses it.
-const declaredOnly = 'verdict\tUNKNOWN STEP\t2026-11-08T04:00:00.0000000Z ! red · only declared loosenings · only the door merges it · 3s'
-const redVerdictCi = ciAnswer([{ ...check(required, 'fail'), link: 'https://github.com/o/n/actions/runs/11/job/22' }], { green: false, failing: [{ where: required, kind: 'defect', text: 'red', rule: 'CI check quality / verdict', evidence: 'red' }], base_log: declaredOnly })
+// A red that only quality's door can merge; the fake door refuses it.
+const redVerdictCi = ciAnswer([{ ...check(required, 'fail'), link: verdictLink }], { green: false, failing: verdictFailing, base_log: declaredOnly })
 const untested = { ...builtLane, e2e: undefined, e2eNone: 'nothing runs' }
 
 for (const [name, ciAnswers] of [

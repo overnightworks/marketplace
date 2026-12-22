@@ -4,12 +4,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { testerLabels, runLane, FAKE_GH, FAKE_QUALITY, noWait, NO_WAIT, withConstants, relayCommandOf, runCommandLine, installFake, resumeArgs, resumeFix, roundTip, roundRed, heldTester, PASS, APPROVE, tidy, run, tip, lane, reachesCi, required, check, ciAnswer, driveCi, tolerates, loggedLines, doorEnvironment } from './lane_workflow_harness.mjs'
+import { testerLabels, runLane, FAKE_GH, FAKE_QUALITY, noWait, NO_WAIT, withConstants, relayCommandOf, runCommandLine, installFake, resumeArgs, resumeFix, roundTip, roundRed, heldTester, PASS, APPROVE, tidy, run, tip, lane, reachesCi, required, check, ciAnswer, driveCi, tolerates, loggedLines, doorEnvironment, verdictLink, verdictFailing, loosenLine, declaredOnly } from './lane_workflow_harness.mjs'
 
 // A lane whose verdict, and perhaps Sonar, is red: the printer reads the verdict job log through a fake gh and asks quality's merge door a dry run through a fake quality.
-const verdictLink = 'https://github.com/o/n/actions/runs/11/job/22'
-const loosenLine = (text) => `verdict\tUNKNOWN STEP\t2026-11-08T04:00:00.0000000Z \u001b[31m${text}\u001b[0m`
-const declaredOnly = loosenLine('! red · only declared loosenings · only the door merges it · 3s')
 const sonar = 'quality / sonar'
 const harnessGhWithRunLog = (t, { logLines, logCode = 0, logError }) => {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-ci-gh-'))
@@ -29,7 +26,6 @@ const printLine = (prompt, environment, printerTransform) => runCommandLine(rela
 const printingWith = (gh, checks, head = tip, baseRuns = [], door = {}, printerTransform) => (prompt) => ({ printed: printLine(prompt, printerEnvironment(gh, checks, head, baseRuns, door), printerTransform) })
 const redVerdict = [{ name: required, bucket: 'fail', link: verdictLink }, { name: 'Python: tests', bucket: 'pass', link: 'https://github.com/o/n/actions/runs/11/job/23' }]
 const redSonar = [...redVerdict, { name: sonar, bucket: 'fail', link: 'https://github.com/o/n/actions/runs/11/job/25' }]
-const verdictFailing = [{ where: required, kind: 'defect', text: 'red', rule: 'CI check quality / verdict', evidence: 'red' }]
 const sonarFailing = [...verdictFailing, { where: sonar, kind: 'defect', text: 'a sonar finding', rule: 'CI check quality / sonar', evidence: 'red' }]
 const verdictRedCi = ciAnswer([], { green: false, failing: verdictFailing })
 const sonarRedCi = ciAnswer([], { green: false, failing: sonarFailing })

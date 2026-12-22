@@ -136,7 +136,8 @@ const MAX_WAIT_CALLS = await bundleConstant('MAX_RATE_LIMIT_WAIT_CALLS')
 const FIRST_PAUSE = await bundleConstant('RATE_LIMIT_PAUSE_SECONDS')
 const MAX_PAUSES = await bundleConstant('MAX_RATE_LIMIT_PAUSES')
 const PAUSES = Array.from({ length: MAX_PAUSES }, (_, index) => FIRST_PAUSE * 2 ** index)
-const WITHIN_THE_BOUND = WAIT_BOUND / 2
+// No farther than the one sleep noWait lets a wait call report.
+const WITHIN_THE_BOUND = WAIT_BOUND / 4
 const OVER_THE_BOUND = WAIT_BOUND * 2
 // The seconds the reset read by the fake may lie behind the printer's clock.
 const CLOCK_SECONDS = 10

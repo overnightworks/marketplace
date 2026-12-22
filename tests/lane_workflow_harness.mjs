@@ -675,7 +675,7 @@ export const withConstants = (constants) => ({
 const renameMarkers = (text) => text.replace(/("BRIEF_(?:START|END)":\s*")BRIEF-/g, '$1MARKS-')
 export const renamedBriefMarkers = { transform: renameMarkers, printerTransform: renameMarkers }
 // Zeroes the wait before a retry of an unreachable forge and lets one call of the rate-limit wait step, whose sleep the copy skips, report it has slept all the way to its target.
-export const NO_WAIT = { NETWORK_WAIT_SECONDS: 0, RATE_LIMIT_SLEEP_SECONDS: 9999 }
+export const NO_WAIT = { NETWORK_WAIT_SECONDS: 0, RATE_LIMIT_SLEEP_SECONDS: 999 }
 export const noWait = withConstants(NO_WAIT)
 // The launcher finds its transcript under the home directory, so the home the printer screens against is set in its source.
 export const homeProbe = '/home/lane-home-probe'

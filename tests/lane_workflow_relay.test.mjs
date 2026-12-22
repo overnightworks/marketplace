@@ -84,7 +84,7 @@ const laneArgs = (lane) => ({ ...resumedLane, item: 7, worktree: lane.worktree, 
 const runScopeStep = (lane, claim, printedLines, briefExtras) => runLane(laneArgs(lane), { 'scope-resume': agentRunning(lane, claim, printedLines, briefExtras) })
 const remoteTip = (lane) => lane.git(lane.remote, 'rev-parse', `refs/heads/${BRANCH}`)
 
-test('AC-scope-relay: the printer pushes the lane tip to a real remote and the lane goes on to review, fresh and repeated', async (t) => {
+test('the printer pushes the lane tip to a real remote and the lane goes on to review, fresh and repeated', async (t) => {
   const lane = laneRepository(t)
   for (const run of ['fresh', 'repeated']) {
     const { result, launchedAgents } = await runScopeStep(lane, liveClaim)
@@ -93,7 +93,7 @@ test('AC-scope-relay: the printer pushes the lane tip to a real remote and the l
   }
 })
 
-test('AC-relay-defaults: the scope line leaves off the exit code 0 and the empty list it would print', async (t) => {
+test('the scope line leaves off the exit code 0 and the empty list it would print', async (t) => {
   const lane = laneRepository(t)
   const printedLines = []
   const { result } = await runScopeStep(lane, liveClaim, printedLines)
@@ -102,7 +102,7 @@ test('AC-relay-defaults: the scope line leaves off the exit code 0 and the empty
   assert.notEqual(result.stage, 'scope', result.reason)
 })
 
-test('AC-scope-relay: a rejected push stops the lane at push quoting git, and the remote branch stays as it was', async (t) => {
+test('a rejected push stops the lane at push quoting git, and the remote branch stays as it was', async (t) => {
   const lane = laneRepository(t)
   const other = path.join(lane.root, 'other')
   lane.git(lane.root, 'clone', lane.remote, other)
@@ -116,14 +116,14 @@ test('AC-scope-relay: a rejected push stops the lane at push quoting git, and th
   assert.equal(remoteTip(lane), foreignTip)
 })
 
-test('AC-scope-relay: a null claim stops the lane without a live claim', async (t) => {
+test('a null claim stops the lane without a live claim', async (t) => {
   const lane = laneRepository(t)
   const { result } = await runScopeStep(lane, null)
   assert.deepEqual([result.status, result.stage], ['failed', 'scope'])
   assert.match(result.reason, /no live claim/)
 })
 
-test('AC-scope-relay: the relay command is the launcher on the printer blob id and the quoted arguments, not the printer text', async (t) => {
+test('the relay command is the launcher on the printer blob id and the quoted arguments, not the printer text', async (t) => {
   const lane = laneRepository(t)
   const { agentCalls } = await runLane(laneArgs(lane), { 'scope-resume': agentRunning(lane, liveClaim) })
   const commandLine = agentCalls['scope-resume'].prompt.split('\n').at(-1)
@@ -131,7 +131,7 @@ test('AC-scope-relay: the relay command is the launcher on the printer blob id a
   assert.ok(commandLine.length < 400, `a relay command of ${commandLine.length} characters`)
 })
 
-test('AC-review-schema-quotes: the Codex schema text holds no single quote, so the shell passes it as one argument', async () => {
+test('the Codex schema text holds no single quote, so the shell passes it as one argument', async () => {
   const { agentCalls } = await runLane({ ...resumedLane, risk: 'material' }, { 'r0-review': APPROVE })
   assert.match(agentCalls['r0-gate'].prompt, /printf %s '[^']+' > \S+-schema\.json/)
 })
@@ -139,7 +139,7 @@ test('AC-review-schema-quotes: the Codex schema text holds no single quote, so t
 // A fix batch merges origin/main on top of the lane tip, so HEAD at the scope check is a merge whose first parent is the tip.
 const mergeIntoWorktree = (lane, ref) => lane.git(lane.worktree, 'merge', ref, '-m', 'merge', '--no-ff')
 
-test('AC-scope-adopts-main-merge: a clean merge of origin/main on top of the tip passes the scope check and the lane goes on from it, fresh and repeated', async (t) => {
+test('a clean merge of origin/main on top of the tip passes the scope check and the lane goes on from it, fresh and repeated', async (t) => {
   const lane = laneRepository(t, { onMain: true })
   lane.advanceMain('main-file')
   lane.git(lane.worktree, 'fetch', 'origin')
@@ -152,7 +152,7 @@ test('AC-scope-adopts-main-merge: a clean merge of origin/main on top of the tip
   }
 })
 
-test('AC-scope-adopts-main-merge: a merge of a branch that is not in origin/main still stops the lane at push', async (t) => {
+test('a merge of a branch that is not in origin/main still stops the lane at push', async (t) => {
   const lane = laneRepository(t, { onMain: true })
   lane.git(lane.worktree, 'checkout', '-b', 'side', 'main')
   lane.commitIn(lane.worktree, 'side-file')
@@ -163,14 +163,14 @@ test('AC-scope-adopts-main-merge: a merge of a branch that is not in origin/main
   assert.ok(!launchedAgents.some(label => label.includes('review')))
 })
 
-test('AC-scope-adopts-main-merge: a pushed commit that is not a merge on top of the tip still stops the lane at push', async (t) => {
+test('a pushed commit that is not a merge on top of the tip still stops the lane at push', async (t) => {
   const lane = laneRepository(t, { onMain: true })
   lane.commitIn(lane.worktree, 'unreported-file')
   const { result } = await runScopeStep(lane, liveClaim)
   assert.deepEqual([result.status, result.stage], ['failed', 'push'])
 })
 
-test('AC-scope-line-no-brief-text: a brief whose output starts with non-ASCII puts none of its text on the relay line, and the lane goes on', async (t) => {
+test('a brief whose output starts with non-ASCII puts none of its text on the relay line, and the lane goes on', async (t) => {
   const lane = laneRepository(t)
   const printedLines = []
   const { result, launchedAgents } = await runScopeStep(lane, liveClaim, printedLines, { title: '\u201equoted title' })
@@ -181,7 +181,7 @@ test('AC-scope-line-no-brief-text: a brief whose output starts with non-ASCII pu
 const runSyncStep = (lane) => runLane(laneArgs(lane), { sync: syncAgentRunning(lane), 'scope-resume': agentRunning(lane, liveClaim) })
 const headOf = (lane) => lane.git(lane.worktree, 'rev-parse', 'HEAD')
 
-test('AC-sync-relay-real-git: incident 3, a lane that already contains origin/main with a commit on top, carries its own head to the push', async (t) => {
+test('a lane that already contains origin/main with a commit on top, carries its own head to the push', async (t) => {
   const lane = laneRepository(t, { onMain: true })
   lane.advanceMain('main-file')
   lane.git(lane.worktree, 'fetch', 'origin')
@@ -197,7 +197,7 @@ test('AC-sync-relay-real-git: incident 3, a lane that already contains origin/ma
   assert.equal(headOf(lane), head)
 })
 
-test('AC-sync-relay-real-git: a clean merge of origin/main makes the merge commit the lane tip, pushed to the remote, fresh and repeated', async (t) => {
+test('a clean merge of origin/main makes the merge commit the lane tip, pushed to the remote, fresh and repeated', async (t) => {
   const lane = laneRepository(t, { onMain: true })
   lane.advanceMain('main-file')
   for (const run of ['fresh', 'repeated']) {
@@ -210,7 +210,7 @@ test('AC-sync-relay-real-git: a clean merge of origin/main makes the merge commi
   }
 })
 
-test('AC-sync-relay-real-git: a real conflict the agent aborts reaches a fixer as a mergeable finding naming the path, with the lane head unchanged', async (t) => {
+test('a real conflict the agent aborts reaches a fixer as a mergeable finding naming the path, with the lane head unchanged', async (t) => {
   const lane = laneRepository(t, { onMain: true })
   lane.advanceMain('lane-file', 'main wrote this file too')
   const { agentCalls, launchedAgents } = await runSyncStep(lane)
@@ -220,7 +220,7 @@ test('AC-sync-relay-real-git: a real conflict the agent aborts reaches a fixer a
   assert.equal(lane.git(lane.worktree, 'status', '--porcelain'), '')
 })
 
-test('AC-sync-relay-real-git: a real conflict only in a ledger the sync could not resolve still escalates at sync', async (t) => {
+test('a real conflict only in a ledger the sync could not resolve still escalates at sync', async (t) => {
   const lane = laneRepository(t, { onMain: true })
   lane.advanceMain('lane-file', 'main wrote this file too')
   const { result, launchedAgents } = await runLane({ ...laneArgs(lane), ledgers: ['lane-file'] }, { sync: syncAgentRunning(lane) })
@@ -228,7 +228,7 @@ test('AC-sync-relay-real-git: a real conflict only in a ledger the sync could no
   assert.deepEqual(launchedAgents, ['sync'])
 })
 
-test('AC-sync-relay-real-git: a scope printer line that carries the sync nonce ends the lane as failed at sync quoting the line', async (t) => {
+test('a scope printer line that carries the sync nonce ends the lane as failed at sync quoting the line', async (t) => {
   const lane = laneRepository(t, { onMain: true })
   const scopePrinterAnswer = (prompt) => {
     const syncCommandLine = prompt.split('\n').at(-1)
@@ -285,10 +285,10 @@ const mergeCarryingTheFix = (lane) => () => {
 }
 
 const fixShapes = [
-  ['AC-merge-carrying-fix-real-git: a merge of main that also holds the fix', mergeCarryingTheFix, /\+the fix inside the merge/],
-  ['AC-fix-then-merge-real-git: a fix commit followed by a merge of main', fixThenMerge, /diff --git a\/fix-file/],
-  ['AC-merge-then-fix-real-git: a merge of main followed by a fix commit', mergeThenFix, /diff --git a\/fix-file/],
-  ['AC-evil-merge-real-git: a merge of main amended with an extra lane edit', mergeWithEvilEdit, /\+evil lane edit/],
+  ['a merge of main that also holds the fix', mergeCarryingTheFix, /\+the fix inside the merge/],
+  ['a fix commit followed by a merge of main', fixThenMerge, /diff --git a\/fix-file/],
+  ['a merge of main followed by a fix commit', mergeThenFix, /diff --git a\/fix-file/],
+  ['a merge of main amended with an extra lane edit', mergeWithEvilEdit, /\+evil lane edit/],
 ]
 
 for (const [what, workFor, shown] of fixShapes) {
@@ -302,7 +302,7 @@ for (const [what, workFor, shown] of fixShapes) {
   })
 }
 
-test('AC-merge-only-real-git: a fixer that only merged main fixes nothing for a review finding, and no review starts', async (t) => {
+test('a fixer that only merged main fixes nothing for a review finding, and no review starts', async (t) => {
   const lane = laneRepository(t, { onMain: true })
   const { result, launchedAgents } = await runFixStep(lane, () => { lane.advanceMain('main-file'); mergeMain(lane) })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'fix'])
@@ -330,7 +330,7 @@ test('a relay part that throws fails a resumed lane at sync and a built lane at 
 const JUNK = { printed: '{"crc":"pending","v":"pending"}' }
 const syncFails = (rereads) => runLane(resumedLane, { sync: JUNK, ...rereads })
 
-test('AC-relay-reread: a good re-read replaces the unreadable line and the lane goes on, with the re-read agent holding only the printer command and the copy options', async () => {
+test('a good re-read replaces the unreadable line and the lane goes on, with the re-read agent holding only the printer command and the copy options', async () => {
   const run = await syncFails({ 'sync-reread': {} })
   assert.deepEqual(rereadAgents(run), ['sync-reread'])
   assert.ok(run.launchedAgents.includes('r0-review'), run.launchedAgents.join())
@@ -344,7 +344,7 @@ test('AC-relay-reread: a good re-read replaces the unreadable line and the lane 
   assert.deepEqual(run.result.routing.copy, { model: options.model, effort: options.effort })
 })
 
-test('AC-relay-reread: the re-read line is the printed line the lane quotes, and the first answer keeps its other fields', async () => {
+test('the re-read line is the printed line the lane quotes, and the first answer keeps its other fields', async () => {
   const run = await runLane(resumedLane, { sync: JUNK, 'sync-reread': { head: 'abcdef0', main_code: 1, merge_tree_code: 2 } })
   assert.deepEqual([run.result.status, run.result.stage], ['escalated', 'sync'])
   assert.deepEqual(rereadAgents(run), ['sync-reread'])
@@ -353,7 +353,7 @@ test('AC-relay-reread: the re-read line is the printed line the lane quotes, and
   assert.ok(fixed.launchedAgents.includes('scope-1'), fixed.launchedAgents.join())
 })
 
-test('AC-relay-reread: a re-read that is unreadable too leaves the first problem and its line standing, and no third read starts', async () => {
+test('a re-read that is unreadable too leaves the first problem and its line standing, and no third read starts', async () => {
   const run = await syncFails({ 'sync-reread': { printed: 'a second bad copy' } })
   assert.deepEqual([run.result.status, run.result.stage], ['failed', 'sync'])
   assert.match(run.result.reason, /is not a relay line/)
@@ -362,14 +362,14 @@ test('AC-relay-reread: a re-read that is unreadable too leaves the first problem
   assert.deepEqual(rereadAgents(run), ['sync-reread'])
 })
 
-test('AC-relay-reread: a re-read agent that returns no result leaves the first problem standing', async () => {
+test('a re-read agent that returns no result leaves the first problem standing', async () => {
   const run = await syncFails({ 'sync-reread': null })
   assert.deepEqual([run.result.status, run.result.stage], ['failed', 'sync'])
   assert.ok(run.result.reason.includes(JUNK.printed), run.result.reason)
   assert.deepEqual(rereadAgents(run), ['sync-reread'])
 })
 
-test('AC-relay-reread: a readable line starts no re-read', async () => {
+test('a readable line starts no re-read', async () => {
   const run = await runLane(resumedLane, {})
   assert.deepEqual(rereadAgents(run), [])
 })
@@ -381,7 +381,7 @@ const runRemovalStep = (lane, work, fixFirst, regression) => runLane({ ...laneAr
   'scope-1': agentRunning(lane, liveClaim),
 })
 
-test('AC-removal-merge-real-git: a merge of main that changes the finding path is no removal the fixer made', async (t) => {
+test('a merge of main that changes the finding path is no removal the fixer made', async (t) => {
   const lane = laneRepository(t, { onMain: true })
   const { result, launchedAgents } = await runRemovalStep(lane, () => {
     lane.advanceMain('t.py')
@@ -393,7 +393,7 @@ test('AC-removal-merge-real-git: a merge of main that changes the finding path i
   assert.ok(!launchedAgents.includes('r1-review'))
 })
 
-test('AC-removal-empty-path-real-git: a finding with an empty path ahead of a real one leaves the real one its own diff', async (t) => {
+test('a finding with an empty path ahead of a real one leaves the real one its own diff', async (t) => {
   const lane = laneRepository(t, { onMain: true })
   const emptyPath = { ...defectWithoutDraft, where: ':3' }
   const { agentCalls, launchedAgents } = await runRemovalStep(lane, () => lane.commitIn(lane.worktree, 't.py'), [emptyPath, defectWithoutDraft], [{ ...removalOfT, finding: 2 }])
@@ -401,7 +401,7 @@ test('AC-removal-empty-path-real-git: a finding with an empty path ahead of a re
   assert.match(agentCalls['r1-review'].prompt, / -- t\.py \(/)
 })
 
-test('AC-removal-labelled-where-real-git: a removal finding whose where carries a parenthetical label leaves the raiser the fixer\'s diff', async (t) => {
+test('a removal finding whose where carries a parenthetical label leaves the raiser the fixer\'s diff', async (t) => {
   const lane = laneRepository(t, { onMain: true })
   const labelled = { ...defectWithoutDraft, where: 't.py:430 (second defaults test)' }
   const { agentCalls, launchedAgents } = await runRemovalStep(lane, () => lane.commitIn(lane.worktree, 't.py'), [labelled], [removalOfT])
@@ -409,7 +409,7 @@ test('AC-removal-labelled-where-real-git: a removal finding whose where carries 
   assert.match(agentCalls['r1-review'].prompt, / -- t\.py \(/)
 })
 
-test('AC-removal-long-diff-real-git: a removal whose diff is long reaches the raiser as a command and a size, never as diff text', async (t) => {
+test('a removal whose diff is long reaches the raiser as a command and a size, never as diff text', async (t) => {
   const lane = laneRepository(t, { onMain: true })
   const { agentCalls, launchedAgents } = await runRemovalStep(lane, () => {
     fs.writeFileSync(path.join(lane.worktree, 't.py'), 'x = 1\n'.repeat(2000))
@@ -423,12 +423,12 @@ test('AC-removal-long-diff-real-git: a removal whose diff is long reaches the ra
 })
 
 const removalWheres = [
-  ['AC-removal-path-before-text-real-git: a where that puts the path before free text after a comma', 't.py, test \'the guard\'', 't.py', /-- t\.py \(/],
-  ['AC-removal-path-before-spec-id-real-git: a where that puts the path before a spec id after a space', 't.py ABRD-176', 't.py', /-- t\.py \(/],
-  ['AC-removal-path-colon-symbol-real-git: a where that names a symbol after the path and a colon', 't.py:_name, test \'the guard\'', 't.py', /-- t\.py \(/],
-  ['AC-removal-bare-file-colon-symbol-real-git: a where that is a bare file name with a symbol after a colon', 't.py:_name', 't.py', /-- t\.py \(/],
-  ['AC-removal-single-word-check-name-real-git: a where that is one word without a slash or extension, such as CodeQL, is judged by the fixer\'s whole range', 'CodeQL', 'other.py', /\d+ characters, the whole range, because the finding names no path/],
-  ['AC-removal-check-name-real-git: a where that is a CI check name is judged by the fixer\'s whole range', 'quality / verdict', 'other.py', /\d+ characters, the whole range, because the finding names no path/],
+  ['a where that puts the path before free text after a comma', 't.py, test \'the guard\'', 't.py', /-- t\.py \(/],
+  ['a where that puts the path before a spec id after a space', 't.py ABRD-176', 't.py', /-- t\.py \(/],
+  ['a where that names a symbol after the path and a colon', 't.py:_name, test \'the guard\'', 't.py', /-- t\.py \(/],
+  ['a where that is a bare file name with a symbol after a colon', 't.py:_name', 't.py', /-- t\.py \(/],
+  ['a where that is one word without a slash or extension, such as CodeQL, is judged by the fixer\'s whole range', 'CodeQL', 'other.py', /\d+ characters, the whole range, because the finding names no path/],
+  ['a where that is a CI check name is judged by the fixer\'s whole range', 'quality / verdict', 'other.py', /\d+ characters, the whole range, because the finding names no path/],
 ]
 
 for (const [behaviour, where, committed, expected] of removalWheres) {
@@ -440,14 +440,14 @@ for (const [behaviour, where, committed, expected] of removalWheres) {
   })
 }
 
-test('AC-removal-check-name-empty-range-real-git: a removal for a check name fails when the fixer committed nothing', async (t) => {
+test('a removal for a check name fails when the fixer committed nothing', async (t) => {
   const lane = laneRepository(t, { onMain: true })
   const { result } = await runRemovalStep(lane, () => {}, [{ ...defectWithoutDraft, where: 'SonarCloud Code Analysis' }], [removalOfT])
   assert.deepEqual([result.status, result.stage], ['failed', 'fix'])
   assert.match(result.reason, /SonarCloud Code Analysis.*no diff/)
 })
 
-test('AC-push-by-name: the sync and fixer briefs push the lane branch by name and no lane brief has a bare git push', async () => {
+test('the sync and fixer briefs push the lane branch by name and no lane brief has a bare git push', async () => {
   const { agentCalls: clean } = await runLane(resumeArgs)
   const { agentCalls: ledger } = await runLane({ ...resumeArgs, ledgers: ['LEDGER.md'] })
   const { agentCalls: fixed } = await runLane({ ...resumeArgs, risk: 'material', fixFirst: [{ ...finding('x.py', 'fix it'), evidence: 'e', kind: 'defect' }] }, { 'fix-1': { ...resumeFix, regression: [] }, 'r1-review': APPROVE, 'r1-gate': { ...APPROVE, codexExit: 0 }, 'e2e-0': PASS, 'ci-0': greenCi(resumeFixedTip) })
@@ -466,7 +466,7 @@ const surfaceCases = [
   ['a non-list touched_surfaces leaves the tester without the design skill', { touched_surfaces: 'frontend/src/app.tsx' }, false],
 ]
 for (const [name, briefExtras, told] of surfaceCases) {
-  test(`AC-surface-relay: the real printer relays the surface count, so ${name}`, async (t) => {
+  test(`the real printer relays the surface count, so ${name}`, async (t) => {
     const lane = laneRepository(t)
     const { agentCalls, result } = await runLane(laneArgs(lane), { 'scope-resume': agentRunning(lane, liveClaim, [], briefExtras), 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(lane.tip) })
     assert.ok(agentCalls['e2e-0'], result.reason)
@@ -494,7 +494,7 @@ const relayStepRuns = {
 }
 
 for (const [step, runWith] of Object.entries(relayStepRuns)) {
-  test(`AC-relay-defaults: the ${step} line holds no empty value, and a copy without them goes on to ready-to-land`, async () => {
+  test(`the ${step} line holds no empty value, and a copy without them goes on to ready-to-land`, async () => {
     const printedPayloads = []
     const tidied = (line) => { printedPayloads.push(JSON.parse(/^\{"crc":"\w+","v":(.*)\}$/.exec(line)[1])); return withoutEmpty(line) }
     const [args, answers, options] = runWith(tidied)

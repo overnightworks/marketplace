@@ -49,9 +49,9 @@ for position, name in enumerate(names, 1):
     text = open(name, "rb").read().decode("utf-8", "replace")
     contents.append(text)
     for number, line in enumerate(text.splitlines(), 1):
-        if re.search("AK" + "IA[A-Z0-9]{16}", line):
-            hits.append((position, number, "aws-access-token"))
-        elif re.search("BEGIN [A-Z ]*PRIVATE KEY", line):
+        keys = len(re.findall("AK" + "IA[A-Z0-9]{16}", line))
+        hits += [(position, number, "aws-access-token")] * keys
+        if not keys and re.search("BEGIN [A-Z ]*PRIVATE KEY", line):
             hits.append((position, number, "private-key"))
 echo = "".join(contents)
 closing = "✓ clean · %d files · <1s" % len(names)

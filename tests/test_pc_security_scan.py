@@ -487,13 +487,21 @@ def test_a_state_file_that_is_not_this_scripts_stops_the_run_and_is_left_alone(s
     assert (scene.state / scan_home.STATE_FILE).read_text() == damage
 
 
-def test_many_hits_in_one_file_are_one_finding_with_their_count_and_first_three_lines(scene):
-    scene.plant("notes/keys.txt", "header\n" + f"token = {FAKE_KEY}\n" * 812)
+@pytest.mark.parametrize(
+    ("text", "row", "hits"),
+    [
+        ("header\n" + f"token = {FAKE_KEY}\n" * 812, "aws-access-token ×812 (lines 2, 3, 4, ...)", 812),
+        (f"{FAKE_KEY} {FAKE_KEY} {FAKE_KEY}\n\n\n\n{FAKE_KEY}\n\n\n\n{FAKE_KEY}\n",
+         "aws-access-token ×5 (lines 1, 5, 9, ...)", 5),
+        (" ".join([FAKE_KEY] * 5) + "\n", "aws-access-token ×5 (line 1)", 5),
+    ],
+    ids=["a hit on each of many lines", "several hits on the first of three lines", "every hit on one line"],
+)
+def test_many_hits_in_one_file_are_one_finding_with_their_count_and_first_three_line_numbers(scene, text, row, hits):
+    scene.plant("notes/keys.txt", text)
     assert scene.run() == 1
-    assert [line for line in scene.page.splitlines() if line.startswith("- ~/notes/")] == [
-        "- ~/notes/keys.txt  aws-access-token ×812 (lines 2, 3, 4, ...)",
-    ]
-    assert "- ~/notes  1 file, 812 hits" in scene.page
+    assert [line for line in scene.page.splitlines() if line.startswith("- ~/notes/")] == [f"- ~/notes/keys.txt  {row}"]
+    assert f"- ~/notes  1 file, {hits} hits" in scene.page
     assert "findings standing: 1;" in scene.streams()
     kept = scene.page
     assert scene.run() == 1

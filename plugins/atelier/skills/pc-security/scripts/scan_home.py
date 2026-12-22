@@ -405,7 +405,7 @@ def per_rule(hits: Sequence[Hit]) -> tuple[RuleHits, ...]:
     for hit in hits:
         lines.setdefault(hit.rule, []).append(hit.line)
     return tuple(
-        RuleHits(rule, len(found), tuple(sorted(line for line in found if line)[:SHOWN_LINES])) for rule, found in sorted(lines.items())
+        RuleHits(rule, len(found), tuple(sorted({line for line in found if line})[:SHOWN_LINES])) for rule, found in sorted(lines.items())
     )
 
 
@@ -504,8 +504,9 @@ def counted(number: int, noun: str) -> str:
 def rule_text(hits: RuleHits) -> str:
     if not hits.lines:
         return f"{hits.rule} ×{hits.count}"
-    numbers = ", ".join(map(str, hits.lines)) + (", ..." if hits.count > len(hits.lines) else "")
-    return f"{hits.rule} ×{hits.count} ({'line' if hits.count == 1 else 'lines'} {numbers})"
+    further = len(hits.lines) == SHOWN_LINES and hits.count > SHOWN_LINES  # fewer numbers kept are all the lines there are
+    numbers = ", ".join(map(str, hits.lines)) + (", ..." if further else "")
+    return f"{hits.rule} ×{hits.count} ({'line' if len(hits.lines) == 1 else 'lines'} {numbers})"
 
 
 def finding_text(home: Path, found: Found) -> str:

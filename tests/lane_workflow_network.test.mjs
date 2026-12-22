@@ -108,20 +108,20 @@ for (const message of rateLimitMessages) {
   })
 }
 
-test('the head action names no landing when the tester has not passed', async () => {
+test('a rate-limited ci read names no landing in the head action when the tester has not passed', async () => {
   const { result } = await runLane(resumeArgs, { 'ci-read-0': { network_error: rateLimitMessages[0], network_fails: 'always' }, ...throughCi, 'e2e-0': { verdict: 'FAIL', blocking: [{ where: 'x', kind: 'defect', text: 't', rule: 'r', evidence: 'e' }], followups: [] } }, noWait)
   assert.equal(result.status, 'awaiting-head')
   assert.ok(!(result.requiredHeadActions ?? []).some(action => /check-runs/.test(action)))
 })
 
-test('the head action names no landing when a clean merge of main moved the tip past the review and the tester re-ran on it', async () => {
+test('a rate-limited ci read names no landing in the head action when a clean merge of main moved the tip past the review and the tester re-ran on it', async () => {
   const testFailure = { where: 'mergeable', kind: 'defect', text: 't', rule: 'r', evidence: 'e' }
   const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': { verdict: 'FAIL', blocking: [testFailure], followups: [] }, 'ci-0': greenCi(resumeTip), 'fix-1': mergeOnlyFix, 'e2e-1': PASS, 'ci-1': greenCi(mergedOnlyTip), 'ci-read-1': { network_error: rateLimitMessages[0], network_fails: 'always' } }, noWait)
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'], result.reason)
   assert.ok(!(result.requiredHeadActions ?? []).some(action => /check-runs|aco land/.test(action)))
 })
 
-test('a pull request read that fails with another error ends the lane failed after one call', async () => {
+test('a pull request read that fails with an error other than the rate limit ends the lane failed after one call', async () => {
   const { result, calls } = await runLane(resumeArgs, { 'ci-read-0': { view_code: 1, view_error: 'gh: HTTP 500' }, ...throughCi }, noWait)
   assert.deepEqual([result.status, result.stage], ['failed', 'ci'])
   assert.equal(calls.gh, BRANCH_READS + 1)
@@ -136,19 +136,19 @@ const MAX_WAIT_CALLS = await bundleConstant('MAX_RATE_LIMIT_WAIT_CALLS')
 const WITHIN_THE_BOUND = WAIT_BOUND / 2
 const OVER_THE_BOUND = WAIT_BOUND * 2
 
-test('a scope read refused on every in-printer try waits for the reset and the lane reaches ready-to-land', async () => {
+test('a scope read the rate limit refuses on every in-printer try waits for the reset and the lane reaches ready-to-land', async () => {
   const { result, launchedAgents } = await runLane(resumeArgs, { 'scope-resume': { ...refused, rate_exhausted_calls: RATE_EXHAUSTED_CALLS, rate_reset_in: WITHIN_THE_BOUND }, ...throughCi }, noWait)
   assert.equal(result.status, 'ready-to-land', result.reason)
   assert.ok(launchedAgents.some(label => label.startsWith('scope-resume-wait')))
 })
 
-test('a ci read refused on every in-printer try waits for the reset and the lane reaches ready-to-land', async () => {
+test('a ci read the rate limit refuses on every in-printer try waits for the reset and the lane reaches ready-to-land', async () => {
   const { result, launchedAgents } = await runLane(resumeArgs, { 'ci-read-0': { ...refused, rate_exhausted_calls: RATE_EXHAUSTED_CALLS, rate_reset_in: WITHIN_THE_BOUND }, ...throughCi }, noWait)
   assert.equal(result.status, 'ready-to-land', result.reason)
   assert.ok(launchedAgents.some(label => label.startsWith('ci-read-0-wait')))
 })
 
-test('a reset beyond the wait bound ends the lane awaiting-head at scope after one wait', async () => {
+test('a rate limit reset beyond the wait bound ends the lane awaiting-head at scope after one wait', async () => {
   const { result, launchedAgents } = await runLane(resumeArgs, { 'scope-resume': { ...refused, rate_exhausted_calls: RATE_EXHAUSTED_CALLS, rate_reset_in: OVER_THE_BOUND } }, noWait)
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
   assert.match(result.reason, /GitHub is unreachable[\s\S]*rate limit refused[\s\S]*more than \d+ seconds away/)
@@ -193,14 +193,14 @@ test('the seconds slept add up across rerun rounds and end the lane awaiting-hea
 
 // The printer sleeps toward a reset at most sleep_within (the total bound plus the skew) ahead and reports nothing slept for a later one.
 for (const [name, resetIn, sleeps] of [['at the bound sleeps', WAIT_BOUND, true], ['beyond the bound plus the skew skips the sleep', WAIT_BOUND + 2 * WAIT_SKEW, false]]) {
-  test(`a reset ${name}`, async () => {
+  test(`a rate limit reset ${name}`, async () => {
     const { rateLimitSleeps } = await runLane(resumeArgs, { 'scope-resume': { ...refused, rate_exhausted_calls: 1000, rate_reset_in: resetIn } }, defaultBound)
     assert.equal(rateLimitSleeps[0] > 0, sleeps, `slept ${rateLimitSleeps[0]}`)
   })
 }
 
 // A wait whose sleep reaches the reset lets the rerun go on even when the slept total passes the bound: the reset is checked first.
-test('a sleep that reaches the reset reruns the step although the total slept passes the bound', async () => {
+test('a sleep that reaches the rate limit reset reruns the step although the total slept passes the bound', async () => {
   const reachesReset = withConstants({ ...NO_WAIT, RATE_LIMIT_SLEEP_SECONDS: 30, RATE_LIMIT_WAIT_BOUND_SECONDS: 0 })
   const { result, rateLimitSleeps } = await runLane(resumeArgs, { 'scope-resume': { ...refused, rate_exhausted_calls: 1, rate_reset_in: 3 }, ...throughCi }, reachesReset)
   assert.equal(result.status, 'ready-to-land', result.reason)

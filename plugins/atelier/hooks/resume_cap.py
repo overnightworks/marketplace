@@ -25,8 +25,7 @@ REFUSAL = (
     "Resume refused: agent {agent} {cause}. The contract allows a resume only within the context limit "
     "(HEAD.md, Steps ('never past a reported lifetime context of 200k tokens (unreported or compacted counts as over)')). "
     "Start a fresh agent with a brief that names the body, the lane tip, the files touched, the findings verbatim "
-    "or the path of their report and the commands that proved the step. A turn-cap stop is resumed with a message "
-    "that opens with "
+    "and the commands that proved the step. A turn-cap stop is resumed with a message that opens with "
     f"'{TURN_CAP_PHRASE}'."
 )
 

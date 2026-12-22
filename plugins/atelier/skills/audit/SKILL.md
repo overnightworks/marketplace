@@ -79,9 +79,9 @@ names the call and its reason.
   `overnightworks/quality/.github/workflows/gate.yml`, the shared gate owns
   the thresholds only (its `size` rule). Its `quality report` is not a
   measurement of this area: measure and say so. A secrets allowance in
-  `quality/config.toml` is judged by the used or unused that
-  `quality check secrets -v` reports, never by whether its path exists in the
-  working tree, because that check scans the git history.
+  `quality/config.toml` is judged by whether `quality check secrets -v` reports
+  it used or unused, never by whether its path still exists, because that check
+  scans the git history.
 - **Refute before reporting.** Every subagent's mandate is to disprove the
   claim or suspicion: read the code, trace the path, then look for the check,
   bound or precondition that stops it. Report only what survives; heuristic

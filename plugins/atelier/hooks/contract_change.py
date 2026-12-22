@@ -1,8 +1,10 @@
-"""Tell a running Claude Code head what changed in the contract since it last saw it.
+"""Keep a running Claude Code head on the current contract.
 
 The host runs this once per SessionStart, UserPromptSubmit and PostToolBatch event
 and passes the event as JSON on stdin. The hook prints the changed lines of
 the Markdown files of the contract directory as `additionalContext`, or nothing.
+At the SessionStart that follows a compaction it instead orders a head to read
+`HEAD.md` again, whose rules survive a compaction only as a summary.
 """
 
 from __future__ import annotations
@@ -23,7 +25,9 @@ from pathlib import Path
 import child_process
 
 BASELINE_SOURCES = frozenset({"startup", "resume", "clear", "fork"})
+COMPACTION_SOURCE = "compact"
 CONTRACT_FILE_NAME = "CONTRACT.md"
+HEAD_FILE_NAME = "HEAD.md"
 DELEGATED_SECTION_HEADING = "## Head or helper"
 HINT_CHARACTER_LIMIT = 10_000
 STATE_SECONDS_BEFORE_PRUNING = 7 * 24 * 3600
@@ -179,6 +183,14 @@ def follow_session(
     return hint, SessionState(seen, role, None)
 
 
+def order_head_file_read(contract_file: Path) -> str:
+    head_file = contract_file.with_name(HEAD_FILE_NAME)
+    return (
+        "This conversation was compacted, so the head's rules survive only as a summary. "
+        f"Read the whole file {head_file} with the Read tool before your next step."
+    )
+
+
 def report_failure(message: str, previous: SessionState | None) -> tuple[str | None, SessionState]:
     state = previous or SessionState(None, None, None)
     hint = None if state.last_failure == message else message
@@ -235,16 +247,22 @@ def session_state_file(state_directory: Path, session_id: str) -> Path:
 def main() -> None:
     payload = json.load(sys.stdin)
     event = payload["hook_event_name"]
-    if "agent_id" in payload or (event == "SessionStart" and payload["source"] not in BASELINE_SOURCES):
+    source = payload["source"] if event == "SessionStart" else None
+    compacted = source == COMPACTION_SOURCE
+    if "agent_id" in payload or (event == "SessionStart" and not compacted and source not in BASELINE_SOURCES):
         return
     state_directory = Path(os.environ["CLAUDE_PLUGIN_DATA"]) / "contract-change"
     state_file = session_state_file(state_directory, payload["session_id"])
     previous = read_state(state_file)
-    if event != "SessionStart" and previous and previous.role is Role.HELPER:
+    if (compacted or event != "SessionStart") and previous and previous.role is Role.HELPER:
         return
     try:
         contract_file = locate_contract_file()
         if contract_file is None:
+            return
+        if compacted:
+            # No state is written: the stored baseline and role must outlive the compaction.
+            print_hint(event, order_head_file_read(contract_file))
             return
         if event == "SessionStart":
             prune_stale_states(state_directory)

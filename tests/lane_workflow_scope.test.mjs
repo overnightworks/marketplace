@@ -319,7 +319,7 @@ test('an up-to-date lane keeps its tip and writes no history', async () => {
 
 const relayFailures = [
   ['the agent returned no result', null, undefined],
-  ['incident 3: a head edited to the merge base fails the CRC check', { edit: (line) => line.replace(resumeTip, mainCommit) }, /fails its CRC check/],
+  ['a head edited to the merge base fails the CRC check', { edit: (line) => line.replace(resumeTip, mainCommit) }, /fails its CRC check/],
   ['a line carrying another nonce', { nonce: `sync-${otherCommit}` }, /carries the nonce sync-e5e5/],
   ['the agent printed no line', { printed: 'fatal: not a git repository' }, /is not a relay line/],
   ['git rev-parse HEAD failed', { head_code: 128 }, /reports a failed git command/, 'readable'],

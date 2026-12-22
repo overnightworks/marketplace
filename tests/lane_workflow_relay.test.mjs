@@ -181,7 +181,7 @@ test('a brief whose output starts with non-ASCII puts none of its text on the re
 const runSyncStep = (lane) => runLane(laneArgs(lane), { sync: syncAgentRunning(lane), 'scope-resume': agentRunning(lane, liveClaim) })
 const headOf = (lane) => lane.git(lane.worktree, 'rev-parse', 'HEAD')
 
-test('incident 3, a lane that already contains origin/main with a commit on top, carries its own head to the push', async (t) => {
+test('a lane that already contains origin/main with a commit on top, carries its own head to the push', async (t) => {
   const lane = laneRepository(t, { onMain: true })
   lane.advanceMain('main-file')
   lane.git(lane.worktree, 'fetch', 'origin')

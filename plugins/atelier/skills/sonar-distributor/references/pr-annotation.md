@@ -92,5 +92,5 @@ The boundary is narrow, and reading it wider is how a lane calls itself clean
 without having looked: **a builder in a private repository can read the
 findings its own change introduced, and only those.** Zero annotations mean no
 new finding, never a clean project — findings already on main stay invisible to
-this route, and reading those keeps the credential and the scope proof above,
+this route, and reading those is step 1 of the procedure with its scope proof,
 which stays the head's job.

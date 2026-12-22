@@ -191,13 +191,12 @@ it from its branch and claims after adoption.
   its brief alone: the brief points at the body, never at the comments, and
   lists the item's open blockers, read at dispatch from its GitHub dependencies
   (`aco check <n>` prints them), a view and never a second record. A body that
-  cannot carry a fresh agent with such a brief is not done. Check it against
-  the picture, the rulings and its neighbours before every dispatch. A fact
-  stands once: a slice table holds order and done-when, never a status (a
-  landed slice leaves it, a dispatched one is a link to its item, no line means
-  not yet dispatched), and no sentence gets an "overtaken on …" note. An epic
-  without a terminal, checkable `Done when` gets one at dispatch or closes into
-  its owning document.
+  cannot carry a fresh agent with such a brief is not done. Check it against the
+  picture, the rulings and its neighbours before every dispatch. A fact stands
+  once: a slice table holds order and done-when, never a status (a dispatched
+  slice leaves it for its own item), and no sentence gets an "overtaken on …"
+  note. An epic without a terminal, checkable `Done when` gets one at dispatch
+  or closes into its owning document.
 - **After every landing or plan pivot**, update each affected open item to a
   compact projection: `Now`; exactly one concrete `Next`, linking the issue or
   pull request it depends on; each open blocker recorded as a GitHub dependency
@@ -207,10 +206,11 @@ it from its branch and claims after adoption.
   open work item, never a claim, branch or pull request (`aco status` says who
   holds what); a dependency worth recording is worth an item. Who waits on whom
   is said only from `aco check`, read live. Close an item only when its `Done
-  when` is met or it was folded into a bundle's lead. A `Done when` names only
-  what an agent can prove; a landed item whose rest is an operator live check
-  closes, and the check becomes a step on a new task. An epic's remaining work
-  is its children and its uncut `[[slice]]` rows, never prose.
+  when` is met, it was folded into a bundle's lead, or it fails the pull
+  question, then with "reopen when <event>" in the close comment. A `Done when`
+  names only what an agent can prove; a landed item whose rest is an operator
+  live check closes, and the check becomes a step on a new task. An epic's
+  remaining work is its children and its uncut `[[slice]]` rows, never prose.
 - **Comments** preserve evidence; the body, with its dependencies, is the
   current handoff. Keep threads thin: the pull request carries plans, reviews
   and the proof, and a landing gets one close comment (PR link and merge SHA),
@@ -400,16 +400,16 @@ Lane work keeps its own reviews.
   final gate, started once on the lane tip in parallel with the first review,
   not after CI, so its findings join the first fix batch; CI still runs on the
   merged result.
-- **Independence.** A builder never reviews its own work. A required final
-  gate runs in fresh context on a provider column other than the builder's or,
-  while that provider is at its usage limit or refuses the gate model, on Opus
-  at high, named in the pull request; with no eligible gate provider, it
-  waits. Saving budget never weakens required verification: every
-  implementation lane keeps its independent review. Each required review brief
-  carries the contract core (the current item body, the candidate diff and the
-  verification evidence), with rulings and neighbours folded into the body,
-  never passed beside it. No override changes reviewer independence, nor gate
-  provider separation beyond that stand-in.
+- **Independence.** A builder never reviews its own work. A required final gate
+  runs in fresh context on a provider column other than the builder's or, while
+  that provider is at its usage limit or refuses the gate model, on Opus at
+  high, named in the pull request; with no eligible gate provider, it waits.
+  Saving budget never weakens required verification: every implementation lane
+  keeps its independent review. Each required review brief carries the contract
+  core (the current item body, the candidate diff and the verification
+  evidence), with rulings and neighbours folded into the body, never passed
+  beside it. No override changes reviewer independence, nor gate provider
+  separation beyond that stand-in.
 - **Re-checks.** A delta re-check carries the contract core and the raised
   findings and asks whether the repair opened something new; it covers only the
   raised delta when the fix is strictly isolated and the integrated tree outside

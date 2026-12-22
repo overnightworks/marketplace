@@ -5,6 +5,7 @@ import os
 import re
 import signal
 import subprocess
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -487,6 +488,23 @@ def test_a_plan_that_leaves_out_older_stops_names_the_moment_that_plans_them(mac
     assert "beta: reopens beta-1.jsonl" in second
 
 
+@pytest.fixture
+def berlin_time(monkeypatch):
+    monkeypatch.setenv("TZ", "Europe/Berlin")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+def test_a_moment_of_the_repeated_autumn_hour_covers_both_passes(berlin_time):
+    second_pass = datetime(2026, 10, 25, 1, 30, tzinfo=timezone.utc).timestamp()
+
+    cutoff = restart.stop_cutoff(moment(second_pass), second_pass)
+
+    assert cutoff > second_pass
+
+
 @pytest.mark.parametrize(
     "older",
     [
@@ -519,14 +537,14 @@ def test_a_repository_with_an_idle_live_head_is_left_alone(machine, capsys, argu
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     machine.session(20, "alpha-1", machine.checkout("alpha"))
     stopped(machine, "alpha", "alpha-old", written=BOOT - 200)
-    stopped(machine, "beta", "beta-1", written=COMMON_STOP)
+    stopped(machine, "beta", "beta-1", written=BOOT - 300)
 
     status, printed = machine.run(*arguments, "--apply", capsys=capsys)
 
     assert status == 0
     assert "alpha: left alone, alpha-1 (pid 20) is live there" in printed
     assert machine.signals == []
-    assert "alpha" not in tabbed(machine)
+    assert tabbed(machine) == {"beta"}
 
 
 def test_the_transcript_of_a_live_head_does_not_move_the_window(machine, capsys):

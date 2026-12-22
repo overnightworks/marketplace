@@ -320,14 +320,15 @@ def clock_text(timestamp: float, form: str = "%d.%m. %H:%M") -> str:
 
 
 def stop_cutoff(value: str, now: float) -> float:
-    """The end of the minute --stopped-at names, in local time."""
+    """The end of the minute --stopped-at names, in local time; of a minute the clock repeats, the later one."""
     try:
-        moment = datetime.strptime(value, STOPPED_AT_FORMAT).timestamp()
+        named = datetime.strptime(value, STOPPED_AT_FORMAT)
     except ValueError:
         raise argparse.ArgumentTypeError(f'"{value}" is no time of the form "YYYY-MM-DD HH:MM"') from None
-    if moment > now:
+    passes = [named.replace(fold=fold).timestamp() for fold in (0, 1)]
+    if min(passes) > now:
         raise argparse.ArgumentTypeError(f'"{value}" lies in the future')
-    return moment + 60
+    return max(passes) + 60
 
 
 def session_names(sessions: list[LiveSession]) -> str:

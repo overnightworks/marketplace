@@ -1,7 +1,0 @@
-claim_id = "734011ae18ba460099dc9cd8a71abb39"
-agent = "Claude 8a0452f2-d03b-4a54-a3b9-16538c91efed"
-role = "builder"
-base = "4f442d3ba501d5196835bf0511a7f3fb52cbbf6d"
-branch = "claude/issue-1419-the-audit-judges-a-secrets-allowance-by"
-scope = ["plugins/atelier/skills/audit/SKILL.md"]
-opened_commit = "15b6e80cc1aaeb37e3d2defcfb8ab12e7624bebd"

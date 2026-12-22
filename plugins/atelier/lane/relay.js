@@ -84,6 +84,13 @@ function failureSeen(printed) {
   return `; its first failed command exited ${seen[1]} with the error ${cutTo(text, HEAD_ERROR_FRONT)}`
 }
 
+// Why the lane does not wait for the time the first wait call names, or '' when it does.
+const unwaitableReason = ({ until, now, exhausted }) => {
+  if (!until) return `GitHub names no reset and the refusal held after ${MAX_RATE_LIMIT_PAUSES} pauses.`
+  if (until - now > RATE_LIMIT_WAIT_BOUND_SECONDS + RATE_LIMIT_RESET_SKEW_SECONDS) return `The reset ${exhausted.join(', ')} names is more than ${RATE_LIMIT_WAIT_BOUND_SECONDS} seconds away.`
+  return ''
+}
+
 // Runs the wait step until the time the refusal is waited for has passed: the first call probes GitHub's answer headers for that time (else it takes the next pause) and the following ones only sleep toward it; returns the seconds slept, calls and pauses made so far, or why the lane stops waiting.
 async function waitForRateLimitReset(A, before) {
   let { spent, waitCalls, pauses } = before
@@ -99,9 +106,9 @@ async function waitForRateLimitReset(A, before) {
     spent += slept
     if (!until) {
       until = waited.values.until
-      if (!until) return stop(`GitHub names no reset and the refusal held after ${MAX_RATE_LIMIT_PAUSES} pauses.`)
-      if (!exhausted.length) pauses++
-      if (until - now > RATE_LIMIT_WAIT_BOUND_SECONDS + RATE_LIMIT_RESET_SKEW_SECONDS) return stop(`The reset ${exhausted.join(', ')} names is more than ${RATE_LIMIT_WAIT_BOUND_SECONDS} seconds away.`)
+      const unwaitable = unwaitableReason(waited.values)
+      if (unwaitable) return stop(unwaitable)
+      pauses += Number(!exhausted.length)
     }
     if (now + slept >= until) return { spent, waitCalls, pauses }
     if (spent > RATE_LIMIT_WAIT_BOUND_SECONDS) return stop('The refusal held past the total wait bound.')

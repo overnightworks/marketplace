@@ -167,10 +167,10 @@ for (const [what, batch, outside] of unansweredBatches) {
 }
 
 
-test('a failed lane result that never began names the abandon release command with the record path', async () => {
+test('a failed lane result that never began names the abandon release command alone', async () => {
   const { result } = await runLane(resumeArgs, { sync: { head_code: 128 } })
   assert.equal(result.status, 'failed')
-  assert.ok(result.requiredHeadActions.some(action => /aco release 1 --abandoned REASON --record \/s\/lane-record\.json/.test(action)))
+  assert.ok(result.requiredHeadActions.includes('to abandon the lane instead, run `aco release 1 --abandoned REASON`'))
 })
 
 // A fixer's commit the remote branch lacks: the lane pushes it once more before it judges the fix.

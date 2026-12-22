@@ -1,4 +1,4 @@
-// Builds the lane record file that `aco lane-record add` stores on the claim (one per segment of the run) and that a never-begun run hands `aco release --abandoned --record` (aco's docs/specs/lane-record.spec.md owns the schema)
+// Builds the lane record file that `aco lane-record add` stores on the claim (one per segment of the run; aco's docs/specs/lane-record.spec.md owns the schema)
 // from the lane's own state, and the courier brief and command that bring it to disk. No model retypes the record.
 const RECORD_VERSION = 1
 const RECORD_STAGES = ['build', 'fix', 'review', 'test', 'gate', 'land']
@@ -139,7 +139,7 @@ function findingCounts(history, approvedBefore) {
 // `history` is the run's up to the end of this record and `since` where this record's own slice starts: stages and verdicts come from the slice, the counts are the run's figures minus those up to `since`,
 // so the records of a segmented run sum to the figures of one unsplit run. A miss a later fix proof takes back stays counted in the record it was stored in.
 // A finding that an earlier segment raised with a fix proof and a later one raises again without one leaves its blocking count in the earlier record and its miss in the later: a segment's misses may exceed its blocking.
-// The misses stay at or below the blocking findings over the claim's stored runs where aco knows the counts (it judges each add, not each record, and leaves a lost run's count unjudged); `aco land --record <file>` judges its file alone.
+// The misses stay at or below the blocking findings over the claim's stored runs where aco knows the counts (it judges each add, not each record, and leaves a lost run's count unjudged);
 function laneRecord({ routing, history, since = 0, fixRole, testStarted = false, fixRounds, risk, experiment, sample, recut, earlier }) {
   const slice = history.slice(since)
   const stages = stageChoices({ routing, history: slice, fixRole, testStarted })
@@ -260,13 +260,8 @@ const recordView = (written, earlier) => {
   return { record: written.file, ...(gap && { missesGap: `the record leaves misses out, so aco shows the lane's misses as unknown: ${gap}` }), ...(earlier && !gap && { storedRuns: { follows, approved } }) }
 }
 
-// An open result leaves the head either a resume or an abandon, and aco release reads the same record file; a run that began stores its record on the claim, and aco refuses --record then.
-// A refused begin cannot tell whether earlier runs of the claim hold stored runs, which aco refuses --record for too.
-const abandonActions = (item, written, began) => {
-  if (!written?.file) return []
-  const release = `aco release ${item} --abandoned REASON`
-  return [began ? `to abandon the lane instead, run \`${release}\`` : `to abandon the lane instead, run \`${release} --record ${written.file}\`; drop --record when aco refuses it because the claim holds stored runs`]
-}
+// An open result with a written record leaves the head either a resume or an abandon; a release reads the runs stored on the claim, and a claim without one records outcome and wall time only.
+const abandonActions = (item, written) => written?.file ? [`to abandon the lane instead, run \`aco release ${item} --abandoned REASON\``] : []
 
 const NO_BLOCKED_REASON = 'the agent reported blocked without a reason'
 const blockedReasonOf = (answered) => answered.blockedReason ?? NO_BLOCKED_REASON

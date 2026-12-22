@@ -1,0 +1,8 @@
+claim_id = "37fbda5eaabd40058e84c3f154474c23"
+agent = "Claude 8a0452f2-d03b-4a54-a3b9-16538c91efed"
+role = "builder"
+base = "3c2a186d063149a72cba9cd1e60d10141a4c97a5"
+branch = "claude/issue-1532-the-routing-texts-name-model-families-no"
+scope = ["docs/contract/HEAD.md", "plugins/atelier/lane/main.js", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
+opened_commit = "d6ebb7c43321dd10fbd75ba045222c8ab4d2860e"
+whole_reason = "One name change across the texts that print it, with the generated lane.js."

@@ -1,7 +1,0 @@
-claim_id = "3b6f3513b658410290d266253a70b4a2"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "98135b3ce38d735fd9352d7749c7cf273d8cedb4"
-branch = "claude/issue-1577-relay-loads-no-contract"
-scope = ["plugins/atelier/agents/relay.md"]
-opened_commit = "ce163ad3a87263dc531e64c6f63d96d5fef996c3"

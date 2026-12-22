@@ -1,0 +1,8 @@
+claim_id = "a08fb6008edc45c597ec42bfa2d31a5d"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "f363f31dc08f7590fb62f316db5041924743ceeb"
+branch = "claude/issue-1570-no-lane-builds-a-routing-line"
+scope = ["docs/contract/HEAD.md", "plugins/atelier/lane", "plugins/atelier/skills/aco/SKILL.md", "plugins/atelier/skills/agent-documentation/references/skill-audit.md", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "quality/baseline.toml", "tests"]
+opened_commit = "836140d1ff54f535a7d22786d86961833c5f3092"
+whole_reason = "The line's builder, the texts that ask for it and the tests that read it go together, or a head is told to paste a line no lane prints."

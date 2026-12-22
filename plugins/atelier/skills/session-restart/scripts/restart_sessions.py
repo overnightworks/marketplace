@@ -41,10 +41,11 @@ CLOSE_WAIT_SECONDS = 10
 POLL_SECONDS = 0.5
 # Field 22 of /proc/<pid>/stat is the start time, the 20th after the ") " that ends the name.
 START_TIME_FIELD = 19
-# What marks the calling session in the environment of its child processes: the variables Claude
-# Code adds, with which a new tab starts as a child of the caller and may write no transcript, and
-# the role a repository's settings give its sessions, which would follow the new head into another
-# repository. Claude variables the operator sets are not listed, so they reach the new session.
+# What the calling session leaves in the environment of its child processes: the variables Claude
+# Code adds, with which a new tab starts as a child of the caller and may write no transcript, or
+# keeps tool settings (a git editor that edits nothing), and the role a repository's settings give
+# its sessions, which would follow the new head into another repository. Claude variables the
+# operator sets are not listed, so they reach the new session.
 CALLER_SESSION_VARIABLES = frozenset({
     "ACO_ROLE",
     "AI_AGENT",
@@ -61,6 +62,9 @@ CALLER_SESSION_VARIABLES = frozenset({
     "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
     "CLAUDE_EFFORT",
     "CLAUDE_PID",
+    "COREPACK_ENABLE_AUTO_PIN",
+    "GIT_EDITOR",
+    "NoDefaultCurrentDirectoryInExePath",
 })
 
 

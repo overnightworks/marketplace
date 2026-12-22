@@ -470,7 +470,10 @@ def test_a_tab_opens_in_the_directory_with_the_message_quoted(tmp_path, monkeypa
     assert arguments[-1] == "claude 'it'\"'\"'s the order'; exec bash"
 
 
-@pytest.mark.parametrize("variable", ["CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID", "CLAUDECODE", "CLAUDE_PID", "ACO_ROLE"])
+@pytest.mark.parametrize("variable", [
+    "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID", "CLAUDECODE", "CLAUDE_PID", "ACO_ROLE",
+    "GIT_EDITOR", "COREPACK_ENABLE_AUTO_PIN", "NoDefaultCurrentDirectoryInExePath",
+])
 def test_a_new_tab_does_not_inherit_the_session_variables_of_its_opener(tmp_path, monkeypatch, variable):
     environment = tmp_path / "environment"
     fake_commands(tmp_path, monkeypatch, **{"gnome-terminal": f'/usr/bin/env > "{environment}"'})

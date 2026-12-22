@@ -250,7 +250,7 @@ def readable_size(size: int) -> str:
 
 def describe(home: Path, entry: Entry, owners: dict[str, Path], state_directory: Path, scratch: Path,
              clock: Callable[[], float]) -> tuple[list[str], int]:
-    """The page lines of one listed entry and the number of secrets standing in it."""
+    """The page lines of one listed entry and the number of its files with a finding."""
     extent = measure(entry.path, home, clock)
     found, skipped = scan_home.scan_entry(home, entry.path, state_directory, scratch)
     secrets = [scan_home.finding_text(home, file) for file in found]

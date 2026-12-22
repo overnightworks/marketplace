@@ -417,7 +417,7 @@ export async function runLane(args, answers = {}, options = {}) {
     })
   }
   const printerEnvironment = (scenario, line) => ({
-    ...process.env, LC_ALL: 'de_DE.UTF-8', PATH: `${fakeCommands()}:${process.env.PATH}`, ...gitEnvironment(scenario, newestTip, args.branch), ...checkoutEnvironment(scenario), ...transportEnvironment(scenario), ...itemEnvironment(scenario), ...recordEnvironment(scenario), ...installedPluginEnvironment(scenario), ...landEnvironment(scenario),
+    ...process.env, LC_ALL: 'de_DE.UTF-8', PATH: `${fakeCommands()}:${process.env.PATH}`, ...gitEnvironment(scenario, newestTip, args.branch), ...checkoutEnvironment(scenario), ...transportEnvironment(scenario), ...rateLimitEnvironment(scenario), ...itemEnvironment(scenario), ...recordEnvironment(scenario), ...installedPluginEnvironment(scenario), ...landEnvironment(scenario),
     FAKE_SHOW_OUTPUT: showOutput(scenario, line, storedBefore), ...pullEnvironment(scenario), ...doorEnvironment(), FAKE_BRIEF_OUTPUT: briefOutput(scenario), ...ghEnv(scenario, newestTip),
   })
   const printedBy = (prompt, scenario, reread, label) => {
@@ -476,7 +476,11 @@ export const storedLane = (run) => {
 }
 
 const transportEnvironment = (scenario) => ({
-  FAKE_LATER_BEGIN_ERROR: scenario.later_begin_error ?? '', FAKE_ADDS_BEFORE_REFUSAL: scenario.adds_before_refusal ?? 1, FAKE_ADDS_BEFORE_ADD_REFUSAL: scenario.adds_before_add_refusal ?? 0, FAKE_ADD_REFUSALS: scenario.add_refusals ?? 1000, FAKE_PUSH_ERROR: scenario.push_error ?? '', FAKE_NETWORK_ERROR: scenario.network_error ?? '', FAKE_NETWORK_STDOUT: scenario.network_stdout ?? '', FAKE_NETWORK_FAILS: scenario.network_fails ?? 1, FAKE_BRIEF_ERROR: scenario.brief_error ?? '', FAKE_RATE_EXHAUSTED_CALLS: scenario.rate_exhausted_calls ?? 0, FAKE_RATE_OPEN_ROUNDS: scenario.rate_open_rounds ?? 0, FAKE_RATE_RESET_IN: scenario.rate_reset_in ?? 600, FAKE_RATE_ERROR: scenario.rate_error ?? '', FAKE_RATE_GRAPHQL_REFUSED: scenario.rate_graphql_refused ?? '', FAKE_RATE_RETRY_AFTER: scenario.rate_retry_after ?? '',
+  FAKE_LATER_BEGIN_ERROR: scenario.later_begin_error ?? '', FAKE_ADDS_BEFORE_REFUSAL: scenario.adds_before_refusal ?? 1, FAKE_ADDS_BEFORE_ADD_REFUSAL: scenario.adds_before_add_refusal ?? 0, FAKE_ADD_REFUSALS: scenario.add_refusals ?? 1000, FAKE_PUSH_ERROR: scenario.push_error ?? '', FAKE_NETWORK_ERROR: scenario.network_error ?? '', FAKE_NETWORK_STDOUT: scenario.network_stdout ?? '', FAKE_NETWORK_FAILS: scenario.network_fails ?? 1, FAKE_BRIEF_ERROR: scenario.brief_error ?? '',
+})
+
+const rateLimitEnvironment = (scenario) => ({
+  FAKE_RATE_EXHAUSTED_CALLS: scenario.rate_exhausted_calls ?? 0, FAKE_RATE_OPEN_ROUNDS: scenario.rate_open_rounds ?? 0, FAKE_RATE_RESET_IN: scenario.rate_reset_in ?? 600, FAKE_RATE_ERROR: scenario.rate_error ?? '', FAKE_RATE_GRAPHQL_REFUSED: scenario.rate_graphql_refused ?? '', FAKE_RATE_RETRY_AFTER: scenario.rate_retry_after ?? '',
 })
 
 // The runs `aco lane-record show --json` lists for the claim: this run's own entry (the printer's run id replaces @RUN@) and the earlier runs with the review verdicts their stored records hold.

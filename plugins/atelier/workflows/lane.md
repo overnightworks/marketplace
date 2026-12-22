@@ -432,7 +432,10 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   the findings of a failed tester that no fix batch took in `testerAtStop`. A
   ready-to-land result whose CI ended only in that second watch says so in
   `ciSecondWatch`. A second pending read ends the lane awaiting-head at `ci`, its reason
-  naming the pending checks and both watches. A pending read of a watch that re-ran a job
+  naming the pending checks and both watches. A second watch that is lost (the watcher
+  returns no result or a problem, or its CI read cannot read the pull request) ends the
+  lane the same way, its reason naming the first watch and why the second gave no answer;
+  any other lost watch ends it failed at `ci`. A pending read of a watch that re-ran a job
   (a setup-step failure, or a fixer-disputed flake) gets no second watch and ends the lane
   the same way, naming the pending checks. Resume with `pr` and `tip` once CI has
   finished.

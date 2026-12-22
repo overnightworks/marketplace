@@ -98,7 +98,7 @@ test('ci-flake-rerun: a pending read after the re-run ends awaiting-head at ci w
   const stillGoing = { ...reranPass, bucket: 'pending' }
   const { result, launchedAgents } = await driveCi(redWatch([ownJob]), lane, undefined, { 'fix-2': flakeFix('Node: tests'), 'ci-1-rerun-1': stillGoing, 'ci-read-1': stillRunning })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'], result.reason)
-  assert.doesNotMatch(result.reason, /watched twice/)
+  assert.doesNotMatch(result.reason, /two watches/)
   assert.ok(!launchedAgents.includes('ci-2'), launchedAgents.join())
 })
 

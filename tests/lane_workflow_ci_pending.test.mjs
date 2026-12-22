@@ -153,10 +153,10 @@ test('ci-pending: CI that turns red in the second watch starts the fixer', async
   assert.ok(launchedAgents.includes('fix-2'), launchedAgents.join())
 })
 
-test('ci-pending: a second pending read ends awaiting-head at ci, saying CI was watched twice and naming both watches', async () => {
+test('ci-pending: a second pending read ends awaiting-head at ci, saying CI was still pending at two watches and naming both', async () => {
   const { result, launchedAgents } = await runLane(resumeArgs, { ...firstWatchPends, 'ci-1': pendingAtTip })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
-  assert.match(result.reason, /watched twice[\s\S]*ci-0[\s\S]*ci-1/)
+  assert.match(result.reason, /pending at two watches[\s\S]*ci-0[\s\S]*ci-1/)
   assert.ok(!launchedAgents.includes('ci-2'))
 })
 
@@ -190,6 +190,35 @@ test('ci-pending: the second watch starts no second tester when the first tester
   assert.deepEqual(testerLabels(launchedAgents), ['e2e-0'])
 })
 
+const lostSecondWatches = [
+  ['a watcher that returned no result', { 'ci-1': null }, /the CI watcher returned no result/],
+  ['a watcher that ends with a problem', { 'ci-1': { ...pendingAtTip, problem: 'ran out of turns' } }, /the CI watcher ran out of turns/],
+  ['a CI read that cannot read the pull request', { 'ci-1': pendingAtTip, 'ci-read-1': { view_code: 1, view_error: 'gh: HTTP 500' } }, /could not read the pull request[\s\S]*HTTP 500/],
+]
+for (const [what, secondWatch, cause] of lostSecondWatches) {
+  test(`ci-pending: a second watch lost to ${what} ends awaiting-head at ci as a pending stop that names the first watch`, async () => {
+    const { result } = await runLane(resumeArgs, { ...firstWatchPends, ...secondWatch })
+    assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'], result.reason)
+    assert.match(result.reason, new RegExp(`pending at the first watch, ci-0 at ${resumeTip}`))
+    assert.match(result.reason, cause)
+    assert.match(result.reason, new RegExp(`pr ${resumeArgs.pr} and tip ${resumeTip}`))
+    assert.ok(result.resume)
+    assert.ok(restLanding(result), JSON.stringify(result.requiredHeadActions))
+  })
+}
+
+const redInSecondWatch = ciAnswer([check('b', 'fail'), check(required, 'pass')], { head: resumeTip, green: false })
+const otherLostWatches = [
+  ['the first watch', { 'ci-0': null }],
+  ['a watch after the second', { 'ci-0': pendingAtTip, 'ci-1': redInSecondWatch, 'fix-1': reviewedRoundFix(1), 'r1-review': APPROVE, 'ci-2': null }],
+]
+for (const [what, watches] of otherLostWatches) {
+  test(`ci-pending: ${what} lost ends the lane failed at ci`, async () => {
+    const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, ...watches })
+    assert.deepEqual([result.status, result.stage], ['failed', 'ci'], result.reason)
+  })
+}
+
 const failedTester = { verdict: 'FAIL', blocking: [{ where: 'x.py:9', kind: 'defect', text: 'the save button does nothing', rule: 'r', evidence: 'e' }], followups: [], testedTip: resumeTip }
 const stopsAfterSecondWatch = [
   ['a second pending read', pendingAtTip],
@@ -212,4 +241,5 @@ test('ci-pending: the one second watch stays spent on a later tip', async () => 
   })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
   assert.ok(launchedAgents.includes('ci-2') && !launchedAgents.includes('ci-3'), launchedAgents.join())
+  assert.match(result.reason, /pending at two watches[\s\S]*ci-0[\s\S]*ci-2/)
 })

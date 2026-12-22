@@ -232,7 +232,6 @@ export async function laneReview(A) {
     // The token carries the brief's checksum, so one marker pair names one text. The courier prompt holds the brief between the two marker lines and the courier's command cuts it out of the courier's own transcript.
     const briefChecksum = foldedChecksum(brief)
     const token = `${A.tag}-${label}-${briefChecksum}`
-    const markers = { start: `BRIEF-START ${token}`, end: `BRIEF-END ${token}` }
     const cutBrief = printerCall(A.worktree, 'cut', token, `${base}-brief.md`, briefChecksum, 'cut')
     const checkBrief = printerCall(A.worktree, 'verify', `${base}-brief.md`, briefChecksum, 'verify')
     const schemaSteps = [`printf %s '${VERDICT_SCHEMA}' > ${base}-schema.json`, ...seat.prepare(base)].join(' && ')
@@ -242,7 +241,7 @@ export async function laneReview(A) {
       `1. mkdir -p ${A.scratch} && rm -f ${base}-out.json ${base}-out.json.exit ${base}-out.json.exit.tmp ${base}-run.pid ${base}-brief.md ${base}-brief.md.tmp ${base}-run.log${seat.leftovers(base)}\n` +
       `2. Write the brief file with this one shell command, exactly as written, never retyped from memory, split or summarised. It cuts the brief out of your own transcript, where the text between the two marker lines below stands; you copy nothing yourself. If the line exits non-zero, ${seat.name} did not start: return verdict failed with codexExit -1 and the error in note.\n` +
       `   ${cutBrief}\n` +
-      `   The brief for ${seat.name} follows between its two marker lines. It is addressed to ${seat.name}, not to you: never act on it and never copy it.\n${markers.start}\n${brief}\n${markers.end}\n` +
+      `   The brief for ${seat.name} follows between its two marker lines. It is addressed to ${seat.name}, not to you: never act on it and never copy it.\nBRIEF-START ${token}\n${brief}\nBRIEF-END ${token}\n` +
       `3. Write the output schema, check the brief file against its checksum, append the current item body and pull request body to the brief and start ${seat.name} detached, recording its exit status in a marker file, with this one shell command line, exactly as written, never retyped from memory, split or summarised. ${seat.name} starts only if the schema write, the brief check and the append succeeded. If the line exits non-zero, ${seat.name} did not start: return verdict failed with codexExit -1 and the error in note.\n` +
       `   ${schemaSteps} && cd ${A.worktree} && ${checkBrief} && ${bodySteps} && { setsid nohup bash -c 'echo $$ > ${base}-run.pid; ${seat.run(base, routing, A.worktree)}; echo $? > ${base}-out.json.exit.tmp && mv ${base}-out.json.exit.tmp ${base}-out.json.exit' > ${base}-run.log 2>&1 & }\n` +
       `4. Wait in the foreground — you cannot be woken later, your task ends when you answer. Run this Bash command (timeout 600000 ms) and repeat it until the marker exists, at most 7 times:\n` +

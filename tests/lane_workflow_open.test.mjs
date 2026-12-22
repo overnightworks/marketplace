@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { runLane, built, builtLane, builtBody, resumeArgs, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, docsFinding, defectWithoutDraft, goOnLine, OPENED_PULL, courierBriefOf, noWait, homeProbe, withHome, withWorktree } from './lane_workflow_harness.mjs'
+import { runLane, built, builtLane, builtBody, resumeArgs, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, docsFinding, defectWithoutDraft, goOnLine, OPENED_PULL, courierBriefOf, noWait, homeProbe, withHome, withWorktree, required, check, ciAnswer } from './lane_workflow_harness.mjs'
 
 const tipOnly = { ...resumeArgs, pr: undefined }
 const reviewApproved = { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
@@ -77,6 +77,13 @@ for (const [form, args, answers, ciCheckError = lastChild] of [
     assert.ok(!actions.some(action => /read failed/.test(action)))
   })
 }
+
+test('an awaiting-head result at ci names the unclosed parent before the landing', async () => {
+  const { result } = await runLane({ ...builtLane, e2e: undefined, e2eNone: 'nothing runs' }, { ...builtApproved, open: { check_error: lastChild }, 'ci-0': ciAnswer([check(required, 'pending')], { green: false }), 'ci-read-0': { check_error: lastChild } })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'], result.reason)
+  assert.match(result.requiredHeadActions[0], /`Closes o\/n#231`/)
+  assert.match(result.requiredHeadActions[1], /landing run/)
+})
 
 test('a run started with pr and tip opens nothing', async () => {
   const { result, launchedAgents, createdPulls } = await runLane(resumeArgs, reviewApproved)

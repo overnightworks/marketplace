@@ -1,0 +1,7 @@
+claim_id = "4500360bb9724965a3e2e62cbc5a5fcf"
+agent = "Claude 8a0452f2-d03b-4a54-a3b9-16538c91efed"
+role = "builder"
+base = "3d0736f238e6929ac1cab56febe74406fef2f9ba"
+branch = "claude/issue-951-pull-orders-in-head-md-become-priorities"
+scope = ["docs/contract/HEAD.md", "plugins/atelier/skills/aco/SKILL.md", "plugins/atelier/skills/board-hygiene/SKILL.md"]
+opened_commit = "5c11deb7f7afd4fff56e701fae8639b6ce6859d7"

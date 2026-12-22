@@ -1,0 +1,7 @@
+claim_id = "e5fc673614c64a9fa7af88fc1c7489d0"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "f9ee9abffe64152b3c1f31e0216abed840019086"
+branch = "claude/issue-326-sonar-anonymous-read"
+scope = ["plugins/atelier/skills/sonar-distributor/SKILL.md"]
+opened_commit = "7e5a9aa3ee68791e6296f1bc060bd00d2183839f"

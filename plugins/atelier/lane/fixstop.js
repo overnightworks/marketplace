@@ -11,7 +11,7 @@ async function awaitHeadOnDispute(fixed, blocking, batch) {
   disputed.push(...fixed.disputed)
   if (!adoptFixerTip(fixed)) {
     const landsOnTip = blocking.every(isCiFinding) && provenOnTip()
-    return openResult('awaiting-head', 'fix', { reason: 'the fixer disputes every finding with counter-evidence and committed nothing', lastBlocking: blocking, noResume: `the fixer committed nothing and the head rules on the dispute first; ${landsOnTip ? 'when CI is green on the tip the head lands without a new run (requiredHeadActions)' : 'lane.md\'s passage on a finding the head settled gives the run that follows'}`, ...(landsOnTip && { requiredHeadActions: [restCheckAction()] }) })
+    return openResult('awaiting-head', 'fix', { reason: 'the fixer disputes every finding with counter-evidence and committed nothing', lastBlocking: blocking, noResume: `the fixer committed nothing and the head rules on the dispute first; ${landsOnTip ? 'when CI is green on the tip the head lands without a new run (requiredHeadActions)' : 'lane.md\'s passage on a finding the head settled gives the run that follows'}`, ...(landsOnTip && { requiredHeadActions: restCheckActions() }) })
   }
   return openResult('awaiting-head', 'fix', { reason: 'the fixer disputes findings with counter-evidence; the returned tip carries fix commits no reviewer has seen', lastBlocking: blocking, next: fixRoundNext(batch, fixed),
     requiredHeadActions: ['settle the dispute first and add the ruling to answers of the new run; if the finding stands, add it as fixFirst too'] })

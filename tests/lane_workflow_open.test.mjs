@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { runLane, built, builtLane, builtBody, resumeArgs, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, docsFinding, defectWithoutDraft, goOnLine, OPENED_PULL, courierBriefOf, noWait, homeProbe, withHome, withWorktree, required, check, ciAnswer, verdictLink, verdictFailing, declaredOnly } from './lane_workflow_harness.mjs'
+import { runLane, built, builtLane, builtBody, resumeArgs, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, docsFinding, defectWithoutDraft, goOnLine, OPENED_PULL, courierBriefOf, noWait, homeProbe, withHome, withWorktree, required, check, ciAnswer, verdictLink, verdictFailing, declaredOnly, redOnHead } from './lane_workflow_harness.mjs'
 
 const tipOnly = { ...resumeArgs, pr: undefined }
 const reviewApproved = { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
@@ -82,14 +82,18 @@ for (const [form, args, answers, ciCheckError = lastChild] of [
 const redVerdictCi = ciAnswer([{ ...check(required, 'fail'), link: verdictLink }], { green: false, failing: verdictFailing, base_log: declaredOnly })
 const untested = { ...builtLane, e2e: undefined, e2eNone: 'nothing runs' }
 
-for (const [name, ciAnswers] of [
-  ['for pending checks', { 'ci-0': ciAnswer([check(required, 'pending')], { green: false }), 'ci-read-0': { check_error: lastChild } }],
-  ['for an unreachable GitHub', { 'ci-read-0': { network_error: 'Could not resolve host: api.github.com', network_fails: 'always' } }],
-  ['on a refusal of the merge door', { 'ci-0': redVerdictCi, 'ci-read-0': { check_error: lastChild } }],
+const redCheckCi = ciAnswer([check(required, 'pass'), check('Node: tests', 'fail')], { green: false, failing: [redOnHead('Node: tests')] })
+const disputedCheck = { head: resumeTip, mergeResolvedLaneConflict: false, files: [], regression: [], blocked: false, disputed: [{ finding: 1, where: 'Node: tests', text: 'red', counterEvidence: 'passes on main' }] }
+
+for (const [name, stage, ciAnswers] of [
+  ['at ci for pending checks', 'ci', { 'ci-0': ciAnswer([check(required, 'pending')], { green: false }), 'ci-read-0': { check_error: lastChild } }],
+  ['at ci for an unreachable GitHub', 'ci', { 'ci-read-0': { network_error: 'Could not resolve host: api.github.com', network_fails: 'always' } }],
+  ['at ci on a refusal of the merge door', 'ci', { 'ci-0': redVerdictCi, 'ci-read-0': { check_error: lastChild } }],
+  ['at fix for a disputed CI-only batch', 'fix', { 'ci-0': redCheckCi, 'ci-read-0': { check_error: lastChild }, 'fix-1': disputedCheck }],
 ]) {
-  test(`an awaiting-head result at ci ${name} names the unclosed parent before the landing`, async () => {
+  test(`an awaiting-head result ${name} names the unclosed parent before the landing`, async () => {
     const { result } = await runLane(untested, { ...builtApproved, open: { check_error: lastChild }, ...ciAnswers }, noWait)
-    assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'], result.reason)
+    assert.deepEqual([result.status, result.stage], ['awaiting-head', stage], result.reason)
     assert.match(result.requiredHeadActions[0], /`Closes o\/n#231`/)
     assert.match([result.reason, ...result.requiredHeadActions.slice(1)].join('\n'), /landing run/)
   })

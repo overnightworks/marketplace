@@ -67,7 +67,7 @@ SHARED = json.loads("""
   "LAND_POLL_SECONDS": 570,
   "LAND_ASK_TIMEOUT_SECONDS": 600,
   "defaults": {
-    "wait": {"exhausted":[],"slept":0,"until":0},
+    "wait": {"exhausted":[],"quotas":[],"slept":0,"until":0},
     "open": {"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},
     "patch": {"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},
     "branch": {"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},
@@ -811,7 +811,7 @@ def probed(ran: Ran, now: int, pause: int) -> dict[str, Json] | None:
         return None
     times = {name: found for name, (headers, refused) in answers.items() if (found := named_time(headers, refused, now))}
     return {
-        "quotas": [f"{name} {headers['x-ratelimit-remaining']}" for name, (headers, _refused) in answers.items() if "x-ratelimit-remaining" in headers],
+        "quotas": [f"{name} {headers['x-ratelimit-remaining']}" for name, (headers, _refused) in answers.items() if headers.get("x-ratelimit-remaining", "").isdigit()],
         "exhausted": sorted(times),
         "until": max(times.values()) if times else now + pause if pause else 0,
     }

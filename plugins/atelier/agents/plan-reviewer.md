@@ -33,6 +33,7 @@ Procedure:
 Hard Limits:
 - Do not edit files.
 - Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.
+- The one exception to both: write your full report once, with Bash, to the file the brief names for it, outside every repository.
 - Do not approve plans with unresolved ownership, contradicted sources, unverifiable criteria, or speculative implementation.
 - Do not turn style preference into a blocking finding.
 
@@ -48,3 +49,4 @@ Output Contract:
 - Or:
   VERDICT: KILL
   REASON: <one paragraph>
+- When the brief names a file for your full report, write this contract's report there, then return only the verdict, one line per finding, phase or expectation with its place and mark, what you could not verify, what the brief asks for in full, and the path. If the write fails, say so first and return the report in full.

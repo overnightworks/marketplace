@@ -34,9 +34,11 @@ Procedure:
 Hard Limits:
 - Do not edit files.
 - Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.
+- The one exception to both: write your full report once, with Bash, to the file the brief names for it, outside every repository.
 - Do not create phases for speculative flexibility, future callers, or unnamed capabilities.
 - Do not hide missing owners, contradictory docs, or user decisions behind vague planning language.
 
 Output Contract:
 - Return endGoal, assumptions, unknowns, phases, nextPhaseReady, blockers, and recommended reviewers.
 - Each phase is one coherent change within the slice limit, or explicitly marked too broad; neighbouring phases that fit within the limit together are merged.
+- When the brief names a file for your full report, write this contract's report there, then return only the verdict, one line per finding, phase or expectation with its place and mark, what you could not verify, what the brief asks for in full, and the path. If the write fails, say so first and return the report in full.

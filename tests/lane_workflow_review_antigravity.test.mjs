@@ -46,7 +46,7 @@ function scene({ bulkBytes } = {}) {
   installFake(bin, 'bwrap', FAKE_BWRAP)
   installFake(bin, 'agy', fakeAgy(root))
   const environment = { ...process.env, PATH: `${bin}:${process.env.PATH}`, HOME: home }
-  // The courier's own steps, run for real: its transcript, the start line, the wait for the exit marker and the answer its step 6 gives.
+  // The courier's own steps, run for real: its transcript, the start line, the wait for the exit marker and the answer its step 5 gives.
   const startFailures = []
   const seat = (printed, exit = 0) => {
     const stdout = path.join(root, `stdout-${fs.readdirSync(root).length}`)

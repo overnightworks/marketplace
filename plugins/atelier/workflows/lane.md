@@ -258,8 +258,8 @@ The design skill is advice and never blocks a landing:
   command inside the `bwrap` bind, with the composed model id `gemini-4-neon-high`, the rules of
   the `code-reviewer` agent inlined in the brief, and a deny list for MCP tools and URL reads. The
   seat runs no command, so the start line appends the whole lane's `git diff` and its numstat to the
-  brief outside the bind, and a brief at the 128 KiB argument limit of agy is a failed start. A
-  judge step in the start line reads the one JSON envelope fail closed: only an agy exit 0, status
+  brief outside the bind, and a brief at the 128 KiB argument limit of agy is a failed start. The
+  printer's `judge` step in the start line reads the one JSON envelope fail closed: only an agy exit 0, status
   `SUCCESS`, no denied action and a `structured_output` valid against the verdict schema write the out file, so any other
   run ends with a non-zero marker or no valid out file and is a failed round. A failed Antigravity
   seat carries no usage limit and no refusal (their shapes are unobserved) and never reaches the
@@ -397,14 +397,12 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   included. The printer checks it before its first command, runs its commands in the
   worktree and ends before any command on an argument that starts with a dash, so an agent that retypes a path, a run id, a sha or the
   worktree gets none of the printer's commands run with the mistyped value: the printer prints no
-  relay line, the reader fails the line, and the one reread follows. A courier's brief cut and
-  brief check type no Python source: a courier cuts its brief out of its own workflow transcript and
-  compares its checksum through the printer's `cut` and `verify` steps, which are launcher calls under the
-  CRC of their own, print no line and end the command chain with `NO_BRIEF_RECORD` or `BRIEF_MISMATCH`
-  (a retyped brief path or token fails the CRC before anything is cut). No courier command is `python3 -c`.
-  The one Python source a relay step still types is the Antigravity judge script: the review step's seat
-  writes it with `printf` into its scratch directory and runs it with `python3`, outside any argument CRC;
-  its owner is `plugins/atelier/lane/review.js` (`AGY_JUDGE`).
+  relay line, the reader fails the line, and the one reread follows. A courier types no Python
+  source. It cuts its brief out of its own workflow transcript and compares its checksum through the printer's
+  `cut` step, in the same command line as the command that reads the brief, and the Antigravity seat's envelope is
+  read by the printer's `judge` step. Both are launcher calls under a CRC of their own and print no line: a refusal
+  ends the command chain non-zero, and `cut` names `NO_BRIEF_RECORD` or `BRIEF_MISMATCH`
+  (a retyped path or token fails the CRC before the step does anything). No courier command is `python3 -c`.
 - A relay line carries no value equal to its default (an exit code 0 with no error text, an empty list, a null that
   reports nothing, a stored-runs view with nothing stored): one declaration per relay step in the shared block of `lane/printer.py` (the script carries it as `RELAY_SHARED`) names the
   defaults, the printer leaves them off, and the script puts them back only after the line's CRC32 passed. The reader

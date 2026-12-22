@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, courierBriefOf, relayCommandOf, installFake, storedLane, APPROVE, PASS, greenCi, resumeFix, resumeFixedTip, resumeTip, materialLane, failedAtReview, failedCourier, gateFinding } from './lane_workflow_harness.mjs'
+import { runLane, courierBriefOf, relayCommandOf, underCoverage, writeCourierTranscript, installFake, storedLane, APPROVE, PASS, greenCi, resumeFix, resumeFixedTip, resumeTip, materialLane, failedAtReview, failedCourier, gateFinding } from './lane_workflow_harness.mjs'
 
 const antigravityGate = { model: 'gemini-4-neon', effort: 'high' }
 const antigravityLane = { ...materialLane, routing: { gate: antigravityGate } }
@@ -46,16 +46,16 @@ function scene({ bulkBytes } = {}) {
   installFake(bin, 'bwrap', FAKE_BWRAP)
   installFake(bin, 'agy', fakeAgy(root))
   const environment = { ...process.env, PATH: `${bin}:${process.env.PATH}`, HOME: home }
-  // The courier's own steps, run for real: the brief file, the start line, the wait for the exit marker and the answer its step 6 gives.
+  // The courier's own steps, run for real: its transcript, the start line, the wait for the exit marker and the answer its step 5 gives.
   const startFailures = []
   const seat = (printed, exit = 0) => {
     const stdout = path.join(root, `stdout-${fs.readdirSync(root).length}`)
     fs.writeFileSync(stdout, typeof printed === 'string' ? printed : JSON.stringify(printed))
     return (prompt) => {
       const base = prompt.match(/(\/\S+)-run\.pid/)[1]
-      fs.writeFileSync(`${base}-brief.md`, courierBriefOf(prompt).brief)
+      writeCourierTranscript(home, prompt)
       const startLine = prompt.split('\n').find(line => line.includes('setsid nohup bash -c')).trim()
-      const started = spawnSync('sh', ['-c', relayCommandOf(startLine)], { cwd: root, env: { ...environment, FAKE_AGY_STDOUT: stdout, FAKE_AGY_EXIT: String(exit) }, encoding: 'utf8' })
+      const started = spawnSync('sh', ['-c', underCoverage(relayCommandOf(startLine))], { cwd: root, env: { ...environment, FAKE_AGY_STDOUT: stdout, FAKE_AGY_EXIT: String(exit) }, encoding: 'utf8' })
       if (started.status !== 0) {
         startFailures.push(started.stderr)
         return failedCourier({ codexExit: -1, note: started.stderr })
@@ -92,6 +92,15 @@ test('antigravity-gate: the seat starts agy under the read-only bind with the co
   const { permissions } = JSON.parse(fileAtStart('settings-at-start'))
   assert.deepEqual(permissions.deny, ['read_url(*)', 'mcp(*)'])
   assert.deepEqual(permissions.allow, [])
+})
+
+test('antigravity-gate: the start line judges the envelope by a printer step and types no Python source', async () => {
+  const { lane, seat } = scene()
+  const { agentCalls } = await runLane(lane, gatedBy(seat(successEnvelope(approvedVerdict))))
+  const { prompt } = agentCalls['r0-gate']
+  const startLine = prompt.split('\n').find(line => line.includes('setsid nohup bash -c'))
+  assert.match(startLine, /> \S+-envelope\.json && atelier_relay\.py [0-9a-f]{40} .*judge/)
+  assert.doesNotMatch(prompt, /python3|judge\.py|import json/)
 })
 
 test('antigravity-gate: the seat\'s brief carries the rules of the code-reviewer agent', async () => {

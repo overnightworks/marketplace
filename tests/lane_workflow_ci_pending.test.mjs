@@ -203,3 +203,13 @@ for (const [what, secondAnswer] of stopsAfterSecondWatch) {
     assert.deepEqual([result.testerAtStop?.verdict, result.testerAtStop?.blocking[0].text], ['FAIL', 'the save button does nothing'])
   })
 }
+
+test('ci-pending: the one second watch stays spent on a later tip', async () => {
+  const pendingAfterFix = ciAnswer([check(required, 'pending')], { head: roundTip(1), green: false })
+  const { result, launchedAgents } = await runLane(resumeArgs, {
+    'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': pendingAtTip, 'ci-1': ciAnswer([check('b', 'fail'), check(required, 'pass')], { head: resumeTip, green: false }),
+    'fix-1': reviewedRoundFix(1), 'r1-review': APPROVE, 'ci-2': pendingAfterFix, 'ci-3': pendingAfterFix,
+  })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
+  assert.ok(launchedAgents.includes('ci-2') && !launchedAgents.includes('ci-3'), launchedAgents.join())
+})

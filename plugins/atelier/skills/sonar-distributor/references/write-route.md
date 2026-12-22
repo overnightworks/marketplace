@@ -53,10 +53,11 @@ large binary run with the project's credential:
 version=8.1.0.6389
 archive="sonar-scanner-cli-$version-linux-x64.zip"
 base="https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/$archive"
-curl -fsSLO "$base" && curl -fsSLO "$base.sha256" &&
+: "${SONAR_TOKEN:?this route writes and needs it}" &&
+  curl -fsSLO "$base" && curl -fsSLO "$base.sha256" &&
   printf '%s  %s\n' "$(cat "$archive.sha256")" "$archive" | sha256sum -c - &&
   unzip -q "$archive" &&
-  SONAR_TOKEN="$(cat <credential>)" SONAR_HOST_URL=https://sonarcloud.io \
+  SONAR_HOST_URL=https://sonarcloud.io \
     "./sonar-scanner-$version-linux-x64/bin/sonar-scanner" \
     -Dsonar.pullrequest.key=<n> -Dsonar.pullrequest.branch=<head> -Dsonar.pullrequest.base=main \
     -Dsonar.scm.disabled=true -Dsonar.qualitygate.wait=false
@@ -70,9 +71,10 @@ stops at a checksum that cannot parse, which names the wrong cause and one step
 too late.
 
 The token goes in the environment, never `-Dsonar.token=`, for the `ps` reason
-of "API access". Read the result under `pullRequest=<n>` with the API route in
-SKILL.md "API access", and `api/components/tree` in the same scope for the file list, which
-tells a finding that was fixed apart from a file that dropped out of scope.
+of the procedure's step 1. Read the result with the calls of that step,
+`pullRequest=<n>` in place of `branch`, and `api/components/tree` in the same
+scope for the file list, which tells a finding that was fixed apart from a file
+that dropped out of scope.
 
 Two refusals a reader hits first (measured with scanner CLI
 `8.1.0.6389`):

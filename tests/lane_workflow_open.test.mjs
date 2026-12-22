@@ -83,10 +83,11 @@ const redVerdictCi = ciAnswer([{ ...check(required, 'fail'), link: verdictLink }
 const untested = { ...builtLane, e2e: undefined, e2eNone: 'nothing runs' }
 
 const redCheckCi = ciAnswer([check(required, 'pass'), check('Node: tests', 'fail')], { green: false, failing: [redOnHead('Node: tests')] })
+const pendingCi = ciAnswer([check(required, 'pending')], { green: false })
 const disputedCheck = { head: resumeTip, mergeResolvedLaneConflict: false, files: [], regression: [], blocked: false, disputed: [{ finding: 1, where: 'Node: tests', text: 'red', counterEvidence: 'passes on main' }] }
 
 for (const [name, stage, ciAnswers] of [
-  ['at ci for pending checks', 'ci', { 'ci-0': ciAnswer([check(required, 'pending')], { green: false }), 'ci-read-0': { check_error: lastChild } }],
+  ['at ci for pending checks', 'ci', { 'ci-0': pendingCi, 'ci-read-0': { check_error: lastChild }, 'ci-1': pendingCi, 'ci-read-1': { check_error: lastChild } }],
   ['at ci for an unreachable GitHub', 'ci', { 'ci-read-0': { network_error: 'Could not resolve host: api.github.com', network_fails: 'always' } }],
   ['at ci on a refusal of the merge door', 'ci', { 'ci-0': redVerdictCi, 'ci-read-0': { check_error: lastChild } }],
   ['at fix for a disputed CI-only batch', 'fix', { 'ci-0': redCheckCi, 'ci-read-0': { check_error: lastChild }, 'fix-1': disputedCheck }],

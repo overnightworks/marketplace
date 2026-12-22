@@ -92,6 +92,16 @@ test('ci-flake-rerun: a setup failure whose re-run stays red and whose findings 
   assert.deepEqual(rerunLabels(launchedAgents), ['ci-0-rerun-1'])
 })
 
+test('ci-flake-rerun: a pending read after the re-run ends awaiting-head at ci without a second watch', async () => {
+  const ownJob = redJob('Node: tests', 'Run the node tests')
+  const stillRunning = { checks: [check(required, 'pass'), check('Node: tests', 'pending')] }
+  const stillGoing = { ...reranPass, bucket: 'pending' }
+  const { result, launchedAgents } = await driveCi(redWatch([ownJob]), lane, undefined, { 'fix-2': flakeFix('Node: tests'), 'ci-1-rerun-1': stillGoing, 'ci-read-1': stillRunning })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'], result.reason)
+  assert.doesNotMatch(result.reason, /watched twice/)
+  assert.ok(!launchedAgents.includes('ci-2'), launchedAgents.join())
+})
+
 test('ci-flake-rerun: a red after the re-run goes to the head', async () => {
   const { result, launchedAgents } = await driveCi(redWatch([redJob('Node: tests', 'Run the node tests')]), lane, undefined, { 'fix-2': flakeFix('Node: tests'), 'ci-1-rerun-1': rerunRed })
   assert.equal(result.status, 'awaiting-head', result.reason)

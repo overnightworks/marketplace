@@ -694,6 +694,8 @@ let uncoveredPaths = ''  // the paths aco check named outside the claim at the l
 let doorOpened = false  // the last CI read was a verdict red that quality's merge door accepted
 let lockRetried = false
 let rerunRed  // the red jobs a flake dispute hands to the next watch for one re-run
+let firstPendingWatch  // the CI watch that ended pending and spent the run's one second watch: its number and tip
+let ciSecondWatch  // what a ready-to-land result says when CI ended only in that second watch
 // What the CI step read at this tip, for a tester that starts after it: the state and the red checks with their run and job ids.
 function ciReadOf(ci) {
   const redChecks = ci.red.map(job => '"' + job.name + '" (run ' + (job.runId || 'none') + ', job ' + (job.jobId || 'none') + ')')
@@ -755,7 +757,17 @@ while (true) {
   }
   history.push({ after: spent.total, by: `ci-${n - 1}`, verdict: ci.verdict, blocking: ci.failing.map(f => f.where), deterministic: ci.failing.filter(f => f.deterministic === true).map(f => f.where) })
   if (ci.readError) return await openResult('failed', 'ci', { reason: ci.readError })
-  if (ci.pending) return await openResult('awaiting-head', 'ci', { reason: `${ci.pending} Start a new run with ${runForm()} once CI has finished.`, ...(provenOnTip() && { requiredHeadActions: restCheckActions() }) })
+  if (ci.pending) {
+    // The batch of a flake re-run is consumed by now, so another watch would lose it.
+    if (!firstPendingWatch && !rerunBatch) {
+      firstPendingWatch = { number: n - 1, tip }
+      log(`CI is still pending at ${tip}; watching it once more`)
+      continue
+    }
+    const watchedTwice = firstPendingWatch ? ` CI was watched twice in this run, as ci-${firstPendingWatch.number} at ${firstPendingWatch.tip} and ci-${n - 1} at ${tip}.` : ''
+    return await openResult('awaiting-head', 'ci', { reason: `${ci.pending}${watchedTwice} Start a new run with ${runForm()} once CI has finished.`, ...(provenOnTip() && { requiredHeadActions: restCheckActions() }) })
+  }
+  if (firstPendingWatch?.number === n - 2) ciSecondWatch = `CI at ${tip} was still pending after ci-${n - 2} and ended only in the second watch, ci-${n - 1}`
   if (unproven) return await openResult('failed', 'ci', { reason: `CI reported green, but the check listing does not prove it: ${unproven}` })
   // The one re-run of a disputed flake came back red (a red shared with main aside): the disagreement between the fixer and CI is the head's.
   if (rerunBatch && !clear && !sharedOnly) return await awaitHeadOnDispute(rerunBatch.fixed, rerunBatch.blocking)
@@ -807,7 +819,7 @@ if (segmentBegun) {
 }
 return resultInOrder({
   status: 'ready-to-land', pr, tip, spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), routingLine: finalRoutingLine, ...recordView(finalRecord, began), history, followups: stillOpen, raisedBeforeTip: raisedBeforeTip(stillOpen), folded: foldedFollowups(), disputed,
-  ...gateUnseenView(), ...sampledView(),
+  ...gateUnseenView(), ...sampledView(), ...(ciSecondWatch && { ciSecondWatch }),
   requiredHeadActions: [
     ...(OPERATOR_WORD ? [`quote the operatorWord with its source in the body of pull request #${pr}: the lane may have run above the effort cap or on fable on the operator's word`] : []),
     ...(gateRefused || (MATERIAL && isGateStandIn('gate', ROUTING.gate.model, ROUTING.gate.effort)) ? [`name the opus/high stand-in as the final gate in the body of pull request #${pr}: ${gateRefused ? 'Codex refused the gate model' : 'the lane ran no Codex gate'}`] : []),

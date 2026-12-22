@@ -695,7 +695,7 @@ async function watchCi(n, rerun) {
 let n = 0
 let testCalls = 0
 // A mechanical merge of main keeps a stored tester pass at the approved tip, unless a fix since touched production.
-const testerPassStands = mechanicalMerge && !productionSinceTest && Boolean(firstBegan?.tested.some(sha => sameCommit(sha, A.tip)))
+const testerPassStands = mechanicalMerge && !productionSinceTest && Boolean(firstBegan.tested?.some(sha => sameCommit(sha, A.tip)))
 let needTest = !E2E_NONE && !testerPassStands
 let uncoveredPaths = ''  // the paths aco check named outside the claim at the last CI read, or null when that read failed
 let doorOpened = false  // the last CI read was a verdict red that quality's merge door accepted

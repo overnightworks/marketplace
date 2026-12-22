@@ -32,9 +32,11 @@ const withoutStoredPass = [
   ['a stored tester run with a blocking finding', [storedTestRun(resumeTip, { blocking: 1 }), storedOwnRun()]],
 ]
 
-for (const [what, stored] of withoutStoredPass) {
+const unreadableStore = [['stored runs that cannot be read', { show_code: 2, show_error: 'bad shape' }]]
+
+for (const [what, begin] of [...withoutStoredPass.map(([what, stored]) => [what, { stored_runs: stored }]), ...unreadableStore]) {
   test(`pull run: a mechanical merge with ${what} runs the tester`, async () => {
-    const run = await runLane(pullRun, { sync: mergeOfMain(), ...answers, begin: { stored_runs: stored } })
+    const run = await runLane(pullRun, { sync: mergeOfMain(), ...answers, begin })
     assert.equal(run.result.status, 'ready-to-land', run.result.reason)
     assert.deepEqual([launched(run, 'fix-'), launched(run, 'e2e-')], [[], ['e2e-0']])
   })

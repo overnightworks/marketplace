@@ -273,7 +273,7 @@ The design skill is advice and never blocks a landing:
   the gate. The head names it in the pull request on every risk class. A new run tries Codex
   first. A Codex review seat (`reviewer` codex) refused for its model is replaced the same way:
   the opus/high stand-in runs with the review's brief in the same round and is held for the rest
-  of the run, and the head actions add naming the Opus 5.5 stand-in as the independent reviewer
+  of the run, and the head actions add naming the opus/high stand-in as the independent reviewer
   in the pull request body. A login error, an unknown model, a capacity line, a usage limit and
   any other failed run keep their ends.
 

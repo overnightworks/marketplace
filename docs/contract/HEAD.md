@@ -41,11 +41,11 @@ the background; it ends when the card is settled. The session-start list and
 expectation lists follow their own rules below.
 
 Every question for the operator first goes to a fresh, unbiased agent on Fable
-5.2 at xhigh: whether the head can solve it itself, which solution is best
-across repositories, whether its concept holds and whether something else is
-wrong. A fresh Opus 5.5 at xhigh counter-checks that verdict, and only a
-question both let stand is written and posted as a card. While Fable is at its
-usage limit, a second fresh Opus 5.5 at xhigh stands in for it.
+at xhigh: whether the head can solve it itself, which solution is best across
+repositories, whether its concept holds and whether something else is wrong. A
+fresh Opus at xhigh counter-checks that verdict, and only a question both let
+stand is written and posted as a card. While Fable is at its usage limit, a
+second fresh Opus at xhigh stands in for it.
 
 A step the operator must run is one paste (a command line with its `cd`, one
 shipped script or one link) and at most one short action, answered yes or no;
@@ -283,7 +283,7 @@ Before anchoring a new or changed standing rule (in either contract file, a
 doctrine document or the coordination process), write the problem, the
 proposed rule and its cost as a proposal, and have a fresh independent agent
 on another provider counter-check whether it solves the problem in the best
-way (until Codex serves `gpt-6-astra` again, on Fable 5.2 at xhigh, or Opus 5.5
+way (until Codex serves `gpt-6-astra` again, on Fable at xhigh, or Opus
 at xhigh while Fable is at its usage limit); rebuild what does not survive. A
 change that can be rolled back
 then lands at once as a trial: an open item naming what it changed, how it is
@@ -387,14 +387,13 @@ Lane work keeps its own reviews.
 - **Independence.** A builder never reviews its own work. A required final
   gate runs in fresh context on a provider column other than the builder's or,
   while that provider is at its usage limit or refuses the gate model, on Opus
-  5.5 at high, named in the pull request; with no eligible gate provider, it
-  waits. Saving budget never
-  weakens required verification: every implementation lane keeps its
-  independent review. Each required review brief carries the contract core (the
-  current item body, the candidate diff and the verification evidence), with
-  rulings and neighbours folded into the body, never passed beside it. No
-  override changes reviewer independence, nor gate provider separation beyond
-  that stand-in.
+  at high, named in the pull request; with no eligible gate provider, it
+  waits. Saving budget never weakens required verification: every
+  implementation lane keeps its independent review. Each required review brief
+  carries the contract core (the current item body, the candidate diff and the
+  verification evidence), with rulings and neighbours folded into the body,
+  never passed beside it. No override changes reviewer independence, nor gate
+  provider separation beyond that stand-in.
 - **Re-checks.** A delta re-check carries the contract core and the raised
   findings and asks whether the repair opened something new; it covers only the
   raised delta when the fix is strictly isolated and the integrated tree outside
@@ -432,14 +431,14 @@ high.
 
 | Work | Claude | Codex | Grok | Antigravity |
 |---|---|---|---|---|
-| Mechanical: landing, body edits, search, repetition, a behaviour-neutral fix batch | Haiku 5.5, low or medium | — | 4.6 | — |
-| Build, fix | Sonnet 5.5, medium | gpt-6-astra | 4.6 | Gemini 4 Neon, high |
-| Hard build or fix: a material lane, a build past the slice limit (`CONTRACT.md`, Code), a lane's third fix round on, a failed cheaper attempt | Sonnet 5.5, high | gpt-6-astra | 4.6 | Gemini 4 Neon, high |
-| Fact finding, test | Sonnet 5.5, medium; a material lane's test at high | gpt-6-astra | 4.6 | Gemini 4 Neon, high |
-| Ordinary code, test or diff review | Sonnet 5.5, high | gpt-6-astra | — | Gemini 4 Neon, high |
-| Material review; the hardest proof | Opus 5.5, medium | gpt-6-astra | 4.6 (no reviews) | Gemini 4 Neon, high |
-| Plan review; architecture, security or product decision | Opus 5.5, high | gpt-6-astra | 4.6 (no reviews) | Gemini 4 Neon, high |
-| Required final gate (provider: Reviews and gates, Independence) | Opus 5.5, high | gpt-6-astra | — | Gemini 4 Neon, high |
+| Mechanical: landing, body edits, search, repetition, a behaviour-neutral fix batch | Haiku, low or medium | — | 4.6 | — |
+| Build, fix | Sonnet, medium | gpt-6-astra | 4.6 | Gemini 4 Neon, high |
+| Hard build or fix: a material lane, a build past the slice limit (`CONTRACT.md`, Code), a lane's third fix round on, a failed cheaper attempt | Sonnet, high | gpt-6-astra | 4.6 | Gemini 4 Neon, high |
+| Fact finding, test | Sonnet, medium; a material lane's test at high | gpt-6-astra | 4.6 | Gemini 4 Neon, high |
+| Ordinary code, test or diff review | Sonnet, high | gpt-6-astra | — | Gemini 4 Neon, high |
+| Material review; the hardest proof | Opus, medium | gpt-6-astra | 4.6 (no reviews) | Gemini 4 Neon, high |
+| Plan review; architecture, security or product decision | Opus, high | gpt-6-astra | 4.6 (no reviews) | Gemini 4 Neon, high |
+| Required final gate (provider: Reviews and gates, Independence) | Opus, high | gpt-6-astra | — | Gemini 4 Neon, high |
 
 - A fix batch is behaviour-neutral when none of its findings can change
   behaviour: wording, a local rename, formatting, a one-line scanner fix. One
@@ -454,7 +453,7 @@ high.
   (a plan review, an architecture, security or product decision and the final
   gate at high), every other model at high; the question check in Role runs at
   xhigh. An architecture decision, its plan review or research the operator
-  ordered runs at xhigh on Fable 5.2, or on Opus 5.5 while Fable is at its
+  ordered runs at xhigh on Fable, or on Opus while Fable is at its
   usage limit, unless he names another model or effort; a re-check after a
   revision keeps its row in the table. Other work above the cap needs his word,
   quoted in the item, and runs in the lane workflow with that word as its

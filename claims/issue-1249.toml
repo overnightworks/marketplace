@@ -1,8 +1,0 @@
-claim_id = "8d0f5a2936a048708947e2f759502e74"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "20ad30c6cf3e61d0556b8277761d9a4b3e9ed74e"
-branch = "claude/issue-1249-second-ci-watch"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "c489d8d6b4b6f133ce89276540fddef7f82bd740"
-whole_reason = "The second watch and its rule in lane.md land together."

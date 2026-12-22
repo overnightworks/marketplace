@@ -30,6 +30,7 @@ const withoutStoredPass = [
   ['a stored run at the tip that ran no tester', [storedTestRun(resumeTip, { ran: ['review'] }), storedOwnRun()]],
   ['a stored tester run at another tip', [storedTestRun(olderTip), storedOwnRun()]],
   ['a stored tester run with a blocking finding', [storedTestRun(resumeTip, { blocking: 1 }), storedOwnRun()]],
+  ['a stored tester run with no figure of blocking findings', [storedTestRun(resumeTip, { blocking: null }), storedOwnRun()]],
   ['a later stored run at the tip with tester findings', [storedTestRun(resumeTip), storedTestRun(resumeTip, { blocking: 1 }), storedOwnRun()]],
 ]
 
@@ -43,15 +44,19 @@ for (const [what, begin] of [...withoutStoredPass.map(([what, stored]) => [what,
   })
 }
 
+// One path more than a relay line lists, every one a ledger, so only the cut keeps the merge from being mechanical.
+const moreLedgersThanListed = Array.from({ length: 51 }, (_, index) => `ledger-${index}.md`)
 const otherMerges = [
+  ['a merge whose changed paths cannot be read', mergeOfMain({ merge_log_code: 128 })],
+  ['a merge whose changed paths are cut at the printed limit', mergeOfMain({ merge_paths: moreLedgersThanListed }), { ledgers: moreLedgersThanListed }],
   ['a merge that also changes another path', mergeOfMain({ merge_paths: ['uv.lock', 'src/a.py'] })],
   ['an extra commit on the tip', mergeOfMain({ parents: [olderTip, mainMovedTip] })],
   ['a second parent outside origin/main', mergeOfMain({ second_parent_code: 1 })],
 ]
 
-for (const [what, sync] of otherMerges) {
+for (const [what, sync, args] of otherMerges) {
   test(`pull run: ${what} runs the tester`, async () => {
-    const run = await runLane(pullRun, { sync, ...answers })
+    const run = await runLane({ ...pullRun, ...args }, { sync, ...answers })
     assert.equal(run.result.status, 'ready-to-land', run.result.reason)
     assert.deepEqual(launched(run, 'e2e-'), ['e2e-0'])
   })

@@ -70,6 +70,12 @@ def answer(request: Request, measure: Coverage | None) -> dict[str, str]:
                         measure.save()
                     sys.stdout.flush()
                     sys.stderr.flush()
+                except BaseException:
+                    # os._exit drops what would propagate, so the failure is printed here.
+                    status = 1
+                    traceback.print_exc()
+                    sys.stdout.flush()
+                    sys.stderr.flush()
                 finally:
                     os._exit(status)
             if os.waitpid(child, 0)[1]:

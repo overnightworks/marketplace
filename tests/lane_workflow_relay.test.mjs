@@ -126,6 +126,30 @@ for (const [name, program, script, sends] of [
   })
 }
 
+// A stand-in coverage module fails the save after a call that itself succeeded.
+test('a served call whose coverage data cannot be saved prints the failure and ends its chain', (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-server-fake-'))
+  t.after(() => fs.rmSync(directory, { recursive: true }))
+  fs.writeFileSync(path.join(directory, 'coverage.py'), [
+    'class Coverage:',
+    '    def __init__(self, **settings): pass',
+    '    def start(self): pass',
+    '    def stop(self): pass',
+    "    def save(self): raise OSError('no room for the data file')",
+  ].join('\n'))
+  const call = path.join(directory, 'call.py')
+  fs.writeFileSync(call, "print('printed')\n")
+  const ran = spawnSync('python3', [fileURLToPath(new URL('./lane_printer_server.py', import.meta.url))], {
+    input: `${JSON.stringify({ calls: [[call, []], [call, []]], cwd: directory, env: {} })}\n`,
+    env: { ...process.env, PYTHONPATH: directory, COVERAGE_RCFILE: 'stand-in' },
+    encoding: 'utf8',
+    timeout: 60_000,
+  })
+  const answered = JSON.parse(ran.stdout)
+  assert.equal(answered.stdout, 'printed\n')
+  assert.match(answered.stderr, /OSError: no room for the data file/)
+})
+
 test('the scope line leaves off the exit code 0 and the empty list it would print', async (t) => {
   const lane = laneRepository(t)
   const printedLines = []

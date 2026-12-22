@@ -376,13 +376,14 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   (primary or secondary) is retried twice after `NETWORK_WAIT_SECONDS` (`lane/printer.py`); a
   call the rate limit still refuses makes the relay wait for the time GitHub's
   answer headers name (`retry-after`, else `x-ratelimit-reset` of a quota with
-  nothing remaining; read off one call per quota), or, when they name none, for
+  nothing remaining; read off one call per quota; a time already past counts as
+  none), or, when they name none, for
   `RATE_LIMIT_PAUSE_SECONDS`, doubling, at most `MAX_RATE_LIMIT_PAUSES` times
   (an agent step, at most `RATE_LIMIT_WAIT_BOUND_SECONDS` in total), and run
   the step again (a rerun the rate limit refuses again may wait again, within the
   same bounds and at most `MAX_RATE_LIMIT_WAIT_CALLS` waits in total); a call
-  that stays unreachable, or a wait that ends on those bounds, on unreadable
-  headers or on a time more than the total bound away (the reason says how long
+  that stays unreachable, or a wait that ends on those bounds, on a quota's
+  unreadable headers while no other quota names a time, or on a time more than the total bound away (the reason says how long
   the lane waited), ends the lane awaiting-head at `scope` (resume
   with a new run with `pr` (once open) and `tip`, and `deltaFrom` where the stop names it) or
   at `ci` (resume with `pr` and `tip`; a resume from `ci` runs scope and the

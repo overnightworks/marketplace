@@ -805,11 +805,11 @@ def named_time(headers: dict[str, str], refused: bool, now: int) -> int | None:
 
 
 def probed(ran: Ran, now: int, pause: int) -> dict[str, Json] | None:
-    """What the probes' headers say: each quota's remaining calls, the quotas naming a time and the time to wait for (the pause from now when none names one), or None when an answer is unreadable."""
-    answers = {name: (answer_headers(ran[name]), ran[name].returncode != 0) for name in RATE_PROBES}
-    if any(headers is None for headers, _refused in answers.values()):
+    """What the readable probes' headers say: each quota's remaining calls, the quotas naming a time still ahead and the time to wait for (the pause from now when none names one), or None when an answer is unreadable and no other names such a time."""
+    answers = {name: (headers, ran[name].returncode != 0) for name in RATE_PROBES if (headers := answer_headers(ran[name])) is not None}
+    times = {name: found for name, (headers, refused) in answers.items() if (found := named_time(headers, refused, now)) and found > now}
+    if not times and len(answers) < len(RATE_PROBES):
         return None
-    times = {name: found for name, (headers, refused) in answers.items() if (found := named_time(headers, refused, now))}
     return {
         "quotas": [f"{name} {headers['x-ratelimit-remaining']}" for name, (headers, _refused) in answers.items() if headers.get("x-ratelimit-remaining", "").isdigit()],
         "exhausted": sorted(times),
@@ -818,7 +818,7 @@ def probed(ran: Ran, now: int, pause: int) -> dict[str, Json] | None:
 
 
 def wait_values(ran: Ran, commands: Commands, until: int, pause: int) -> dict[str, Json]:
-    """The time the lane waits for and the seconds slept toward it, which are cut at the printer's own bound; no value when the probes cannot be read."""
+    """The time the lane waits for and the seconds slept toward it, which are cut at the printer's own bound; no value when probed reads none."""
     now = int(time.time())
     found = {"until": until} if until else probed(ran, now, pause)
     if found is None:

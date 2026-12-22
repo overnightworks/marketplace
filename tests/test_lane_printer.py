@@ -74,10 +74,11 @@ def probed_gh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., 
     record = tmp_path / "recorded"
     monkeypatch.setenv("PATH", f"{bin_directory}{os.pathsep}{os.environ['PATH']}")
 
-    def answering(status: str, headers: str, error: str = "") -> Path:
+    def answering(status: str, headers: str, error: str = "", failing_probe: str = "") -> Path:
         fake = bin_directory / "gh"
+        failing = f"[ \"$4\" != '{failing_probe}' ] || {{ printf 'gh: HTTP 502\\n' >&2; exit 1; }}\n"
         ending = f"printf '%s\\n' '{error}' >&2\nexit 1\n" if error else ""
-        fake.write_text(f"#!/bin/sh\necho \"$4\" >> '{record}'\nprintf 'HTTP/2.0 {status}\\n{headers}\\n'\n{ending}")
+        fake.write_text(f"#!/bin/sh\necho \"$4\" >> '{record}'\n{failing}printf 'HTTP/2.0 {status}\\n{headers}\\n'\n{ending}")
         fake.chmod(0o755)
         return record
 
@@ -108,6 +109,27 @@ def test_a_refused_probe_is_asked_once_and_leaves_its_error_text_out_of_the_line
     assert line["exhausted"] == ["core", "graphql"]
     assert line["until"] - line["now"] == 7200
     assert "44832414" not in json.dumps(line)
+
+
+def test_a_probe_that_fails_leaves_the_time_the_other_names(tmp_path: Path, probed_gh: Callable[..., Path], capsys: pytest.CaptureFixture[str]) -> None:
+    probed_gh("403 Forbidden", "Retry-After: 7200\\n", "gh: API rate limit exceeded for user ID 1. (HTTP 403)", failing_probe="graphql")
+
+    run_printer(tmp_path, "wait", "0", "0")
+
+    line = printed_line(capsys)
+    assert line["exhausted"] == ["core"]
+    assert line["until"] - line["now"] == 7200
+
+
+def test_a_named_reset_already_past_is_waited_for_as_no_named_time(tmp_path: Path, probed_gh: Callable[..., Path], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(printer.time, "sleep", lambda _seconds: None)
+    probed_gh("403 Forbidden", "X-Ratelimit-Remaining: 0\\nX-Ratelimit-Reset: 1\\n", "gh: API rate limit exceeded for user ID 1. (HTTP 403)")
+
+    run_printer(tmp_path, "wait", "0", "60")
+
+    line = printed_line(capsys)
+    assert "exhausted" not in line
+    assert line["until"] - line["now"] == 60
 
 
 def test_a_wait_step_that_knows_the_time_asks_github_nothing(tmp_path: Path, recorded_commands: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1,7 +1,0 @@
-claim_id = "9bd83d433f834d99bc7ced751ec17bd7"
-agent = "Claude 8a0452f2-d03b-4a54-a3b9-16538c91efed"
-role = "builder"
-base = "cbcebe508ce8f1ca8fd432e2a8e339120aaccb0a"
-branch = "claude/issue-1531-the-resume-cap-reads-the-real-size-of-an"
-scope = ["plugins/atelier/hooks/resume_cap.py", "tests/test_resume_cap_hook.py"]
-opened_commit = "54ad838f80dfa026a6ce2820ac8dfab7898606f1"

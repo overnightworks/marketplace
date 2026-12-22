@@ -27,8 +27,8 @@ applies what is clear under the coordination contract.
    are open), or blocked (`open_blockers`, `foreign_blockers`), or a
    distributor container whose next step is to dispatch its findings. Step 4
    still gates every `close` candidate and wins.
-4. Before any `close`, test the item's `Done when` against evidence; an unmet
-   `Done when` is never a clear `close`.
+4. Before any `close` of an item as done, test its `Done when` against evidence;
+   an unmet `Done when` is never a clear `close` as done.
 5. `aco check <number>` only when an `aco` block looks broken, or for a
    pull request whose classification is in doubt. `body malformed` is the
    only result worth a verdict; `body ok` is not proof of done.
@@ -123,10 +123,10 @@ lines.
 
 Exactly one line per open item, then a short trailing block: unowned pull
 requests, due audits, queries run, and the closing list. A repository whose
-`.aco/board.toml` declares no `[[audit]]` entry is named in the trailing block as a board
-finding, with the starting entry from the audit skill. A never-flag item gets
-`keep — clear — <reason>`, an idea `idea — clear`. Clear lines omit the
-bracketed field.
+`.aco/board.toml` declares no `[[audit]]` entry is named in the trailing block
+as a board finding, with the starting entry from the audit skill. A never-flag
+item gets `keep — clear — <reason>`, an idea `idea — clear`. Clear lines omit
+the bracketed field.
 
 ```text
 <owner>/<repo>#<n> keep <reason>|close|merge into #m|re-cut|body stale|type the caller|label idea|idea — clear|unclear — <evidence> [— recommendation; default: <verdict>]
@@ -172,11 +172,13 @@ bracketed field.
   recently unless independently proven landed, or a real dependency from
   GitHub's `blocked_by` relation for `close` and `merge` (its wait is still
   tested). Idle age alone is never proof of completion.
+- An item quoting the operator's wish is never a clear `close` for its cost;
+  only his newer word ends it.
 - One pass, one report. No loops, no fixes, no persistent marker, tracking
   issue, or state-ref write.
 - In doubt between keep and close, the line is `unclear`, recommends close with
-  a reopen trigger, and defaults to close. An idea (`HEAD.md`, Ideas) or an
-  item the operator touched recently defaults to keep.
+  a reopen trigger, and defaults to close. An idea (`HEAD.md`, Ideas), an item
+  quoting the operator's wish or one he touched recently defaults to keep.
 - The run proposes no freeze.
 - Retiring a document with a banner, and contradictions between documents,
   belong to `docs-cleanup`.

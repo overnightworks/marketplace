@@ -618,6 +618,7 @@ async function relayBodyFile({ file, courierLabel, ...step }) {
   const { brief, before } = textCourier({ text: pullRequestBody(), subject: 'the pull request body of one lane', file, worktree: A.worktree, label: courierLabel })
   return await relay({ ...step, brief, before })
 }
+let unclosedParent = ''  // the parent aco check refused the pull request for leaving open, at the last read that answered
 async function openPullRequest() {
   phase('Open')
   const file = `${A.scratch}/${TAG}-pr-body.md`
@@ -631,6 +632,7 @@ async function openPullRequest() {
     return await openResult('awaiting-head', 'open', { reason: `the pull request did not open: ${problem}${printedLine(relayed)}. ${repair}, or start a new run with ${runForm()}, which adopts a pull request that exists.` })
   }
   pr = relayed.values.number
+  unclosedParent = relayed.values.unclosed_parent
   log(`opened PR #${pr} at ${tip}`)
   return null
 }
@@ -655,7 +657,9 @@ const explore = (n, fixRange, ciRead) => runPart('lane-test', laneTest, { fixRan
 const findingPaths = (failing = []) => [...new Set(failing.map(finding => findingPath(finding.where)).filter(Boolean))]
 // Review and tester (when the run declares one) both passed on the tip, so a CI read that stays refused leaves only the check runs for the head to read.
 const provenOnTip = () => approvedOn(history, tip) && !testBlocking.length && (E2E_NONE !== undefined || lastTestedTip === tip)
-const restCheckAction = () => `without a new run: read the check runs of ${tip} with \`gh api ${REPO_API}/commits/${tip}/check-runs --paginate\` (REST, outside the GraphQL budget); once at least one exists and every one is completed and green, ${landingRunText()}`
+const unclosedParentActions = () => unclosedParent ? [`aco check refuses pull request #${pr} only because it closes the last open child of parent ${unclosedParent}: before landing, edit its body to add \`Closes ${unclosedParent}\` when that parent's Done when is met, otherwise cut or name the work left in the parent; then run \`aco check ${pr}\`, which also names the paths outside the claim of item #${A.item} that this refusal hid, and revert each one that does not belong to the item`] : []
+// The actions of a stop after which the head reads the check runs by hand, then lands without a new run; what an unclosed parent asks before that landing comes first.
+const restCheckActions = () => [...unclosedParentActions(), `without a new run: read the check runs of ${tip} with \`gh api ${REPO_API}/commits/${tip}/check-runs --paginate\` (REST, outside the GraphQL budget); once at least one exists and every one is completed and green, ${landingRunText()}`]
 // The stop's reason names the shared checks and the withheld advisory findings; both are red on main too and fixed there.
 const withheldPath = (withheld, where) => { const rules = withheld.filter(finding => finding.where === where).map(finding => finding.rule).filter(Boolean); return `"${where}"` + (rules.length ? ` (${rules.join(', ')})` : '') }
 const redOnMainReason = (shared, withheld) => [
@@ -733,12 +737,13 @@ while (true) {
   n++
   if (!ci || ci.problem || ci.unreachable) {
     const stop = pendingTest && await settleTest(ci)
-    if (ci?.unreachable) return stop || await openResult('awaiting-head', 'ci', { reason: `${ci.unreachable} Start a new run with ${runForm()} once it answers.`, ...(provenOnTip() && { requiredHeadActions: [restCheckAction()] }) })
+    if (ci?.unreachable) return stop || await openResult('awaiting-head', 'ci', { reason: `${ci.unreachable} Start a new run with ${runForm()} once it answers.`, ...(provenOnTip() && { requiredHeadActions: restCheckActions() }) })
     return stop || await openResult('failed', 'ci', { reason: ci ? `the CI watcher ${ci.problem}` : 'the CI watcher returned no result' })
   }
   if (!sameCommit(ci.head, tip)) return await openResult('failed', 'ci', { reason: `the pull request head ${ci.head} is not the lane tip ${tip}` })
   const { shared, withheld = [], unproven, ownRed, sharedOnly } = ci
   uncoveredPaths = ci.uncovered
+  if (ci.unclosedParent !== null) unclosedParent = ci.unclosedParent
   // A door that opens leaves no red for a fixer, as a green read does.
   const clear = ci.green || Boolean(ci.doorOpens)
   doorOpened = Boolean(ci.doorOpens)
@@ -750,7 +755,7 @@ while (true) {
   }
   history.push({ after: spent.total, by: `ci-${n - 1}`, verdict: ci.verdict, blocking: ci.failing.map(f => f.where), deterministic: ci.failing.filter(f => f.deterministic === true).map(f => f.where) })
   if (ci.readError) return await openResult('failed', 'ci', { reason: ci.readError })
-  if (ci.pending) return await openResult('awaiting-head', 'ci', { reason: `${ci.pending} Start a new run with ${runForm()} once CI has finished.`, ...(provenOnTip() && { requiredHeadActions: [restCheckAction()] }) })
+  if (ci.pending) return await openResult('awaiting-head', 'ci', { reason: `${ci.pending} Start a new run with ${runForm()} once CI has finished.`, ...(provenOnTip() && { requiredHeadActions: restCheckActions() }) })
   if (unproven) return await openResult('failed', 'ci', { reason: `CI reported green, but the check listing does not prove it: ${unproven}` })
   // The one re-run of a disputed flake came back red (a red shared with main aside): the disagreement between the fixer and CI is the head's.
   if (rerunBatch && !clear && !sharedOnly) return await awaitHeadOnDispute(rerunBatch.fixed, rerunBatch.blocking)
@@ -760,7 +765,7 @@ while (true) {
   }
   if (ci.doorRefusal && testBlocking.length === 0) {
     if (needTest && !E2E_AFTER_CI) continue
-    return await openResult('awaiting-head', 'ci', { noResume: 'the head removes the cause the door names first, which the reason names; no run continues the lane', reason: doorRefusalReason(ci.doorRefusal) })
+    return await openResult('awaiting-head', 'ci', { noResume: 'the head removes the cause the door names first, which the reason names; no run continues the lane', reason: doorRefusalReason(ci.doorRefusal), requiredHeadActions: unclosedParentActions() })
   }
   if (sharedOnly && testBlocking.length === 0) {
     return await openResult('awaiting-head', 'ci', { reason: redOnMainReason(shared, withheld) })
@@ -809,7 +814,8 @@ return resultInOrder({
     ...(reviewRefused ? [`name the opus/high stand-in as the independent reviewer in the body of pull request #${pr}: Codex refused the review model`] : []),
     ...(gateUnseen ? [`name ${gateUnseen.seenTip}..${tip} in the body of pull request #${pr}: the final gate, at its usage limit, did not see that range`] : []),
     ...(gateMissedRange() ? [`name ${gateMissedRange()} in the body of pull request #${pr}: the final gate did not see that range, so confirm it holds only mechanical or test-only changes before landing, or start a run with pr and tip so the gate judges it`] : []),
-    ...(uncoveredPaths === null ? [`the ci step's aco check read failed, so paths outside the claim of item #${A.item} are unknown: run \`aco check ${pr}\` before landing and revert each path that does not belong to the item`] : []),
+    ...unclosedParentActions(),
+    ...(uncoveredPaths === null && !unclosedParent ? [`the ci step's aco check read failed, so paths outside the claim of item #${A.item} are unknown: run \`aco check ${pr}\` before landing and revert each path that does not belong to the item`] : []),
     ...(uncoveredPaths ? [`aco check names paths outside the claim of item #${A.item}: ${uncoveredPaths}. Revert each path that does not belong to the item and land the rest, which aco notes; the claim needs no rescope`] : []),
     ...(raisedBeforeTip(stillOpen).length ? ['re-check the follow-ups in raisedBeforeTip against the returned tip before routing them'] : []),
     ...(stillOpen.length ? [`route ${stillOpen.length} follow-up(s) to their owning items before landing`] : []),

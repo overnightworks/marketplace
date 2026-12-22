@@ -4,12 +4,13 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { runLane, built, builtLane, builtBody, resumeArgs, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, docsFinding, defectWithoutDraft, goOnLine, OPENED_PULL, courierBriefOf, noWait, homeProbe, withHome, withWorktree } from './lane_workflow_harness.mjs'
+import { runLane, built, builtLane, builtBody, resumeArgs, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, docsFinding, defectWithoutDraft, goOnLine, OPENED_PULL, courierBriefOf, noWait, homeProbe, withHome, withWorktree, required, check, ciAnswer, verdictLink, verdictFailing, declaredOnly, redOnHead } from './lane_workflow_harness.mjs'
 
 const tipOnly = { ...resumeArgs, pr: undefined }
 const reviewApproved = { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
 const builtApproved = { build: built, ...reviewApproved }
 const refusal = 'the lines of the pull request are refused'
+const lastChild = `REFUSED: pull request #${OPENED_PULL} closes the last open child of parent o/n#231; close the parent too`
 
 // The forms of a run with no pull request yet.
 const runFormsWithoutPull = [
@@ -61,6 +62,58 @@ for (const [form, args, answers] of runFormsWithoutPull) {
   })
 }
 
+for (const [form, args, answers, ciCheckError = lastChild] of [
+  ['the run that opens the pull request', builtLane, { ...builtApproved, open: { check_error: lastChild } }],
+  ['a run started with pr and tip', resumeArgs, reviewApproved],
+  ['a run whose ci step gets no aco check answer (HTTP 502) after the open step saw the refusal', builtLane, { ...builtApproved, open: { check_error: lastChild } }, 'ERROR: HTTP 502'],
+]) {
+  test(`${form} reaches ready-to-land when aco check refuses only the unclosed parent, and names that parent before the landing`, async () => {
+    const { result, launchedAgents } = await runLane(args, { ...answers, 'ci-read-0': { check_error: ciCheckError } })
+    assert.equal(result.status, 'ready-to-land', result.reason)
+    assert.ok(launchedAgents.includes('e2e-0'))
+    const actions = result.requiredHeadActions
+    const parentAction = actions.findIndex(action => action.includes('`Closes o/n#231`') && action.includes(`\`aco check ${result.pr}\``))
+    assert.ok(parentAction >= 0 && parentAction < actions.findIndex(action => action.includes('aco land')), actions.join('\n'))
+    assert.ok(!actions.some(action => /read failed/.test(action)))
+  })
+}
+
+// A red that only quality's door can merge; the fake door refuses it.
+const redVerdictCi = ciAnswer([{ ...check(required, 'fail'), link: verdictLink }], { green: false, failing: verdictFailing, base_log: declaredOnly })
+const untested = { ...builtLane, e2e: undefined, e2eNone: 'nothing runs' }
+
+const redCheckCi = ciAnswer([check(required, 'pass'), check('Node: tests', 'fail')], { green: false, failing: [redOnHead('Node: tests')] })
+const disputedCheck = { head: resumeTip, mergeResolvedLaneConflict: false, files: [], regression: [], blocked: false, disputed: [{ finding: 1, where: 'Node: tests', text: 'red', counterEvidence: 'passes on main' }] }
+
+for (const [name, stage, ciAnswers] of [
+  ['at ci for pending checks', 'ci', { 'ci-0': ciAnswer([check(required, 'pending')], { green: false }), 'ci-read-0': { check_error: lastChild } }],
+  ['at ci for an unreachable GitHub', 'ci', { 'ci-read-0': { network_error: 'Could not resolve host: api.github.com', network_fails: 'always' } }],
+  ['at ci on a refusal of the merge door', 'ci', { 'ci-0': redVerdictCi, 'ci-read-0': { check_error: lastChild } }],
+  ['at fix for a disputed CI-only batch', 'fix', { 'ci-0': redCheckCi, 'ci-read-0': { check_error: lastChild }, 'fix-1': disputedCheck }],
+]) {
+  test(`an awaiting-head result ${name} names the unclosed parent before the landing`, async () => {
+    const { result } = await runLane(untested, { ...builtApproved, open: { check_error: lastChild }, ...ciAnswers }, noWait)
+    assert.deepEqual([result.status, result.stage], ['awaiting-head', stage], result.reason)
+    assert.match(result.requiredHeadActions[0], /`Closes o\/n#231`/)
+    assert.match([result.reason, ...result.requiredHeadActions.slice(1)].join('\n'), /landing run/)
+  })
+}
+
+const reopenedSibling = `REFUSED: pull request #${OPENED_PULL} leaves parent o/n#231 open with 1 other child, whose body carries no Next line`
+
+for (const [answer, ciRead, asksForCheck] of [
+  ['passes', {}, false],
+  ['refuses for another reason', { 'ci-read-0': { check_error: reopenedSibling } }, true],
+]) {
+  test(`a later aco check that ${answer} drops the parent seen at the open step`, async () => {
+    const { result } = await runLane(builtLane, { ...builtApproved, open: { check_error: lastChild }, ...ciRead })
+    assert.equal(result.status, 'ready-to-land', result.reason)
+    const actions = result.requiredHeadActions
+    assert.ok(!actions.some(action => action.includes('o/n#231')), actions.join('\n'))
+    assert.equal(actions.some(action => /aco check read failed/.test(action)), asksForCheck, actions.join('\n'))
+  })
+}
+
 test('a run started with pr and tip opens nothing', async () => {
   const { result, launchedAgents, createdPulls } = await runLane(resumeArgs, reviewApproved)
   assert.equal(result.status, 'ready-to-land', result.reason)
@@ -87,6 +140,7 @@ for (const [name, scenario, reason] of [
   ['an open agent that returned no result', null, /the open step returned no result/],
   ['an open agent that printed no relay line', { printed: 'fatal: not a git repository' }, /the open step .*not a relay line/],
   ['an aco check refusal', { check_error: refusal }, new RegExp(`aco check ${OPENED_PULL} refused.*${refusal}`)],
+  ['an aco check refusal of closing a parent that still holds a slice row', { check_error: `REFUSED: pull request #${OPENED_PULL} closes parent o/n#231 although its body still holds an uncut slice row; cut it or delete the row first` }, /aco check \d+ refused.*uncut slice row/],
 ]) {
   test(`${name} stops awaiting-head at open with the command to run and a resume of the tip alone`, async () => {
     const { result, launchedAgents } = await runLane(builtLane, { ...builtApproved, open: scenario }, noWait)

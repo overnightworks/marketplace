@@ -548,8 +548,10 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   request of the branch when one exists, else runs `gh pr create --head <branch>
   --title <the item's title> --body-file <scratch>/<tag>-pr-body.md`, with the body
   the lane writes (`Work-Item: #<n>` and `Closes #<n>` on their own lines, then
-  the builder's `body`), and runs `aco check <pr>` once. A failed or unreachable
-  call, or an `aco check` refusal, ends awaiting-head at stage `open` with the
+  the builder's `body`), and runs `aco check <pr>` once. One refusal lets the
+  lane go on: the pull request closes the last open child of its parent (below,
+  at the paths outside the claim). A failed or unreachable
+  call, or any other `aco check` refusal, ends awaiting-head at stage `open` with the
   command the head runs, and the resume is `tip` (`pr` and `tip` when the branch
   already has a pull request; a pull request list that cannot be read leaves `pr`
   out), which adopts the pull request that exists. A run with `pr` and `tip` opens nothing.
@@ -581,7 +583,7 @@ boolean `inPlace`: true when it meets `IN_PLACE_RULE`.
 `followups` holds each follow-up the lane left open, one the fixer declined with
 its `declined` reason; `folded` holds those a fixer resolved: each entry is done, never open, and says so with
 `resolved: true` beside `tip`, the tip of the accepted fix that resolved it.
-A path outside the claim does not stop the lane and asks no rescope. aco's scope check alone decides the claim, and a lane-shared path counts as inside it. The ci step runs `aco check` on each tip it reads, and a ready-to-land result whose final read printed `uncovered: <paths>` names those paths in one `requiredHeadActions` entry: revert each path that does not belong to the item and land the rest, which aco notes; a result without such a line has no entry. When that `aco check` exits non-zero or did not run, the result carries one entry that says the read failed and asks the head to run `aco check <pr>` before landing; the lane does not stop.
+A path outside the claim does not stop the lane and asks no rescope. aco's scope check alone decides the claim, and a lane-shared path counts as inside it. The ci step runs `aco check` on each tip it reads, and a ready-to-land result whose final read printed `uncovered: <paths>` names those paths in one `requiredHeadActions` entry: revert each path that does not belong to the item and land the rest, which aco notes; a result without such a line has no entry. When that `aco check` exits non-zero or did not run, the result carries one entry that says the read failed and asks the head to run `aco check <pr>` before landing, unless the result names an unclosed parent (below), whose entry already asks for that check; the lane does not stop. When `aco check` refuses only because the pull request closes the last open child of its parent (LAND-21 of aco's landing grammar, told by its sentence), the lane writes no closing line for the parent: a ready-to-land result has one entry in `requiredHeadActions`, before the landing, that names the parent, asks the head to add `Closes <parent>` when its `Done when` is met and otherwise to cut or name the work left, and to run `aco check <pr>` after the edit, which also names the paths outside the claim that the refusal hid. A later `aco check` that accepts the pull request or refuses it for another reason drops the parent; one that gave no answer keeps it. The stops that hand the head the landing have the same entry before it: at stage `ci` pending checks or unreachable GitHub on a proven tip and a refusal of quality's merge door, at stage `fix` a disputed CI-only batch on a proven tip.
 The review brief says so: a blocking finding of kind `claim` is dropped from the round, whatever its `where`,
 and listed in the review's or the gate's history entry under `claimDecided`; a round it alone made REVISE becomes APPROVE and counts no REVISE toward the gate stop.
 Every finding of another kind stays blocking, on any path.

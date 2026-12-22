@@ -771,6 +771,11 @@ export const reachesCi = { 'fix-1': alreadySatisfied, 'r1-review': APPROVE, 'e2e
 export const required = 'quality / verdict'
 export const check = (name, bucket) => ({ name, bucket })
 export const ciAnswer = (checks, extra = {}) => ({ head: tip, green: true, failing: [], checks, requiredChecks: [required], ...extra })
+// A red verdict: the job's link, its watcher finding and its coloured closing log line when only quality's door can merge.
+export const verdictLink = 'https://github.com/o/n/actions/runs/11/job/22'
+export const verdictFailing = [{ where: required, kind: 'defect', text: 'red', rule: 'CI check quality / verdict', evidence: 'red' }]
+export const loosenLine = (text) => `verdict\tUNKNOWN STEP\t2026-11-08T04:00:00.0000000Z \u001b[31m${text}\u001b[0m`
+export const declaredOnly = loosenLine('! red · only declared loosenings · only the door merges it · 3s')
 export const driveCi = (ci, args = lane, read, more = {}) => runLane({ ...args, foldIn: [tidy] }, { ...reachesCi, 'ci-0': ci, ...(read && { 'ci-read-0': read }), ...more })
 
 // The arguments of a lane that still has to build, and a test option that lets a long scripted run take a few seconds.

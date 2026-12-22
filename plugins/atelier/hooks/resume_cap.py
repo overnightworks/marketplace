@@ -18,6 +18,7 @@ from pre_tool_use import run_pre_tool_use
 CONTEXT_LIMIT_TOKENS = 200_000
 CONTEXT_USAGE_FIELDS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
 COMPACT_SUBTYPE = "compact_boundary"
+RUNTIME_MODEL = "<synthetic>"
 AGENT_ID_PATTERN = re.compile(r"[0-9a-f]{8,}")
 TURN_CAP_PHRASE = "commit what is green and report"
 REFUSAL = (
@@ -30,14 +31,17 @@ REFUSAL = (
 
 
 def last_context_tokens(transcript: Path) -> int | None:
-    """Return the size of the last assistant turn's context, or None when it was compacted or cannot be read."""
+    """Return the last context size the model reported, or None when it was compacted or cannot be read.
+
+    Entries the runtime writes itself, such as the one of a usage-limit stop, report no size of the model's.
+    """
     context = None
     try:
         for line in transcript.read_text().splitlines():
             entry = json.loads(line)
             if entry.get("subtype") == COMPACT_SUBTYPE:
                 return None
-            if entry.get("type") == "assistant":
+            if entry.get("type") == "assistant" and entry["message"].get("model") != RUNTIME_MODEL:
                 usage = entry["message"]["usage"]
                 context = sum(usage[field] for field in CONTEXT_USAGE_FIELDS)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):

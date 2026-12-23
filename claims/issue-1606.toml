@@ -1,8 +1,0 @@
-claim_id = "09a82b8a61a6469d907f77c40f79c951"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "ef4e05edca5d64f57801b1225a7aa95a8f7d18ee"
-branch = "claude/issue-1606-stops-scope-review-rounds"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "quality/baseline.toml", "tests"]
-opened_commit = "31e57e17daa7f6d069ef097881fbf4578e083d18"
-whole_reason = "The slice moves declarations between the lane parts, whose generated lane.js, tests and baseline go with them."

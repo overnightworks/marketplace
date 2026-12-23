@@ -1,0 +1,8 @@
+claim_id = "dee5613ed32640acac4bb53034f0ba47"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "752d44815a2bc71966ad4859d117d5bfd1759aa0"
+branch = "claude/issue-1593-unstarted-stage-reads-none"
+scope = ["plugins/atelier/lane/record.js", "plugins/atelier/lane/segment.js", "plugins/atelier/skills/aco/SKILL.md", "plugins/atelier/workflows", "tests"]
+opened_commit = "2c785019f3decd5bfb547ecff76914fc7851fe78"
+whole_reason = "The record, the two texts that describe it and their tests say one thing."

@@ -1,8 +1,0 @@
-claim_id = "5030ef18192e4aca905e72ef1baaf2ff"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "de83aa42fa916c968e7363d619aa02ebd3d5fc72"
-branch = "claude/issue-1425-missing-artifact-is-derived"
-scope = ["plugins/atelier/lane/ci.js", "plugins/atelier/workflows", "tests"]
-opened_commit = "20cb026f3d2c6cffbe796562937597568e56e13f"
-whole_reason = "The rule, the built script and its test say one thing."

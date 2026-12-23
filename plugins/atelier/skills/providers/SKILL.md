@@ -152,6 +152,7 @@ exec {PROXY}< <(xdg-dbus-proxy --fd=1 "$DBUS_SESSION_BUS_ADDRESS" "$BUS" --filte
 head -c1 <&"$PROXY" >/dev/null
 cd "$WT" && bwrap --ro-bind / / --dev-bind /dev /dev --bind "$AGY_DIR" "$AGY_DIR" \
   --tmpfs /run/user --bind "$BUS" "$XDG_RUNTIME_DIR/bus" --ro-bind /dev/null /run/docker.sock \
+  --ro-bind /dev/null /etc/rancher/k3s/k3s.yaml \
   agy -p "$(cat "$BRIEF")" --model "$MODEL" --mode plan --sandbox \
   --settings "$SETTINGS" --output-format json --json-schema "$SCHEMA" \
   > "$OUT" 2> "$OUT.err"
@@ -160,8 +161,8 @@ cd "$WT" && bwrap --ro-bind / / --dev-bind /dev /dev --bind "$AGY_DIR" "$AGY_DIR
 - `--sandbox` and `--mode plan` do not stop a shell write (1.5.31):
   `: >> <tracked file>`, `: >> <gitdir>/config` and `echo x > newfile` succeed.
   `bwrap` is the control: they fail read-only, only `$AGY_DIR` is writable on
-  disk, and the masks hide the user's systemd and Docker, which would write for
-  the shell. `--tmpfs /tmp` would hide the schema.
+  disk, and the masks hide the user's systemd, Docker and the k3s admin
+  kubeconfig, which would write for the shell. `--tmpfs /tmp` would hide the schema.
 - The prompt is an argument (at most 128 KiB, the kernel's limit);
   stdin is ignored when `-p` has a value, and `-p` before another flag swallows
   the flag (1.5.30). There is no `--agent code-reviewer` (`agy agents` lists

@@ -53,6 +53,8 @@ const refusedInputs = [
     ['a number beside the equal string deltaFrom', 1234567, { deltaFrom: '1234567' }],
     ['a list', [resumeTip], {}],
   ].map(([what, tip, more]) => [`a tip that is ${what}, no string,`, { ...resumeArgs, ...more, tip }, /^tip is not a sha$/]),
+  ['a numeric tip beside a deltaFrom that is no sha, which is named first,', { ...resumeArgs, tip: 1234567, deltaFrom: 'xyz' }, /^deltaFrom is not a sha$/],
+  ['a numeric tip beside the equal string deltaFrom on a lane without a pull request, which names the empty delta first,', { ...resumeArgs, pr: undefined, tip: 1234567, deltaFrom: '1234567' }, /^deltaFrom is the tip, so the delta is empty/],
   ...[
     ['the full sha', resumeTip, {}],
     ['a short sha', resumeTip.slice(0, 12), {}],

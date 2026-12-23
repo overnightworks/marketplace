@@ -32,10 +32,7 @@ function argumentProblem(args) {
   // Every gh call names the repository explicitly: agents start in the head's own checkout, which may be another repository.
   if (args.repo && !/^[\w.-]+\/[\w.-]+$/.test(args.repo)) return 'repo must be owner/name'
   const routingProblem = args.routing === undefined ? null : routingRefusal(args.routing, routingTables(args))
-  const entryProblem = routingProblem || badEntry('fixFirst', args.fixFirst, FINDING) || badEntry('foldIn', args.foldIn, FOLLOWUP)
-  if (entryProblem) return entryProblem
-  // A number or a list passes a sha's pattern test and then throws where two commits are compared. It is judged last, so it hides no other refusal.
-  return args.tip && typeof args.tip !== 'string' ? 'tip is not a sha' : null
+  return routingProblem || badEntry('fixFirst', args.fixFirst, FINDING) || badEntry('foldIn', args.foldIn, FOLLOWUP)
 }
 
 // Whether the head carries a batch in, so the run starts at the fixer.
@@ -47,14 +44,16 @@ const isPullRun = (args) => Boolean(args.pr) && sameCommit(String(args.deltaFrom
 function deltaFromProblem(args) {
   if (args.deltaFrom && !(typeof args.deltaFrom === 'string' && SHA.test(args.deltaFrom))) return 'deltaFrom is not a sha'
   // Without a pull request, fixFirst or foldIn an empty delta has no reviewer to satisfy, and the lane cannot verify an earlier approval; the head names the honest resume. With a batch, the fixer's commits are the delta.
-  if (sameCommit(args.deltaFrom, args.tip) && !carriesEntries(args) && !isPullRun(args)) return 'deltaFrom is the tip, so the delta is empty and nothing is reviewed. Start the run again without deltaFrom for a full review, name the commit before the commits no reviewer has seen as deltaFrom, or pass fixFirst or foldIn for a run that starts at the fixer.'
+  if (sameCommit(args.deltaFrom, String(args.tip)) && !carriesEntries(args) && !isPullRun(args)) return 'deltaFrom is the tip, so the delta is empty and nothing is reviewed. Start the run again without deltaFrom for a full review, name the commit before the commits no reviewer has seen as deltaFrom, or pass fixFirst or foldIn for a run that starts at the fixer.'
   return null
 }
 
-// Why the arguments alone refuse the run, before any agent starts, as {reason}, or null. A refusal of deltaFrom comes last and ends with the run's view (routing, history, spend), which it says with inRunView.
+// Why the arguments alone refuse the run, before any agent starts, as {reason}, or null. A refusal of deltaFrom ends with the run's view (routing, history, spend), which it says with inRunView.
 function inputRefusal(args) {
   const reason = argumentProblem(args)
   if (reason) return { reason }
   const deltaReason = deltaFromProblem(args)
-  return deltaReason ? { reason: deltaReason, inRunView: true } : null
+  if (deltaReason) return { reason: deltaReason, inRunView: true }
+  // A number or a list passes a sha's pattern test and then throws where two commits are compared. It is judged last, so it hides no other refusal.
+  return args.tip && typeof args.tip !== 'string' ? { reason: 'tip is not a sha' } : null
 }

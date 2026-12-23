@@ -329,7 +329,7 @@ const ciBriefClauses = [
   { duty: 'a log without an error line is reported as such', clause: /log held no error line/ },
   { duty: 'a derived red check is left out', clause: /derived: leave it out/ },
   { duty: 'a check that only misses an artifact of a failed run is derived too', clause: /Artifact not found for name: <name>`\) is derived too when another check of the same run failed on its own/ },
-  { duty: 'a missing artifact with no other failed check stays a finding', clause: /when no other check failed, it stays a finding/ },
+  { duty: 'a missing artifact with no other check failed on its own stays a finding', clause: /When no other check failed on its own, it stays a finding/ },
 ]
 
 for (const { duty, clause } of ciBriefClauses) {

@@ -2,6 +2,8 @@ const FIX_DELTA_LEAD = `only this delta, the fixer's own commits: git log -p --f
 const RESUME_AT_FIXER_RULE = `a new run with the arguments in resume starts at the fixer and reviews only its commits`
 // One fix round: the budget and no-progress stops, the fixer's relay, the acceptance of its tip and the scope check that follows.
 
+const seen = new Map()  // finding key -> how often it came back after a fix
+
 // A finding that comes back unchanged after a fix meant for it is no progress; the second return stops the lane.
 // A conflict with main is a new event each time, never the same finding; a CI failure is the same
 // only when its evidence (the failing log tail) repeats, because a courier's text for two different failures can match.
@@ -117,14 +119,13 @@ async function fixRound(blocking, source, round, budgetKey, carried, stage = bud
   if (beginStop) return { stop: beginStop }
   spent[budgetKey]++
   spent.total++
-  fixRoundsByStage[blocking.length ? stage : foldInStage(foldIn) ?? stage]++
-  phase('Fix')
   const role = fixerRole(blocking, foldIn)
-  fixRolesRun.push(role)
+  countFixRound(blocking.length ? stage : foldInStage(foldIn) ?? stage, role)
+  phase('Fix')
   const nonce = `fix-${spent.total}-${tipBeforeFix}`
   const answeredPaths = [...new Set(blocking.map(f => findingPath(f.where)).filter(Boolean))]
   const answered = await relay({ label: `fix-${spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [tipBeforeFix, pathsArgument(answeredPaths), A.branch, nonce], sentPaths: answeredPaths, nonce, answerKind: 'fix', agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) },
-    facts: `${laneFacts} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr, pullBody: pullRequestBody(), tip, source, round, branch: A.branch, blocking: listFindings(blocking), findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldIns: numberFoldIns(foldIn), foldInEntries: foldIn, productionPaths: A.productionPaths, flakeRerunUsed, carried: Boolean(carried), answers: A.answers })
+    facts: `${laneFacts()} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr, pullBody: pullRequestBody(), tip, source, round, branch: A.branch, blocking: listFindings(blocking), findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldIns: numberFoldIns(foldIn), foldInEntries: foldIn, productionPaths: A.productionPaths, flakeRerunUsed, carried: Boolean(carried), answers: A.answers })
   if (!answered || (claudeLimit && answered.problem)) return { stop: await checkpointOrFail('fix', tipBeforeFix, { reason: `the fixer returned no result; inspect ${A.worktree} for commits past ${tip} and uncommitted work, then start a new run with ${runFormKeys()} (and fixFirst for what is left)`, lastBlocking: blocking }, { blocking, carried, tipBeforeFix, foldIn }) }
   const early = await fixAnswerStop(answered, batch)
   if (early) return early

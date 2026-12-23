@@ -16,7 +16,7 @@ export const meta = {
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"exhausted":[],"quotas":[],"slept":0,"until":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"begin":{"start":{"code":0,"err":""},"begin":{"code":0,"err":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":""},"add":{"code":0,"err":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}}}
 const PRINTER_BLOB = '3f3bc3dd22aac2456c66aa18904c73597413958c'
 const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
-const LANE_BUILD = '0bcc40851c7b679b'
+const LANE_BUILD = '1ff4e97e28091d65'
 const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
 
 // For every brief whose text becomes the pull request body: the body is posted publicly and the printer's screen refuses a local path.
@@ -235,6 +235,8 @@ const FIX_DELTA_LEAD = `only this delta, the fixer's own commits: git log -p --f
 const RESUME_AT_FIXER_RULE = `a new run with the arguments in resume starts at the fixer and reviews only its commits`
 // One fix round: the budget and no-progress stops, the fixer's relay, the acceptance of its tip and the scope check that follows.
 
+const seen = new Map()  // finding key -> how often it came back after a fix
+
 // A finding that comes back unchanged after a fix meant for it is no progress; the second return stops the lane.
 // A conflict with main is a new event each time, never the same finding; a CI failure is the same
 // only when its evidence (the failing log tail) repeats, because a courier's text for two different failures can match.
@@ -350,14 +352,13 @@ async function fixRound(blocking, source, round, budgetKey, carried, stage = bud
   if (beginStop) return { stop: beginStop }
   spent[budgetKey]++
   spent.total++
-  fixRoundsByStage[blocking.length ? stage : foldInStage(foldIn) ?? stage]++
-  phase('Fix')
   const role = fixerRole(blocking, foldIn)
-  fixRolesRun.push(role)
+  countFixRound(blocking.length ? stage : foldInStage(foldIn) ?? stage, role)
+  phase('Fix')
   const nonce = `fix-${spent.total}-${tipBeforeFix}`
   const answeredPaths = [...new Set(blocking.map(f => findingPath(f.where)).filter(Boolean))]
   const answered = await relay({ label: `fix-${spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [tipBeforeFix, pathsArgument(answeredPaths), A.branch, nonce], sentPaths: answeredPaths, nonce, answerKind: 'fix', agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) },
-    facts: `${laneFacts} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr, pullBody: pullRequestBody(), tip, source, round, branch: A.branch, blocking: listFindings(blocking), findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldIns: numberFoldIns(foldIn), foldInEntries: foldIn, productionPaths: A.productionPaths, flakeRerunUsed, carried: Boolean(carried), answers: A.answers })
+    facts: `${laneFacts()} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr, pullBody: pullRequestBody(), tip, source, round, branch: A.branch, blocking: listFindings(blocking), findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldIns: numberFoldIns(foldIn), foldInEntries: foldIn, productionPaths: A.productionPaths, flakeRerunUsed, carried: Boolean(carried), answers: A.answers })
   if (!answered || (claudeLimit && answered.problem)) return { stop: await checkpointOrFail('fix', tipBeforeFix, { reason: `the fixer returned no result; inspect ${A.worktree} for commits past ${tip} and uncommitted work, then start a new run with ${runFormKeys()} (and fixFirst for what is left)`, lastBlocking: blocking }, { blocking, carried, tipBeforeFix, foldIn }) }
   const early = await fixAnswerStop(answered, batch)
   if (early) return early
@@ -2344,6 +2345,14 @@ let addAttempted = false  // aco lane-record add runs once per segment
 let resumes = 0  // the times an add found its run id held by an entry of the stopped run, each one a new base id
 let lastStored = null  // the last record file aco stored, which the result names
 
+const fixRolesRun = []  // the role of each fixer that ran, in order
+const fixRoundsByStage = zeroCounts()  // the stage whose findings each fix round answered
+// One fix round under the stage whose findings it answers, run by a fixer of this role.
+function countFixRound(stage, role) {
+  fixRoundsByStage[stage]++
+  fixRolesRun.push(role)
+}
+
 const segmentRunIdNow = () => segmentRunId(resumes ? resumedRunId(runId, resumes) : runId, segmentNumber)
 // A tester that has not answered belongs to the segment its answer lands in, so it counts as started only once it is judged.
 const segmentSlice = () => ({ history: history.slice(segmentFrom.history), fixRole: fixRolesRun.slice(segmentFrom.fixRoles).at(-1) ?? null, testStarted: startedStages.test && !pendingTest, builderRan: startedStages.build, reviewStarted: startedStages.review })
@@ -2357,7 +2366,7 @@ const segmentRecord = () => laneRecord({ routing: ROUTING, ...segmentSlice(), hi
 async function beginRun(startTip = segmentStartTip, batch = {}) {
   if (segmentBegun) return null
   const runId = segmentRunIdNow()
-  const begun = await beganRun({ item: A.item, runId, startTip, facts: laneFacts }, printedLine, relay)
+  const begun = await beganRun({ item: A.item, runId, startTip, facts: laneFacts() }, printedLine, relay)
   const unstored = segmentNumber === 1 ? 'this run on the claim, so the run did none of its work' : 'the next stored run of this lane run on the claim, so the run stopped before its next stage'
   if (begun.problem) return await openResult('awaiting-head', 'record', { reason: `aco did not begin ${unstored}: ${begun.problem}`, next: segmentNumber === 1 ? headsRunForm() : batch })
   began = begun.read
@@ -2378,9 +2387,9 @@ async function addRecord() {
   if (first.reason !== ENTRY_CONFLICT) return problem
   const segmentRunIdBefore = segmentRunIdNow()
   resumes++
-  const stored = await storedEndTip({ item: A.item, runId: segmentRunIdBefore, facts: laneFacts }, printedLine, relay)
+  const stored = await storedEndTip({ item: A.item, runId: segmentRunIdBefore, facts: laneFacts() }, printedLine, relay)
   if (stored.problem) return `${problem}; ${stored.problem}`
-  const claim = { item: A.item, runId: segmentRunIdNow(), startTip: stored.startTip, facts: laneFacts }
+  const claim = { item: A.item, runId: segmentRunIdNow(), startTip: stored.startTip, facts: laneFacts() }
   const begun = await beganRun(claim, printedLine, relay)
   if (begun.problem) return `${problem}; beginning the segment again under run ${claim.runId} failed: ${begun.problem}`
   began = begun.read
@@ -2389,7 +2398,7 @@ async function addRecord() {
 // A refusal because the stored runs changed since aco read them stands for a run that needs a resume, not for a record aco could not store.
 const addUnderRunId = async (ran, { file, record }) => {
   const runId = segmentRunIdNow()
-  const relayed = await relay(addRequest({ item: A.item, runId, file, tip, ran, facts: laneFacts, record, worktree: A.worktree }))
+  const relayed = await relay(addRequest({ item: A.item, runId, file, tip, ran, facts: laneFacts(), record, worktree: A.worktree }))
   const problem = storeProblem('add', relayed, printedLine, { item: A.item, runId })
   const reason = relayed?.values?.add?.reason
   if (!problem) lastStored = file
@@ -2408,6 +2417,53 @@ async function storeProvenPoint() {
   // A tester still running is work to come: its answer needs a begun segment, and a run killed meanwhile must leave one with no record.
   return pendingTest ? await beginRun() : null
 }
+
+// What every step of this run is given and how one is started: the delegated line, the lane's facts and the runners of a part and of a relay call.
+
+// Every prompt opens with the delegated line, as do the parts'.
+const DELEGATED_LINE = 'This is a delegated step started by a head, not a main session: skip the session-start routine and do only this brief.'
+// A part that throws is a problem naming it, which its caller stops on at the stage of its own step.
+// A Claude agent at its usage limit also sets claudeLimit, which turns every failure the lane reports afterwards into awaiting-head (openResult).
+async function runPart(name, part, partArgs) {
+  try {
+    return await part(partArgs)
+  } catch (error) {
+    claudeLimit ||= claudeUsageLimitOf(error)
+    return { problem: `ended in ${name} with ${String(error).slice(0, 300)}`, ...(error?.finished && { finished: error.finished }) }
+  }
+}
+// A value a command prints reaches a decision only through the line laneRelay reads back and checks.
+const relay = (request) => runPart('lane-relay', laneRelay, { delegatedLine: DELEGATED_LINE, worktree: A.worktree, roots: checkoutRoots, agentOptions: MECHANICAL, reread: COPY, findingPath, ...request })
+// The failure reasons name the printed line only when the command printed one; anyAbsolutePath also drops every path no known root covers.
+const printedLine = (relayed, { anyAbsolutePath = false } = {}) => {
+  if (relayed?.printed === undefined) return ''
+  const relative = repoRelative(relayed.printed, checkoutRoots)
+  return `; the printed line: ${anyAbsolutePath ? withoutAbsolutePaths(relative) : relative}`
+}
+
+// Every step that works in the worktree: a checked-out commit leaves HEAD detached, and the scope step then cannot push the branch.
+const NO_CHECKOUT = `Never check out a commit or detach HEAD (read a file at another revision with \`git show <rev>:<path>\`).`
+const generatedCommands = GENERATED.map(([path, command]) => `${path}: ${command}`).join('; ')
+// A function: a value built at the top level is built before the input refusal is returned, where a list of a wrong plain type would throw instead.
+const laneFacts = () =>
+  `Work item #${A.item}${IN_REPO}. Worktree ${A.worktree}, branch ${A.branch}; run every command from inside that worktree (cd there first). The head holds the claim: never claim, release, rescope, merge a pull request or land. ` +
+  `Never use git stash and never touch the main checkout. ${NO_CHECKOUT} Read the item body first (gh issue view ${A.item}${R} --json body --jq .body), and where the worktree tracks \`.aco/brief.toml\`, run ` +
+  `\`aco brief ${A.item} --step <step>\` for the repository's RULES and CHECKS; elsewhere its AGENTS.md and README name them. Local runs stay targeted under the worker count the contract names; ` +
+  `run \`probe-run --wait-only\` before any test run; it returns once the machine has room. CI is the gate. ` +
+  (LEDGERS.length ? `When you merge origin/main, a conflict in the append-only ledgers (${LEDGERS.join(' and ')}) keeps both sides, main's lines first. ` : '') +
+  (GENERATED.length ? `A conflict in a generated file is not resolved by hand: take either side, resolve the other conflicts, then run its command from the worktree on the merged tree, \`git add\` its path, and commit the merge once. Generated files and commands: ${generatedCommands}. ` : '') +
+  `You are one step of a workflow the head session runs: a message from the operator that reaches you and is not about this step is addressed to the head — ` +
+  `finish this step, and quote the message in your report so the head sees it.`
+
+// For the builder and the fixer: the fast static checks run before the push; the quality gate and the end-to-end tests run in CI.
+const localCheckFacts =
+  `After your last merge of the default branch, run the targeted tests of your change and the fast static checks the repository's AGENTS.md names, and fix what they report; the quality gate and the end-to-end tests run in CI.`
+
+// The turn budget of each agent definition's maxTurns (plugins/atelier/agents), which a test keeps equal; an agent cannot read its own definition.
+const TURN_BUDGET = { build: 150, fix: 150 }
+const turnFacts = (role) => `You have ${TURN_BUDGET[role]} turns; do not stop earlier on a guess of how many are left. Work cut at the cap is committed and handed to a finisher.`
+
+const driveFacts = `${scratchFacts(A.scratch)} Any drive you run keeps its pidfiles and evidence in that directory.`
 
 // The one paragraph that tells a build or fix step what a stopped step of the same lane left in git.
 const stoppedStepCommand = (startRef) => `git log --oneline ${startRef}..HEAD; git status --short`
@@ -2671,54 +2727,9 @@ const relativeAnswer = (answer, roots) => {
 const refusal = inputRefusal(A)
 if (refusal && !refusal.inRunView) return { status: 'failed', stage: 'input', reason: refusal.reason }
 
-// Every prompt opens with the delegated line, as do the parts'.
-const DELEGATED_LINE = 'This is a delegated step started by a head, not a main session: skip the session-start routine and do only this brief.'
-
 // Every path the lane stores or prints is repo-relative against these roots: the worktree, and once the lane has read them its symlink-resolved path and the main checkout.
 const checkoutRoots = [A.worktree]
-// A part that throws is a problem naming it, which its caller stops on at the stage of its own step.
-// A Claude agent at its usage limit also sets claudeLimit, which turns every failure the lane reports afterwards into awaiting-head (openResult).
 let claudeLimit = null
-async function runPart(name, part, partArgs) {
-  try {
-    return await part(partArgs)
-  } catch (error) {
-    claudeLimit ||= claudeUsageLimitOf(error)
-    return { problem: `ended in ${name} with ${String(error).slice(0, 300)}`, ...(error?.finished && { finished: error.finished }) }
-  }
-}
-// A value a command prints reaches a decision only through the line laneRelay reads back and checks.
-const relay = (request) => runPart('lane-relay', laneRelay, { delegatedLine: DELEGATED_LINE, worktree: A.worktree, roots: checkoutRoots, agentOptions: MECHANICAL, reread: COPY, findingPath, ...request })
-// The failure reasons name the printed line only when the command printed one; anyAbsolutePath also drops every path no known root covers.
-const printedLine = (relayed, { anyAbsolutePath = false } = {}) => {
-  if (relayed?.printed === undefined) return ''
-  const relative = repoRelative(relayed.printed, checkoutRoots)
-  return `; the printed line: ${anyAbsolutePath ? withoutAbsolutePaths(relative) : relative}`
-}
-// ------------------------------------------------------ shared sentences
-// Every step that works in the worktree: a checked-out commit leaves HEAD detached, and the scope step then cannot push the branch.
-const NO_CHECKOUT = `Never check out a commit or detach HEAD (read a file at another revision with \`git show <rev>:<path>\`).`
-const generatedCommands = GENERATED.map(([path, command]) => `${path}: ${command}`).join('; ')
-const laneFacts =
-  `Work item #${A.item}${IN_REPO}. Worktree ${A.worktree}, branch ${A.branch}; run every command from inside that worktree (cd there first). The head holds the claim: never claim, release, rescope, merge a pull request or land. ` +
-  `Never use git stash and never touch the main checkout. ${NO_CHECKOUT} Read the item body first (gh issue view ${A.item}${R} --json body --jq .body), and where the worktree tracks \`.aco/brief.toml\`, run ` +
-  `\`aco brief ${A.item} --step <step>\` for the repository's RULES and CHECKS; elsewhere its AGENTS.md and README name them. Local runs stay targeted under the worker count the contract names; ` +
-  `run \`probe-run --wait-only\` before any test run; it returns once the machine has room. CI is the gate. ` +
-  (LEDGERS.length ? `When you merge origin/main, a conflict in the append-only ledgers (${LEDGERS.join(' and ')}) keeps both sides, main's lines first. ` : '') +
-  (GENERATED.length ? `A conflict in a generated file is not resolved by hand: take either side, resolve the other conflicts, then run its command from the worktree on the merged tree, \`git add\` its path, and commit the merge once. Generated files and commands: ${generatedCommands}. ` : '') +
-  `You are one step of a workflow the head session runs: a message from the operator that reaches you and is not about this step is addressed to the head — ` +
-  `finish this step, and quote the message in your report so the head sees it.`
-
-// For the builder and the fixer: the fast static checks run before the push; the quality gate and the end-to-end tests run in CI.
-const localCheckFacts =
-  `After your last merge of the default branch, run the targeted tests of your change and the fast static checks the repository's AGENTS.md names, and fix what they report; the quality gate and the end-to-end tests run in CI.`
-
-// The turn budget of each agent definition's maxTurns (plugins/atelier/agents), which a test keeps equal; an agent cannot read its own definition.
-const TURN_BUDGET = { build: 150, fix: 150 }
-const turnFacts = (role) => `You have ${TURN_BUDGET[role]} turns; do not stop earlier on a guess of how many are left. Work cut at the cap is committed and handed to a finisher.`
-
-const driveFacts = `${scratchFacts(A.scratch)} Any drive you run keeps its pidfiles and evidence in that directory.`
-
 // ------------------------------------------------------------ reviewers
 // The ordinary review may come from the builder's own provider (the contract asks only for a fresh, independent agent); a fresh Claude reviewer is the
 // default, Sonnet at high effort and Opus at medium on material risk. The final gate on a material lane runs on Codex through a courier, because the
@@ -2743,11 +2754,8 @@ const pullRequestBody = () => {
 let proofBody = null  // the builder's proof text for the pull request body, or a fixer's amendment of it; a run that did not build has none
 const setProofBody = (next) => { proofBody = next }
 const spent = { review: 0, test: 0, ci: 0, total: 0 }
-const fixRolesRun = []  // the role of each fixer that ran, in order
 let syncedTip = null  // the head the sync read: the start tip of a pr/tip run's begin
 let runId = null  // minted by the branch relay step: the id this run has on the claim in aco lane-record begin and add
-const fixRoundsByStage = zeroCounts()  // the stage whose findings each fix round answered
-const seen = new Map()  // finding key -> how often it came back after a fix
 let productionSinceTest = false  // any fix since the last end-to-end test touched production
 let productionSinceGate = false  // any fix since the last unlimited gate result touched production
 const markProductionTouched = () => { productionSinceTest = true; productionSinceGate = true }
@@ -2831,7 +2839,7 @@ async function checkpointOrFail(stage, startRef, failure, fixer) {
   const failed = () => openResult('failed', stage, failure)
   phase('Checkpoint')
   const nonce = `checkpoint-${stage}-${spent.total}`
-  const saved = await relay({ label: `checkpoint-${stage}`, phase: 'Checkpoint', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'checkpoint', agentOptions: COPY, facts: laneFacts, stage, startRef, branch: A.branch, item: A.item })
+  const saved = await relay({ label: `checkpoint-${stage}`, phase: 'Checkpoint', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'checkpoint', agentOptions: COPY, facts: laneFacts(), stage, startRef, branch: A.branch, item: A.item })
   if (!saved || saved.problem || saved.commandFailed || !saved.work) return await failed()
   const checkpointTip = saved.values.head.out
   if (!SHA.test(checkpointTip) || (stage === 'fix' && sameCommit(checkpointTip, tip))) return await failed()
@@ -2881,7 +2889,7 @@ if (earlierLanding) {
 }
 // With the operator's word the same printer run reads the item body, so a forgotten or mistyped quote stops the lane before any builder or reviewer starts.
 const wordRelay = OPERATOR_WORD ? { relayArgs: [A.item, A.repo || '', wordArgument(OPERATOR_WORD), 'branch'] } : { relayArgs: [A.item, A.repo || '', '', 'branch'] }
-const checkedBranch = await relay(commandRequest({ label: 'branch', phase: 'Worktree', step: 'branch', nonce: 'branch', ...wordRelay, facts: laneFacts }))
+const checkedBranch = await relay(commandRequest({ label: 'branch', phase: 'Worktree', step: 'branch', nonce: 'branch', ...wordRelay, facts: laneFacts() }))
 const printedRoot = (read) => (read?.code === 0 ? read.out : '')
 checkoutRoots.push(printedRoot(checkedBranch?.values?.top), printedRoot(checkedBranch?.values?.common).replace(/\/\.git$/, ''))
 const branchRead = checkedBranch?.values?.branch
@@ -2912,7 +2920,7 @@ if (A.build) {
   if (beginStop) return beginStop
   phase('Build')
   startedStages.build = true
-  const built = await runPart('lane-build', laneBuild, { delegatedLine: DELEGATED_LINE, laneFacts, driveFacts, scopeFacts, localCheckFacts: `${localCheckFacts} ${turnFacts('build')}${surfaceFacts()}`, build: A.build, routing: claudeRole('build') })
+  const built = await runPart('lane-build', laneBuild, { delegatedLine: DELEGATED_LINE, laneFacts: laneFacts(), driveFacts, scopeFacts, localCheckFacts: `${localCheckFacts} ${turnFacts('build')}${surfaceFacts()}`, build: A.build, routing: claudeRole('build') })
   if (built?.problem && !claudeLimit) return await openResult('failed', 'build', { reason: `the builder step ${built.problem}` })
   if (!built || built.problem) {
     const checkpointStop = await checkpointOrFail('build', 'origin/main', { reason: `the builder returned no result; inspect ${A.worktree} for uncommitted work, checkpoint it, and hand it to a fresh finisher` })
@@ -2927,7 +2935,7 @@ if (A.build) {
   phase('Sync')
   const syncOnce = async (syncTries) => {
     const nonce = syncTries === 1 ? `sync-${tip}` : `sync-${tip}-${syncTries}`
-    const attempt = await relay({ label: syncTries === 1 ? 'sync' : `sync-${syncTries}`, phase: 'Sync', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'sync', facts: laneFacts, branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0 })
+    const attempt = await relay({ label: syncTries === 1 ? 'sync' : `sync-${syncTries}`, phase: 'Sync', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'sync', facts: laneFacts(), branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0 })
     return syncTries < SYNC_TRIES && trunkMovedDuringSync(attempt) ? syncOnce(syncTries + 1) : attempt
   }
   const synced = await syncOnce(1)
@@ -3002,7 +3010,7 @@ function newRunOf(next) {
 // and every review. Never a force push: a rejected push stops the lane.
 // The scope step pushes the branch and reads what origin and HEAD hold; the claim-scope check and the fixer-push retry differ only in label, phase and the values they read.
 function scopeRelay(label, phaseName, nonce) {
-  return relay(commandRequest({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, A.branch, nonce], nonce, facts: laneFacts }))
+  return relay(commandRequest({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, A.branch, nonce], nonce, facts: laneFacts() }))
 }
 
 // A fixer or reviewer may leave the worktree off the lane branch, or the branch behind what was pushed from a detached HEAD. The scope relay re-attaches a HEAD detached above the branch; this names every other state, with nothing pushed,
@@ -3219,7 +3227,7 @@ if (!pr) {
 
 // ---------------------------- end-to-end test and CI side by side
 // laneTest returns the tester's answer, null when both agents ended without a result, or a problem the lane stops on.
-const explore = (n, fixRange, ciRead) => runPart('lane-test', laneTest, { fixRange, ciRead, repoFlag: R, delegatedLine: DELEGATED_LINE, n, pr, tip, worktree: A.worktree, repoApi: REPO_API, roots: checkoutRoots, scratch: A.scratch, tag: TAG, e2e: A.e2e, removeTesterTrees: (prefix) => relay(commandRequest({ label: `untree-${n}`, phase: 'Test and CI', step: 'untree', relayArgs: [prefix, 'untree'], nonce: 'untree', facts: laneFacts })), contract: A.contract, laneFacts, surfaceFacts: surfaceTesterFacts(), surfaced: surfaced(), blockingLine: BLOCKING_LINE, finding: FINDING, followup: REPORTED_FOLLOWUP, routing: claudeRole('test') })
+const explore = (n, fixRange, ciRead) => runPart('lane-test', laneTest, { fixRange, ciRead, repoFlag: R, delegatedLine: DELEGATED_LINE, n, pr, tip, worktree: A.worktree, repoApi: REPO_API, roots: checkoutRoots, scratch: A.scratch, tag: TAG, e2e: A.e2e, removeTesterTrees: (prefix) => relay(commandRequest({ label: `untree-${n}`, phase: 'Test and CI', step: 'untree', relayArgs: [prefix, 'untree'], nonce: 'untree', facts: laneFacts() })), contract: A.contract, laneFacts: laneFacts(), surfaceFacts: surfaceTesterFacts(), surfaced: surfaced(), blockingLine: BLOCKING_LINE, finding: FINDING, followup: REPORTED_FOLLOWUP, routing: claudeRole('test') })
 // The paths the watcher's findings name; the printer keeps those among the pull request's changed files.
 const findingPaths = (failing = []) => [...new Set(failing.map(finding => findingPath(finding.where)).filter(Boolean))]
 // Review and tester (when the run declares one) both passed on the tip, so a CI read that stays refused leaves only the check runs for the head to read.
@@ -3243,7 +3251,7 @@ async function watchCi(n, rerun) {
   if (!watched || watched.problem) return watched
   const nonce = `ci-${n}-${tip}`
   const sentPaths = findingPaths(watched.failing)
-  const read = await relay(commandRequest({ label: `ci-read-${n}`, phase: 'Test and CI', step: 'ci', relayArgs: [pr, A.repo || '', pathsArgument(sentPaths), nonce], sentPaths, nonce, facts: laneFacts, watched, rerun: Boolean(rerun) }))
+  const read = await relay(commandRequest({ label: `ci-read-${n}`, phase: 'Test and CI', step: 'ci', relayArgs: [pr, A.repo || '', pathsArgument(sentPaths), nonce], sentPaths, nonce, facts: laneFacts(), watched, rerun: Boolean(rerun) }))
   if (!read) return { problem: 'ended without reading the CI values' }
   if (read.problem) return { problem: `read the CI values, but their relay line ${read.problem}${printedLine(read)}` }
   if (read.unreachable) return { unreachable: read.unreachable }

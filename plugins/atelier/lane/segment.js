@@ -12,6 +12,14 @@ let addAttempted = false  // aco lane-record add runs once per segment
 let resumes = 0  // the times an add found its run id held by an entry of the stopped run, each one a new base id
 let lastStored = null  // the last record file aco stored, which the result names
 
+const fixRolesRun = []  // the role of each fixer that ran, in order
+const fixRoundsByStage = zeroCounts()  // the stage whose findings each fix round answered
+// One fix round under the stage whose findings it answers, run by a fixer of this role.
+function countFixRound(stage, role) {
+  fixRoundsByStage[stage]++
+  fixRolesRun.push(role)
+}
+
 const segmentRunIdNow = () => segmentRunId(resumes ? resumedRunId(runId, resumes) : runId, segmentNumber)
 // A tester that has not answered belongs to the segment its answer lands in, so it counts as started only once it is judged.
 const segmentSlice = () => ({ history: history.slice(segmentFrom.history), fixRole: fixRolesRun.slice(segmentFrom.fixRoles).at(-1) ?? null, testStarted: startedStages.test && !pendingTest, builderRan: startedStages.build, reviewStarted: startedStages.review })
@@ -25,7 +33,7 @@ const segmentRecord = () => laneRecord({ routing: ROUTING, ...segmentSlice(), hi
 async function beginRun(startTip = segmentStartTip, batch = {}) {
   if (segmentBegun) return null
   const runId = segmentRunIdNow()
-  const begun = await beganRun({ item: A.item, runId, startTip, facts: laneFacts }, printedLine, relay)
+  const begun = await beganRun({ item: A.item, runId, startTip, facts: laneFacts() }, printedLine, relay)
   const unstored = segmentNumber === 1 ? 'this run on the claim, so the run did none of its work' : 'the next stored run of this lane run on the claim, so the run stopped before its next stage'
   if (begun.problem) return await openResult('awaiting-head', 'record', { reason: `aco did not begin ${unstored}: ${begun.problem}`, next: segmentNumber === 1 ? headsRunForm() : batch })
   began = begun.read
@@ -46,9 +54,9 @@ async function addRecord() {
   if (first.reason !== ENTRY_CONFLICT) return problem
   const segmentRunIdBefore = segmentRunIdNow()
   resumes++
-  const stored = await storedEndTip({ item: A.item, runId: segmentRunIdBefore, facts: laneFacts }, printedLine, relay)
+  const stored = await storedEndTip({ item: A.item, runId: segmentRunIdBefore, facts: laneFacts() }, printedLine, relay)
   if (stored.problem) return `${problem}; ${stored.problem}`
-  const claim = { item: A.item, runId: segmentRunIdNow(), startTip: stored.startTip, facts: laneFacts }
+  const claim = { item: A.item, runId: segmentRunIdNow(), startTip: stored.startTip, facts: laneFacts() }
   const begun = await beganRun(claim, printedLine, relay)
   if (begun.problem) return `${problem}; beginning the segment again under run ${claim.runId} failed: ${begun.problem}`
   began = begun.read
@@ -57,7 +65,7 @@ async function addRecord() {
 // A refusal because the stored runs changed since aco read them stands for a run that needs a resume, not for a record aco could not store.
 const addUnderRunId = async (ran, { file, record }) => {
   const runId = segmentRunIdNow()
-  const relayed = await relay(addRequest({ item: A.item, runId, file, tip, ran, facts: laneFacts, record, worktree: A.worktree }))
+  const relayed = await relay(addRequest({ item: A.item, runId, file, tip, ran, facts: laneFacts(), record, worktree: A.worktree }))
   const problem = storeProblem('add', relayed, printedLine, { item: A.item, runId })
   const reason = relayed?.values?.add?.reason
   if (!problem) lastStored = file

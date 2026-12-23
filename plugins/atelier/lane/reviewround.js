@@ -19,18 +19,18 @@ const gateMissedRange = () => MATERIAL && !run.gateUnseen && lastGateTip() && !s
 // A reviewer's row for the round; the gate carries the range a lost run owes it, which no other reviewer reads.
 const reviewerRow = (r, owedRange) => ({ key: r.key, provider: r.provider, role: r.role, isGate: r === GATE, routing: claudeRole(REVIEWER_ROUTING_ROWS[r.key]), ...(r === GATE && owedRange && { range: owedRange }) })
 // from is the tip where the round's delta starts (none for a whole-lane round); a limited round hands it back for the resume.
-async function reviewRound(which, range, from, sampledLook) {
+async function reviewRound(which, range, from, look) {
   const beginStop = await beginRun()
   if (beginStop) return { which, results: [], verdict: { state: 'stopped', stop: beginStop }, range, from }
   // The review stage is the independent review alone: a round of only the gate or its stand-in, the sampled look included, never marks it as started.
   if (which.includes(REVIEW)) startedStages.review = true
-  const after = sampledLook?.after ?? run.spent.total
+  const after = look?.after ?? run.spent.total
   const owedRange = takeOwedGateRange()
   const reviewers = which.map(r => reviewerRow(r, owedRange))
   const answer = await runPart('lane-review', laneReview, { item: A.item, pr: run.pr, repo: A.repo, repoFlag: R, after, tip: run.tip, delegatedLine: DELEGATED_LINE, noCheckout: NO_CHECKOUT, worktree: A.worktree, roots: run.checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, bodyReading: pullBodyReading({ pr: run.pr, repoFlag: R, pullBody: pullRequestBody() }), appendedBody: appendedPullBody(run.pr, R), reuse: run.buildReuse, e2e: A.e2e, e2eNone: A.e2eNone, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
   // A Codex seat (gate or review) that refused its model was replaced in its round by the stand-in; the run keeps it, so a re-check has the seat's row and the record names the one reviewer that ran.
   // A skipped sampled look gave no verdict, so no gate ran and the stand-in is neither held nor named.
-  const skippedLook = sampledLook && LOOK_WITHOUT_VERDICT.has(answer.verdict?.state)
+  const skippedLook = look && LOOK_WITHOUT_VERDICT.has(answer.verdict?.state)
   const refusedSeats = skippedLook ? [] : [answer.results, answer.finished?.results].flat().filter(Boolean).map(result => result.seatRefusal?.seat)
   if (refusedSeats.includes('gate')) { run.gateRefused = true; ROUTING.gate = { ...GATE_STAND_IN } }
   if (refusedSeats.includes('review')) { run.reviewRefused = true; ROUTING.review = { ...GATE_STAND_IN } }
@@ -41,7 +41,7 @@ async function reviewRound(which, range, from, sampledLook) {
     return { which, results: finished.results, verdict: { state: 'failed', reason: `the review round ${answer.problem}` }, range, from }
   }
   const { results, verdict } = answer
-  if (sampledLook && LOOK_WITHOUT_VERDICT.has(verdict.state)) return { which, results, verdict, range, from, unrecorded: true }
+  if (look && LOOK_WITHOUT_VERDICT.has(verdict.state)) return { which, results, verdict, range, from, unrecorded: true }
   run.history.push(...answer.history)
   run.followups.push(...answer.followups)
   if (answer.gateRounds.length) run.productionSinceGate = false
@@ -52,9 +52,9 @@ async function reviewRound(which, range, from, sampledLook) {
 // Review until clean. After every fix the delta goes back to whoever raised a finding, and the gate returns on a
 // material lane when the fix touched production or resolved lane conflicts. REVISE is handled one way everywhere.
 // A sampled look passes its own round settings and is skipped when the round gave no verdict.
-async function reviewUntilClean(which, range, from, sampledLook) {
+async function reviewUntilClean(which, range, from, look) {
   phase('Review')
-  const round = await reviewRound(which, range, from, sampledLook)
+  const round = await reviewRound(which, range, from, look)
   if (round.unrecorded) return skipSampledLook(round)
   return await settleReview(round) ?? await storeProvenPoint() ?? await followUpBatch()
 }

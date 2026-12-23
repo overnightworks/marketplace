@@ -16,7 +16,7 @@ export const meta = {
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"exhausted":[],"quotas":[],"slept":0,"until":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"record":{"check":{"code":0,"err":""}},"begin":{"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}}}
 const PRINTER_BLOB = '77ae643c846c03be5ab316fd089dc7a06a616a5e'
 const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
-const LANE_BUILD = 'b0401b749b933772'
+const LANE_BUILD = '0531588a4d90d742'
 // For the agents that may run a drive (the builder and the fixer); the tester already writes under its own scratch directory.
 const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
 
@@ -478,9 +478,12 @@ async function keptCheckout() {
 }
 
 // The head starts the landing run again with the arguments in resume: aco's kept output and checkout make a repeat land nothing twice.
-function landStop(reason) {
-  const resume = resumeOf({ land: true })
-  return resultInOrder({ status: 'awaiting-head', stage: LAND_STAGE, pr, tip, reason, resume, requiredHeadActions: [goOnAction({ resume })], ...(claudeLimit && { claudeLimit }) })
+const landStop = (reason) => handToHead(LAND_STAGE, reason, { land: true })
+
+// The stop of a run that stores nothing on the claim: the head goes on with the run form next names.
+function handToHead(stage, reason, next) {
+  const resume = resumeOf(next)
+  return resultInOrder({ status: 'awaiting-head', stage, pr, tip, reason, resume, requiredHeadActions: [goOnAction({ resume })], ...(claudeLimit && { claudeLimit }) })
 }
 
 // The stop for a landing step that gave no readable line: a usage limit, or its problem and what the head does next.
@@ -498,6 +501,8 @@ async function landRun(primaryCheckout) {
   if (!read || read.problem) return landStepStop('land', read, "aco may have merged, so start the landing run again: it reads aco's kept output and never lands twice.")
   const { landing, land } = read.values
   if (!landing.finished) return landStop(`aco land has not ended within the step's bound and keeps running on its own; start the landing run again to read what it ends with, which lands nothing twice. When no aco land process for pull request #${pr} runs any more, it died without an exit code: check whether the pull request merged, remove ${landing.output} and start the landing run again.`)
+  // aco refuses a pull request that conflicts with main; the pull run brings it up to date.
+  if (!landing.merged && land.err.includes('is not mergeable (dirty)')) return handToHead(LAND_STAGE, `aco did not merge pull request #${pr} at ${tip}: ${land.err}. Start the pull run in resume, with the lane's risk, routing, generated and ledgers arguments as its own runs had them, and land the tip it returns. aco's whole output is kept in ${landing.output}.`, { deltaFrom: tip, pullRun: true })
   if (!landing.merged) {
     const cause = land.err ? `${land.err}. Remove the cause it names` : `it exited ${land.code} and printed no merged line. Find out why aco printed no merged line`
     return landStop(`aco did not merge pull request #${pr} at ${tip}: ${cause}, then start the landing run again; when the pull request head moved, look at the new head first and start it with that tip, since a run at ${tip} is refused again. aco's whole output, the quality door's lines included, is kept in ${landing.output}; read it before you start the next landing run, which clears it.`)
@@ -2050,12 +2055,22 @@ const WHOLE_LANE = 'the whole lane: git diff origin/main...HEAD'
 // The whole lane, with the head's answers when no delta carries them: they say what the lane's commits answer, which a review without a delta would otherwise not know.
 const wholeLaneRange = (answers, deltaFrom) => answers && !deltaFrom ? `${WHOLE_LANE}. The head's answers to findings of earlier runs, which commits of the lane may answer:\n${answers}` : WHOLE_LANE
 
+const headsDeltaLead = deltaFrom => `only this delta: git log -p --first-parent --remerge-diff ${deltaFrom}..HEAD`
+
+// What a review of the head's delta reads, and what those commits answer.
+function deltaReading({ deltaFrom, answers, pullRun }) {
+  const unseen = pullRun ? `the commits since the approved tip, which bring the lane up to date with main (main's clean changes are not shown; a lane edit inside a merge of main is)` : 'fix commits made for earlier blocking findings that no reviewer has seen yet'
+  // A pull run's merge answers no finding, so without the head's answers it names none.
+  const answered = pullRun && !answers ? '' : ` They answer:\n${answers || '(see the commit messages in the range)'}`
+  return `${headsDeltaLead(deltaFrom)} — ${unseen}.${answered}`
+}
+
 // The range the first review round reads, and the commit it reviews from (none: the whole lane). Without a fixer's batch the head's
 // deltaFrom bounds it; with one the fixer's own range joins it. A fixer that changed nothing but answered in a body leaves no commit to
 // diff, so the re-check judges the whole tip against the bodies as they stand now.
-function firstReviewRange({ deltaFrom, answers, tip, item, pr, repoFlag, pullBody, fix }) {
+function firstReviewRange({ deltaFrom, answers, tip, item, pr, repoFlag, pullBody, fix, pullRun }) {
   const whole = wholeLaneRange(answers, deltaFrom)
-  const delta = deltaFrom && `only this delta: git log -p --first-parent --remerge-diff ${deltaFrom}..HEAD — fix commits made for earlier blocking findings that no reviewer has seen yet. They answer:\n${answers || '(see the commit messages in the range)'}`
+  const delta = deltaFrom && deltaReading({ deltaFrom, answers, pullRun })
   if (!fix) return { range: delta || whole, from: deltaFrom }
   const nothingNewSinceDelta = !fix.range && !fix.answeredOutside && sameCommit(deltaFrom, tip)  // an unchanged tip at deltaFrom leaves an empty delta
   const asDelta = deltaFrom && !fix.checkpointMet && !nothingNewSinceDelta  // without deltaFrom the round covers the whole lane
@@ -2065,7 +2080,7 @@ function firstReviewRange({ deltaFrom, answers, tip, item, pr, repoFlag, pullBod
       ? `${delta || whole}. It includes the fixer's commits for the head's carried-over findings, described next as a delta to look at closely; review the whole lane, not only that delta:\n${fix.range}`
       : `${wholeLane}${fix.foldInsText}` }
   }
-  if (!fix.answeredOutside) return { from: fix.deltaFrom, range: `only this delta: git log -p --first-parent --remerge-diff ${deltaFrom}..HEAD — fixes no reviewer has seen yet.${fix.mergeLines || ''} They answer:\n${answers || ''}\n${fix.findingsText}${fix.proofNotes}${fix.foldInsText}` }
+  if (!fix.answeredOutside) return { from: fix.deltaFrom, range: `${headsDeltaLead(deltaFrom)} — fixes no reviewer has seen yet.${fix.mergeLines || ''} They answer:\n${answers || ''}\n${fix.findingsText}${fix.proofNotes}${fix.foldInsText}` }
   const unchanged = sameCommit(deltaFrom, tip)
   const what = unchanged ? 'the unchanged tip' : 'the tip'
   const scope = unchanged ? 'no commit is new, so judge the whole tip: git diff origin/main...HEAD' : 'only this delta: git diff ' + deltaFrom + '..HEAD'
@@ -2711,16 +2726,16 @@ const lastGateTip = () => gateRounds.at(-1)?.tip
 const gateMissedRange = () => MATERIAL && !gateUnseen && lastGateTip() && !sameCommit(lastGateTip(), tip) ? `${lastGateTip()}..${tip}` : null
 // The one owner of the next run's form: the arguments that replace this run's build, pr, tip, deltaFrom, answers, fixFirst, foldIn and land as a whole (lane.md, Awaiting-head results).
 // A stop names only what its next review would have been told: its batch as fixFirst or foldIn, its delta as deltaFrom with the answers that go with it; without them the next run reviews the whole lane.
-// A deltaFrom at the tip with no batch is dropped, since the lane's input check refuses it; a blocked fixer's answer reads no tip, so its resume has none.
+// A deltaFrom at the tip with no batch is the pull run, which only a stop that names it (pullRun) hands on; a blocked fixer's answer reads no tip, so its resume has none.
 function resumeOf(next) {
   if (!tip) return { build: A.build }
   const resumeTip = next.tip ?? tip
   const hasBatch = Boolean(next.fixFirst?.length || next.foldIn?.length)
-  const deltaFrom = hasBatch || next.withoutTip || !sameCommit(next.deltaFrom, resumeTip) ? next.deltaFrom : undefined
+  const deltaFrom = hasBatch || next.withoutTip || next.pullRun || !sameCommit(next.deltaFrom, resumeTip) ? next.deltaFrom : undefined
   return Object.fromEntries(Object.entries({ pr: pr ?? branchPull, tip: next.withoutTip ? undefined : resumeTip, fixFirst: next.fixFirst, foldIn: next.foldIn, deltaFrom, answers: next.answers, land: next.land }).filter(([, value]) => value && value.length !== 0))
 }
 // What a stop before any work hands back: the run's own arguments again. A build run has run its builder by every stop that calls it, so it resumes at tip, and at pr and tip once the pull request is open.
-const headsRunForm = () => A.build ? {} : { tip: A.tip, deltaFrom: A.deltaFrom, answers: A.answers, fixFirst: A.fixFirst, foldIn: A.foldIn, land: A.land }
+const headsRunForm = () => A.build ? {} : { tip: A.tip, deltaFrom: A.deltaFrom, answers: A.answers, fixFirst: A.fixFirst, foldIn: A.foldIn, land: A.land, ...(PULL_RUN && { pullRun: true }) }
 const claudeLimitResetText = () => claudeLimit.resetsAt ? 'The account resets ' + claudeLimit.resetsAt + '.' : 'The error names no reset time.'
 const claudeLimitReason = (stage) =>
   `a Claude agent hit its usage limit at stage ${stage}; the lane never moves a role to another model or provider. ${claudeLimitResetText()} After the reset`
@@ -2760,8 +2775,10 @@ carriedBatchRelative()
 let carriesBatch = carriedOver.length || A.foldIn?.length
 let syncRaisedConflict = false  // the sync's conflict is the first finding of the carried batch
 if (A.deltaFrom && !SHA.test(A.deltaFrom)) return await openResult('failed', 'input', { reason: 'deltaFrom is not a sha' })
-// Without fixFirst or foldIn an empty delta has no reviewer to satisfy, and the lane cannot verify an earlier approval; the head names the honest resume. With either, the fixer's commits are the delta.
-if (sameCommit(A.deltaFrom, A.tip) && !carriesBatch) return await openResult('failed', 'input', { reason: 'deltaFrom is the tip, so the delta is empty and nothing is reviewed. Start the run again without deltaFrom for a full review, name the commit before the commits no reviewer has seen as deltaFrom, or pass fixFirst or foldIn for a run that starts at the fixer.' })
+// pr, tip and deltaFrom = tip without a batch is the pull run: the head's word that the lane is approved at tip and needs main.
+const PULL_RUN = Boolean(A.pr) && sameCommit(A.deltaFrom, A.tip) && !carriesBatch
+// Without a pull request, fixFirst or foldIn an empty delta has no reviewer to satisfy, and the lane cannot verify an earlier approval; the head names the honest resume. With a batch, the fixer's commits are the delta.
+if (sameCommit(A.deltaFrom, A.tip) && !carriesBatch && !PULL_RUN) return await openResult('failed', 'input', { reason: 'deltaFrom is the tip, so the delta is empty and nothing is reviewed. Start the run again without deltaFrom for a full review, name the commit before the commits no reviewer has seen as deltaFrom, or pass fixFirst or foldIn for a run that starts at the fixer.' })
 
 // A builder or fixer that ends without a result may leave commits or uncommitted work in the worktree. The lane saves
 // it (commit and push) and hands the head a resumable awaiting-head result; a worktree with nothing new keeps the failed result.
@@ -2881,6 +2898,10 @@ if (A.build) {
     carriedOver = [syncConflictFinding(conflict), ...carriedOver.filter(f => f.where !== MERGEABLE_WHERE)]
     carriesBatch = true
     history.push({ after: 0, by: 'sync', conflict: conflict.paths, tip: values.head.out })
+  }
+  if (PULL_RUN && values.main.code === 0 && sameCommit(values.head.out, tip)) {
+    tip = values.head.out
+    return handToHead('sync', `the lane at ${tip} already holds origin/main, so there is nothing to pull: land it with the landing run in resume.`, { land: true })
   }
   if (!sameCommit(values.head.out, tip) && !mergedOnto(values, tip)) history.push({ after: 0, by: 'sync', from: tip, tip: values.head.out })
   tip = values.head.out
@@ -3104,7 +3125,7 @@ if (carriesBatch) {
   if (f.stop) return f.stop
   firstReview = firstReviewRange({ deltaFrom: A.deltaFrom, answers: A.answers, tip, item: A.item, pr, repoFlag: R, pullBody: pullRequestBody(), fix: { ...f, findingsText: listFindings(carriedOver), foldInsText: foldInsInRange(f.foldIn, f.declinedBy) } })
 } else {
-  firstReview = firstReviewRange({ deltaFrom: A.deltaFrom, answers: A.answers })
+  firstReview = firstReviewRange({ deltaFrom: A.deltaFrom, answers: A.answers, pullRun: PULL_RUN })
 }
 const firstStages = dutyOfGate.owed ? [REVIEW, GATE] : ALL
 const firstStop = await reviewUntilClean(firstStages, firstReview.range, firstReview.from)

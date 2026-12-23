@@ -5,7 +5,7 @@
 "readCi" = 23
 
 [ccn."plugins/atelier/lane/review.js"]
-"firstReviewRange" = 21
+"firstReviewRange" = 20
 
 [ccn."tests/lane_workflow_harness.mjs"]
 "answerFor" = 16

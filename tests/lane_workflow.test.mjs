@@ -36,7 +36,7 @@ const refusedInputs = [
     ['a short sha', resumeTip.slice(0, 12), {}],
     ['the full sha with empty fixFirst and foldIn', resumeTip, { fixFirst: [], foldIn: [] }],
     ['a short sha with empty fixFirst and foldIn', resumeTip.slice(0, 7), { fixFirst: [], foldIn: [] }],
-  ].map(([what, deltaFrom, batch]) => [`a deltaFrom equal to the tip as ${what}, naming both resumes,`, { ...resumeArgs, ...batch, deltaFrom }, /without deltaFrom for a full review.*commit before the commits no reviewer has seen.*fixFirst or foldIn/]),
+  ].map(([what, deltaFrom, batch]) => [`a deltaFrom equal to the tip as ${what} on a lane without a pull request, naming both resumes,`, { ...resumeArgs, pr: undefined, ...batch, deltaFrom }, /without deltaFrom for a full review.*commit before the commits no reviewer has seen.*fixFirst or foldIn/]),
 ]
 
 for (const [name, lane, reason] of refusedInputs) {

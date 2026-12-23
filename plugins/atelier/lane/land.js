@@ -34,9 +34,12 @@ async function keptCheckout() {
 }
 
 // The head starts the landing run again with the arguments in resume: aco's kept output and checkout make a repeat land nothing twice.
-function landStop(reason) {
-  const resume = resumeOf({ land: true })
-  return resultInOrder({ status: 'awaiting-head', stage: LAND_STAGE, pr, tip, reason, resume, requiredHeadActions: [goOnAction({ resume })], ...(claudeLimit && { claudeLimit }) })
+const landStop = (reason) => handToHead(LAND_STAGE, reason, { land: true })
+
+// The stop of a run that stores nothing on the claim: the head goes on with the run form next names.
+function handToHead(stage, reason, next) {
+  const resume = resumeOf(next)
+  return resultInOrder({ status: 'awaiting-head', stage, pr, tip, reason, resume, requiredHeadActions: [goOnAction({ resume })], ...(claudeLimit && { claudeLimit }) })
 }
 
 // The stop for a landing step that gave no readable line: a usage limit, or its problem and what the head does next.
@@ -54,6 +57,8 @@ async function landRun(primaryCheckout) {
   if (!read || read.problem) return landStepStop('land', read, "aco may have merged, so start the landing run again: it reads aco's kept output and never lands twice.")
   const { landing, land } = read.values
   if (!landing.finished) return landStop(`aco land has not ended within the step's bound and keeps running on its own; start the landing run again to read what it ends with, which lands nothing twice. When no aco land process for pull request #${pr} runs any more, it died without an exit code: check whether the pull request merged, remove ${landing.output} and start the landing run again.`)
+  // aco refuses a pull request that conflicts with main; the pull run brings it up to date.
+  if (!landing.merged && land.err.includes('is not mergeable (dirty)')) return handToHead(LAND_STAGE, `aco did not merge pull request #${pr} at ${tip}: ${land.err}. Start the pull run in resume, with the lane's risk, routing, generated and ledgers arguments as its own runs had them, and land the tip it returns. aco's whole output is kept in ${landing.output}.`, { deltaFrom: tip, pullRun: true })
   if (!landing.merged) {
     const cause = land.err ? `${land.err}. Remove the cause it names` : `it exited ${land.code} and printed no merged line. Find out why aco printed no merged line`
     return landStop(`aco did not merge pull request #${pr} at ${tip}: ${cause}, then start the landing run again; when the pull request head moved, look at the new head first and start it with that tip, since a run at ${tip} is refused again. aco's whole output, the quality door's lines included, is kept in ${landing.output}; read it before you start the next landing run, which clears it.`)

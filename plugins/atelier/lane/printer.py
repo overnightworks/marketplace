@@ -762,6 +762,11 @@ def error_text(name: str, outcome: Outcome) -> str:
     return " ".join(kept)
 
 
+def printed_output(name: str, outcome: Outcome) -> str:
+    """The output a line carries for a command: whole where the lane needs all of it, else cut at the printed limit."""
+    return outcome.stdout.strip()[: None if name in WHOLE_OUTPUT else PRINTED_OUTPUT_LENGTH]
+
+
 def command_values(step: str, ran: Ran) -> dict[str, dict[str, Json]]:
     values = {}
     for name, outcome in ran.items():
@@ -774,7 +779,7 @@ def command_values(step: str, ran: Ran) -> dict[str, dict[str, Json]]:
         if name.startswith("diff"):
             value["size"] = len(outcome.stdout.strip())
         elif name not in UNPRINTED_OUTPUT and step not in LANE_RECORD_WRITES:
-            value["out"] = outcome.stdout.strip()[: None if name in WHOLE_OUTPUT else PRINTED_OUTPUT_LENGTH]
+            value["out"] = printed_output(name, outcome)
         values[name] = value
     return values
 

@@ -16,7 +16,7 @@ export const meta = {
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"exhausted":[],"quotas":[],"slept":0,"until":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"begin":{"start":{"code":0,"err":""},"begin":{"code":0,"err":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":""},"add":{"code":0,"err":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}}}
 const PRINTER_BLOB = '3f3bc3dd22aac2456c66aa18904c73597413958c'
 const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
-const LANE_BUILD = 'd47f2a2e07ee7d93'
+const LANE_BUILD = '003fc71d27c1771a'
 const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
 
 const BUILD_REUSE_FIELD = 'the owner you extended (module and function), or the search you ran and why nothing found fits'
@@ -2505,6 +2505,7 @@ const run = {
   // A batch of CI findings only, every one disputed with counter-evidence and nothing committed, is a flake the lane re-runs once before the head sees it.
   flakeRerunUsed: false,
   productionSinceTest: false,  // any fix since the last end-to-end test touched production
+  needTest: !E2E_NONE,  // the tip needs a tester round
   productionSinceGate: false,  // any fix since the last unlimited gate result touched production
   gateRefused: false,  // a Codex gate refused its model in this run, so the stand-in ran for that reason
   reviewRefused: false,  // a Codex review seat refused its model in this run, so the stand-in ran for that reason
@@ -3095,6 +3096,77 @@ const heldTestFindings = () => testBlocking
 // Review and tester (when the run declares one) both passed on the tip, so a CI read that stays refused leaves only the check runs for the head to read.
 const provenOnTip = () => approvedOn(run.history, run.tip) && !testBlocking.length && (E2E_NONE !== undefined || lastTestedTip === run.tip)
 
+// The functions of the test and CI steps, whose order main.js holds: starting and judging the tester, watching CI and the stops they end in.
+
+let testCalls = 0
+let lockRetried = false
+
+// laneTest returns the tester's answer, null when both agents ended without a result, or a problem the lane stops on.
+const explore = (n, fixRange, ciRead) => runPart('lane-test', laneTest, { fixRange, ciRead, repoFlag: R, delegatedLine: DELEGATED_LINE, n, pr: run.pr, tip: run.tip, worktree: A.worktree, repoApi: REPO_API, roots: run.checkoutRoots, scratch: A.scratch, tag: TAG, e2e: A.e2e, removeTesterTrees: (prefix) => relay(commandRequest({ label: `untree-${n}`, phase: 'Test and CI', step: 'untree', relayArgs: [prefix, 'untree'], nonce: 'untree', facts: laneFacts() })), contract: A.contract, laneFacts: laneFacts(), surfaceFacts: surfaceTesterFacts(), surfaced: surfaced(), blockingLine: BLOCKING_LINE, finding: FINDING, followup: REPORTED_FOLLOWUP, routing: claudeRole('test') })
+// The paths the watcher's findings name; the printer keeps those among the pull request's changed files.
+const findingPaths = (failing = []) => [...new Set(failing.map(finding => findingPath(finding.where)).filter(Boolean))]
+// The stop's reason names the shared checks and the withheld advisory findings; both are red on main too and fixed there.
+const withheldPath = (withheld, where) => { const rules = withheld.filter(finding => finding.where === where).map(finding => finding.rule).filter(Boolean); return `"${where}"` + (rules.length ? ` (${rules.join(', ')})` : '') }
+const redOnMainReason = (shared, withheld) => [
+  shared.length && `the CI check(s) ${shared.map(name => '"' + name + '"').join(', ')} are red on the base branch tip too`,
+  withheld.length && `the advisory finding(s) ${[...new Set(withheld.map(finding => finding.where))].map(where => withheldPath(withheld, where)).join(', ')} name a path this pull request does not change`,
+].filter(Boolean).join(', and ') + ': red on main too, fix it on main, then start a new run with pr and tip; no fixer was launched. If this lane\'s item is that repair, add fixFirst.'
+// A door that refuses a red of declared loosenings alone: no fixer can remove it, so the head acts on the door's own line.
+const doorRefusalReason = ({ code, line }) => {
+  const refusedWith = line ? `exit ${code}: ${line}` : `exit ${code}`
+  return `the red checks are the quality verdict alone, red because the diff holds only declared loosenings, and quality's merge door, asked with --dry-run, refused it (${refusedWith}), so no fixer was launched. Remove the cause the line names, then ${landingRunText()}, as the Awaiting-head results of lane.md give; a lane behind main starts a new run with pr and tip. A repository whose gate pin is below quality v0.29.0 has no --head and answers no pull request <sha>, so its pin moves first.`
+}
+async function watchCi(n, rerun) {
+  const watched = await runPart('lane-ci', laneCi, { delegatedLine: DELEGATED_LINE, pr: run.pr, n, rerun, repo: A.repo, repoFlag: R, inRepo: IN_REPO, repoApi: REPO_API, worktree: A.worktree, roots: run.checkoutRoots, finding: FINDING, mechanical: MECHANICAL })
+  if (!watched || watched.problem) return watched
+  const nonce = `ci-${n}-${run.tip}`
+  const sentPaths = findingPaths(watched.failing)
+  const read = await relay(commandRequest({ label: `ci-read-${n}`, phase: 'Test and CI', step: 'ci', relayArgs: [run.pr, A.repo || '', pathsArgument(sentPaths), nonce], sentPaths, nonce, facts: laneFacts(), watched, rerun: Boolean(rerun) }))
+  if (!read) return { problem: 'ended without reading the CI values' }
+  if (read.problem) return { problem: `read the CI values, but their relay line ${read.problem}${printedLine(read)}` }
+  if (read.unreachable) return { unreachable: read.unreachable }
+  const { view } = read.values
+  if (view.code !== 0) return { problem: `could not read the pull request: gh api pulls exited ${view.code}: ${view.err ?? ''}` }
+  return { ...watched, ...read.ci }
+}
+
+// The stop for a CI that had not finished: how to go on and, on a proven tip, the head's way without a new run.
+function pendingStop(read) {
+  return openResult('awaiting-head', 'ci', { reason: `${read} Start a new run with ${runForm()} once CI has finished.`, ...(provenOnTip() && { requiredHeadActions: restCheckActions() }) })
+}
+// What the CI step read at this tip, for a tester that starts after it: the state and the red checks with their run and job ids.
+function ciReadOf(ci) {
+  const redChecks = ci.red.map(job => '"' + job.name + '" (run ' + (job.runId || 'none') + ', job ' + (job.jobId || 'none') + ')')
+  const red = redChecks.length ? ` Red checks: ${redChecks.join(', ')}.` : ''
+  return `CI at ${run.tip} has finished and the CI step read it: ${ci.state}.${red}`
+}
+function startTest(ci) {
+  startedStages.test = true
+  run.needTest = false
+  run.productionSinceTest = false
+  trackTest(run.tip, explore(testCalls++, fixRangeOfTest(), E2E_AFTER_CI ? ciReadOf(ci) : undefined))
+}
+// Judges the pending tester's answer; returns the result that stops the lane, or undefined. A lock-busy answer is retried once, awaited when CI has nothing of its own to fix.
+async function settleTest(ci, awaitRetry = true) {
+  let e2e = await takePendingTest()
+  if (e2e?.verdict === 'failed' && e2e.lockBusy && !lockRetried) {
+    lockRetried = true
+    log('the load stayed above the limit; trying the end-to-end test once more')
+    startTest(ci)
+    if (!awaitRetry) return
+    e2e = await takePendingTest()
+  }
+  const unusable = unusableTesterReason(e2e)
+  if (unusable && e2e?.lockBusy && e2e.verdict === 'failed') {
+    return openResult('awaiting-head', 'test', { reason: `load wait: the load stayed above the limit for both tries, so the end-to-end test did not run; CI of this round: ${ci && !ci.problem && !ci.unreachable ? ci.state : 'not readable'}. Start a new run with pr and tip once the load falls.` })
+  }
+  if (unusable) return openResult('failed', 'test', { reason: unusable })
+  recordUsableTest(e2e, await storedRecording(e2e, relay))
+  // A PASS on a tip a fix has since changed in production is stale: a new tester runs on the current tip.
+  if (run.productionSinceTest) run.needTest = true
+  if (e2e.verdict === 'PASS') return await storeProvenPoint()
+}
+
 // A finding's `where` leaves the lane (history, follow-ups, pull request body) as a path relative to the repository root:
 // an agent may return an absolute path, which would carry the operator's home directory into a public text.
 const withoutTrailingSlashes = (path) => {
@@ -3281,90 +3353,23 @@ if (!run.pr) {
 }
 
 // ---------------------------- end-to-end test and CI side by side
-// laneTest returns the tester's answer, null when both agents ended without a result, or a problem the lane stops on.
-const explore = (n, fixRange, ciRead) => runPart('lane-test', laneTest, { fixRange, ciRead, repoFlag: R, delegatedLine: DELEGATED_LINE, n, pr: run.pr, tip: run.tip, worktree: A.worktree, repoApi: REPO_API, roots: run.checkoutRoots, scratch: A.scratch, tag: TAG, e2e: A.e2e, removeTesterTrees: (prefix) => relay(commandRequest({ label: `untree-${n}`, phase: 'Test and CI', step: 'untree', relayArgs: [prefix, 'untree'], nonce: 'untree', facts: laneFacts() })), contract: A.contract, laneFacts: laneFacts(), surfaceFacts: surfaceTesterFacts(), surfaced: surfaced(), blockingLine: BLOCKING_LINE, finding: FINDING, followup: REPORTED_FOLLOWUP, routing: claudeRole('test') })
-// The paths the watcher's findings name; the printer keeps those among the pull request's changed files.
-const findingPaths = (failing = []) => [...new Set(failing.map(finding => findingPath(finding.where)).filter(Boolean))]
-// The stop's reason names the shared checks and the withheld advisory findings; both are red on main too and fixed there.
-const withheldPath = (withheld, where) => { const rules = withheld.filter(finding => finding.where === where).map(finding => finding.rule).filter(Boolean); return `"${where}"` + (rules.length ? ` (${rules.join(', ')})` : '') }
-const redOnMainReason = (shared, withheld) => [
-  shared.length && `the CI check(s) ${shared.map(name => '"' + name + '"').join(', ')} are red on the base branch tip too`,
-  withheld.length && `the advisory finding(s) ${[...new Set(withheld.map(finding => finding.where))].map(where => withheldPath(withheld, where)).join(', ')} name a path this pull request does not change`,
-].filter(Boolean).join(', and ') + ': red on main too, fix it on main, then start a new run with pr and tip; no fixer was launched. If this lane\'s item is that repair, add fixFirst.'
-// A door that refuses a red of declared loosenings alone: no fixer can remove it, so the head acts on the door's own line.
-const doorRefusalReason = ({ code, line }) => {
-  const refusedWith = line ? `exit ${code}: ${line}` : `exit ${code}`
-  return `the red checks are the quality verdict alone, red because the diff holds only declared loosenings, and quality's merge door, asked with --dry-run, refused it (${refusedWith}), so no fixer was launched. Remove the cause the line names, then ${landingRunText()}, as the Awaiting-head results of lane.md give; a lane behind main starts a new run with pr and tip. A repository whose gate pin is below quality v0.29.0 has no --head and answers no pull request <sha>, so its pin moves first.`
-}
-async function watchCi(n, rerun) {
-  const watched = await runPart('lane-ci', laneCi, { delegatedLine: DELEGATED_LINE, pr: run.pr, n, rerun, repo: A.repo, repoFlag: R, inRepo: IN_REPO, repoApi: REPO_API, worktree: A.worktree, roots: run.checkoutRoots, finding: FINDING, mechanical: MECHANICAL })
-  if (!watched || watched.problem) return watched
-  const nonce = `ci-${n}-${run.tip}`
-  const sentPaths = findingPaths(watched.failing)
-  const read = await relay(commandRequest({ label: `ci-read-${n}`, phase: 'Test and CI', step: 'ci', relayArgs: [run.pr, A.repo || '', pathsArgument(sentPaths), nonce], sentPaths, nonce, facts: laneFacts(), watched, rerun: Boolean(rerun) }))
-  if (!read) return { problem: 'ended without reading the CI values' }
-  if (read.problem) return { problem: `read the CI values, but their relay line ${read.problem}${printedLine(read)}` }
-  if (read.unreachable) return { unreachable: read.unreachable }
-  const { view } = read.values
-  if (view.code !== 0) return { problem: `could not read the pull request: gh api pulls exited ${view.code}: ${view.err ?? ''}` }
-  return { ...watched, ...read.ci }
-}
 
 // A red CI starts the fixer at once; the tester's answer joins the next batch, and the round awaits the tester only when CI
 // has nothing of its own to fix. The tester judges the tip it started on, which later fixes may move. One tester runs at a time.
 let n = 0
-let testCalls = 0
-let needTest = !E2E_NONE
 let uncoveredPaths = ''  // the paths aco check named outside the claim at the last CI read, or null when that read failed
 let doorOpened = false  // the last CI read was a verdict red that quality's merge door accepted
-let lockRetried = false
 let rerunRed  // the red jobs a flake dispute hands to the next watch for one re-run
 let firstPendingWatch  // the CI watch that ended pending and spent the run's one second watch: its number and tip
 let ciSecondWatch  // what a ready-to-land result says when CI ended only in that second watch
 const firstPendingWatchName = () => `ci-${firstPendingWatch.number} at ${firstPendingWatch.tip}`
-// The stop for a CI that had not finished: how to go on and, on a proven tip, the head's way without a new run.
-function pendingStop(read) {
-  return openResult('awaiting-head', 'ci', { reason: `${read} Start a new run with ${runForm()} once CI has finished.`, ...(provenOnTip() && { requiredHeadActions: restCheckActions() }) })
-}
-// What the CI step read at this tip, for a tester that starts after it: the state and the red checks with their run and job ids.
-function ciReadOf(ci) {
-  const redChecks = ci.red.map(job => '"' + job.name + '" (run ' + (job.runId || 'none') + ', job ' + (job.jobId || 'none') + ')')
-  const red = redChecks.length ? ` Red checks: ${redChecks.join(', ')}.` : ''
-  return `CI at ${run.tip} has finished and the CI step read it: ${ci.state}.${red}`
-}
-function startTest(ci) {
-  startedStages.test = true
-  needTest = false
-  run.productionSinceTest = false
-  trackTest(run.tip, explore(testCalls++, fixRangeOfTest(), E2E_AFTER_CI ? ciReadOf(ci) : undefined))
-}
-// Judges the pending tester's answer; returns the result that stops the lane, or undefined. A lock-busy answer is retried once, awaited when CI has nothing of its own to fix.
-async function settleTest(ci, awaitRetry = true) {
-  let e2e = await takePendingTest()
-  if (e2e?.verdict === 'failed' && e2e.lockBusy && !lockRetried) {
-    lockRetried = true
-    log('the load stayed above the limit; trying the end-to-end test once more')
-    startTest(ci)
-    if (!awaitRetry) return
-    e2e = await takePendingTest()
-  }
-  const unusable = unusableTesterReason(e2e)
-  if (unusable && e2e?.lockBusy && e2e.verdict === 'failed') {
-    return openResult('awaiting-head', 'test', { reason: `load wait: the load stayed above the limit for both tries, so the end-to-end test did not run; CI of this round: ${ci && !ci.problem && !ci.unreachable ? ci.state : 'not readable'}. Start a new run with pr and tip once the load falls.` })
-  }
-  if (unusable) return openResult('failed', 'test', { reason: unusable })
-  recordUsableTest(e2e, await storedRecording(e2e, relay))
-  // A PASS on a tip a fix has since changed in production is stale: a new tester runs on the current tip.
-  if (run.productionSinceTest) needTest = true
-  if (e2e.verdict === 'PASS') return await storeProvenPoint()
-}
 while (true) {
   phase('Test and CI')
-  const testBeginStop = needTest && !testPending() ? await beginRun() : null
+  const testBeginStop = run.needTest && !testPending() ? await beginRun() : null
   if (testBeginStop) return testBeginStop
   const secondWatch = firstPendingWatch?.number === n - 1
   // The second watch starts no tester: a tip that needs one gets it once that watch is clear.
-  if (needTest && !testPending() && !E2E_AFTER_CI && !secondWatch) startTest()
+  if (run.needTest && !testPending() && !E2E_AFTER_CI && !secondWatch) startTest()
   const rerunBatch = rerunRed
   const ci = await watchCi(n, rerunBatch?.red)
   rerunRed = undefined
@@ -3387,7 +3392,7 @@ while (true) {
   const clear = ci.green || Boolean(ci.doorOpens)
   doorOpened = Boolean(ci.doorOpens)
   // With e2eAfterCi the tester starts on the first clear read of a finished CI, never beside the watcher.
-  if (E2E_AFTER_CI && needTest && !testPending() && clear && !ci.readError && !ci.pending && !ci.unproven) startTest(ci)
+  if (E2E_AFTER_CI && run.needTest && !testPending() && clear && !ci.readError && !ci.pending && !ci.unproven) startTest(ci)
   if (testPending() && (testAnswered() || clear || sharedOnly || ci.doorRefusal)) {
     const stop = await settleTest(ci, clear || sharedOnly || Boolean(ci.doorRefusal))
     if (stop) return stop
@@ -3410,11 +3415,11 @@ while (true) {
   // The one re-run of a disputed flake came back red (a red shared with main aside): the disagreement between the fixer and CI is the head's.
   if (rerunBatch && !clear && !sharedOnly) return await awaitHeadOnDispute(rerunBatch.fixed, rerunBatch.blocking)
   if (heldTestFindings().length === 0 && clear) {
-    if (!needTest) break
+    if (!run.needTest) break
     continue
   }
   if (ci.doorRefusal && heldTestFindings().length === 0) {
-    if (needTest && !E2E_AFTER_CI) continue
+    if (run.needTest && !E2E_AFTER_CI) continue
     return await openResult('awaiting-head', 'ci', { noResume: 'the head removes the cause the door names first, which the reason names; no run continues the lane', reason: doorRefusalReason(ci.doorRefusal), requiredHeadActions: unclosedParentActions() })
   }
   if (sharedOnly && heldTestFindings().length === 0) {
@@ -3438,7 +3443,7 @@ while (true) {
   if (stop) return stop
   // The tester runs again when it had failed or when any fix since its last run (a review fix included) touched production.
   // A clean merge of main alone does not re-run it: the integrated tree is then proven by CI, not by the tester. CI always runs again.
-  needTest ||= !E2E_NONE && (taken.length > 0 || run.productionSinceTest)
+  run.needTest ||= !E2E_NONE && (taken.length > 0 || run.productionSinceTest)
 }
 
 const stillOpen = openFollowups()

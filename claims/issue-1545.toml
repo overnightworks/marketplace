@@ -1,0 +1,8 @@
+claim_id = "8926eef150b94b33b85de8ee39648431"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "d4544c32a5d32dcda22bac5265f6e6d100f14bbd"
+branch = "claude/issue-1545-own-scratch-directory"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows", "tests"]
+opened_commit = "87842ea0ca7ae60efd99601944ef958758f81bd6"
+whole_reason = "One sentence in every lane brief, the generated lane.js and the test that holds it change together."

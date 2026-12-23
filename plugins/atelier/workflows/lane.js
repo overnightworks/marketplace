@@ -16,7 +16,7 @@ export const meta = {
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"exhausted":[],"quotas":[],"slept":0,"until":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"begin":{"start":{"code":0,"err":""},"begin":{"code":0,"err":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":""},"add":{"code":0,"err":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}}}
 const PRINTER_BLOB = '3f3bc3dd22aac2456c66aa18904c73597413958c'
 const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
-const LANE_BUILD = '0e0b054e5dc00c71'
+const LANE_BUILD = 'ebe938d4e5ecd7b7'
 const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
 
 const BUILD_REUSE_FIELD = 'the owner you extended (module and function), or the search you ran and why nothing found fits'
@@ -349,7 +349,7 @@ async function fixRound(blocking, source, round, budgetKey, carried, stage = bud
   const answeredPaths = [...new Set(blocking.map(f => findingPath(f.where)).filter(Boolean))]
   const answered = await relay({ label: `fix-${run.spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [tipBeforeFix, pathsArgument(answeredPaths), A.branch, nonce], sentPaths: answeredPaths, nonce, answerKind: 'fix', agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) },
     facts: `${laneFacts()} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr: run.pr, bodyDuty: fixerBodyDuty({ pr: run.pr, repoFlag: R, pullBody: pullRequestBody() }), tip: run.tip, source, round, branch: A.branch, blocking: listFindings(blocking), findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldIns: numberFoldIns(foldIn), foldInEntries: foldIn, productionPaths: A.productionPaths, flakeRerunUsed: run.flakeRerunUsed, carried: Boolean(carried), answers: A.answers })
-  if (!answered || (run.claudeLimit && answered.problem)) return { stop: await checkpointOrFail('fix', tipBeforeFix, { reason: `the fixer returned no result; inspect ${A.worktree} for commits past ${run.tip} and uncommitted work, then start a new run with ${runFormKeys()} (and fixFirst for what is left)`, lastBlocking: blocking }, { blocking, carried, tipBeforeFix, foldIn }) }
+  if (!answered || (run.claudeLimit && answered.problem)) return { stop: await checkpointOrFail('fix', tipBeforeFix, { reason: `the fixer returned no result; inspect ${A.worktree} for commits past ${run.tip} and uncommitted work, then start a new run with ${runFormKeys()} (and fixFirst for what is left)`, lastBlocking: blocking }, batch) }
   const early = await fixAnswerStop(answered, batch)
   if (early) return early
   const accepted = await acceptFix(answered, blocking, foldIn)
@@ -2477,6 +2477,98 @@ const findingPath = (where) => {
   return isPath ? word.split(':', 1)[0].toWellFormed() : ''
 }
 
+// What the lane branch carries when a builder or fixer ends: the push and claim-scope check, and the checkpoint of work that ended without a result.
+
+// The script, not the builder or fixer, makes sure the remote branch carries the lane tip, before the claim-scope check
+// and every review. Never a force push: a rejected push stops the lane.
+// The scope step pushes the branch and reads what origin and HEAD hold; the claim-scope check and the fixer-push retry differ only in label, phase and the values they read.
+function scopeRelay(label, phaseName, nonce) {
+  return relay(commandRequest({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, A.branch, nonce], nonce, facts: laneFacts() }))
+}
+
+// A fixer or reviewer may leave the worktree off the lane branch, or the branch behind what was pushed from a detached HEAD. The scope relay re-attaches a HEAD detached above the branch; this names every other state, with nothing pushed,
+// and records the re-attach in the history. It returns the reason of a stop, or null when the lane branch is checked out at a tip that is not behind origin.
+function checkBranchState(values) {
+  const { remote, head, before, current, descends, attach, behind } = values
+  if (current.out !== A.branch) {
+    const detached = descends.code === 0 ? `re-attaching ${A.branch} failed: git checkout -B exited ${attach.code} (${attach.err})` : `which does not descend from the local ${A.branch}`
+    const found = before.out ? `branch ${before.out} is checked out` : `HEAD is detached at ${head.out}, ${detached}`
+    return `the worktree does not have ${A.branch} checked out: ${found}; nothing was pushed. Re-attach the branch to the work (git checkout -B ${A.branch} <tip>) and start the run again`
+  }
+  if (behind.code === 0 && !sameCommit(remote.out, head.out)) return `local ${A.branch} at ${head.out} is behind origin/${A.branch} at ${remote.out}; nothing was pushed. Fast-forward it (git merge --ff-only origin/${A.branch}) and start the run again`
+  if (!before.out) run.history.push({ by: 'scope', reattached: head.out })
+  return null
+}
+
+// A fix batch may leave a clean merge of origin/main on top of the tip; the lane goes on from that merge, never from any other difference.
+function isAdoptedMerge(values) {
+  const { push, remote, head, parents, second_parent_in_main: secondParent } = values
+  return push.code === 0 && !sameCommit(remote.out, run.tip) && sameCommit(remote.out, head.out) && mergedOnto(values, run.tip) &&
+    parents.out.split('\n').length === 2 && secondParent.code === 0
+}
+
+// unreachableNext is the next run of a stop for an unreachable forge; failureNext is the next run of a stop that failed: only a checkpoint's push names one.
+async function pushAndCheckScope(label, unreachableNext, failureNext) {
+  phase('Scope')
+  const checked = await scopeRelay(label, 'Scope', `${label}-${run.tip}`)
+  if (!checked) return { stop: await openResult('failed', 'scope', { reason: 'the push and claim-scope check returned no result' }) }
+  const fail = async (stage, reason) => ({ stop: await openResult('failed', stage, { reason: `${reason}${printedLine(checked)}`, next: failureNext }) })
+  const { values, problem } = checked
+  if (problem) return fail('scope', `the push and claim-scope check ${problem}`)
+  if (checked.unreachable) return { stop: await openResult('awaiting-head', 'scope', { next: unreachableNext, reason: `${checked.unreachable} Start ${newRunOf(unreachableNext)} once it answers.` }) }
+  const { push, remote, head, brief } = values
+  const branchState = checkBranchState(values)
+  if (branchState) return fail('scope', branchState)
+  const adoptedMerge = isAdoptedMerge(values)
+  if (push.code !== 0 || !(adoptedMerge || sameCommit(remote.out, run.tip))) {
+    return fail('push', `the remote branch ${A.branch} does not carry the lane tip ${run.tip}: git push exited ${push.code} (${push.err}), origin/${A.branch} is ${remote.out}, HEAD is ${head.out}`)
+  }
+  if (adoptedMerge) run.history.push({ by: 'scope', adoptedMerge: head.out, from: run.tip })
+  // A builder may report a short sha; the verdicts and the record keep full ones, so the tip becomes git's full form once, here.
+  run.tip = adoptedMerge ? head.out : remote.out
+  if (brief.code !== 0) return fail('scope', `aco brief ${A.item} --json exited ${brief.code}: ${brief.err}`)
+  noteSurfaces(values.surfaces)
+  // A lane declared as driving nothing that now touches a surface needs a tester: the head restarts it with an e2e text.
+  if (E2E_NONE && surfaced()) return { stop: await openResult('awaiting-head', 'scope', { reason: `the lane declared e2eNone (${E2E_NONE}), but aco brief lists a touched surface, which a tester drives like a user. Start a new run with ${runForm()} and e2e.` }) }
+  if (!values.claimed) return fail('scope', 'the lane holds no live claim (aco brief reports claim null); a lane without a claim does not reach review')
+  return null
+}
+
+// A builder or fixer that ends without a result may leave commits or uncommitted work in the worktree. The lane saves
+// it (commit and push) and hands the head a resumable awaiting-head result; a worktree with nothing new keeps the failed result.
+// A cut build whose work is saved returns null instead, when no usage limit is set: the run goes on at the fix round with the checkpoint finding.
+async function checkpointOrFail(stage, startRef, failure, fixer) {
+  const failed = () => openResult('failed', stage, failure)
+  phase('Checkpoint')
+  const nonce = `checkpoint-${stage}-${run.spent.total}`
+  const saved = await relay({ label: `checkpoint-${stage}`, phase: 'Checkpoint', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'checkpoint', agentOptions: COPY, facts: laneFacts(), stage, startRef, branch: A.branch, item: A.item })
+  if (!saved || saved.problem || saved.commandFailed || !saved.work) return await failed()
+  const checkpointTip = saved.values.head.out
+  if (!SHA.test(checkpointTip) || (stage === 'fix' && sameCommit(checkpointTip, run.tip))) return await failed()
+  run.tip = checkpointTip
+  run.history.push({ after: run.spent.total, by: 'checkpoint', stage, tip: run.tip })
+  const next = checkpointNext(fixer)
+  const pushStop = await pushAndCheckScope(`scope-checkpoint-${stage}-${run.spent.total}`, next, next)
+  if (pushStop) return pushStop.stop
+  // A cut build goes on in this run as the carried batch of a fix round, so a fresh fixer finishes it; a usage limit would cut that fixer too.
+  if (!fixer && !run.claudeLimit) {
+    run.carriedOver = next.fixFirst
+    run.carriesBatch = true
+    return null
+  }
+  return await openResult('awaiting-head', stage, {
+    reason: `the ${fixer ? 'fixer' : 'builder'} returned no result; the lane committed its work as an unfinished checkpoint at ${run.tip}, pushed ${A.branch}. Start a new run with ${runForm()} and the fixFirst in resume.`,
+    ...(fixer && { lastBlocking: fixer.blocking }), next,
+  })
+}
+
+// The batch a checkpoint hands on: the fixer's own findings, or its fold-ins at the delta its round started from; a build checkpoint hands on the brief as a finding.
+function checkpointNext(fixer) {
+  if (!fixer) return { fixFirst: [{ where: CHECKPOINT_FINDING_WHERE, kind: 'defect', text: 'The builder ended without a result, so the checkpoint is unfinished: complete the build brief against it; when it already meets the brief with its checks green, change nothing and report briefMet. The brief follows.', rule: CHECKPOINT_FINDING_WHERE, evidence: `the builder's work is committed on ${A.branch} at ${run.tip} and the brief is not yet met:\n${A.build}` }] }
+  const { deltaFrom, answers } = fixer.origin
+  return fixer.blocking.length ? { fixFirst: fixer.blocking, answers } : { foldIn: fixer.foldIn, deltaFrom, answers }
+}
+
 // The one sentence that keeps an agent of a lane out of what other lanes keep in the session scratchpad, for every agent that can write a file.
 const scratchFacts = (scratch) =>
   `The session scratchpad your host names is shared with other running lanes. Apart from the files this brief names and the commands it gives, write temporary files only in a directory of your own, made with \`mkdir -p ${scratch} && mktemp -d ${scratch}/own-XXXXXX\`, and delete no temporary file or directory outside it.`
@@ -2914,41 +3006,6 @@ carriedBatchRelative()
 let syncRaisedConflict = false  // the sync's conflict is the first finding of the carried batch
 if (refusal) return await openResult('failed', 'input', { reason: refusal.reason })
 
-// A builder or fixer that ends without a result may leave commits or uncommitted work in the worktree. The lane saves
-// it (commit and push) and hands the head a resumable awaiting-head result; a worktree with nothing new keeps the failed result.
-// A cut build whose work is saved returns null instead, when no usage limit is set: the run goes on at the fix round with the checkpoint finding.
-async function checkpointOrFail(stage, startRef, failure, fixer) {
-  const failed = () => openResult('failed', stage, failure)
-  phase('Checkpoint')
-  const nonce = `checkpoint-${stage}-${run.spent.total}`
-  const saved = await relay({ label: `checkpoint-${stage}`, phase: 'Checkpoint', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'checkpoint', agentOptions: COPY, facts: laneFacts(), stage, startRef, branch: A.branch, item: A.item })
-  if (!saved || saved.problem || saved.commandFailed || !saved.work) return await failed()
-  const checkpointTip = saved.values.head.out
-  if (!SHA.test(checkpointTip) || (stage === 'fix' && sameCommit(checkpointTip, run.tip))) return await failed()
-  run.tip = checkpointTip
-  run.history.push({ after: run.spent.total, by: 'checkpoint', stage, tip: run.tip })
-  const origin = fixer ? scopeOrigin(fixer.carried, fixer.tipBeforeFix) : {}
-  const next = checkpointNext(fixer, origin)
-  const pushStop = await pushAndCheckScope(`scope-checkpoint-${stage}-${run.spent.total}`, next, next)
-  if (pushStop) return pushStop.stop
-  // A cut build goes on in this run as the carried batch of a fix round, so a fresh fixer finishes it; a usage limit would cut that fixer too.
-  if (!fixer && !run.claudeLimit) {
-    run.carriedOver = next.fixFirst
-    run.carriesBatch = true
-    return null
-  }
-  return await openResult('awaiting-head', stage, {
-    reason: `the ${fixer ? 'fixer' : 'builder'} returned no result; the lane committed its work as an unfinished checkpoint at ${run.tip}, pushed ${A.branch}. Start a new run with ${runForm()} and the fixFirst in resume.`,
-    ...(fixer && { lastBlocking: fixer.blocking }), next,
-  })
-}
-// The batch a checkpoint hands on: the fixer's own findings, or its fold-ins at the delta its round started from; a build checkpoint hands on the brief as a finding.
-function checkpointNext(fixer, origin) {
-  if (!fixer) return { fixFirst: [{ where: CHECKPOINT_FINDING_WHERE, kind: 'defect', text: 'The builder ended without a result, so the checkpoint is unfinished: complete the build brief against it; when it already meets the brief with its checks green, change nothing and report briefMet. The brief follows.', rule: CHECKPOINT_FINDING_WHERE, evidence: `the builder's work is committed on ${A.branch} at ${run.tip} and the brief is not yet met:\n${A.build}` }] }
-  const { deltaFrom, answers } = origin
-  return fixer.blocking.length ? { fixFirst: fixer.blocking, answers } : { foldIn: fixer.foldIn, deltaFrom, answers }
-}
-
 // ------------------------------------------------------- worktree and branch
 // A script older than the installed plugin carries defects the plugin has fixed; a resume keeps the script it began with, so a stale script resumed with resumeFromRunId passes this check, and only a fresh run from the installed file leaves a stale build. Why the installed lane.js does not match this script, or null.
 function installedLaneProblem(installedLane) {
@@ -3080,61 +3137,6 @@ async function reviewRound(which, range, from, sampledLook) {
   if (answer.gateRounds.length) run.productionSinceGate = false
   gateRounds.push(...answer.gateRounds)
   return { which, results, verdict, range, from, history: answer.history }
-}
-
-// The script, not the builder or fixer, makes sure the remote branch carries the lane tip, before the claim-scope check
-// and every review. Never a force push: a rejected push stops the lane.
-// The scope step pushes the branch and reads what origin and HEAD hold; the claim-scope check and the fixer-push retry differ only in label, phase and the values they read.
-function scopeRelay(label, phaseName, nonce) {
-  return relay(commandRequest({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, A.branch, nonce], nonce, facts: laneFacts() }))
-}
-
-// A fixer or reviewer may leave the worktree off the lane branch, or the branch behind what was pushed from a detached HEAD. The scope relay re-attaches a HEAD detached above the branch; this names every other state, with nothing pushed,
-// and records the re-attach in the history. It returns the reason of a stop, or null when the lane branch is checked out at a tip that is not behind origin.
-function checkBranchState(values) {
-  const { remote, head, before, current, descends, attach, behind } = values
-  if (current.out !== A.branch) {
-    const detached = descends.code === 0 ? `re-attaching ${A.branch} failed: git checkout -B exited ${attach.code} (${attach.err})` : `which does not descend from the local ${A.branch}`
-    const found = before.out ? `branch ${before.out} is checked out` : `HEAD is detached at ${head.out}, ${detached}`
-    return `the worktree does not have ${A.branch} checked out: ${found}; nothing was pushed. Re-attach the branch to the work (git checkout -B ${A.branch} <tip>) and start the run again`
-  }
-  if (behind.code === 0 && !sameCommit(remote.out, head.out)) return `local ${A.branch} at ${head.out} is behind origin/${A.branch} at ${remote.out}; nothing was pushed. Fast-forward it (git merge --ff-only origin/${A.branch}) and start the run again`
-  if (!before.out) run.history.push({ by: 'scope', reattached: head.out })
-  return null
-}
-
-// A fix batch may leave a clean merge of origin/main on top of the tip; the lane goes on from that merge, never from any other difference.
-function isAdoptedMerge(values) {
-  const { push, remote, head, parents, second_parent_in_main: secondParent } = values
-  return push.code === 0 && !sameCommit(remote.out, run.tip) && sameCommit(remote.out, head.out) && mergedOnto(values, run.tip) &&
-    parents.out.split('\n').length === 2 && secondParent.code === 0
-}
-
-// unreachableNext is the next run of a stop for an unreachable forge; failureNext is the next run of a stop that failed: only a checkpoint's push names one.
-async function pushAndCheckScope(label, unreachableNext, failureNext) {
-  phase('Scope')
-  const checked = await scopeRelay(label, 'Scope', `${label}-${run.tip}`)
-  if (!checked) return { stop: await openResult('failed', 'scope', { reason: 'the push and claim-scope check returned no result' }) }
-  const fail = async (stage, reason) => ({ stop: await openResult('failed', stage, { reason: `${reason}${printedLine(checked)}`, next: failureNext }) })
-  const { values, problem } = checked
-  if (problem) return fail('scope', `the push and claim-scope check ${problem}`)
-  if (checked.unreachable) return { stop: await openResult('awaiting-head', 'scope', { next: unreachableNext, reason: `${checked.unreachable} Start ${newRunOf(unreachableNext)} once it answers.` }) }
-  const { push, remote, head, brief } = values
-  const branchState = checkBranchState(values)
-  if (branchState) return fail('scope', branchState)
-  const adoptedMerge = isAdoptedMerge(values)
-  if (push.code !== 0 || !(adoptedMerge || sameCommit(remote.out, run.tip))) {
-    return fail('push', `the remote branch ${A.branch} does not carry the lane tip ${run.tip}: git push exited ${push.code} (${push.err}), origin/${A.branch} is ${remote.out}, HEAD is ${head.out}`)
-  }
-  if (adoptedMerge) run.history.push({ by: 'scope', adoptedMerge: head.out, from: run.tip })
-  // A builder may report a short sha; the verdicts and the record keep full ones, so the tip becomes git's full form once, here.
-  run.tip = adoptedMerge ? head.out : remote.out
-  if (brief.code !== 0) return fail('scope', `aco brief ${A.item} --json exited ${brief.code}: ${brief.err}`)
-  noteSurfaces(values.surfaces)
-  // A lane declared as driving nothing that now touches a surface needs a tester: the head restarts it with an e2e text.
-  if (E2E_NONE && surfaced()) return { stop: await openResult('awaiting-head', 'scope', { reason: `the lane declared e2eNone (${E2E_NONE}), but aco brief lists a touched surface, which a tester drives like a user. Start a new run with ${runForm()} and e2e.` }) }
-  if (!values.claimed) return fail('scope', 'the lane holds no live claim (aco brief reports claim null); a lane without a claim does not reach review')
-  return null
 }
 
 // Review until clean. After every fix the delta goes back to whoever raised a finding, and the gate returns on a

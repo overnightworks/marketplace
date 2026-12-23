@@ -67,16 +67,16 @@ async function openPullRequest() {
     if (relayed?.values?.body?.code) repair = `Open it by hand with a body that names no local path (the body file is ${file})`
     return await openResult('awaiting-head', 'open', { reason: `the pull request did not open: ${problem}${printedLine(relayed)}. ${repair}, or start a new run with ${runForm()}, which adopts a pull request that exists.` })
   }
-  pr = relayed.values.number
+  run.pr = relayed.values.number
   unclosedParent = relayed.values.unclosed_parent
-  log(`opened PR #${pr} at ${tip}`)
+  log(`opened PR #${run.pr} at ${run.tip}`)
   return null
 }
 // A fixer's amended body goes onto the existing pull request by the lane, through the printer's screen: a worktree path is rewritten, any other local path stops the run before anything is posted.
 async function patchPullRequestBody() {
-  const file = `${A.scratch}/${TAG}-pr-body-${spent.total}.md`
-  const nonce = `patch-${spent.total}-${tip}`
-  const relayed = await relayBodyFile({ file, label: `patch-${spent.total}`, phase: 'Fix', step: 'patch', relayArgs: [pr, A.repo || '', file, nonce], nonce, courierLabel: `pr-body-${spent.total}` })
+  const file = `${A.scratch}/${TAG}-pr-body-${run.spent.total}.md`
+  const nonce = `patch-${run.spent.total}-${run.tip}`
+  const relayed = await relayBodyFile({ file, label: `patch-${run.spent.total}`, phase: 'Fix', step: 'patch', relayArgs: [run.pr, A.repo || '', file, nonce], nonce, courierLabel: `pr-body-${run.spent.total}` })
   const problem = patchProblem(relayed)
   if (!problem) return null
   return await openResult('awaiting-head', 'fix', { reason: `the fixer's amended pull request body was not posted: ${problem}${printedLine(relayed)}. Its commits are pushed; post the text at ${file} once it names no local path (REST PATCH with --input), then start a new run with ${runForm()}.` })
@@ -87,9 +87,9 @@ async function adoptAmendedBody(answered) {
   const amended = answered.body?.trim()
   if (!amended) return null
   setProofBody(amended)
-  return pr ? await patchPullRequestBody() : null
+  return run.pr ? await patchPullRequestBody() : null
 }
 
-const unclosedParentActions = () => unclosedParent ? [`aco check refuses pull request #${pr} only because it closes the last open child of parent ${unclosedParent}: before landing, edit its body to add \`Closes ${unclosedParent}\` when that parent's Done when is met, otherwise cut or name the work left in the parent; then run \`aco check ${pr}\`, which also names the paths outside the claim of item #${A.item} that this refusal hid, and revert each one that does not belong to the item`] : []
+const unclosedParentActions = () => unclosedParent ? [`aco check refuses pull request #${run.pr} only because it closes the last open child of parent ${unclosedParent}: before landing, edit its body to add \`Closes ${unclosedParent}\` when that parent's Done when is met, otherwise cut or name the work left in the parent; then run \`aco check ${run.pr}\`, which also names the paths outside the claim of item #${A.item} that this refusal hid, and revert each one that does not belong to the item`] : []
 // The actions of a stop after which the head reads the check runs by hand, then lands without a new run; what an unclosed parent asks before that landing comes first.
-const restCheckActions = () => [...unclosedParentActions(), `without a new run: read the check runs of ${tip} with \`gh api ${REPO_API}/commits/${tip}/check-runs --paginate\` (REST, outside the GraphQL budget); once at least one exists and every one is completed and green, ${landingRunText()}`]
+const restCheckActions = () => [...unclosedParentActions(), `without a new run: read the check runs of ${run.tip} with \`gh api ${REPO_API}/commits/${run.tip}/check-runs --paginate\` (REST, outside the GraphQL budget); once at least one exists and every one is completed and green, ${landingRunText()}`]

@@ -32,7 +32,7 @@ const foldInsInRange = (foldIn, declinedBy = {}, lead = 'The fixer was also give
 // A follow-up the re-check raises, one the fixer declined and one left by a spent budget stay open for the head.
 let followUpBatchRun = false
 async function followUpBatch() {
-  if (followUpBatchRun || !inPlaceFollowups().length || spent.review >= B.review || spent.total >= B.total) return null
+  if (followUpBatchRun || !inPlaceFollowups().length || run.spent.review >= B.review || run.spent.total >= B.total) return null
   followUpBatchRun = true
   const fixed = await fixRound([], "the passing review's follow-ups", ROUND.review, 'review', false)
   if (fixed.stop) return fixed.stop

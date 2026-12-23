@@ -8,7 +8,7 @@ const BODY_SETTLED_ACTION = 'a finding you settle in the item body or the pull r
 // With none, the head rules on the dispute first; a batch of CI findings alone at a tip that review approved and the tester passed lands through the REST check read, with no new run. Only a round that committed passes its batch;
 // a flake dispute leaves the tip unchanged (relay.js isFlakeDispute), so its callers pass none.
 async function awaitHeadOnDispute(fixed, blocking, batch) {
-  disputed.push(...fixed.disputed)
+  run.disputed.push(...fixed.disputed)
   if (!adoptFixerTip(fixed)) {
     const landsOnTip = blocking.every(isCiFinding) && provenOnTip()
     return openResult('awaiting-head', 'fix', { reason: 'the fixer disputes every finding with counter-evidence and committed nothing', lastBlocking: blocking, noResume: `the fixer committed nothing and the head rules on the dispute first; ${landsOnTip ? 'when CI is green on the tip the head lands without a new run (requiredHeadActions)' : 'lane.md\'s passage on a finding the head settled gives the run that follows'}`, ...(landsOnTip && { requiredHeadActions: restCheckActions() }) })
@@ -26,7 +26,7 @@ async function awaitHeadOnRejectedMerge(fixed) {
 
 // A fixer's commits that the remote branch lacks are pushed once more through the scope step; a push that fails again hands the tip to the head, never reads as a fix that changed nothing.
 async function retryFixerPush(fixed, batch) {
-  const retried = await scopeRelay(`scope-push-${spent.total}`, 'Fix', `scope-push-${spent.total}-${fixed.tip}`)
+  const retried = await scopeRelay(`scope-push-${run.spent.total}`, 'Fix', `scope-push-${run.spent.total}-${fixed.tip}`)
   if (!retried || retried.problem) return await openResult('failed', 'fix', { reason: `the push of the fixer's commits was retried and its relay line ${retried ? retried.problem : 'came back empty'}${retried ? printedLine(retried) : ''}` })
   const { push, remote, head } = retried.values
   const branchState = checkBranchState(retried.values)

@@ -254,10 +254,10 @@ const GO_ON_LINE = 'to go on, start a new run whose build, pr, tip, deltaFrom, a
 // A resume that is no build and has no tip is a blocked fixer's: its answer reads no tip, so the line asks for the branch's current head.
 const asksForTip = (resume) => !resume.build && !resume.tip
 // The run form that names a resume: a pull request exists only once the lane has opened one, so a run before that continues at its tip alone.
-const runForm = (resumeTip = tip) => pr ? `pr ${pr} and tip ${resumeTip}` : `tip ${resumeTip}`
-const runFormKeys = () => pr ? 'pr and tip' : 'tip'
+const runForm = (resumeTip = run.tip) => run.pr ? `pr ${run.pr} and tip ${resumeTip}` : `tip ${resumeTip}`
+const runFormKeys = () => run.pr ? 'pr and tip' : 'tip'
 // The head's approval of the tip it looked at: the same arguments again with land, which lands it and ends the lane.
-const landingRunText = () => `land by starting the landing run: a new run with land true, pr ${pr} and tip ${tip} and every other argument as before, except build, fixFirst, foldIn, deltaFrom and answers`
+const landingRunText = () => `land by starting the landing run: a new run with land true, pr ${run.pr} and tip ${run.tip} and every other argument as before, except build, fixFirst, foldIn, deltaFrom and answers`
 const goOnAction = ({ resume, noResume }) => {
   if (!resume) return `no new run continues this lane yet: ${noResume}`
   return asksForTip(resume) ? `${GO_ON_LINE}; add the branch's current head as tip, since a blocked answer reads none` : GO_ON_LINE

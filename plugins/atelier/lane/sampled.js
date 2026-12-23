@@ -35,7 +35,7 @@ async function sampledLook() {
     sampledSkip = `the gate (${ROUTING.gate.model}) runs on the builder's provider, so it gives no independent look`
     return null
   }
-  const approval = history.findLast(approvesRange)
+  const approval = run.history.findLast(approvesRange)
   sampled = true
   return await reviewUntilClean([GATE], WHOLE_LANE, undefined, { after: approval.after })
 }

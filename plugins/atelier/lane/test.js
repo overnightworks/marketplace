@@ -130,8 +130,8 @@ function unusableTesterReason(e2e) {
 // A usable verdict joins the round state, the history and the follow-ups.
 function recordUsableTest(e2e, recording = null) {
   recordTestRound(e2e.blocking)
-  history.push({ after: spent.total, ...e2e.historyEntry, ...(recording && { recording }) })
-  followups.push(...e2e.followups)
+  run.history.push({ after: run.spent.total, ...e2e.historyEntry, ...(recording && { recording }) })
+  run.followups.push(...e2e.followups)
 }
 // Set once the second CI watch starts: a tester that fails from then on is judged mid-loop, so a stop finds its findings held rather than pending.
 let heldFindingsGoToStop = false
@@ -156,4 +156,4 @@ function takeTestBlocking() {
   return taken
 }
 // A round after a settled one, on a later tip, re-checks the fix range of the findings that round raised; a first round and a retry of one without a verdict carry none.
-const fixRangeOfTest = () => lastTestedTip && !sameCommit(lastTestedTip, tip) ? { from: lastTestedTip, findings: lastTestRaised.length ? listFindings(lastTestRaised) : '(none: the fix answers CI or review only)' } : undefined
+const fixRangeOfTest = () => lastTestedTip && !sameCommit(lastTestedTip, run.tip) ? { from: lastTestedTip, findings: lastTestRaised.length ? listFindings(lastTestRaised) : '(none: the fix answers CI or review only)' } : undefined

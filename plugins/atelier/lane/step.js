@@ -8,16 +8,16 @@ async function runPart(name, part, partArgs) {
   try {
     return await part(partArgs)
   } catch (error) {
-    claudeLimit ||= claudeUsageLimitOf(error)
+    run.claudeLimit ||= claudeUsageLimitOf(error)
     return { problem: `ended in ${name} with ${String(error).slice(0, 300)}`, ...(error?.finished && { finished: error.finished }) }
   }
 }
 // A value a command prints reaches a decision only through the line laneRelay reads back and checks.
-const relay = (request) => runPart('lane-relay', laneRelay, { delegatedLine: DELEGATED_LINE, worktree: A.worktree, roots: checkoutRoots, agentOptions: MECHANICAL, reread: COPY, findingPath, ...request })
+const relay = (request) => runPart('lane-relay', laneRelay, { delegatedLine: DELEGATED_LINE, worktree: A.worktree, roots: run.checkoutRoots, agentOptions: MECHANICAL, reread: COPY, findingPath, ...request })
 // The failure reasons name the printed line only when the command printed one; anyAbsolutePath also drops every path no known root covers.
 const printedLine = (relayed, { anyAbsolutePath = false } = {}) => {
   if (relayed?.printed === undefined) return ''
-  const relative = repoRelative(relayed.printed, checkoutRoots)
+  const relative = repoRelative(relayed.printed, run.checkoutRoots)
   return `; the printed line: ${anyAbsolutePath ? withoutAbsolutePaths(relative) : relative}`
 }
 

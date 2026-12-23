@@ -18,3 +18,29 @@ const MECHANICAL = { agentType: 'atelier:relay', ...ROUTING.mechanical }
 // The relay re-read copies a line of about 500 characters, which the mechanical tier garbles.
 const COPY = { agentType: 'atelier:relay', ...ROUTING.copy }
 const claudeRole = (role) => ({ model: ROUTING[role].model, effort: ROUTING[role].effort })
+
+// The state several parts share, written field by field: the object itself is never reassigned, so a part handed `run` reads the current values.
+const run = {
+  // Every path the lane stores or prints is repo-relative against these roots: the worktree, and once the lane has read them its symlink-resolved path and the main checkout.
+  checkoutRoots: [A.worktree],
+  pr: A.pr || null,
+  // The pull request the branch has when the run starts: a stop before the open step names it in the resume, since the stopped run may have opened it.
+  branchPull: undefined,
+  tip: A.tip || null,
+  runId: null,  // minted by the branch relay step: the id this run has on the claim in aco lane-record begin and add
+  claudeLimit: null,
+  history: [],
+  followups: [],
+  disputed: [],
+  spent: { review: 0, test: 0, ci: 0, total: 0 },
+  buildReuse: null,
+  // A batch of CI findings only, every one disputed with counter-evidence and nothing committed, is a flake the lane re-runs once before the head sees it.
+  flakeRerunUsed: false,
+  productionSinceTest: false,  // any fix since the last end-to-end test touched production
+  productionSinceGate: false,  // any fix since the last unlimited gate result touched production
+  gateRefused: false,  // a Codex gate refused its model in this run, so the stand-in ran for that reason
+  reviewRefused: false,  // a Codex review seat refused its model in this run, so the stand-in ran for that reason
+  gateUnseen: null,  // the range a stand-in reviewer re-checked for a gate at its usage limit: {seenTip, findings, limit}, and every result adds tip
+  carriedOver: A.fixFirst || [],
+  carriesBatch: carriesEntries(A),
+}

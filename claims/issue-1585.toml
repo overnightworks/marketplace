@@ -1,0 +1,7 @@
+claim_id = "a866172320a143fabe98cf3c606f8371"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "d4544c32a5d32dcda22bac5265f6e6d100f14bbd"
+branch = "claude/issue-1585-standing-audit-command"
+scope = ["plugins/atelier/skills/audit/SKILL.md"]
+opened_commit = "76ea34e82a448deb4f5d8e7453c13a3767ab995a"

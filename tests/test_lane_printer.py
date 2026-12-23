@@ -46,7 +46,7 @@ def run_printer(worktree: Path, step: str, *rest: str) -> None:
     [
         ("missing", "wait", (), "the worktree is not a directory"),
         (".", "no-such-step", (), "no such step"),
-        (".", "record", ("-option",), "an argument starts with a dash"),
+        (".", "recording", ("-option",), "an argument starts with a dash"),
     ],
     ids=["missing-worktree", "unknown-step", "argument-starting-with-a-dash"],
 )

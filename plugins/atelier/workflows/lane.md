@@ -314,7 +314,7 @@ A resumed run replays its first `aco lane-record begin` from the cache, so it go
 the stopped run had stored an entry under that id and the resumed run's record differs, aco refuses the add with the
 `--json` reason `entry_conflict` (its `docs/specs/lane-record.spec.md` takes an identical entry again as `already_added`).
 The lane then begins the segment again under a new run id, the minted one and `-r<n>`, at the end tip of the entry the stopped run stored (read with `aco lane-record show`), so the
-new entry follows it, and adds its record there; the stopped run's entry stays stored. When the newest stored
+new entry follows it, and adds the file already written there; the stopped run's entry stays stored. When the newest stored
 entry was begun and never added (the stopped run died inside its segment), it has no end tip: the new segment begins
 at that entry's start tip, so the entry stays a lost run, which aco shows as an incomplete lane and the new entry
 does not follow.
@@ -632,7 +632,7 @@ commits.
 
 The result carries `record` and `requiredHeadActions`.
 
-`record` is the path of the lane record, `<scratch>/lane-record.json`, which aco reads
+`record` is the path of the lane record file aco last stored, `<scratch>/lane-record.json`, which aco reads
 (its `docs/specs/lane-record.spec.md` owns the schema). The script builds the record from its own
 state: per stage the model and effort, the fix rounds and blocking findings by stage
 (`review`, `gate`, `ci`, `test`; a stand-in counts as gate), the risk class (`material` or `normal`; a lane outside the workflow writes its own record as the aco skill says), the experiment tag, the sample (`taken` when the final gate ran as the sample or as an owed re-check, `skipped` when the sampled look gave no verdict, `none` when no look was due, as on every material lane) and `recut`,
@@ -645,12 +645,12 @@ review stage counts none). The misses also see the earlier runs' approvals: righ
 approval of an earlier run counts as one of this run, with both exemptions kept: a gate finding on a sha an
 earlier review approved is no miss either. A run that does not follow counts only its own approvals (aco shows
 the lane's misses as unknown then). When the read fails, the record leaves `misses` out, aco shows the lane's
-misses as unknown, and the result names the gap in `missesGap`; the status stays. After a successful read the result shows `storedRuns`: the run's `follows` and the shas it read. The record also holds each review and gate verdict with the full sha it judged, the approving one last. No model retypes it: a
-courier's `cut` printer call cuts it out of its own transcript into the file and compares its CRC32 with the script's, and only
-then runs `aco lane-record check`, whose exit comes back on a CRC-signed printer line. Every status
-a release can follow carries `record`. At `ready-to-land` the lane writes a record only for a segment begun since its last proven point; a run whose last proven point was stored writes none, and `record` keeps the last file written. A record that fails the check turns `ready-to-land` into
-`awaiting-head` at `record`, with `recordProblem` quoting aco; so does a tip no verdict judged (a clean merge of main after the last review), since aco lands only the head the last verdict judged, and `reason` names both shas; a run refused at input writes none, and a lane that hit the Claude usage limit at any point
-may end without a record, since the record courier is a Claude agent (no code guard).
+misses as unknown, and the result names the gap in `missesGap`; the status stays. After a successful read the result shows `storedRuns`: the run's `follows` and the shas it read. The record also holds each review and gate verdict with the full sha it judged, the approving one last. No model retypes it: the add
+relay's `cut` printer call cuts it out of the relay agent's own transcript into the file and compares its CRC32 with the script's,
+and only then runs `aco lane-record add`, which judges the file. A record aco refuses, or a cut that differs from the script's
+text, ends the run `awaiting-head` at `record`; so does a tip no verdict judged (a clean merge of main after the last review),
+since aco lands only the head the last verdict judged, and `reason` names both shas. A result names no `record` while aco has
+stored none. A lane that hit the Claude usage limit adds nothing more, since the add relay is a Claude agent.
 
 Each run stores its record on the claim as segments, each one an aco run: a span of the run's stages that ends at a
 proven point, a review or a gate that approves the tip (stored before the fixer starts, when another reviewer of the round
@@ -659,9 +659,9 @@ id, a hyphen and its number. A `build` run runs
 `aco lane-record begin <n> --run <id>` right after that check; a run started with `pr` and `tip` runs it right after its
 sync and its scope check have passed, with the synced head as `--start-tip` (a run that starts at a fixer, with `fixFirst`
 or `foldIn`, right after the sync, since its scope check follows the fix), and a run that ends at `sync` or at its scope
-check before any fixer is never begun. At each proven point the lane writes the record of the open segment, adds it with
-`aco lane-record add <n> <path> --run <id> --end-tip <sha> --ran <stages>` and, right before the first stage after the point
-(a review round, a fix round, the tester), begins the next segment with that tip as `--start-tip`; a run that stops at a proven
+check before any fixer is never begun. At each proven point one relay writes the record of the open segment and adds it with
+`aco lane-record add <n> <path> --run <id> --end-tip <sha> --ran <stages>`; right before the first stage after the point
+(a review round, a fix round, the tester), the lane begins the next segment with that tip as `--start-tip`; a run that stops at a proven
 point begins none unless a tester is still running, since it needs a begun segment to land
 in, so a lane whose gates passed keeps its verdicts on the claim when the run dies later, and a run killed in
 the middle of a segment leaves a begun run without a record, whose counts aco shows as unknown. A segment's record holds only
@@ -672,7 +672,7 @@ stored runs sum to the figures of one unsplit run, a finding that comes back cou
 back stays counted in the record it was stored in. A finding that an earlier segment raised with a fix proof and a later one raises again without one leaves
 its blocking count in the earlier record and its miss in the later. aco sums the counts and joins the verdicts over the stored runs; the
 approvals of the earlier segments reach a later one through the history. At every stop and every `ready-to-land` with a begun segment, the open
-segment is recorded and added once the same way (one that started no stage stores nothing, since aco takes no empty `--ran` and the lane
+segment is added once the same way (one that started no stage stores nothing and runs no relay, since aco takes no empty `--ran` and the lane
 claims no stage that did not run). A review or gate approval that follows another reviewer's revision of the same tip is not stored before the fixer
 starts, since aco lands the last stored verdict. Every tip
 aco receives is the 40-digit sha `git rev-parse` resolves in the worktree,
@@ -680,5 +680,5 @@ and a `build` run that ended without a tip passes the worktree's `HEAD`. The lan
 Any other refused begin or add, or one whose tip git cannot resolve, ends the run `awaiting-head` at `record` the same way; the `reason` holds the refusal and, for an add, the status
 and reason the run would have ended with. Once a run is begun, aco
 computes the record from the stored runs: the landing run runs `aco land <pr> --head <tip>` and an abandoned
-lane is released with `aco release <n> --abandoned REASON`. A run that never began (it ended at `sync` or at its scope check before any fixer, or aco refused its begin) is released
-with the same command, which, unless earlier runs of the claim are stored, records only outcome and wall time; reviewed work not yet stored is stored first, as the aco skill says.
+lane is released with `aco release <n> --abandoned REASON`. Every result past the input checks names that release command. A run that never began (it ended at `sync` or at its scope check before any fixer, or aco refused its begin) is released
+with it, which, unless earlier runs of the claim are stored, records only outcome and wall time; reviewed work not yet stored is stored first, as the aco skill says.

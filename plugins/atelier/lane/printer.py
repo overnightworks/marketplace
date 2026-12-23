@@ -73,10 +73,9 @@ SHARED = json.loads("""
     "patch": {"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},
     "branch": {"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},
     "scope": {"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},
-    "record": {"check":{"code":0,"err":""}},
-    "begin": {"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
+    "begin": {"start":{"code":0,"err":""},"begin":{"code":0,"err":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
     "show": {"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
-    "add": {"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},
+    "add": {"end":{"code":0,"err":""},"add":{"code":0,"err":""}},
     "recording": {"add":{"code":0,"err":"","out":""}},
     "untree": {"remove":{"code":0,"err":"","out":""}},
     "sync": {"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},
@@ -138,7 +137,8 @@ FAILED_TEST_LINES = (
 ANSI_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 # A command whose failure ends the commands after it: the commands that follow read what these produced.
 GATE_COMMANDS = ("body", "view", "start", "end", "begin", "list", "create")
-# The steps whose command is an `aco lane-record` write, whose `--json` answer names its outcome by a `reason` token.
+# The steps whose command is an `aco lane-record` write, whose `--json` answer names its outcome by a `reason` token. Their lines carry no output:
+# the lane decides on the exit code and the reason, and an agent shown aco's answer in the line tends to return that in the line's place.
 LANE_RECORD_WRITES = frozenset(("begin", "add"))
 # The commands whose output is not printed: their exit code and error text say what a decision needs.
 UNPRINTED_OUTPUT = frozenset(("brief", "view", "check", "checks", "rules", "runs", "log", "door", "changed", "headruns", "lane", "rate", "conflict", "merged", "item", "list", "descends", "behind", "body", "land", "merged_head", "edit", "parentbody"))
@@ -451,10 +451,6 @@ def aftermath_commands(item: str, sentence: str) -> Plan:
     )
 
 
-def record_commands(file: str) -> Plan:
-    return (("check", ("aco", "lane-record", "check", file)),)
-
-
 def recording_commands(file: str) -> Plan:
     return (("add", ("aco", "recording", "add", file)),)
 
@@ -465,7 +461,6 @@ STEP_COMMANDS = {
     "patch": patch_commands,
     "branch": branch_commands,
     "scope": scope_commands,
-    "record": record_commands,
     "begin": begin_commands,
     "show": show_commands,
     "recording": recording_commands,
@@ -778,7 +773,7 @@ def command_values(step: str, ran: Ran) -> dict[str, dict[str, Json]]:
             value["reason"] = reason
         if name.startswith("diff"):
             value["size"] = len(outcome.stdout.strip())
-        elif name not in UNPRINTED_OUTPUT:
+        elif name not in UNPRINTED_OUTPUT and step not in LANE_RECORD_WRITES:
             value["out"] = outcome.stdout.strip()[: None if name in WHOLE_OUTPUT else PRINTED_OUTPUT_LENGTH]
         values[name] = value
     return values

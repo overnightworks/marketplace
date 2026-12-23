@@ -102,11 +102,11 @@ test('a limit in one reviewer keeps the other reviewer\'s verdict and finding in
   assert.ok(!launchedAgents.includes('r0-review'))
 })
 
-test('a lane stopped by the usage limit writes no record', async () => {
+test('a lane stopped by the usage limit stores nothing more', async () => {
   const { result, agentCalls } = await runLane(resumedLane, { 'r0-review': failing(weeklyLimit) })
   assert.equal(result.status, 'awaiting-head')
   assert.equal(result.record, undefined)
-  assert.deepEqual(Object.keys(agentCalls).filter(label => label.startsWith('record-')), [])
+  assert.equal(agentCalls.add, undefined)
 })
 
 // The Workflow runtime does not throw at a usage limit too far out to wait for: agent() returns null and the runtime's own log names the limit, so an account that cannot start a probe agent either is the limit.

@@ -241,12 +241,12 @@ test('run-record: a build run whose pull request list cannot be read hands back 
   assert.deepEqual(result.resume, { tip: result.tip })
 })
 
-test('run-record: a record that aco lane-record check refuses at the first proven point ends the run awaiting-head at record before the tester and asks for a new run with pr and tip', async () => {
+test('run-record: a record aco refuses at the first proven point ends the run awaiting-head at record before the tester and asks for a new run with pr and tip', async () => {
   const refusal = 'lane record is invalid: version 2 is unknown'
-  const { result, launchedAgents } = await runLane(resumeArgs, { ...readyAnswers, 'record-1': { record_error: refusal } })
+  const { result, launchedAgents } = await runLane(resumeArgs, { ...readyAnswers, add: { add_error: refusal } })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
-  assert.match(result.reason, new RegExp(`aco lane-record check exited 2: ${refusal}`))
-  assert.ok(result.reason.includes(`Start a new run with pr ${resumeArgs.pr} and tip ${resumeTip}.`))
+  assert.ok(result.reason.includes(`aco lane-record add exited 2: ${refusal}`), result.reason)
+  assert.deepEqual(result.resume, { pr: resumeArgs.pr, tip: resumeTip })
   assert.ok(!launchedAgents.includes('e2e-0'))
 })
 
@@ -544,20 +544,33 @@ test('run-record: a review that answers APPROVE with a blocking finding is store
   assert.deepEqual(run.laneRecordCalls.map(call => call[1]), ['begin', 'add'])
 })
 
-test('run-record: a record that aco lane-record check refuses at the tester\'s proven point ends the run awaiting-head at record with the refusal quoted', async () => {
+test('run-record: a record aco refuses at the tester\'s proven point ends the run awaiting-head at record with the refusal quoted', async () => {
   const refusal = 'lane record is invalid: version 2 is unknown'
-  const { result } = await runLane(resumeArgs, { ...readyAnswers, 'record-2': { record_error: refusal } })
+  const { result } = await runLane(resumeArgs, { ...readyAnswers, add: { add_error: refusal, adds_before_add_refusal: 1 } })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
-  assert.match(result.reason, new RegExp(`aco lane-record check exited 2: ${refusal}`))
+  assert.ok(result.reason.includes(`aco lane-record add exited 2: ${refusal}`), result.reason)
 })
 
-test('run-record: a ready-to-land run whose last proven point was stored writes no record and runs no record relay', async () => {
-  const { result, agentCalls, laneRecordCalls } = await runLane(resumeArgs, readyAnswers)
+test('run-record: a ready-to-land run whose last proven point was stored runs no further add relay and names the stored record', async () => {
+  const { result, laneRecordCalls, writtenRecords } = await runLane(resumeArgs, readyAnswers)
   assert.equal(result.status, 'ready-to-land')
-  assert.deepEqual(Object.keys(agentCalls).filter(label => label.startsWith('record-')), ['record-1', 'record-2'])
   assert.equal(callsOf(laneRecordCalls, 'add').length, 2)
+  assert.equal(writtenRecords.length, 2)
   assert.equal(result.record, '/s/lane-record.json')
 })
+
+for (const [name, args, answers, killAt, ran] of [
+  ['a pr and tip run while its tester runs', resumeArgs, { 'r0-review': APPROVE }, 'e2e-0', ['review']],
+  ['a build run while its pull request opens', builtLane, { build: built, 'r0-review': APPROVE }, 'open', ['build', 'review']],
+]) {
+  test(`run-record: the approval of ${name} is stored when the run is killed there`, async () => {
+    const run = await runLane(args, answers, { killAt })
+    assert.equal(run.killed, true)
+    const [add] = callsOf(run.laneRecordCalls, 'add')
+    assert.deepEqual(optionValues(add, '--ran'), ran)
+    assert.equal(recordAdded(run, 0).verdicts.at(-1).verdict, 'approve')
+  })
+}
 
 // A fixer that disputes the only CI finding as a flake commits nothing, so the run reaches ready-to-land with the fix stage begun after the tester's point.
 const disputedFlake = { head: resumeTip, mergeResolvedLaneConflict: false, files: [], regression: [], blocked: false, disputed: [{ finding: 1, where: 'Node: tests', text: 'Node: tests fails', counterEvidence: 'the same job passes on main' }] }
@@ -568,7 +581,6 @@ test('run-record: a ready-to-land run with a begun segment still records and add
   const run = await driveCi(flakyCi, undefined, undefined, flakeRerun)
   assert.equal(run.result.status, 'ready-to-land', run.result.reason)
   assert.equal(run.result.record, '/s/lane-record.json')
-  assert.deepEqual(Object.keys(run.agentCalls).filter(label => label.startsWith('record-')), ['record-1', 'record-2', 'record-3'])
   assert.deepEqual(callsOf(run.laneRecordCalls, 'add').map(add => optionValues(add, '--ran')), [['review', 'fix'], ['test'], ['fix']])
 })
 
@@ -608,6 +620,13 @@ test('run-record: an add refused because the run id holds another entry begins t
   assert.deepEqual(optionValues(secondBegin, '--start-tip'), [olderTip])
   assert.equal(optionValues(stored, '--run')[0], optionValues(secondBegin, '--run')[0])
   assert.deepEqual(optionValues(stored, '--ran'), optionValues(refused, '--ran'))
+  assert.equal(stored[3], refused[3])
+})
+
+test('run-record: an add refused for an entry conflict stores the file already written, without cutting it again', async () => {
+  const { writtenRecords, laneRecordCalls } = await runLane(resumeArgs, { ...readyAnswers, add: entryConflict, ...stoppedRunStored }, { killAt: 'e2e-0' })
+  assert.equal(callsOf(laneRecordCalls, 'add').length, 2)
+  assert.equal(writtenRecords.length, 1)
 })
 
 test('run-record: an add refused for an entry conflict while the newest stored run was begun and never added begins the next segment at that run\'s start tip', async () => {

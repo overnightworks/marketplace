@@ -1,16 +1,16 @@
-// Drives the lane record the lane writes for aco: the stages it ran, the misses it counts and the refusals of the record step.
+// Drives the lane record the lane writes for aco: the stages it ran, the misses it counts and the refusals of the add relay.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { reachesToCi, runLane, storedLane, APPROVE, PASS, resumeFixedTip, greenCi, finding, webauthReplay, answersWith, resumeTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, reachesTheEnd, secondFix, noWait, gateRaises, renamedBriefMarkers } from './lane_workflow_harness.mjs'
+import { reachesToCi, runLane, storedLane, APPROVE, PASS, resumeFixedTip, greenCi, finding, webauthReplay, answersWith, resumeTip, tidy, copiedWith, defectWithoutDraft, resumeFix, resumeArgs, reachesTheEnd, secondFix, noWait, gateRaises, renamedBriefMarkers } from './lane_workflow_harness.mjs'
 
 // The lane record is the file `aco lane-record add` stores on the claim for the landing and the release; aco's docs/specs/lane-record.spec.md owns its schema.
 const recordFile = `${resumeArgs.scratch}/lane-record.json`
 const writtenRecord = storedLane
 const modelAndEffort = (routing, role) => `${routing[role].model}/${routing[role].effort}`
-const refusedRecord = { record_error: `lane record ${recordFile} is invalid: version 2 is unknown; this aco reads version 1` }
+const refusedRecord = { add_error: `lane record ${recordFile} is invalid: version 2 is unknown; this aco reads version 1` }
 
 test('lane-record: a lane that is ready to land writes the stages it ran, no findings and its approving verdict, and the landing command lands the stored run', async () => {
   const run = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE })
@@ -36,13 +36,13 @@ test('lane-record: a record whose CRC32 ends in cd still reaches the file throug
   const run = await runLane({ ...resumeArgs, experiment: 'trial-454' }, { ...reachesTheEnd, 'r0-review': APPROVE })
   assert.equal(run.result.status, 'ready-to-land', run.result.reason)
   assert.equal(writtenRecord(run).experiment, 'trial-454')
-  const checksums = Object.entries(run.agentCalls).filter(([label]) => label.startsWith('record-')).map(([, call]) => call.prompt.match(/^BRIEF-START \S+-([0-9a-f]{8})$/m)[1])
-  assert.ok(checksums.some(checksum => checksum.endsWith('cd')), `no record courier carries a checksum ending in cd: ${checksums}`)
+  const [, checksum] = run.agentCalls.add.prompt.match(/^BRIEF-START \S+-([0-9a-f]{8})$/m)
+  assert.ok(checksum.endsWith('cd'), `the add courier carries no checksum ending in cd: ${checksum}`)
 })
 
 test('lane-record: marker words changed where they are declared still let the record reach the file through the courier command', async () => {
   const run = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE }, renamedBriefMarkers)
-  assert.match(run.agentCalls['record-1'].prompt, /^MARKS-START \S+$/m)
+  assert.match(run.agentCalls.add.prompt, /^MARKS-START \S+$/m)
   assert.equal(writtenRecord(run).version, 1)
 })
 
@@ -185,16 +185,23 @@ test('lane-record: a fold-in naming no known stage is refused at input', async (
   assert.match(result.reason, /foldIn\[0\] has the stage "build"/)
 })
 
+test('lane-record: a lane that ends with a begun segment adds its record and names it in the result', async () => {
+  const run = await runLane(resumeArgs, { 'r0-review': { verdict: 'architectural', blocking: [], followups: [] } })
+  assert.deepEqual([run.result.status, run.result.stage], ['escalated', 'review'])
+  assert.equal(run.result.record, recordFile)
+  assert.equal(JSON.parse(run.writtenRecords[0]).version, 1)
+})
+
 for (const [name, args, answers, options, expected] of [
   ['failed', resumeArgs, { 'scope-resume': { brief_error: 'aco: no such item' } }, {}, ['failed', 'scope']],
-  ['escalated', resumeArgs, { 'r0-review': { verdict: 'architectural', blocking: [], followups: [] } }, {}, ['escalated', 'review']],
   ['awaiting-head', resumeArgs, { 'scope-resume': { network_stdout: JSON.stringify({ reason: 'unreachable' }), network_error: 'aco: forge unreachable', network_fails: 'always' } }, noWait, ['awaiting-head', 'scope']],
 ]) {
-  test(`lane-record: a lane that ends ${name} writes a record and names it in the result`, async () => {
+  test(`lane-record: a lane that ends ${name} with nothing to store runs no add relay, names no record and still offers the abandon release`, async () => {
     const run = await runLane(args, answers, options)
     assert.deepEqual([run.result.status, run.result.stage], expected)
-    assert.equal(run.result.record, recordFile)
-    assert.equal(JSON.parse(run.writtenRecords[0]).version, 1)
+    assert.equal(run.agentCalls.add, undefined)
+    assert.equal(run.result.record, undefined)
+    assert.ok(run.result.requiredHeadActions.some(action => action.includes('aco release 1 --abandoned')))
   })
 }
 
@@ -205,55 +212,81 @@ test('lane-record: a run refused at input has no lane state and writes no record
   assert.deepEqual(run.writtenRecords, [])
 })
 
-test('lane-record: a record that aco lane-record check refuses leaves the lane awaiting-head at record with the refusal quoted and no record to pass', async () => {
-  const { result } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, 'record-1': refusedRecord, 'record-2': refusedRecord })
+test('lane-record: a proven point is stored by one relay that carries the record, at the tip and with the stages that ran', async () => {
+  const run = await runLane(resumeArgs, { 'r0-review': APPROVE }, { killAt: 'e2e-0' })
+  const labels = Object.keys(run.agentCalls)
+  assert.deepEqual(labels.slice(labels.indexOf('r0-review') + 1), ['add'])
+  const [, add] = run.laneRecordCalls
+  assert.deepEqual(add.slice(0, 2), ['lane-record', 'add'])
+  assert.equal(add[add.indexOf('--end-tip') + 1], resumeTip)
+  assert.deepEqual(add.slice(add.indexOf('--ran') + 1), ['review'])
+  assert.deepEqual(writtenRecord(run).verdicts, [{ stage: 'review', verdict: 'approve', sha: resumeTip }])
+})
+
+test('lane-record: a record aco refuses ends the run awaiting-head at record with the cause, and nothing begins', async () => {
+  const { result, laneRecordCalls, launchedAgents } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, add: refusedRecord })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
-  assert.match(result.reason, /exited 2: lane record .* is invalid: version 2 is unknown/)
+  assert.match(result.reason, /aco lane-record add exited 2: lane record .* is invalid: version 2 is unknown/)
   assert.equal(result.record, undefined)
-  assert.match(result.recordProblem, /version 2 is unknown/)
+  assert.deepEqual(laneRecordCalls.map(call => call[1]), ['begin', 'add'])
+  assert.ok(!launchedAgents.includes('e2e-0'))
 })
 
 // The cut brief differs from the one the script wrote when the transcript's text was changed after the script built it.
 const TRANSCRIPT = '"$HOME"/.claude/projects/p/s/subagents/workflows/w/agent-courier.jsonl'
 
-test('lane-record: a brief whose CRC32 differs from the record stops at the comparison, before aco lane-record check runs', async () => {
-  const differing = { ...refusedRecord, record_command: (command) => `sed -i 's/version/versioN/g' ${TRANSCRIPT} && ${command}` }
-  const { result } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, 'record-1': differing, 'record-2': differing })
+test('lane-record: a cut that differs from the record the script wrote ends the run awaiting-head at record before aco runs, and nothing begins', async () => {
+  const differing = { record_command: (command) => `sed -i 's/version/versioN/g' ${TRANSCRIPT} && ${command}` }
+  const { result, laneRecordCalls, launchedAgents } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, add: differing, 'add-reread': differing })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
-  assert.match(result.recordProblem, /brief file differs from the brief the script wrote/)
-  assert.doesNotMatch(result.recordProblem, /invalid/)
+  assert.match(result.reason, /brief file differs from the brief the script wrote/)
+  assert.equal(result.record, undefined)
+  assert.deepEqual(laneRecordCalls.map(call => call[1]), ['begin'])
+  assert.ok(!launchedAgents.includes('e2e-0'))
 })
 
-test('lane-record: the record courier types no Python source', async () => {
+test('lane-record: the add courier types no Python source', async () => {
   const { agentCalls } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE })
-  assert.doesNotMatch(agentCalls['record-1'].prompt, /python3 -c/)
+  assert.doesNotMatch(agentCalls.add.prompt, /python3 -c/)
 })
 
 const retypedRecordPath = (command) => command.replaceAll('lane-record.json', 'lane-record-retyped.json')
 
 test('lane-record: the one reread recovers after a single courier retyped its cut', async () => {
-  const { result, agentCalls } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, 'record-1': { record_command: retypedRecordPath }, 'record-1-reread': {} })
-  assert.ok(agentCalls['record-1-reread'])
-  assert.equal(result.status, 'ready-to-land')
+  const { result, agentCalls } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, add: { record_command: retypedRecordPath }, 'add-reread': {} })
+  assert.ok(agentCalls['add-reread'])
+  assert.equal(result.status, 'ready-to-land', result.reason)
   assert.equal(result.record, recordFile)
-  assert.equal(result.recordProblem, undefined)
 })
 
-test('lane-record: a record file path the courier retyped is refused before any command runs, so aco lane-record check never sees it', async () => {
-  const retyped = { ...refusedRecord, record_command: retypedRecordPath }
-  const { result, laneRecordCalls } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, 'record-1': retyped, 'record-2': retyped })
+test('lane-record: a record file path the courier retyped is refused before any command runs, so aco lane-record add never sees it', async () => {
+  const retyped = { record_command: retypedRecordPath }
+  const { result, laneRecordCalls } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, add: retyped, 'add-reread': retyped })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
-  assert.match(result.recordProblem, /the arguments are not those the lane built/)
-  assert.equal(laneRecordCalls.some(call => call[1] === 'check'), false)
+  assert.match(result.reason, /the arguments are not those the lane built/)
+  assert.equal(laneRecordCalls.some(call => call[1] === 'add'), false)
 })
 
-test('lane-record: the relayed line of the record step carries no stdout and no exit code 0 of aco lane-record check', async (t) => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-record-line-'))
+test('lane-record: an add read a second time goes on through aco\'s ALREADY ADDED answer', async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-record-again-'))
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }))
   const printedLine = path.join(directory, 'line')
+  const miscopied = { edit: copiedWith(values => ({ ...values, nonce: 'other' })) }
   const teeing = { record_command: (command) => `${command} | tee ${printedLine}` }
-  const { result } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, 'record-1': teeing })
-  assert.equal(result.record, recordFile)
-  const relayed = JSON.parse(fs.readFileSync(printedLine, 'utf8')).v
-  assert.equal(relayed.check, undefined)
+  const { result, laneRecordCalls } = await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, add: miscopied, 'add-reread': teeing }, { killAt: 'e2e-0' })
+  assert.equal(JSON.parse(fs.readFileSync(printedLine, 'utf8')).v.add.reason, 'already_added')
+  assert.equal(result, undefined)
+  assert.deepEqual(laneRecordCalls.map(call => call[1]), ['begin', 'add', 'add', 'begin'])
+})
+
+test('lane-record: the relayed lines of the begin and add steps carry no output of their commands', async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-record-line-'))
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }))
+  const lines = { begin: path.join(directory, 'begin'), add: path.join(directory, 'add') }
+  const teeing = (label) => ({ edit: (line) => { fs.writeFileSync(lines[label], line); return line } })
+  await runLane(resumeArgs, { ...reachesTheEnd, 'r0-review': APPROVE, begin: teeing('begin'), add: teeing('add') }, { killAt: 'e2e-0' })
+  for (const [label, file] of Object.entries(lines)) {
+    const relayed = JSON.parse(fs.readFileSync(file, 'utf8')).v
+    assert.deepEqual(Object.values(relayed).filter(value => value?.out !== undefined), [], label)
+  }
 })

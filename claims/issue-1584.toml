@@ -1,7 +1,0 @@
-claim_id = "08a9f5dc1e0744bbbc25ef15e2570942"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "275704add42880be816c73f60b346f859200322b"
-branch = "claude/issue-1584-providers-agy-1-6-2"
-scope = ["plugins/atelier/skills/providers/SKILL.md"]
-opened_commit = "152a927d005981cc5c07913901dfb185a1ac3f55"

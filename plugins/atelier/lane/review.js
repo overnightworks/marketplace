@@ -369,31 +369,6 @@ const BRIEF_MISMATCH = RELAY_SHARED.BRIEF_MISMATCH
 // What the courier's extraction command prints when no transcript record of the courier holds both marker lines of the brief.
 const NO_BRIEF_RECORD = RELAY_SHARED.NO_BRIEF_RECORD
 
-const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
-  let crc = n
-  for (let bit = 0; bit < 8; bit++) crc = crc & 1 ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1
-  return crc >>> 0
-})
-// CRC32 over the UTF-8 bytes, as Python's zlib.crc32 computes it for the file the courier wrote.
-function crc32(text) {
-  let crc = 0xffffffff
-  for (const byte of utf8BytesOf(text)) crc = CRC_TABLE[(crc ^ byte) & 255] ^ (crc >>> 8)
-  return ((crc ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0')
-}
-// Both sides compare the words of the brief: the Workflow runtime indents every line of a computed prompt and a model retyping the text adds blank lines, and neither changes what Codex reads.
-const foldedChecksum = (text) => crc32(text.split(/[ \t\n\r\f\v]+/).filter(Boolean).join(' '))
-function utf8BytesOf(text) {
-  const bytes = []
-  for (const character of text) {
-    const codePoint = character.codePointAt(0)
-    if (codePoint < 0x80) bytes.push(codePoint)
-    else if (codePoint < 0x800) bytes.push(0xc0 | (codePoint >> 6), 0x80 | (codePoint & 63))
-    else if (codePoint < 0x10000) bytes.push(0xe0 | (codePoint >> 12), 0x80 | ((codePoint >> 6) & 63), 0x80 | (codePoint & 63))
-    else bytes.push(0xf0 | (codePoint >> 18), 0x80 | ((codePoint >> 12) & 63), 0x80 | ((codePoint >> 6) & 63), 0x80 | (codePoint & 63))
-  }
-  return bytes
-}
-
 const WHOLE_LANE = 'the whole lane: git diff origin/main...HEAD'
 
 // The whole lane, with the head's answers when no delta carries them: they say what the lane's commits answer, which a review without a delta would otherwise not know.

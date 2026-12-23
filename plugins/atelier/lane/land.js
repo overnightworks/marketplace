@@ -1,21 +1,11 @@
 // The landing run: the head approves the tip it looked at by starting the lane with land, pr and that tip. The run lands it through aco, appends the sentence to the parent and ends landed.
 // It starts no builder, fixer, reviewer or tester, begins no run on the claim and stores no record; its land and aftermath steps run in the primary checkout, its checkout step in scratch and no step in the worktree after the merge, which aco removes with it.
 const LAND_STAGE = 'land'
-const LAND_BESIDE = ['build', 'fixFirst', 'foldIn', 'deltaFrom', 'answers']
 // aco item edit --now-append takes one line of at most this many characters (ITEM-92).
 const SENTENCE_LIMIT = 512
 // The lines of aco land the lane reports after a landing, each as an action for the head; aco prints exactly `worktree: removed` on every clean landing, so every other worktree line (a kept worktree, a branch or section left behind) needs the head.
 const LAND_NOTE_PREFIXES = ['worktree:', 'trunk:', 'hint:', 'reinstall:', 'quality merge was killed ']
 const LAND_NO_ACTION_LINE = 'worktree: removed'
-
-// Why the arguments cannot start a landing run, or null.
-function landInputProblem(args) {
-  if (args.land === undefined) return null
-  if (args.land !== true) return 'land must be true'
-  if (!/^[1-9]\d*$/.test(args.pr) || !FULL_SHA.test(args.tip)) return 'land needs pr, a positive number, and tip, the full sha of the pull request head the head looked at: aco land pins it'
-  const beside = LAND_BESIDE.filter(key => args[key] !== undefined)
-  return beside.length ? `land starts no builder, fixer or reviewer, so ${beside.join(', ')} cannot go with it` : null
-}
 
 const linesWith = (lines, prefix) => lines.filter(line => line.startsWith(prefix)).map(line => line.slice(prefix.length).trim())
 

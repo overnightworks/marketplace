@@ -18,13 +18,6 @@ async function runPart(name, part, partArgs) {
     return { problem: `ended in ${name} with ${String(error).slice(0, 300)}`, ...(error?.finished && { finished: error.finished }) }
   }
 }
-// The path of a finding is the first word of its `where` when that word is a path (it holds a slash or an extension), cut at a comma, a parenthetical label or its first colon (a line number or a symbol follows); a `where` that starts with free text, such as a CI check name, has none and gives ''. The one rule the printer's match, the lane's own-finding match and the printer's input digest share.
-const findingPath = (where) => {
-  const text = String(where).trim()
-  const word = /^[^\s,(]*/.exec(text)[0]
-  const isPath = word.includes('/') || /\.\w+(?=:|$)/.test(word)
-  return isPath ? word.split(':', 1)[0].toWellFormed() : ''
-}
 // A value a command prints reaches a decision only through the line laneRelay reads back and checks.
 const relay = (request) => runPart('lane-relay', laneRelay, { delegatedLine: DELEGATED_LINE, worktree: A.worktree, roots: checkoutRoots, agentOptions: MECHANICAL, reread: COPY, findingPath, ...request })
 // The failure reasons name the printed line only when the command printed one; anyAbsolutePath also drops every path no known root covers.
@@ -56,23 +49,6 @@ const TURN_BUDGET = { build: 150, fix: 150 }
 const turnFacts = (role) => `You have ${TURN_BUDGET[role]} turns; do not stop earlier on a guess of how many are left. Work cut at the cap is committed and handed to a finisher.`
 
 const driveFacts = `${scratchFacts(A.scratch)} Any drive you run keeps its pidfiles and evidence in that directory.`
-
-const BLOCKING_LINE =
-  `Mark every finding **blocking** or **follow-up** as the contract's section "Reviews" defines them, the tripwire exception included. ` +
-  `Reproduce a behaviour on origin/main before calling it pre-existing; each follow-up names its owning item (#n) or "distributor" and sets inPlace true only when ${IN_PLACE_RULE}. ` +
-  `Every blocking finding names the rule it breaks and the evidence you observed; a finding you cannot back with evidence is not blocking. ` +
-  `Every blocking finding names its kind: **defect** when the code breaks a rule or ` +
-  `does not do what the contract, its docs or its own text promise — a mismatch between promise and code is defect unless the contract says the code is right, ` +
-  `and then it is **docs**, as is any finding where only documentation or a comment is wrong; **test-gap** when the code already does what the contract says ` +
-  `and a behaviour has no test that pins it, ${TEST_GAP_ENTRY_POINT_RULE} ${TEST_HYGIENE_RULE} ` +
-  `Kind **claim** is for any remark about the claim, which aco's scope check decides: a review's or gate's claim finding is dropped, so a real problem in a file is a defect, test-gap or docs finding instead.`
-
-const findingKey = (f) => `${f.where}::${f.text}`
-// A finding from a run that predates kinds (a resumed run) keeps the rule it was raised under.
-const kindOf = (f) => f.kind || 'defect'
-const listFindings = (list) => list.map((f, i) =>
-  `${i + 1}. ${f.where} — ${f.text}\n   kind: ${kindOf(f)}\n   rule: ${f.rule}\n   evidence: ${f.evidence}` +
-  (f.repro ? `\n   repro: ${f.repro}` : '') + (f.testDraft ? `\n   test draft: ${f.testDraft}` : '')).join('\n')
 
 // ------------------------------------------------------------ reviewers
 // The ordinary review may come from the builder's own provider (the contract asks only for a fresh, independent agent); a fresh Claude reviewer is the

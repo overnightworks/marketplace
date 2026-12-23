@@ -228,6 +228,7 @@ test('lane-record: a record aco refuses ends the run awaiting-head at record wit
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
   assert.match(result.reason, /aco lane-record add exited 2: lane record .* is invalid: version 2 is unknown/)
   assert.equal(result.record, undefined)
+  assert.deepEqual(result.resume, { pr: resumeArgs.pr, tip: resumeTip })
   assert.deepEqual(laneRecordCalls.map(call => call[1]), ['begin', 'add'])
   assert.ok(!launchedAgents.includes('e2e-0'))
 })

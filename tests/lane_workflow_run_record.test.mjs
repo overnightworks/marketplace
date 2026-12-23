@@ -241,15 +241,6 @@ test('run-record: a build run whose pull request list cannot be read hands back 
   assert.deepEqual(result.resume, { tip: result.tip })
 })
 
-test('run-record: a record aco refuses at the first proven point ends the run awaiting-head at record before the tester and asks for a new run with pr and tip', async () => {
-  const refusal = 'lane record is invalid: version 2 is unknown'
-  const { result, launchedAgents } = await runLane(resumeArgs, { ...readyAnswers, add: { add_error: refusal } })
-  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'record'])
-  assert.ok(result.reason.includes(`aco lane-record add exited 2: ${refusal}`), result.reason)
-  assert.deepEqual(result.resume, { pr: resumeArgs.pr, tip: resumeTip })
-  assert.ok(!launchedAgents.includes('e2e-0'))
-})
-
 test('run-record: a refused add keeps the status and reason the run would have ended with in the reason, and the run adds once', async () => {
   const refusal = 'the stored runs of #1 were written since this command read them'
   const { result, laneRecordCalls } = await runLane(resumeArgs, { 'r0-review': { verdict: 'architectural', blocking: [], followups: [] }, add: { add_error: refusal, refusal_reason: 'runs_changed' } })

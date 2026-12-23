@@ -633,7 +633,7 @@ commits.
 The result carries `record` and `requiredHeadActions`.
 
 `record` is the path of the lane record file aco last stored, `<scratch>/lane-record.json`, which aco reads
-(its `docs/specs/lane-record.spec.md` owns the schema). The script builds the record from its own
+(its `docs/specs/lane-record.spec.md` owns the schema). After a later add that aco refuses, or a later cut that differs from the script's record, the file holds that unstored content. The script builds the record from its own
 state: per stage the model and effort, the fix rounds and blocking findings by stage
 (`review`, `gate`, `ci`, `test`; a stand-in counts as gate), the risk class (`material` or `normal`; a lane outside the workflow writes its own record as the aco skill says), the experiment tag, the sample (`taken` when the final gate ran as the sample or as an owed re-check, `skipped` when the sampled look gave no verdict, `none` when no look was due, as on every material lane) and `recut`,
 the misses by stage (at or below the blocking findings over the claim's stored runs where aco knows the counts: it judges each add under its `docs/specs/lane-record.spec.md`, not one segment's record, and leaves a lost run's count and a record that states no misses unjudged; a gate, CI or test finding raised after a

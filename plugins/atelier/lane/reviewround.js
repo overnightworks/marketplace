@@ -1,5 +1,8 @@
 // The review rounds of the lane, beside fixround.js: their reviewers and what follows each verdict.
 
+// The ordinary review may come from the builder's own provider (the contract asks only for a fresh, independent agent); a fresh Claude reviewer is the
+// default, Sonnet at high effort and Opus at medium on material risk. The final gate on a material lane runs on Codex through a courier, because the
+// Claude builder needs another provider; routing.gate may name Antigravity, which runs through the same courier, or the Opus stand-in, which runs as a fresh Claude reviewer, and a gate Codex refuses for its model is replaced by it in the lane's own round. laneReview runs one round and classifies it.
 // The provider is the lane's reviewer, which a refused Codex review seat changes to the stand-in for the rest of the run.
 const REVIEW = { key: 'review', get provider() { return run.reviewRefused ? 'claude' : REVIEWER_PROVIDER }, role: 'independent reviewer' }
 // The provider follows the routed gate, which a refused Codex gate changes to the stand-in for the rest of the run.

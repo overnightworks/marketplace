@@ -2,11 +2,6 @@
 const refusal = inputRefusal(A)
 if (refusal && !refusal.inRunView) return { status: 'failed', stage: 'input', reason: refusal.reason }
 
-// ------------------------------------------------------------ reviewers
-// The ordinary review may come from the builder's own provider (the contract asks only for a fresh, independent agent); a fresh Claude reviewer is the
-// default, Sonnet at high effort and Opus at medium on material risk. The final gate on a material lane runs on Codex through a courier, because the
-// Claude builder needs another provider; routing.gate may name Antigravity, which runs through the same courier, or the Opus stand-in, which runs as a fresh Claude reviewer, and a gate Codex refuses for its model is replaced by it in the lane's own round. laneReview runs one round and classifies it.
-
 // ------------------------------------------------------------ state
 let syncedTip = null  // the head the sync read: the start tip of a pr/tip run's begin
 
@@ -114,6 +109,7 @@ if (A.build) {
   }
 }
 
+// ------------------------------------------------------- review / fix
 // A builder's work, and the commits a resumed run inherits, are checked against the claim before the first review, like every fixer's.
 // A carried batch is checked after it instead: that check is branch-wide, and a fixer must be able to revert what the head names.
 let firstScopeCheck = null

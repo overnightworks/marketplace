@@ -1,0 +1,8 @@
+claim_id = "9f7d571c4f224afa883a68e23a80daa9"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "129ee503e283529a05aa89fdb0e91d8d2a4d098b"
+branch = "claude/issue-1604-shared-values-and-pull-request"
+scope = ["plugins/atelier/lane", "plugins/atelier/skills/providers/SKILL.md", "plugins/atelier/workflows", "tests"]
+opened_commit = "ddf68ebfb09c6bddf9940e1990d03b1632b8d16d"
+whole_reason = "State, step frame and pull request body move together: each reads the others' names; the skill line is a two-word correction."

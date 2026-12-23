@@ -182,6 +182,16 @@ test('ci-shared-red: findings quoted as path:line under a shared check stay out 
   assert.doesNotMatch(agentCalls['fix-2'].prompt, /src\/a\.py:4/)
 })
 
+test('ci-derived-red: a red check the watcher returns without a finding of its own stays out of the fixer and the tip stays red', async () => {
+  const testJob = redJob('Python: tests', 'Run the python tests')
+  const derivedJob = { ...redJob('quality / sonar', 'Download the coverage', ['11', '23']), findings: [] }
+  const answer = ciAnswer([check(required, 'pass'), check(testJob.name, 'fail'), check(derivedJob.name, 'fail')], { green: false, failing: testJob.findings, red: [testJob, derivedJob] })
+  const { result, agentCalls } = await driveCi(answer)
+  assert.match(agentCalls['fix-2'].prompt, /Python: tests/)
+  assert.doesNotMatch(agentCalls['fix-2'].prompt, /quality \/ sonar/)
+  assert.equal(result.history.find(entry => entry.by === 'ci-0').verdict, 'RED')
+})
+
 test('ci-run-list: a run listing that fails for another reason than the network ends the lane at ci naming the exit and the error', async () => {
   const { result, launchedAgents } = await driveCi(ciAnswer([check(required, 'pass')]), lane, { runlist_code: 4, runlist_error: 'HTTP 403: rate limit' })
   assert.deepEqual([result.status, result.stage], ['failed', 'ci'])

@@ -358,6 +358,9 @@ const ciBriefClauses = [
   { duty: 'a Fix line is not a finding', clause: /`Fix:` line belongs to the finding above/ },
   { duty: 'a log without an error line is reported as such', clause: /log held no error line/ },
   { duty: 'a derived red check is left out', clause: /derived: leave it out/ },
+  { duty: 'a check that only misses an artifact of a failed run is derived too', clause: /Artifact not found for name: <name>`\) is derived too when another check of the same run failed on its own/ },
+  { duty: 'a missing artifact with no other check failed on its own stays a finding', clause: /When no other check failed on its own, it stays a finding/ },
+  { duty: 'a check that only reports left-out or listed failed jobs, such as the verdict, is left out', clause: /A left-out job counts as covered, so a check that only reports failed jobs, such as the gate's verdict, is left out when each job it names has a failing entry or was left out/ },
 ]
 
 for (const { duty, clause } of ciBriefClauses) {

@@ -255,14 +255,17 @@ it from its branch and claims after adoption.
   changed contract) goes onto its board, where a later head still finds it, and
   live as well when that head must act on it and this session can reach it; an
   acknowledgement or other news goes onto the item, or nowhere. A release
-  reaches each dependent that runs or imports what it changes, or waits for it,
-  as one work item with an aco block, opened or sharpened by the releasing head
-  (the release is its caller) with the label `priority:first`, naming the
-  version and what the dependent must change, as its release page lists it; any
-  other dependent gets none, and its pin moves with the next release that
-  reaches it. The dependent's head builds the version in, at the latest in time
-  for a deadline the item names, unless an open item blocks it, which it then
-  records as a dependency.
+  reaches each dependent that pins it as one pull request that moves only the
+  pins that path can move, opened by the update path quality's docs/release.md
+  states and updated or replaced by a later release, which the dependent's head
+  adopts and lands after review and green CI like every lane; and as one work
+  item with an aco block, opened or sharpened by the releasing head (the
+  release is its caller), only where the dependent must change more than the
+  pin or holds a pin docs/release.md names as one that path cannot move, naming
+  the version and any further change as its release page lists it. That work
+  item gets the label `priority:first`, and the dependent's head builds the
+  version in, at the latest in time for a deadline the item names, unless an
+  open item blocks it, which it then records as a dependency.
 - **Fleet standards.** A due adoption trigger makes the covered head open or
   sharpen the conformance item, with the standard as caller and the label
   `priority:first`. A head that owns or proposes a standard, changes one, or

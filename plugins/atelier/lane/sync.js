@@ -19,18 +19,6 @@ function syncConflictOf(values, covered) {
 
 const syncConflictFinding = ({ paths, cut }) => ({ where: MERGEABLE_WHERE, kind: 'defect', text: `the lane conflicts with origin/main in ${paths.join(', ')}${cut ? ' and more' : ''}`, rule: SYNC_CONFLICT_RULE, evidence: paths.join(', '), paths })
 
-// git merged the two parents of the merge cleanly, or every path it could not merge is one the sync's own rules resolve and the list is complete.
-const conflictsCovered = (read, covered) => read?.code === 0 || (read?.code === 1 && read.count === read.paths?.length && read.paths.every(path => covered.includes(path)))
-
-// A pull run's merge is mechanical when it is the one commit on the approved tip, brings in a commit of origin/main, conflicted only in generated files and ledgers and changes no other path beyond git's own merge.
-// The remerge diff alone shows nothing for a modify/delete or binary conflict resolved to the side git left in the tree, so git's merge of the parents is read too.
-function isMechanicalMerge(values, approved, covered) {
-  const { parents, second_parent_in_main: secondParent, merged } = values
-  const paths = merged.paths ?? []
-  return mergedOnto(values, approved) && parents.out.split('\n').length === 2 && secondParent.code === 0 && conflictsCovered(values.remerge, covered) &&
-    merged.code === 0 && (merged.count ?? 0) === paths.length && paths.every(path => covered.includes(path))
-}
-
 // The sentences that make a reviewer read a merge fix as the merge it is: each conflicted path against both sides, and every other path the merge commits change.
 function mergeReading({ conflicted, merged, mergedCut, generatedPaths }) {
   if (!conflicted.length) return ''

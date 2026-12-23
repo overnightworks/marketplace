@@ -150,7 +150,6 @@ function recordTestRound(blocking) {
   lastTestedTip = pendingTestTip
   lastTestRaised = blocking
 }
-const testerPassedAt = (sha) => Boolean(lastTestedTip) && !lastTestRaised.length && sameCommit(lastTestedTip, sha)
 function takeTestBlocking() {
   const taken = testBlocking
   testBlocking = []

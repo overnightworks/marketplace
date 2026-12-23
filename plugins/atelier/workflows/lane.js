@@ -13,10 +13,10 @@ export const meta = {
   ],
 }
 
-const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"exhausted":[],"quotas":[],"slept":0,"until":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"record":{"check":{"code":0,"err":""}},"begin":{"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateApproved":[],"tested":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateApproved":[],"tested":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}}}
-const PRINTER_BLOB = 'fd5d50e096d9cec896b87152d462136ae635c873'
+const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"exhausted":[],"quotas":[],"slept":0,"until":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"record":{"check":{"code":0,"err":""}},"begin":{"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}}}
+const PRINTER_BLOB = '77ae643c846c03be5ab316fd089dc7a06a616a5e'
 const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
-const LANE_BUILD = 'b0f75b0a144ae6ce'
+const LANE_BUILD = '2d1eb71414f70b03'
 // For the agents that may run a drive (the builder and the fixer); the tester already writes under its own scratch directory.
 const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
 
@@ -824,10 +824,10 @@ function storeProblem(verb, relayed, printedLine, { item, runId }) {
 // What the begin step relayed of `aco lane-record show`: whether this run follows, the shas the earlier runs' stored review verdicts approve, whether an earlier run ran the gate with its last gate verdict and whether a run is lost,
 // the end and start tips of the newest stored run (the end null while it has none), or the gap that a failed or unreadable read leaves.
 function storedRunsRead(values) {
-  const { code, err, follows, approved, gateApproved, tested, gateRan, lastGate, lost, ended, started } = values.lane
+  const { code, err, follows, approved, gateRan, lastGate, lost, ended, started } = values.lane
   if (code !== 0) return { gap: `aco lane-record show exited ${code}: ${err}` }
-  if (typeof follows !== 'boolean' || !Array.isArray(approved) || !Array.isArray(gateApproved) || !Array.isArray(tested) || typeof gateRan !== 'boolean' || typeof lost !== 'boolean' || ![null, 'approve', 'revise'].includes(lastGate) || typeof (ended ?? '') !== 'string' || typeof (started ?? '') !== 'string') return { gap: 'aco lane-record show printed stored runs the lane cannot read' }
-  return { follows, approved, gateApproved, tested, gateRan, lastGate, lost, ended: ended ?? null, started: started ?? null }
+  if (typeof follows !== 'boolean' || !Array.isArray(approved) || typeof gateRan !== 'boolean' || typeof lost !== 'boolean' || ![null, 'approve', 'revise'].includes(lastGate) || typeof (ended ?? '') !== 'string' || typeof (started ?? '') !== 'string') return { gap: 'aco lane-record show printed stored runs the lane cannot read' }
+  return { follows, approved, gateRan, lastGate, lost, ended: ended ?? null, started: started ?? null }
 }
 // aco's `--json` refusal tokens (its docs/specs/lane-record.spec.md, LANREC-115): a second, different entry under an added run id, and stored runs written since the command read them.
 const ENTRY_CONFLICT = 'entry_conflict'
@@ -2194,7 +2194,7 @@ async function writeRecord() {
   if (!relayed || relayed.problem) return { problem: `the record courier ${relayed?.problem ?? 'ended without a result'}${relayed ? printedLine(relayed) : ''}` }
   const { code, err } = relayed.values.check
   if (code === 0) lastWritten = { file }
-  return code === 0 ? { file, testFindings: record.blocking.test } : { problem: `aco lane-record check exited ${code}: ${err}` }
+  return code === 0 ? { file } : { problem: `aco lane-record check exited ${code}: ${err}` }
 }
 // The first segment begins right after the run's input checks (the branch check, or the sync and, unless it starts at a fixer, the scope check), a later one right before its first stage; a refused begin ends the run, since nothing is stored for the segment.
 // The run's first segment did none of its work, so its stop hands the run's own arguments back; a later one hands back its resume form (tip, and pr once open) with the batch it was about to fix, never a delta.
@@ -2209,39 +2209,30 @@ async function beginRun(startTip = segmentStartTip, batch = {}) {
   segmentBegun = true
   return null
 }
-// A stored run that ran test and counts no blocking tester finding is read as a tester pass at its end tip, so a segment claims test only where that is true or it raised findings.
-// A segment of nothing but a tester whose pass a later commit left ends at the tested tip; one of nothing but a tester without a verdict claims no stage.
-function storedStages(written) {
-  const ran = stagesStarted()
-  if (!ran.includes('test') || written.testFindings > 0 || testerPassedAt(tip)) return { ran, endTip: tip }
-  if (ran.length > 1) return { ran: ran.filter(stage => stage !== 'test'), endTip: tip }
-  const passedEarlier = segmentSlice().history.some(entry => entry.by.startsWith('e2e-') && entry.verdict === 'PASS')
-  return passedEarlier ? { ran, endTip: lastTestedTip } : { ran: [], endTip: tip }
-}
-// The open segment's record goes to the claim once, with the stages the segment can claim; aco takes no empty --ran, so a begun segment that can claim none stores nothing.
+// The open segment's record goes to the claim once, with the stages the segment started; aco takes no empty --ran, so a begun segment that started no stage stores nothing.
 // A refusal that the run id holds another entry (the stopped run stored it before the resume) begins the segment under a new run id at the stored entry's end tip (a stored entry begun and never added gives its start tip), so the new entry follows it when it ended, and adds there; the stored entry stays and the run goes on.
 async function addRecord(written) {
   if (!segmentBegun || addAttempted || !written?.file || approvesRevisedTip(history)) return null
-  const stored = storedStages(written)
-  if (!stored.ran.length) return null
+  const ran = stagesStarted()
+  if (!ran.length) return null
   addAttempted = true
-  const first = await addUnderRunId(written, stored)
+  const first = await addUnderRunId(written, ran)
   const { problem } = first
   if (first.reason !== ENTRY_CONFLICT) return problem
   const segmentRunIdBefore = segmentRunIdNow()
   resumes++
-  const held = await storedEndTip({ item: A.item, runId: segmentRunIdBefore, facts: laneFacts }, printedLine, relay)
-  if (held.problem) return `${problem}; ${held.problem}`
-  const claim = { item: A.item, runId: segmentRunIdNow(), startTip: held.startTip, facts: laneFacts }
+  const stored = await storedEndTip({ item: A.item, runId: segmentRunIdBefore, facts: laneFacts }, printedLine, relay)
+  if (stored.problem) return `${problem}; ${stored.problem}`
+  const claim = { item: A.item, runId: segmentRunIdNow(), startTip: stored.startTip, facts: laneFacts }
   const begun = await beganRun(claim, printedLine, relay)
   if (begun.problem) return `${problem}; beginning the segment again under run ${claim.runId} failed: ${begun.problem}`
   began = begun.read
-  return (await addUnderRunId(written, stored)).problem
+  return (await addUnderRunId(written, ran)).problem
 }
 // A refusal because the stored runs changed since aco read them stands for a run that needs a resume, not for a record aco could not store.
-const addUnderRunId = async (written, { ran, endTip }) => {
+const addUnderRunId = async (written, ran) => {
   const runId = segmentRunIdNow()
-  const relayed = await relay(addRequest({ item: A.item, runId, file: written.file, tip: endTip, ran, facts: laneFacts }))
+  const relayed = await relay(addRequest({ item: A.item, runId, file: written.file, tip, ran, facts: laneFacts }))
   const problem = storeProblem('add', relayed, printedLine, { item: A.item, runId })
   const reason = relayed?.values?.add?.reason
   return { problem: problem && reason === RUNS_CHANGED ? `the stored runs changed after aco read them, so this run needs a resume: ${problem}` : problem, reason }
@@ -2322,18 +2313,6 @@ function syncConflictOf(values, covered) {
 }
 
 const syncConflictFinding = ({ paths, cut }) => ({ where: MERGEABLE_WHERE, kind: 'defect', text: `the lane conflicts with origin/main in ${paths.join(', ')}${cut ? ' and more' : ''}`, rule: SYNC_CONFLICT_RULE, evidence: paths.join(', '), paths })
-
-// git merged the two parents of the merge cleanly, or every path it could not merge is one the sync's own rules resolve and the list is complete.
-const conflictsCovered = (read, covered) => read?.code === 0 || (read?.code === 1 && read.count === read.paths?.length && read.paths.every(path => covered.includes(path)))
-
-// A pull run's merge is mechanical when it is the one commit on the approved tip, brings in a commit of origin/main, conflicted only in generated files and ledgers and changes no other path beyond git's own merge.
-// The remerge diff alone shows nothing for a modify/delete or binary conflict resolved to the side git left in the tree, so git's merge of the parents is read too.
-function isMechanicalMerge(values, approved, covered) {
-  const { parents, second_parent_in_main: secondParent, merged } = values
-  const paths = merged.paths ?? []
-  return mergedOnto(values, approved) && parents.out.split('\n').length === 2 && secondParent.code === 0 && conflictsCovered(values.remerge, covered) &&
-    merged.code === 0 && (merged.count ?? 0) === paths.length && paths.every(path => covered.includes(path))
-}
 
 // The sentences that make a reviewer read a merge fix as the merge it is: each conflicted path against both sides, and every other path the merge commits change.
 function mergeReading({ conflicted, merged, mergedCut, generatedPaths }) {
@@ -2496,7 +2475,6 @@ function recordTestRound(blocking) {
   lastTestedTip = pendingTestTip
   lastTestRaised = blocking
 }
-const testerPassedAt = (sha) => Boolean(lastTestedTip) && !lastTestRaised.length && sameCommit(lastTestedTip, sha)
 function takeTestBlocking() {
   const taken = testBlocking
   testBlocking = []
@@ -2878,7 +2856,6 @@ if (OPERATOR_WORD) {
 if (A.land) return await landRun(checkoutRoots.at(-1))
 
 // ---------------------------------------------------------------- build
-let mechanicalMerge = false  // the pull run's sync merged main and changed nothing of the lane by hand
 if (A.build) {
   const beginStop = await beginRun()
   if (beginStop) return beginStop
@@ -2899,7 +2876,7 @@ if (A.build) {
   phase('Sync')
   const syncOnce = async (syncTries) => {
     const nonce = syncTries === 1 ? `sync-${tip}` : `sync-${tip}-${syncTries}`
-    const attempt = await relay({ label: syncTries === 1 ? 'sync' : `sync-${syncTries}`, phase: 'Sync', step: 'sync', relayArgs: [...(PULL_RUN ? [A.tip] : []), nonce], nonce, answerKind: 'sync', facts: laneFacts, branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0 })
+    const attempt = await relay({ label: syncTries === 1 ? 'sync' : `sync-${syncTries}`, phase: 'Sync', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'sync', facts: laneFacts, branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0 })
     return syncTries < SYNC_TRIES && trunkMovedDuringSync(attempt) ? syncOnce(syncTries + 1) : attempt
   }
   const synced = await syncOnce(1)
@@ -2919,7 +2896,6 @@ if (A.build) {
     tip = values.head.out
     return handToHead('sync', `the lane at ${tip} already holds origin/main, so there is nothing to pull: land it with the landing run in resume.`, { land: true })
   }
-  mechanicalMerge = PULL_RUN && isMechanicalMerge(values, A.tip, [...LEDGERS, ...GENERATED.map(([path]) => path)])
   if (!sameCommit(values.head.out, tip) && !mergedOnto(values, tip)) history.push({ after: 0, by: 'sync', from: tip, tip: values.head.out })
   tip = values.head.out
   syncedTip = tip
@@ -3229,9 +3205,7 @@ async function watchCi(n, rerun) {
 // has nothing of its own to fix. The tester judges the tip it started on, which later fixes may move. One tester runs at a time.
 let n = 0
 let testCalls = 0
-// A mechanical merge of main keeps a stored tester pass at the approved tip, unless a fix since touched production.
-const testerPassStands = mechanicalMerge && !productionSinceTest && Boolean(firstBegan.tested?.some(sha => sameCommit(sha, A.tip)))
-let needTest = !E2E_NONE && !testerPassStands
+let needTest = !E2E_NONE
 let uncoveredPaths = ''  // the paths aco check named outside the claim at the last CI read, or null when that read failed
 let doorOpened = false  // the last CI read was a verdict red that quality's merge door accepted
 let lockRetried = false
@@ -3358,14 +3332,6 @@ while (true) {
   needTest ||= !E2E_NONE && (taken.length > 0 || productionSinceTest)
 }
 
-// A pull run judges only what came after the approved tip, so the result names each approval its risk requires that the stored runs do not hold at that tip.
-function unapprovedTipActions() {
-  if (!PULL_RUN) return []
-  const stages = [['review', firstBegan.approved], ...(MATERIAL ? [['gate', firstBegan.gateApproved]] : [])]
-  const missing = stages.filter(([, shas]) => !shas?.some(sha => sameCommit(sha, A.tip))).map(([stage]) => stage)
-  const unread = firstBegan.gap ? ` (${firstBegan.gap})` : ''
-  return missing.length ? [`there is no stored ${missing.join(' and no stored ')} approval at ${A.tip}, the tip this pull run was given as approved${unread}: the run judged only ${A.tip}..${tip}, so before landing start a run with pr and tip, which reviews the whole lane`] : []
-}
 const stillOpen = openFollowups()
 // A clean merge of main moves the tip without a verdict, and aco refuses a landing whose head the record's last verdict did not judge.
 const lastJudged = lastVerdictSha(history)
@@ -3383,7 +3349,6 @@ return resultInOrder({
   status: 'ready-to-land', pr, tip, spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), ...recordView(finalRecord, began), history, followups: stillOpen, raisedBeforeTip: raisedBeforeTip(stillOpen), folded: foldedFollowups(), disputed,
   ...gateUnseenView(), ...sampledView(), ...(ciSecondWatch && { ciSecondWatch }),
   requiredHeadActions: [
-    ...unapprovedTipActions(),
     ...(OPERATOR_WORD ? [`quote the operatorWord with its source in the body of pull request #${pr}: the lane may have run above the effort cap or on fable on the operator's word`] : []),
     ...(gateRefused || (MATERIAL && isGateStandIn('gate', ROUTING.gate.model, ROUTING.gate.effort)) ? [`name the opus/high stand-in as the final gate in the body of pull request #${pr}: ${gateRefused ? 'Codex refused the gate model' : 'the lane ran no Codex gate'}`] : []),
     ...(reviewRefused ? [`name the opus/high stand-in as the independent reviewer in the body of pull request #${pr}: Codex refused the review model`] : []),

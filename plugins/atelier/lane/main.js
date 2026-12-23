@@ -343,7 +343,6 @@ if (OPERATOR_WORD) {
 if (A.land) return await landRun(checkoutRoots.at(-1))
 
 // ---------------------------------------------------------------- build
-let mechanicalMerge = false  // the pull run's sync merged main and changed nothing of the lane by hand
 if (A.build) {
   const beginStop = await beginRun()
   if (beginStop) return beginStop
@@ -364,7 +363,7 @@ if (A.build) {
   phase('Sync')
   const syncOnce = async (syncTries) => {
     const nonce = syncTries === 1 ? `sync-${tip}` : `sync-${tip}-${syncTries}`
-    const attempt = await relay({ label: syncTries === 1 ? 'sync' : `sync-${syncTries}`, phase: 'Sync', step: 'sync', relayArgs: [...(PULL_RUN ? [A.tip] : []), nonce], nonce, answerKind: 'sync', facts: laneFacts, branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0 })
+    const attempt = await relay({ label: syncTries === 1 ? 'sync' : `sync-${syncTries}`, phase: 'Sync', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'sync', facts: laneFacts, branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0 })
     return syncTries < SYNC_TRIES && trunkMovedDuringSync(attempt) ? syncOnce(syncTries + 1) : attempt
   }
   const synced = await syncOnce(1)
@@ -384,7 +383,6 @@ if (A.build) {
     tip = values.head.out
     return handToHead('sync', `the lane at ${tip} already holds origin/main, so there is nothing to pull: land it with the landing run in resume.`, { land: true })
   }
-  mechanicalMerge = PULL_RUN && isMechanicalMerge(values, A.tip, [...LEDGERS, ...GENERATED.map(([path]) => path)])
   if (!sameCommit(values.head.out, tip) && !mergedOnto(values, tip)) history.push({ after: 0, by: 'sync', from: tip, tip: values.head.out })
   tip = values.head.out
   syncedTip = tip
@@ -694,9 +692,7 @@ async function watchCi(n, rerun) {
 // has nothing of its own to fix. The tester judges the tip it started on, which later fixes may move. One tester runs at a time.
 let n = 0
 let testCalls = 0
-// A mechanical merge of main keeps a stored tester pass at the approved tip, unless a fix since touched production.
-const testerPassStands = mechanicalMerge && !productionSinceTest && Boolean(firstBegan.tested?.some(sha => sameCommit(sha, A.tip)))
-let needTest = !E2E_NONE && !testerPassStands
+let needTest = !E2E_NONE
 let uncoveredPaths = ''  // the paths aco check named outside the claim at the last CI read, or null when that read failed
 let doorOpened = false  // the last CI read was a verdict red that quality's merge door accepted
 let lockRetried = false
@@ -823,14 +819,6 @@ while (true) {
   needTest ||= !E2E_NONE && (taken.length > 0 || productionSinceTest)
 }
 
-// A pull run judges only what came after the approved tip, so the result names each approval its risk requires that the stored runs do not hold at that tip.
-function unapprovedTipActions() {
-  if (!PULL_RUN) return []
-  const stages = [['review', firstBegan.approved], ...(MATERIAL ? [['gate', firstBegan.gateApproved]] : [])]
-  const missing = stages.filter(([, shas]) => !shas?.some(sha => sameCommit(sha, A.tip))).map(([stage]) => stage)
-  const unread = firstBegan.gap ? ` (${firstBegan.gap})` : ''
-  return missing.length ? [`there is no stored ${missing.join(' and no stored ')} approval at ${A.tip}, the tip this pull run was given as approved${unread}: the run judged only ${A.tip}..${tip}, so before landing start a run with pr and tip, which reviews the whole lane`] : []
-}
 const stillOpen = openFollowups()
 // A clean merge of main moves the tip without a verdict, and aco refuses a landing whose head the record's last verdict did not judge.
 const lastJudged = lastVerdictSha(history)
@@ -848,7 +836,6 @@ return resultInOrder({
   status: 'ready-to-land', pr, tip, spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), ...recordView(finalRecord, began), history, followups: stillOpen, raisedBeforeTip: raisedBeforeTip(stillOpen), folded: foldedFollowups(), disputed,
   ...gateUnseenView(), ...sampledView(), ...(ciSecondWatch && { ciSecondWatch }),
   requiredHeadActions: [
-    ...unapprovedTipActions(),
     ...(OPERATOR_WORD ? [`quote the operatorWord with its source in the body of pull request #${pr}: the lane may have run above the effort cap or on fable on the operator's word`] : []),
     ...(gateRefused || (MATERIAL && isGateStandIn('gate', ROUTING.gate.model, ROUTING.gate.effort)) ? [`name the opus/high stand-in as the final gate in the body of pull request #${pr}: ${gateRefused ? 'Codex refused the gate model' : 'the lane ran no Codex gate'}`] : []),
     ...(reviewRefused ? [`name the opus/high stand-in as the independent reviewer in the body of pull request #${pr}: Codex refused the review model`] : []),

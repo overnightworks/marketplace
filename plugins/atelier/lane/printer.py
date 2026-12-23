@@ -74,8 +74,8 @@ SHARED = json.loads("""
     "branch": {"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},
     "scope": {"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},
     "record": {"check":{"code":0,"err":""}},
-    "begin": {"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateApproved":[],"tested":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
-    "show": {"lane":{"code":0,"err":"","approved":[],"gateApproved":[],"tested":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
+    "begin": {"start":{"code":0,"err":"","out":""},"begin":{"code":0,"err":"","out":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
+    "show": {"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},
     "add": {"end":{"code":0,"err":"","out":""},"add":{"code":0,"err":"","out":""}},
     "recording": {"add":{"code":0,"err":"","out":""}},
     "untree": {"remove":{"code":0,"err":"","out":""}},
@@ -141,7 +141,7 @@ GATE_COMMANDS = ("body", "view", "start", "end", "begin", "list", "create")
 # The steps whose command is an `aco lane-record` write, whose `--json` answer names its outcome by a `reason` token.
 LANE_RECORD_WRITES = frozenset(("begin", "add"))
 # The commands whose output is not printed: their exit code and error text say what a decision needs.
-UNPRINTED_OUTPUT = frozenset(("brief", "view", "check", "checks", "rules", "runs", "log", "door", "changed", "headruns", "lane", "rate", "conflict", "remerge", "merged", "item", "list", "descends", "behind", "body", "land", "merged_head", "edit", "parentbody"))
+UNPRINTED_OUTPUT = frozenset(("brief", "view", "check", "checks", "rules", "runs", "log", "door", "changed", "headruns", "lane", "rate", "conflict", "merged", "item", "list", "descends", "behind", "body", "land", "merged_head", "edit", "parentbody"))
 # The outputs printed whole, never cut: a path the lane runs a command in.
 WHOLE_OUTPUT = frozenset(("common",))
 # The installed plugin's lane script and the line of it that names its build (scripts/build_lane.mjs writes it).
@@ -344,7 +344,7 @@ def scope_commands(item: str, branch: str) -> Plan:
         ("head", ("git", "rev-parse", "HEAD")),
         ("behind", ("git", "merge-base", "--is-ancestor", "HEAD", REMOTE_PREFIX + branch)),
         ("parents", ("git", "rev-parse", "HEAD^@")),
-        SECOND_PARENT_IN_MAIN,
+        ("second_parent_in_main", ("git", "merge-base", "--is-ancestor", "HEAD^2", MAIN_REF)),
         ("brief", ("aco", "brief", item, "--json")),
     )
 
@@ -369,28 +369,12 @@ def add_commands(item: str, file: str, run: str, ref: str, *stages: str) -> Plan
     return (("end", ("git", "rev-parse", "--verify", ref + "^{commit}")), ("add", add))
 
 
-SECOND_PARENT_IN_MAIN = ("second_parent_in_main", ("git", "merge-base", "--is-ancestor", "HEAD^2", MAIN_REF))
-
-
-def merged_command(start: str) -> tuple[str, Command]:
-    """The paths the merges since start change beyond git's own merge."""
-    return ("merged", ("git", "-c", "core.quotePath=false", "log", "--first-parent", "--merges", "--remerge-diff", "--name-only", "--format=", f"{start}..HEAD"))
-
-
-def conflict_command(name: str, ours: str, theirs: str) -> tuple[str, Command]:
-    """git's own merge of two commits, which names the paths it cannot merge."""
-    return (name, ("git", "-c", "core.quotePath=false", "merge-tree", "--write-tree", "--name-only", "--no-messages", ours, theirs))
-
-
-def sync_commands(*approved: str) -> Plan:
-    """The state of the lane's merge of main; a pull run names the approved tip, and the reads then also say whether the merge on it is mechanical."""
-    mechanical = (SECOND_PARENT_IN_MAIN, merged_command(approved[0]), conflict_command("remerge", "HEAD^1", "HEAD^2")) if approved else ()
+def sync_commands() -> Plan:
     return (
         ("head", ("git", "rev-parse", "HEAD")),
         ("parents", ("git", "rev-parse", "HEAD^@")),
         ("main", ("git", "merge-base", "--is-ancestor", MAIN_REF, "HEAD")),
-        conflict_command("conflict", "HEAD", MAIN_REF),
-        *mechanical,
+        ("conflict", ("git", "-c", "core.quotePath=false", "merge-tree", "--write-tree", "--name-only", "--no-messages", "HEAD", MAIN_REF)),
     )
 
 
@@ -404,7 +388,7 @@ def fix_commands(start: str, paths: str, branch: str) -> Plan:
         ("diffall", history),
         ("tree", ("git", "rev-parse", "HEAD^{tree}")),
         ("mergetree", ("git", "merge-tree", "--write-tree", "HEAD^1", "HEAD^2")),
-        merged_command(start),
+        ("merged", ("git", "-c", "core.quotePath=false", "log", "--first-parent", "--merges", "--remerge-diff", "--name-only", "--format=", f"{start}..HEAD")),
     )
 
 
@@ -807,11 +791,10 @@ def unique_lines(outcome: Outcome, skip: int) -> list[str]:
 def path_values(ran: Ran) -> dict[str, dict[str, Json]]:
     """The paths a conflicting merge-tree or the merges of a fix touch, cut at the printed limit with their full count."""
     values: dict[str, dict[str, Json]] = {}
-    for name in ("conflict", "remerge"):
-        if name in ran and ran[name].returncode:
-            conflict = ran[name]
-            paths = unique_lines(conflict, 1)
-            values[name] = {"code": conflict.returncode, "tree": (conflict.stdout.splitlines() or [""])[0], "paths": paths[: SHARED["PRINTED_PATH_LIMIT"]], "count": len(paths)}
+    if "conflict" in ran and ran["conflict"].returncode:
+        conflict = ran["conflict"]
+        paths = unique_lines(conflict, 1)
+        values["conflict"] = {"code": conflict.returncode, "tree": (conflict.stdout.splitlines() or [""])[0], "paths": paths[: SHARED["PRINTED_PATH_LIMIT"]], "count": len(paths)}
     if "merged" in ran and unique_lines(ran["merged"], 0):
         paths = unique_lines(ran["merged"], 0)
         values["merged"] = {"code": ran["merged"].returncode, "paths": paths[: SHARED["PRINTED_PATH_LIMIT"]], "count": len(paths)}
@@ -998,20 +981,9 @@ def stored_verdicts(others: list[dict[str, Json]]) -> list[dict[str, Json]]:
     return [verdict for stored in others for verdict in ((stored["record"] or {}).get("verdicts") or [])]
 
 
-def approved_shas(verdicts: list[dict[str, Json]], stage: str) -> list[str]:
-    """The commits a stored verdict of the stage approves."""
-    return list(dict.fromkeys(verdict["sha"] for verdict in verdicts if verdict["stage"] == stage and verdict["verdict"] == "approve"))
-
-
 def lost_runs(others: list[dict[str, Json]]) -> bool:
     """Whether an earlier run of the lane stored no record or does not follow its predecessor."""
     return any(stored["record"] is None for stored in others) or not all(stored["follows"] for stored in others)
-
-
-def tested_tips(others: list[dict[str, Json]]) -> list[str]:
-    """The end tips whose newest stored run that ran the tester counts no blocking tester finding."""
-    passed = {stored["end_tip"]: ((stored["record"] or {}).get("blocking") or {}).get("test") == 0 for stored in others if "test" in (stored["ran"] or [])}
-    return [tip for tip, clean in passed.items() if clean]
 
 
 def stored_runs_view(listing: str, run: str) -> dict[str, Json]:
@@ -1024,9 +996,7 @@ def stored_runs_view(listing: str, run: str) -> dict[str, Json]:
         gates = [verdict for verdict in verdicts if verdict["stage"] == "gate"]
         return {
             "follows": own["follows"],
-            "tested": tested_tips(others),
-            "approved": approved_shas(verdicts, "review"),
-            "gateApproved": approved_shas(verdicts, "gate"),
+            "approved": list(dict.fromkeys(verdict["sha"] for verdict in verdicts if verdict["stage"] == "review" and verdict["verdict"] == "approve")),
             "gateRan": any("gate" in (stored["ran"] or []) for stored in others),
             "lastGate": gates[-1]["verdict"] if gates else None,
             "lost": lost_runs(others),

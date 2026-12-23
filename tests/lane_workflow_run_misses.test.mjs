@@ -51,11 +51,11 @@ test('run-misses: the result shows this run\'s follows and the shas the earlier 
   assert.equal(failed.result.storedRuns, undefined)
 })
 
-test('run-misses: the printer relays this run\'s follows, the approving shas of review and gate and the last gate of the earlier runs, and no exit code 0, empty error or false flag', async () => {
+test('run-misses: the printer relays this run\'s follows, the approving shas and the last gate of the earlier runs, and no exit code 0, empty error or false flag', async () => {
   const lines = []
   const withNoise = { ...storedEarlierRun(['approve', olderTip], ['revise', resumeTip], ['approve', olderTip]), record: { ...storedEarlierRun().record, risk: 'material', note: 'free text', verdicts: [{ stage: 'review', verdict: 'approve', sha: olderTip }, { stage: 'gate', verdict: 'approve', sha: resumeTip }, { stage: 'review', verdict: 'revise', sha: resumeTip }] } }
   await runLane(materialRun, { ...gateAfterNoOwnApproval, begin: { stored_runs: [withNoise, storedOwnRun(true)], edit: (printed) => { lines.push(printed); return printed } } })
-  assert.deepEqual(JSON.parse(lines[0]).v.lane, { follows: true, approved: [olderTip], gateApproved: [resumeTip], lastGate: 'approve' })
+  assert.deepEqual(JSON.parse(lines[0]).v.lane, { follows: true, approved: [olderTip], lastGate: 'approve' })
 })
 
 test('run-misses: the printer reports lost for an earlier run that does not follow', async () => {

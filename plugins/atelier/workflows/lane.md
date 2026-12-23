@@ -334,17 +334,9 @@ An approved lane whose pull request conflicts with main is brought up to date by
 other argument is the lane's own, `risk`, `routing`, `generated` and `ledgers`
 included. The sync merges as in any run; when `origin/main` is already in `tip`,
 there is nothing to pull and the run ends `awaiting-head` at `sync` with the landing
-run as `resume`. The run judges only what came after `tip`, so when the stored runs hold
-no approving review at `tip`, or on a material lane no approving gate, or cannot be
-read, `requiredHeadActions` of its `ready-to-land` says so.
-
-The merge is mechanical when it is the only commit on `tip`, its second parent is in
-`origin/main`, and every path git cannot merge of its two parents (`git merge-tree`)
-and every path it changes beyond git's own merge is in `generated` or `ledgers`. It starts no fixer; the review, and the gate on a material lane, judge
-the delta from `tip`, and CI runs. The tester is skipped only when a stored run that
-ran `test` ended at `tip` with `blocking.test` 0 and no fix of this run touched
-production. Any other merge is judged as in any run: a conflict in another file
-goes to a fixer, and the tester runs.
+run as `resume`. A merge the sync finishes itself starts no fixer; a conflict left
+over goes to a fixer. The review, and the gate on a material lane, judge what came
+after `tip`, and the tester and CI run as in any run, `e2eNone` included.
 
 ## Awaiting-head results
 
@@ -681,10 +673,7 @@ back stays counted in the record it was stored in. A finding that an earlier seg
 its blocking count in the earlier record and its miss in the later. aco sums the counts and joins the verdicts over the stored runs; the
 approvals of the earlier segments reach a later one through the history. At every stop and every `ready-to-land` with a begun segment, the open
 segment is recorded and added once the same way (one that started no stage stores nothing, since aco takes no empty `--ran` and the lane
-claims no stage that did not run). A stored run that ran `test` with `blocking.test` 0 states a tester pass at its end tip,
-so a segment names `test` only when its tester passed at that tip or it counts tester findings; otherwise a segment with
-other stages leaves `test` out, a segment of nothing but a tester whose pass a later commit left ends at the tested tip, and
-one of nothing but a tester without a verdict stores nothing, so aco shows that run as lost. A review or gate approval that follows another reviewer's revision of the same tip is not stored before the fixer
+claims no stage that did not run). A review or gate approval that follows another reviewer's revision of the same tip is not stored before the fixer
 starts, since aco lands the last stored verdict. Every tip
 aco receives is the 40-digit sha `git rev-parse` resolves in the worktree,
 and a `build` run that ended without a tip passes the worktree's `HEAD`. The lane runs `aco lane-record begin` and `add` with `--json` and decides on the `reason` token, so it needs aco 11.1.0 or later. A begin that timed out (exit 124) or that aco refused with the reason `runs_changed` (a concurrent write) is run once more with the same run id and start tip, and an `already_begun` answer to the retry goes on as begun; an add refused with `runs_changed` ends the run `awaiting-head` at `record` with a reason that says the run needs a resume; two failed begins end the run `awaiting-head` at `record` with a `reason` naming both attempts.

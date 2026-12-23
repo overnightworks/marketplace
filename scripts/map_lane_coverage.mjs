@@ -1,7 +1,8 @@
 // Rewrites the lane bundle's record in an lcov report, in place, into one record per lane source: usage
 // `node scripts/map_lane_coverage.mjs <lcov>`, from the repository root. Lines the generator adds are dropped. So are
-// the branches on line 1: the test harness writes its wrapper function over the header comment. A branch on any other
-// line without a source fails, as does a report without the bundle's record. Function records are dropped.
+// two kinds of branch: those on line 1, where the test harness writes its wrapper function over the header comment, and
+// those on a line that opens a part's scope, the function the generator wraps each part in. A branch on any other line
+// without a source fails, as does a report without the bundle's record. Function records are dropped.
 import fs from 'node:fs'
 import path from 'node:path'
 import { BUNDLE_PATH, SOURCES_PATH, laneLines } from './build_lane.mjs'
@@ -26,14 +27,16 @@ const at = records.findIndex(record => [...record.matchAll(SOURCE_FILE)].some(([
 if (at < 0) fail(`${report} holds no record of ${bundle}`)
 
 const lines = laneLines()
-const sources = new Map(lines.filter(Boolean).map(({ source }) => [source, { DA: [], BRDA: [] }]))
+const sources = new Map(lines.filter(origin => origin?.source).map(({ source }) => [source, { DA: [], BRDA: [] }]))
 const wrapper = []
+const scopes = []
 for (const [, kind, line, rest] of records[at].matchAll(/^(DA|BRDA):(\d+),(.*)$/gm)) {
   const origin = lines[line - 1]
-  if (origin) sources.get(origin.source)[kind].push([origin.line, rest])
+  if (origin?.source) sources.get(origin.source)[kind].push([origin.line, rest])
   else if (kind === 'BRDA') {
-    if (Number(line) !== WRAPPER_LINE) fail(`${bundle}:${line} holds a branch that maps to no lane source`)
-    wrapper.push([line, rest])
+    if (origin?.scope) scopes.push([line, rest])
+    else if (Number(line) === WRAPPER_LINE) wrapper.push([line, rest])
+    else fail(`${bundle}:${line} holds a branch that maps to no lane source`)
   }
 }
 
@@ -50,6 +53,6 @@ const mapped = [...sources].map(([source, { DA, BRDA }]) => [
 ].join('\n'))
 
 const branches = [...sources.values()].flatMap(({ BRDA }) => BRDA)
-console.log(`${bundle}: ${total(records[at], 'BRH')} of ${total(records[at], 'BRF')} branches, the harness wrapper's ${hits(wrapper)} of ${wrapper.length}`)
+console.log(`${bundle}: ${total(records[at], 'BRH')} of ${total(records[at], 'BRF')} branches, the harness wrapper's ${hits(wrapper)} of ${wrapper.length}, the part scopes' ${hits(scopes)} of ${scopes.length}`)
 console.log(`${path.relative(process.cwd(), SOURCES_PATH)}/: ${hits(branches)} of ${branches.length} branches`)
 fs.writeFileSync(report, records.toSpliced(at, 1, ...mapped).join(''))

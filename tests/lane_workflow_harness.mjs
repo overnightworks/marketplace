@@ -163,6 +163,12 @@ const resignedCall = (call) => {
 }
 // A line may chain launcher calls (a courier's brief cut, then its step), each under a CRC of its own.
 export const resigned = (line) => line.split(' && ').map(resignedCall).join(' && ')
+// A courier's line with a test's scratch directory in place of the lane's: in every call, or in the brief cut alone where the calls after it read no file.
+const inTestScratch = (line, laneScratch, scratch, cutOnly) => {
+  const moved = (calls) => resigned(calls.replaceAll(`'${laneScratch}'`, `'${scratch}'`).replaceAll(`'${laneScratch}/`, `'${scratch}/`))
+  const [cut, ...rest] = line.split(' && ')
+  return cutOnly ? [moved(cut), ...rest].join(' && ') : moved(line)
+}
 
 // The relay command runs the plugin's launcher, which finds the printer by its git blob id in the launcher's own plugin root. A test runs the real launcher in a temporary root of its own, whose printer.py is a transformed copy of
 // the real one: the lane's worktree is absent in a test and the printer's sleeps would hold the run, so the copy skips both (a line-keeping edit, so a coverage run still attributes to the true lines), and a test may change the copy further
@@ -442,17 +448,13 @@ export async function runLane(args, answers = {}, options = {}) {
     return watcher && typeof watcher === 'object' ? { pr_head: watcher.head, checks: watcher.checks, required: watcher.requiredChecks, base_runs: watcher.baseChecks, base_log: watcher.base_log, changed_files: watcher.changedFiles } : {}
   }
   // The command of a courier relay (the add's, the pull request body's) as the agent runs it: its brief is cut out of a transcript of the courier (in a home it shares with its reread, as the runtime keeps both transcripts) into the scratch directory (a temporary one in place of the lane's), and a lane record it wrote is kept for the test.
-  // The add's own call after the cut reads no file, so it keeps the lane's path.
   const recordHomes = {}
   const courierPrinted = (prompt, line, env, scenario, label) => {
     const directory = fs.mkdtempSync(path.join(fakeCommands(), 'record-'))
     const home = (recordHomes[baseLabel(label)] ??= path.join(directory, 'home'))
     writeCourierTranscript(home, prompt, label.endsWith(REREAD) ? 'courier-reread' : 'courier')
     const scratch = path.join(directory, 'scratch')
-    // The lane's own working directory is absent here; the word boundary keeps a token ending in "cd" from being read as that command.
-    const inScratch = (calls) => resigned(calls.replaceAll(`'${args.scratch}'`, `'${scratch}'`).replaceAll(`'${args.scratch}/`, `'${scratch}/`))
-    const [cut, ...rest] = line.split(' && ')
-    const moved = baseLabel(label) === 'add' ? [inScratch(cut), ...rest].join(' && ') : inScratch(line)
+    const moved = inTestScratch(line, args.scratch, scratch, baseLabel(label) === 'add')
     const command = relayCommandOf(typedLine(scenario, label.endsWith(REREAD), moved), options.printerTransform)
     const printed = runCommandLine(scenario.record_command ? scenario.record_command(command) : command, { cwd: os.tmpdir(), shell: 'bash', env: { ...env, HOME: home } })
     const file = path.join(scratch, 'lane-record.json')

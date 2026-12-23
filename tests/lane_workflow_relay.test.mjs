@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { acoAnswer, resigned, realRelayCommandOf, rereadAgents, runLane, withoutEmpty, withoutEmptyEntries, noWait, partReplaced, runCommandLine, installFake, FAKE_ACO, resumedLane, resumeArgs, resumeTip, resumeFix, defectWithoutDraft, finding, reachesTheEnd, greenCi, APPROVE, PASS, resumeFixedTip, tidy, unchangedFix, satisfied, builtLane } from './lane_workflow_harness.mjs'
 
@@ -11,7 +12,7 @@ const BRANCH = 'lane'
 
 // Every test owns a temp tree. PATH, HOME and the git configuration are set in the child environment only, so the
 // operator's configuration never reaches git and the test never changes the process environment.
-function laneRepository(t, { onMain = false } = {}) {
+function laneRepository(t, { onMain = false, worktreeName = 'work' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-relay-'))
   t.after(() => fs.rmSync(root, { recursive: true }))
   const bin = path.join(root, 'bin')
@@ -32,7 +33,7 @@ function laneRepository(t, { onMain = false } = {}) {
     git(worktree, 'commit', '-m', name)
     return git(worktree, 'rev-parse', 'HEAD')
   }
-  const worktree = path.join(root, 'work')
+  const worktree = path.join(root, worktreeName)
   git(root, 'init', '-b', onMain ? 'main' : BRANCH, worktree)
   git(worktree, 'remote', 'add', 'origin', remote)
   if (onMain) {
@@ -91,6 +92,62 @@ test('the printer pushes the lane tip to a real remote and the lane goes on to r
     assert.equal(remoteTip(lane), lane.tip, run)
     assert.ok(launchedAgents.includes('r0-review'), `${run}: ${launchedAgents.join()} ${result.reason}`)
   }
+})
+
+test('the shell and the launcher hand the printer a worktree path with a quote, a space and a $ unchanged', async (t) => {
+  const lane = laneRepository(t, { worktreeName: "the lane's $HOME" })
+  const { result, launchedAgents } = await runScopeStep(lane, liveClaim)
+  assert.ok(launchedAgents.includes('r0-review'), result.reason)
+  assert.equal(remoteTip(lane), lane.tip)
+})
+
+// Each case stands in for one program of a process of its own, which takes the harness and sends it one plain launcher line, itself or through a lane run.
+// The process is named by its last argument, which build_lane.mjs reads to tell whether it is the program run.
+const SENDS_ONE_LINE = `runCommandLine(relayCommandOf(resigned("atelier_relay.py ${'0'.repeat(40)} '/' 'show' '7' 'run' 'nonce' 0")), { cwd: os.tmpdir(), env: process.env })`
+const UNSTARTABLE = '#!/bin/sh\nexit 1\n'
+for (const [name, program, script, sends] of [
+  ['that cannot start fails the call at once', 'python3', UNSTARTABLE, SENDS_ONE_LINE],
+  // The lane catches what its agents throw.
+  ['that cannot start fails the lane run that called it', 'python3', UNSTARTABLE, 'await runLane(resumedLane)'],
+  // The fake aco's parent is the printer, a child of the server.
+  ['that dies during a call fails the call at once', 'aco', '#!/bin/sh\nkill -9 "$(cut -d " " -f 4 "/proc/$PPID/stat")"\n', SENDS_ONE_LINE],
+]) {
+  test(`a printer server ${name}`, (t) => {
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-server-fake-'))
+    t.after(() => fs.rmSync(bin, { recursive: true }))
+    installFake(bin, program, script)
+    const sent = `
+      import os from 'node:os'
+      import { relayCommandOf, resigned, resumedLane, runCommandLine, runLane } from ${JSON.stringify(new URL('./lane_workflow_harness.mjs', import.meta.url).href)}
+      ${sends}`
+    const ran = spawnSync(process.execPath, ['--input-type=module', '-e', sent, 'sent'], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8', timeout: 60_000 })
+    assert.equal(ran.status, 1, ran.stderr)
+    assert.match(ran.stderr, /the printer server ended/)
+  })
+}
+
+// A stand-in coverage module fails the save after a call that itself succeeded.
+test('a served call whose coverage data cannot be saved prints the failure and ends its chain', (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-server-fake-'))
+  t.after(() => fs.rmSync(directory, { recursive: true }))
+  fs.writeFileSync(path.join(directory, 'coverage.py'), [
+    'class Coverage:',
+    '    def __init__(self, **settings): pass',
+    '    def start(self): pass',
+    '    def stop(self): pass',
+    "    def save(self): raise OSError('no room for the data file')",
+  ].join('\n'))
+  const call = path.join(directory, 'call.py')
+  fs.writeFileSync(call, "print('printed')\n")
+  const ran = spawnSync('python3', [fileURLToPath(new URL('./lane_printer_server.py', import.meta.url))], {
+    input: `${JSON.stringify({ calls: [[call, []], [call, []]], cwd: directory, env: {} })}\n`,
+    env: { ...process.env, PYTHONPATH: directory, COVERAGE_RCFILE: 'stand-in' },
+    encoding: 'utf8',
+    timeout: 60_000,
+  })
+  const answered = JSON.parse(ran.stdout)
+  assert.equal(answered.stdout, 'printed\n')
+  assert.match(answered.stderr, /OSError: no room for the data file/)
 })
 
 test('the scope line leaves off the exit code 0 and the empty list it would print', async (t) => {

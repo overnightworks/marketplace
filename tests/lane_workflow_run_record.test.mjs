@@ -103,7 +103,22 @@ for (const [name, args, answers, expected] of [
     assert.deepEqual([...ran].sort(), [...expected].sort())
     const records = run.writtenRecords.slice(0, callsOf(run.laneRecordCalls, 'add').length).map(record => JSON.parse(record))
     records.forEach((record, index) => assert.deepEqual(optionValues(callsOf(run.laneRecordCalls, 'add')[index], '--ran').filter(stage => record.stages[stage] === 'none'), []))
-    assert.deepEqual(['fix', 'test', 'gate'].filter(stage => records.some(record => record.stages[stage] !== 'none')), expected.filter(stage => ['fix', 'test', 'gate'].includes(stage)))
+    assert.deepEqual(['build', 'review', 'fix', 'test', 'gate'].filter(stage => records.some(record => record.stages[stage] !== 'none')), expected)
+  })
+}
+
+// The role whose model each stage of one stored segment names, or none; land always names the landing choice.
+for (const [name, args, answers, segment, roles] of [
+  ['a build that stops before its review stores review none', builtLane, { build: { blocked: true }, add: { head: worktreeHead } }, 0, { build: 'build', review: 'none' }],
+  ['a run that starts at a tip and has no builder stores build none', resumeArgs, readyAnswers, 0, { build: 'none' }],
+  ['a segment that ran only the tester and CI stores none for build, fix, review and gate', resumeArgs, readyAnswers, 1, { build: 'none', fix: 'none', review: 'none', test: 'test', gate: 'none', land: 'mechanical' }],
+  ['a segment that ran the review keeps its model', resumeArgs, readyAnswers, 0, { review: 'review' }],
+]) {
+  test(`run-record: ${name}`, async () => {
+    const run = await runLane(args, answers)
+    const { stages } = JSON.parse(run.writtenRecords[segment])
+    const choice = (role) => role === 'none' ? role : `${run.result.routing[role].model}/${run.result.routing[role].effort}`
+    assert.deepEqual(Object.fromEntries(Object.keys(roles).map(stage => [stage, stages[stage]])), Object.fromEntries(Object.entries(roles).map(([stage, role]) => [stage, choice(role)])))
   })
 }
 

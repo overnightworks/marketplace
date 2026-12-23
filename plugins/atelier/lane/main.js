@@ -3,20 +3,20 @@ import { laneBuild, scopeFacts } from './build.js'
 import { isGateStandIn } from './choice.js'
 import { MERGEABLE_WHERE } from './ci.js'
 import { adoptFixerTip, awaitHeadOnDispute, fixRound } from './fixround.js'
-import { foldInsInRange, foldedFollowups, openFollowups, raisedBeforeTip } from './followup.js'
+import { foldInsInRange, openFollowups, raisedBeforeTip } from './followup.js'
 import { inputRefusal } from './inputs.js'
 import { handToHead, keptCheckout, landRun } from './land.js'
 import { PROOF_PUBLIC, noteUnclosedParent, openPullRequest, pullBodyReading, pullRequestBody, restCheckActions, setProofBody, unclosedParentActions } from './pullrequest.js'
 import { lastVerdictSha } from './record.js'
 import { ROUND, SHA, commandRequest, isCiFinding, mergedOnto, sameCommit, wordArgument } from './relay.js'
-import { beginRun, blockedReasonOf, gateUnseenView, headsRunForm, landingRunText, openResult, refusedAddReason, resultInOrder, runForm } from './result.js'
+import { beginRun, blockedReasonOf, headsRunForm, landingRunText, openResult, refusedAddReason, resultInOrder, runForm, runResult } from './result.js'
 import { firstReviewRange } from './review.js'
 import { gateMissedRange, reviewUntilClean, reviewersOf, sampledLook } from './reviewround.js'
 import { A, E2E_AFTER_CI, E2E_NONE, GENERATED, LEDGERS, MATERIAL, OPERATOR_WORD, PULL_RUN, R, ROUTING, claudeRole, run } from './run.js'
-import { sampledDuty, sampledView } from './sampled.js'
+import { sampledDuty } from './sampled.js'
 import { listFindings } from './schemas.js'
 import { checkpointOrFail, pushAndCheckScope } from './scope.js'
-import { addRecord, firstRead, recordView, startedStages } from './segment.js'
+import { addRecord, firstRead, startedStages } from './segment.js'
 import { DELEGATED_LINE, driveFacts, laneFacts, localCheckFacts, printedLine, relay, runPart, turnFacts } from './step.js'
 import { surfaceFacts } from './surface.js'
 import { SYNC_TRIES, syncConflictFinding, syncConflictOf, trunkMovedDuringSync } from './sync.js'
@@ -278,9 +278,8 @@ if (lastJudged !== run.tip) return await openResult('awaiting-head', 'record', {
 // A run that reaches ready-to-land stored its last proven point, so only a segment begun since then is still to add; the landing takes none.
 const refusedFinalAdd = await addRecord()
 if (refusedFinalAdd) return await openResult('awaiting-head', 'record', { reason: refusedAddReason(refusedFinalAdd, 'ready-to-land') })
-return resultInOrder({
-  status: 'ready-to-land', pr: run.pr, tip: run.tip, spent: run.spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), ...recordView(), history: run.history, followups: stillOpen, raisedBeforeTip: raisedBeforeTip(stillOpen), folded: foldedFollowups(), disputed: run.disputed,
-  ...gateUnseenView(), ...sampledView(), ...(ciSecondWatch && { ciSecondWatch }),
+return runResult({ status: 'ready-to-land' }, stillOpen, {
+  ...(ciSecondWatch && { ciSecondWatch }),
   requiredHeadActions: [
     ...(OPERATOR_WORD ? [`quote the operatorWord with its source in the body of pull request #${run.pr}: the lane may have run above the effort cap or on fable on the operator's word`] : []),
     ...(run.gateRefused || (MATERIAL && isGateStandIn('gate', ROUTING.gate.model, ROUTING.gate.effort)) ? [`name the opus/high stand-in as the final gate in the body of pull request #${run.pr}: ${run.gateRefused ? 'Codex refused the gate model' : 'the lane ran no Codex gate'}`] : []),

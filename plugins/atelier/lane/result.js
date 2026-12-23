@@ -40,7 +40,7 @@ function openEnd({ status, stage, extra, refusedAdd, abandon }) {
   return { ...end, extra: { ...end.extra, ...(actions.length && { requiredHeadActions: actions }) } }
 }
 
-export const gateUnseenView = () => run.gateUnseen ? { gateUnseen: { ...run.gateUnseen, tip: run.tip } } : {}
+const gateUnseenView = () => run.gateUnseen ? { gateUnseen: { ...run.gateUnseen, tip: run.tip } } : {}
 // The one owner of the next run's form: the arguments that replace this run's build, pr, tip, deltaFrom, answers, fixFirst, foldIn and land as a whole (lane.md, Awaiting-head results).
 // A stop names only what its next review would have been told: its batch as fixFirst or foldIn, its delta as deltaFrom with the answers that go with it; without them the next run reviews the whole lane.
 // A deltaFrom at the tip with no batch is the pull run, which only a stop that names it (pullRun) hands on; a blocked fixer's answer reads no tip, so its resume has none.
@@ -71,18 +71,18 @@ export const resultInOrder = (result) => {
   const middle = Object.keys(result).filter(key => !RESULT_KEYS_FIRST.has(key) && !RESULT_KEYS_LAST.has(key))
   return Object.fromEntries([...RESULT_KEYS_FIRST, ...middle, ...RESULT_KEYS_LAST].filter(key => key in result).map(key => [key, result[key]]))
 }
+// The one list of the fields a run's result carries, for every end: head is how it ends, tail what only that end adds, followups those still open.
+export const runResult = (head, followups, tail) => resultInOrder({
+  ...head, pr: run.pr, tip: run.tip, spent: run.spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), ...recordView(), history: run.history,
+  followups, raisedBeforeTip: raisedBeforeTip(followups), folded: foldedFollowups(), disputed: run.disputed, ...gateUnseenView(), ...sampledView(), ...tail,
+})
 export const openResult = async (status, stage, extra = {}) => {
   if (status === 'failed' && run.claudeLimit) return openResult('awaiting-head', stage, { ...extra, claudeLimit: run.claudeLimit, next: { fixFirst: extra.lastBlocking, ...(stage === 'input' && headsRunForm()), ...extra.next }, reason: `${claudeLimitReason(stage)} start a new run with the arguments in resume.${claudeLimitOwnReason(extra)}` })
   const { unusable, ...tester } = await settleTesterAtStop()
   // A lane stopped by the Claude usage limit stores nothing more, since the add relay is a Claude agent too.
   const refusedAdd = run.claudeLimit ? null : await addRecord()
   const { status: endStatus, stage: endStage, extra: endExtra } = openEnd({ status, stage, extra: withNextRun(status, stage, extra, refusedAdd), refusedAdd, abandon: stage === 'input' ? [] : abandonActions(A.item) })
-  const open = openFollowups()
-  return resultInOrder({
-    status: endStatus, stage: endStage, pr: run.pr, tip: run.tip, spent: run.spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), ...recordView(), history: run.history,
-    followups: open, raisedBeforeTip: raisedBeforeTip(open), folded: foldedFollowups(), disputed: run.disputed, ...gateUnseenView(), ...sampledView(), ...tester, ...endExtra,
-    ...(unusable && { reason: [endExtra.reason, unusable].filter(Boolean).join('; ') }),
-  })
+  return runResult({ status: endStatus, stage: endStage }, openFollowups(), { ...tester, ...endExtra, ...(unusable && { reason: [endExtra.reason, unusable].filter(Boolean).join('; ') }) })
 }
 
 // The reason names the deltaFrom the resume holds, so the two never differ.

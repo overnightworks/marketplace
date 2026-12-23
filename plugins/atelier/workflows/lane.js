@@ -18,7 +18,7 @@ const baked_js = (() => {
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"exhausted":[],"quotas":[],"slept":0,"until":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"begin":{"start":{"code":0,"err":""},"begin":{"code":0,"err":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":""},"add":{"code":0,"err":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}}}
 const PRINTER_BLOB = '3f3bc3dd22aac2456c66aa18904c73597413958c'
 const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
-const LANE_BUILD = 'ffd6b0b3e8bb3994'
+const LANE_BUILD = 'f56552ad907e7121'
 
 return { RELAY_SHARED, PRINTER_BLOB, REVIEWER_RULES, LANE_BUILD }
 })()
@@ -2583,18 +2583,18 @@ const resultInOrder = (result) => {
   const middle = Object.keys(result).filter(key => !RESULT_KEYS_FIRST.has(key) && !RESULT_KEYS_LAST.has(key))
   return Object.fromEntries([...RESULT_KEYS_FIRST, ...middle, ...RESULT_KEYS_LAST].filter(key => key in result).map(key => [key, result[key]]))
 }
+// The one list of the fields a run's result carries, for every end: head is how it ends, tail what only that end adds, followups those still open.
+const runResult = (head, followups, tail) => resultInOrder({
+  ...head, pr: run.pr, tip: run.tip, spent: run.spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), ...recordView(), history: run.history,
+  followups, raisedBeforeTip: raisedBeforeTip(followups), folded: foldedFollowups(), disputed: run.disputed, ...gateUnseenView(), ...sampledView(), ...tail,
+})
 const openResult = async (status, stage, extra = {}) => {
   if (status === 'failed' && run.claudeLimit) return openResult('awaiting-head', stage, { ...extra, claudeLimit: run.claudeLimit, next: { fixFirst: extra.lastBlocking, ...(stage === 'input' && headsRunForm()), ...extra.next }, reason: `${claudeLimitReason(stage)} start a new run with the arguments in resume.${claudeLimitOwnReason(extra)}` })
   const { unusable, ...tester } = await settleTesterAtStop()
   // A lane stopped by the Claude usage limit stores nothing more, since the add relay is a Claude agent too.
   const refusedAdd = run.claudeLimit ? null : await addRecord()
   const { status: endStatus, stage: endStage, extra: endExtra } = openEnd({ status, stage, extra: withNextRun(status, stage, extra, refusedAdd), refusedAdd, abandon: stage === 'input' ? [] : abandonActions(A.item) })
-  const open = openFollowups()
-  return resultInOrder({
-    status: endStatus, stage: endStage, pr: run.pr, tip: run.tip, spent: run.spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), ...recordView(), history: run.history,
-    followups: open, raisedBeforeTip: raisedBeforeTip(open), folded: foldedFollowups(), disputed: run.disputed, ...gateUnseenView(), ...sampledView(), ...tester, ...endExtra,
-    ...(unusable && { reason: [endExtra.reason, unusable].filter(Boolean).join('; ') }),
-  })
+  return runResult({ status: endStatus, stage: endStage }, openFollowups(), { ...tester, ...endExtra, ...(unusable && { reason: [endExtra.reason, unusable].filter(Boolean).join('; ') }) })
 }
 
 // The reason names the deltaFrom the resume holds, so the two never differ.
@@ -2619,7 +2619,7 @@ async function storeProvenPoint() {
   return testPending() ? await beginRun() : null
 }
 
-return { refusedAddReason, blockedReasonOf, runForm, runFormKeys, landingRunText, goOnAction, gateUnseenView, resumeOf, headsRunForm, claudeLimitReason, resultInOrder, openResult, newRunOf, beginRun, storeProvenPoint }
+return { refusedAddReason, blockedReasonOf, runForm, runFormKeys, landingRunText, goOnAction, resumeOf, headsRunForm, claudeLimitReason, resultInOrder, runResult, openResult, newRunOf, beginRun, storeProvenPoint }
 })()
 const land_js = (() => {
 const { commandRequest, cutTo, sameCommit, shellQuoted } = relay_js
@@ -3430,20 +3430,20 @@ const { laneBuild, scopeFacts } = build_js
 const { isGateStandIn } = choice_js
 const { MERGEABLE_WHERE } = ci_js
 const { adoptFixerTip, awaitHeadOnDispute, fixRound } = fixround_js
-const { foldInsInRange, foldedFollowups, openFollowups, raisedBeforeTip } = followup_js
+const { foldInsInRange, openFollowups, raisedBeforeTip } = followup_js
 const { inputRefusal } = inputs_js
 const { handToHead, keptCheckout, landRun } = land_js
 const { PROOF_PUBLIC, noteUnclosedParent, openPullRequest, pullBodyReading, pullRequestBody, restCheckActions, setProofBody, unclosedParentActions } = pullrequest_js
 const { lastVerdictSha } = record_js
 const { ROUND, SHA, commandRequest, isCiFinding, mergedOnto, sameCommit, wordArgument } = relay_js
-const { beginRun, blockedReasonOf, gateUnseenView, headsRunForm, landingRunText, openResult, refusedAddReason, resultInOrder, runForm } = result_js
+const { beginRun, blockedReasonOf, headsRunForm, landingRunText, openResult, refusedAddReason, resultInOrder, runForm, runResult } = result_js
 const { firstReviewRange } = review_js
 const { gateMissedRange, reviewUntilClean, reviewersOf, sampledLook } = reviewround_js
 const { A, E2E_AFTER_CI, E2E_NONE, GENERATED, LEDGERS, MATERIAL, OPERATOR_WORD, PULL_RUN, R, ROUTING, claudeRole, run } = run_js
-const { sampledDuty, sampledView } = sampled_js
+const { sampledDuty } = sampled_js
 const { listFindings } = schemas_js
 const { checkpointOrFail, pushAndCheckScope } = scope_js
-const { addRecord, firstRead, recordView, startedStages } = segment_js
+const { addRecord, firstRead, startedStages } = segment_js
 const { DELEGATED_LINE, driveFacts, laneFacts, localCheckFacts, printedLine, relay, runPart, turnFacts } = step_js
 const { surfaceFacts } = surface_js
 const { SYNC_TRIES, syncConflictFinding, syncConflictOf, trunkMovedDuringSync } = sync_js
@@ -3705,9 +3705,8 @@ if (lastJudged !== run.tip) return await openResult('awaiting-head', 'record', {
 // A run that reaches ready-to-land stored its last proven point, so only a segment begun since then is still to add; the landing takes none.
 const refusedFinalAdd = await addRecord()
 if (refusedFinalAdd) return await openResult('awaiting-head', 'record', { reason: refusedAddReason(refusedFinalAdd, 'ready-to-land') })
-return resultInOrder({
-  status: 'ready-to-land', pr: run.pr, tip: run.tip, spent: run.spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), ...recordView(), history: run.history, followups: stillOpen, raisedBeforeTip: raisedBeforeTip(stillOpen), folded: foldedFollowups(), disputed: run.disputed,
-  ...gateUnseenView(), ...sampledView(), ...(ciSecondWatch && { ciSecondWatch }),
+return runResult({ status: 'ready-to-land' }, stillOpen, {
+  ...(ciSecondWatch && { ciSecondWatch }),
   requiredHeadActions: [
     ...(OPERATOR_WORD ? [`quote the operatorWord with its source in the body of pull request #${run.pr}: the lane may have run above the effort cap or on fable on the operator's word`] : []),
     ...(run.gateRefused || (MATERIAL && isGateStandIn('gate', ROUTING.gate.model, ROUTING.gate.effort)) ? [`name the opus/high stand-in as the final gate in the body of pull request #${run.pr}: ${run.gateRefused ? 'Codex refused the gate model' : 'the lane ran no Codex gate'}`] : []),

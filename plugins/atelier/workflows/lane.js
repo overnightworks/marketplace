@@ -16,11 +16,8 @@ export const meta = {
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"exhausted":[],"quotas":[],"slept":0,"until":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"begin":{"start":{"code":0,"err":""},"begin":{"code":0,"err":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":""},"add":{"code":0,"err":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}}}
 const PRINTER_BLOB = '3f3bc3dd22aac2456c66aa18904c73597413958c'
 const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
-const LANE_BUILD = '1ff4e97e28091d65'
+const LANE_BUILD = 'ce2d8d538122dc44'
 const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
-
-// For every brief whose text becomes the pull request body: the body is posted publicly and the printer's screen refuses a local path.
-const PROOF_PUBLIC = 'The proof text is posted publicly as the pull request body: name only repository-relative paths in it, and refer to evidence outside the repository as the lane record or by what it shows, never by its path.'
 
 const BUILD_REUSE_FIELD = 'the owner you extended (module and function), or the search you ran and why nothing found fits'
 // Runs the builder of one lane and returns its answer, or null when the builder ended without a result; the lane judges the answer itself.
@@ -34,7 +31,7 @@ async function laneBuild(A) {
   // An end without a result is a null the lane reports; so is an unblocked answer without a tip, which the schema requires but a runtime need not enforce.
   const { answer } = await settledAgent(
     `${A.delegatedLine}\n${A.laneFacts} ${A.driveFacts} ${A.scopeFacts} ${A.localCheckFacts}\nYou are the builder. ${A.build}\n${stoppedStepFacts('origin/main')}\nCommit each goal as soon as its targeted tests pass — never hold more than one goal uncommitted. Merge origin/main into the lane before pushing (a merge commit). ` +
-    `Never run \`gh pr create\` and open no pull request, though the build RULES say to: the lane opens it once the review approves. Push the branch, and return tip, body, summary and reuse: body is the pull request body's proof text (what you verified and how). ${PROOF_PUBLIC} Also return reuse: ${BUILD_REUSE_FIELD}.`,
+    `Never run \`gh pr create\` and open no pull request, though the build RULES say to: the lane opens it once the review approves. Push the branch, and return tip, body, summary and reuse: body is the pull request body's proof text (what you verified and how). ${A.proofPublic} Also return reuse: ${BUILD_REUSE_FIELD}.`,
     { label: 'build', phase: 'Build', schema: BUILD, agentType: 'atelier:code-worker', ...A.routing })
   return answer?.blocked || answer?.tip ? answer : null
 }
@@ -334,14 +331,6 @@ function fixRoundNext({ blocking, foldIn, origin }, answered) {
   return { deltaFrom: origin.deltaFrom, answers: `${earlier}${answeredText(blocking, foldIn, answered)}` }
 }
 
-// A fixer's amended proof text replaces the lane's own; once the pull request exists the lane is its one poster and patches it through the printer's screen. Returns the stop of a refused patch, else null.
-async function adoptAmendedBody(answered) {
-  const amended = answered.body?.trim()
-  if (!amended) return null
-  setProofBody(amended)
-  return pr ? await patchPullRequestBody() : null
-}
-
 async function fixRound(blocking, source, round, budgetKey, carried, stage = budgetKey) {
   const tipBeforeFix = tip
   const foldIn = inPlaceFollowups()
@@ -358,7 +347,7 @@ async function fixRound(blocking, source, round, budgetKey, carried, stage = bud
   const nonce = `fix-${spent.total}-${tipBeforeFix}`
   const answeredPaths = [...new Set(blocking.map(f => findingPath(f.where)).filter(Boolean))]
   const answered = await relay({ label: `fix-${spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [tipBeforeFix, pathsArgument(answeredPaths), A.branch, nonce], sentPaths: answeredPaths, nonce, answerKind: 'fix', agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) },
-    facts: `${laneFacts()} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr, pullBody: pullRequestBody(), tip, source, round, branch: A.branch, blocking: listFindings(blocking), findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldIns: numberFoldIns(foldIn), foldInEntries: foldIn, productionPaths: A.productionPaths, flakeRerunUsed, carried: Boolean(carried), answers: A.answers })
+    facts: `${laneFacts()} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr, bodyDuty: fixerBodyDuty({ pr, repoFlag: R, pullBody: pullRequestBody() }), tip, source, round, branch: A.branch, blocking: listFindings(blocking), findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldIns: numberFoldIns(foldIn), foldInEntries: foldIn, productionPaths: A.productionPaths, flakeRerunUsed, carried: Boolean(carried), answers: A.answers })
   if (!answered || (claudeLimit && answered.problem)) return { stop: await checkpointOrFail('fix', tipBeforeFix, { reason: `the fixer returned no result; inspect ${A.worktree} for commits past ${tip} and uncommitted work, then start a new run with ${runFormKeys()} (and fixFirst for what is left)`, lastBlocking: blocking }, { blocking, carried, tipBeforeFix, foldIn }) }
   const early = await fixAnswerStop(answered, batch)
   if (early) return early
@@ -729,6 +718,102 @@ async function settledAgent(prompt, opts) {
 // The answer of a settled agent call, null when it failed: the caller keeps its own verdict for an end without a result.
 const agentAnswer = async (prompt, opts) => (await settledAgent(prompt, opts)).answer
 
+// The pull request of the lane and its body: what the lane composes it from, how it is worded, posted and corrected, and which text of it a reviewer or a fixer is given.
+
+// The body the lane opens the pull request with: its own classification lines, then the builder's proof text (amended by a fixer) without any classification or closing line of its own, or the pointer to the lane record when the run did not build.
+const CLASSIFICATION_LINE = /^\s*(Work-Item:|Closes\s+#|No-Item:)/i
+const pullRequestBody = () => {
+  const proof = proofBody === null ? `The proof of this change lives in the lane record of item #${A.item} (aco lane-record show ${A.item}).` : proofBody.split('\n').filter(line => !CLASSIFICATION_LINE.test(line)).join('\n').trim()
+  return `Work-Item: #${A.item}\nCloses #${A.item}\n\n${proof}`
+}
+let proofBody = null  // the builder's proof text for the pull request body, or a fixer's amendment of it; a run that did not build has none
+const setProofBody = (next) => { proofBody = next }
+
+// How a reviewer or fixer reads the pull request body: live while the pull request exists, else as the lane holds it, because the lane opens the pull request only after the review approves.
+const pullBodyReading = ({ pr, repoFlag, pullBody }) => pr
+  ? `the pull request body (gh pr view ${pr}${repoFlag} --json body --jq .body)`
+  : `the pull request body, which does not exist yet (the lane opens the pull request after the review approves, with this text):\n<pull-request-body>\n${pullBody}\n</pull-request-body>\n`
+const appendedPullBody = (pr, repoFlag) => (pr ? String.raw` && printf '\n\n-----\nThe current pull request body (gh pr view):\n' && gh pr view ${pr}${repoFlag} --json body --jq .body` : '')
+
+// For every brief whose text becomes the pull request body: the body is posted publicly and the printer's screen refuses a local path.
+const PROOF_PUBLIC = 'The proof text is posted publicly as the pull request body: name only repository-relative paths in it, and refer to evidence outside the repository as the lane record or by what it shows, never by its path.'
+
+// What a fixer is told about the pull request body: it never posts it, it returns the amended text and the lane screens and posts it.
+function fixerBodyDuty({ pr, repoFlag, pullBody }) {
+  const bodyReading = pr
+    ? `Read it live first, the lane's own copy may be a pointer: ${pullBodyReading({ pr, repoFlag, pullBody })}; return the whole live text amended.`
+    : `The text now:\n${pullBody}`
+  return `the lane alone posts the pull request body, so you never ${pr ? 'patch or edit it' : 'create it'} yourself: where your fix makes its proof false or a finding is about it, return the whole amended text in body, and the lane screens and ${pr ? 'patches' : 'opens the pull request with'} it; a finding the item body${pr ? ', the pull request body' : ''} or an item comment answers goes in outside under its number in finding, and commit nothing for it. ${PROOF_PUBLIC} ${bodyReading}\n`
+}
+
+// Why a step that posts a body has no clean result: its agent returned nothing, printed no relay line, the forge was unreachable or the printer's screen refused the body; otherwise what the step's own values say, or null.
+function postedBodyProblem(step, relayed, problemOf) {
+  if (!relayed || relayed.problem) return `the ${step} step ${relayed ? relayed.problem : 'returned no result'}`
+  if (relayed.unreachable) return relayed.unreachable
+  const { body } = relayed.values
+  if (body.code !== 0) return `the body names a local path, so nothing was posted (${body.err})`
+  return problemOf(relayed.values)
+}
+// Why a fixer's amended body was not patched onto the pull request, or null once the printer's screen passed it and the forge took it.
+const patchProblem = (relayed) => postedBodyProblem('patch', relayed, ({ patch }) => patch.code === 0 ? null : `gh api PATCH exited ${patch.code}: ${patch.err}`)
+// Why the pull request did not open, or null once it exists and aco check accepted its lines or refused only the unclosed parent, which the head closes or keeps at the landing; the printed values name the call that failed, and the number is the pull request that exists even when aco check refused it.
+const openProblem = (relayed) => postedBodyProblem('open', relayed, ({ list, item, create, check, number, unclosed_parent: unclosedParent }) => {
+  if (list.code !== 0) return `listing the pull requests of the branch exited ${list.code}: ${list.err}`
+  if (!Number.isInteger(number)) {
+    if (item.code !== 0) return `reading the item title exited ${item.code}: ${item.err}`
+    return create.code === 0 ? `gh pr create printed no pull request number: ${create.out}` : `gh pr create exited ${create.code}: ${create.err}`
+  }
+  return check.code === 0 || unclosedParent ? null : `aco check ${number} refused the pull request's lines: exit ${check.code}: ${check.err}`
+})
+
+// The lane opens the pull request after the review approves and before the first CI read: the builder opens none, so no CI run starts on a tip no reviewer has seen.
+// A pull request that already exists for the branch is adopted; a refused open ends at the open stage and the resume is the tip alone, which adopts whatever exists.
+// The courier writes the pull request body to the file and the printer step screens and posts it.
+async function relayBodyFile({ file, courierLabel, ...step }) {
+  const { brief, before } = textCourier({ text: pullRequestBody(), subject: 'the pull request body of one lane', file, worktree: A.worktree, label: courierLabel })
+  return await relay({ ...step, brief, before })
+}
+let unclosedParent = ''  // the parent aco check refused the pull request for leaving open, at the last read that answered
+const noteUnclosedParent = (parent) => { unclosedParent = parent }
+async function openPullRequest() {
+  phase('Open')
+  const file = `${A.scratch}/${TAG}-pr-body.md`
+  const relayed = await relayBodyFile({ file, label: 'open', phase: 'Open', step: 'open', relayArgs: [A.item, A.branch, A.repo || '', file, 'open'], nonce: 'open', courierLabel: 'pr-body' })
+  const problem = openProblem(relayed)
+  if (problem) {
+    const exists = Number.isInteger(relayed?.values?.number)
+    let repair = `Run \`gh pr create --head ${A.branch} --title "$(gh issue view ${A.item}${R} --json title --jq .title)" --body-file ${file}${R}\` and \`aco check <pr>\``
+    if (exists) repair = `Pull request #${relayed.values.number} exists: edit its body at ${file} until \`aco check ${relayed.values.number}\` accepts it`
+    if (relayed?.values?.body?.code) repair = `Open it by hand with a body that names no local path (the body file is ${file})`
+    return await openResult('awaiting-head', 'open', { reason: `the pull request did not open: ${problem}${printedLine(relayed)}. ${repair}, or start a new run with ${runForm()}, which adopts a pull request that exists.` })
+  }
+  pr = relayed.values.number
+  unclosedParent = relayed.values.unclosed_parent
+  log(`opened PR #${pr} at ${tip}`)
+  return null
+}
+// A fixer's amended body goes onto the existing pull request by the lane, through the printer's screen: a worktree path is rewritten, any other local path stops the run before anything is posted.
+async function patchPullRequestBody() {
+  const file = `${A.scratch}/${TAG}-pr-body-${spent.total}.md`
+  const nonce = `patch-${spent.total}-${tip}`
+  const relayed = await relayBodyFile({ file, label: `patch-${spent.total}`, phase: 'Fix', step: 'patch', relayArgs: [pr, A.repo || '', file, nonce], nonce, courierLabel: `pr-body-${spent.total}` })
+  const problem = patchProblem(relayed)
+  if (!problem) return null
+  return await openResult('awaiting-head', 'fix', { reason: `the fixer's amended pull request body was not posted: ${problem}${printedLine(relayed)}. Its commits are pushed; post the text at ${file} once it names no local path (REST PATCH with --input), then start a new run with ${runForm()}.` })
+}
+
+// A fixer's amended proof text replaces the lane's own; once the pull request exists the lane is its one poster and patches it through the printer's screen. Returns the stop of a refused patch, else null.
+async function adoptAmendedBody(answered) {
+  const amended = answered.body?.trim()
+  if (!amended) return null
+  setProofBody(amended)
+  return pr ? await patchPullRequestBody() : null
+}
+
+const unclosedParentActions = () => unclosedParent ? [`aco check refuses pull request #${pr} only because it closes the last open child of parent ${unclosedParent}: before landing, edit its body to add \`Closes ${unclosedParent}\` when that parent's Done when is met, otherwise cut or name the work left in the parent; then run \`aco check ${pr}\`, which also names the paths outside the claim of item #${A.item} that this refusal hid, and revert each one that does not belong to the item`] : []
+// The actions of a stop after which the head reads the check runs by hand, then lands without a new run; what an unclosed parent asks before that landing comes first.
+const restCheckActions = () => [...unclosedParentActions(), `without a new run: read the check runs of ${tip} with \`gh api ${REPO_API}/commits/${tip}/check-runs --paginate\` (REST, outside the GraphQL budget); once at least one exists and every one is completed and green, ${landingRunText()}`]
+
 // Builds the lane record file that `aco lane-record add` stores on the claim (one per segment of the run; aco's docs/specs/lane-record.spec.md owns the schema)
 // from the lane's own state, and the courier brief and command that bring it to disk. No model retypes the record.
 const RECORD_VERSION = 1
@@ -1072,25 +1157,6 @@ const SONAR_CHECK = RELAY_SHARED.SONAR_CHECK
 const DOOR_VERDICT = 'DOOR'
 // A fixer's unchanged tip answers the checkpoint finding when it is the only finding and the fixer reports the brief met.
 const checkpointMet = (fixed, blocking) => Boolean(fixed.briefMet) && blocking.length === 1 && blocking[0].where === CHECKPOINT_FINDING_WHERE
-// Why a step that posts a body has no clean result: its agent returned nothing, printed no relay line, the forge was unreachable or the printer's screen refused the body; otherwise what the step's own values say, or null.
-function postedBodyProblem(step, relayed, problemOf) {
-  if (!relayed || relayed.problem) return `the ${step} step ${relayed ? relayed.problem : 'returned no result'}`
-  if (relayed.unreachable) return relayed.unreachable
-  const { body } = relayed.values
-  if (body.code !== 0) return `the body names a local path, so nothing was posted (${body.err})`
-  return problemOf(relayed.values)
-}
-// Why a fixer's amended body was not patched onto the pull request, or null once the printer's screen passed it and the forge took it.
-const patchProblem = (relayed) => postedBodyProblem('patch', relayed, ({ patch }) => patch.code === 0 ? null : `gh api PATCH exited ${patch.code}: ${patch.err}`)
-// Why the pull request did not open, or null once it exists and aco check accepted its lines or refused only the unclosed parent, which the head closes or keeps at the landing; the printed values name the call that failed, and the number is the pull request that exists even when aco check refused it.
-const openProblem = (relayed) => postedBodyProblem('open', relayed, ({ list, item, create, check, number, unclosed_parent: unclosedParent }) => {
-  if (list.code !== 0) return `listing the pull requests of the branch exited ${list.code}: ${list.err}`
-  if (!Number.isInteger(number)) {
-    if (item.code !== 0) return `reading the item title exited ${item.code}: ${item.err}`
-    return create.code === 0 ? `gh pr create printed no pull request number: ${create.out}` : `gh pr create exited ${create.code}: ${create.err}`
-  }
-  return check.code === 0 || unclosedParent ? null : `aco check ${number} refused the pull request's lines: exit ${check.code}: ${check.err}`
-})
 // The relay request of a step that only runs commands: the facts of the lane when it has any, then the sentence that keeps the relaying agent from editing files.
 const commandRequest = ({ facts, ...request }) => {
   const factsLine = facts ? `${facts}\n` : ''
@@ -1279,13 +1345,6 @@ function syncBrief({ facts, branch, hasLedgers, hasGenerated, git }) {
 
 const fixerSubject = (pr, branch) => (pr ? `PR #${pr}` : `branch ${branch}`)
 const acoCheckDuty = (pr) => (pr ? ` Run \`aco check ${pr}\` from the worktree; closing a parent item is the head's, so add no closing line for one.` : '')
-// What a fixer is told about the pull request body: it never posts it, it returns the amended text and the lane screens and posts it.
-function fixerBodyDuty({ pr, repoFlag, pullBody }) {
-  const bodyReading = pr
-    ? `Read it live first, the lane's own copy may be a pointer: ${pullBodyReading({ pr, repoFlag, pullBody })}; return the whole live text amended.`
-    : `The text now:\n${pullBody}`
-  return `the lane alone posts the pull request body, so you never ${pr ? 'patch or edit it' : 'create it'} yourself: where your fix makes its proof false or a finding is about it, return the whole amended text in body, and the lane screens and ${pr ? 'patches' : 'opens the pull request with'} it; a finding the item body${pr ? ', the pull request body' : ''} or an item comment answers goes in outside under its number in finding, and commit nothing for it. ${PROOF_PUBLIC} ${bodyReading}\n`
-}
 
 // A shared check is the lane's own red when its job fails a test the same check's job on the base tip did not; a job that names no failing test stays shared by its name.
 const failsOtherTests = (red, name, baseFailed) => (red?.find(job => job.name === name)?.failedTests ?? []).some(test => !(baseFailed[name] ?? []).includes(test))
@@ -1378,7 +1437,7 @@ async function relayStep(A) {
       `A command that fails: stop, and put the command and its output in note. Last, whatever happened,`
   }
 
-  function fixerBrief({ facts, branch, pr, pullBody, tip, source, round, blocking, foldIns }) {
+  function fixerBrief({ facts, branch, pr, bodyDuty, tip, source, round, blocking, foldIns }) {
     const task = blocking
       ? `Then answer exactly these blocking findings from ${source}, and nothing else:\n${blocking}`
       : FOLLOWUPS_ONLY_TASK
@@ -1388,7 +1447,6 @@ async function relayStep(A) {
       `One that the item body, the pull request body or an item comment answers goes in outside under its fold-in's number in foldIn; commit nothing for it. One that does not meet the in-place rule (${IN_PLACE_RULE}) you leave undone and list in declined with the reason, under its fold-in's number in foldIn. When that leaves you nothing to change, change nothing:\n${foldIns}`
       : ''
     const mergeBrief = mergeInstruction(blocking, isCiRound(round))
-    const bodyDuty = fixerBodyDuty({ pr, repoFlag: R, pullBody })
     const answersBrief = A.answers ? `The head's answers on findings it settled, to read before you answer one of them:\n${A.answers}\n` : ''
     return (
       `${facts}\nYou are a fresh fixer for ${fixerSubject(pr, branch)} (lane tip ${tip}). ${mergeBrief} ${stoppedStepFacts(tip)} Commit each finding as soon as it is green. A blocking finding the lane tip already meets (for example by an earlier fixer's commit) is not redone: list it in resolved with its evidence, under its finding's number. List in noBehaviourChange the number of each blocking finding whose fix changes no behaviour of the code, and only those. Then commit what is green and return what is left in blockedReason with blocked true. ${task}${foldInBrief}\n\n` +
@@ -1814,16 +1872,10 @@ const TEST_SHAPE_RULE_D3 = `D3 (cases that differ only in data are one parametri
 const REUSE_JUDGMENT_RULE = `Judge it: new code that repeats existing code the search should have found is a blocking finding.`
 const COURIER_REVISE_IS_VALID_RULE = `APPROVE, REVISE and architectural are all valid review results, and a REVISE with blocking findings is never failed — the lane sends those findings to a fixer. Copy them verbatim from the out.json into the StructuredOutput call.`
 const READ_BODIES_LIVE_RULE = `Read the item body and the pull request body live`
-// How a reviewer or fixer reads the pull request body: live while the pull request exists, else as the lane holds it, because the lane opens the pull request only after the review approves.
-const pullBodyReading = ({ pr, repoFlag, pullBody }) => pr
-  ? `the pull request body (gh pr view ${pr}${repoFlag} --json body --jq .body)`
-  : `the pull request body, which does not exist yet (the lane opens the pull request after the review approves, with this text):\n<pull-request-body>\n${pullBody}\n</pull-request-body>\n`
 const STRUCTURED_OUTPUT_ONLY_LINE = `Your only final action is the StructuredOutput call; never write a text answer first.`
 const SPEC_ID_LINE = `For each spec ID whose rule sentence or citing test the range adds, changes or deletes (\`git grep -w <ID>\` finds both): ` +
   `a change to the sentence that no line of the Contract states is a blocking finding; ` +
   `so is a citing test that does not prove its sentence, reported only with one behaviour change that breaks the sentence while its citing tests pass.`
-
-const appendedPullBody = (pr, repoFlag) => (pr ? String.raw` && printf '\n\n-----\nThe current pull request body (gh pr view):\n' && gh pr view ${pr}${repoFlag} --json body --jq .body` : '')
 
 // The Antigravity run's session settings (the providers skill's read-only reviewer): no MCP tool and no URL read.
 const AGY_SETTINGS = JSON.stringify({ permissions: { allow: [], deny: ['read_url(*)', 'mcp(*)'] } })
@@ -1956,7 +2008,7 @@ async function laneReview(A) {
   // A Claude reviewer that fails (no usable answer, an error, or verdict failed) is started once more as a fresh agent with the same brief. Only the second failure counts, with both texts.
   async function claudeReview(label, routing, role, range) {
     const prompt = `${A.delegatedLine}\nWork read-only in ${A.worktree} on branch ${A.branch}: read files and run read-only commands freely; do not run tests and do not edit anything. ${A.noCheckout} ${scratchFacts(A.scratch)}\n` +
-      `Before judging, read the current item body (gh issue view ${A.item}${R} --json body --jq .body) and ${pullBodyReading({ pr: A.pr, repoFlag: R, pullBody: A.pullBody })}: the contract core and the verification evidence.\n` + reviewerBrief(role, range)
+      `Before judging, read the current item body (gh issue view ${A.item}${R} --json body --jq .body) and ${A.bodyReading}: the contract core and the verification evidence.\n` + reviewerBrief(role, range)
     const start = reviewLabel => safeAgent(prompt, { label: reviewLabel, phase: 'Review', schema: VERDICT, agentType: 'atelier:code-reviewer', ...routing })
     const first = await start(label)
     if (first.verdict !== 'failed') return first
@@ -2008,9 +2060,9 @@ async function laneReview(A) {
 
   function courierReview(label, routing, role, range, seat) {
     const base = `${A.scratch}/${A.tag}-${label}`
-    const appendBodies = String.raw`{ cat ${base}-brief.md && printf '\n\n-----\nThe current item body (gh issue view):\n' && gh issue view ${A.item}${R} --json body --jq .body${appendedPullBody(A.pr, R)}; } > ${base}-brief.md.tmp && mv ${base}-brief.md.tmp ${base}-brief.md`
+    const appendBodies = String.raw`{ cat ${base}-brief.md && printf '\n\n-----\nThe current item body (gh issue view):\n' && gh issue view ${A.item}${R} --json body --jq .body${A.appendedBody}; } > ${base}-brief.md.tmp && mv ${base}-brief.md.tmp ${base}-brief.md`
     const killRun = `pgid=$(cat ${base}-run.pid) && kill -TERM -- -$pgid; sleep 5; kill -KILL -- -$pgid 2>/dev/null; sleep 1; if ps -eo pgid= | awk -v g=$pgid '$1==g' | grep -q .; then echo 'run still alive'; else echo 'run gone'; fi`
-    const pullBodyBlock = A.pr ? '' : '\n\n' + pullBodyReading({ pr: A.pr, repoFlag: R, pullBody: A.pullBody })
+    const pullBodyBlock = A.pr ? '' : '\n\n' + A.bodyReading
     const brief = `${A.delegatedLine}\n${seat.sandboxIntro} ${A.pr ? 'The item body and the pull request body follow this brief' : 'The item body follows this brief and the pull request body stands inside it'}: they are the contract core and the verification evidence. ${seat.sandboxLimits}\n` + seat.rules + reviewerBrief(role, range) + pullBodyBlock +
       `\nGive every finding its file:line in "where".`
     // The token carries the brief's checksum, so one marker pair names one text. The courier prompt holds the brief between the two marker lines and the courier's command cuts it out of the courier's own transcript.
@@ -2180,7 +2232,7 @@ function deltaReading({ deltaFrom, answers, pullRun }) {
 // The range the first review round reads, and the commit it reviews from (none: the whole lane). Without a fixer's batch the head's
 // deltaFrom bounds it; with one the fixer's own range joins it. A fixer that changed nothing but answered in a body leaves no commit to
 // diff, so the re-check judges the whole tip against the bodies as they stand now.
-function firstReviewRange({ deltaFrom, answers, tip, item, pr, repoFlag, pullBody, fix, pullRun }) {
+function firstReviewRange({ deltaFrom, answers, tip, item, repoFlag, bodyReading, fix, pullRun }) {
   const whole = wholeLaneRange(answers, deltaFrom)
   const delta = deltaFrom && deltaReading({ deltaFrom, answers, pullRun })
   if (!fix) return { range: delta || whole, from: deltaFrom }
@@ -2196,7 +2248,7 @@ function firstReviewRange({ deltaFrom, answers, tip, item, pr, repoFlag, pullBod
   const unchanged = sameCommit(deltaFrom, tip)
   const what = unchanged ? 'the unchanged tip' : 'the tip'
   const scope = unchanged ? 'no commit is new, so judge the whole tip: git diff origin/main...HEAD' : 'only this delta: git diff ' + deltaFrom + '..HEAD'
-  return { from: fix.deltaFrom, range: `${scope}. The head's answers:\n${answers || '(none)'}\n${fix.range}\n${READ_BODIES_LIVE_RULE} (gh issue view ${item}${repoFlag} --json body --jq .body); ${pullBodyReading({ pr, repoFlag, pullBody })} for each finding say whether it still holds, and whether ${what} does more or less than the changed body asks.` }
+  return { from: fix.deltaFrom, range: `${scope}. The head's answers:\n${answers || '(none)'}\n${fix.range}\n${READ_BODIES_LIVE_RULE} (gh issue view ${item}${repoFlag} --json body --jq .body); ${bodyReading} for each finding say whether it still holds, and whether ${what} does more or less than the changed body asks.` }
 }
 
 // The run's arguments and every setting derived from them; no other part reads args. It is evaluated before the input refusal is returned, so no value of a wrong plain type may make it throw.
@@ -2745,14 +2797,6 @@ let branchPull
 let tip = A.tip || null
 const moveTip = (next) => { tip = next }
 let buildReuse = null
-// The body the lane opens the pull request with: its own classification lines, then the builder's proof text (amended by a fixer) without any classification or closing line of its own, or the pointer to the lane record when the run did not build.
-const CLASSIFICATION_LINE = /^\s*(Work-Item:|Closes\s+#|No-Item:)/i
-const pullRequestBody = () => {
-  const proof = proofBody === null ? `The proof of this change lives in the lane record of item #${A.item} (aco lane-record show ${A.item}).` : proofBody.split('\n').filter(line => !CLASSIFICATION_LINE.test(line)).join('\n').trim()
-  return `Work-Item: #${A.item}\nCloses #${A.item}\n\n${proof}`
-}
-let proofBody = null  // the builder's proof text for the pull request body, or a fixer's amendment of it; a run that did not build has none
-const setProofBody = (next) => { proofBody = next }
 const spent = { review: 0, test: 0, ci: 0, total: 0 }
 let syncedTip = null  // the head the sync read: the start tip of a pr/tip run's begin
 let runId = null  // minted by the branch relay step: the id this run has on the claim in aco lane-record begin and add
@@ -2920,7 +2964,7 @@ if (A.build) {
   if (beginStop) return beginStop
   phase('Build')
   startedStages.build = true
-  const built = await runPart('lane-build', laneBuild, { delegatedLine: DELEGATED_LINE, laneFacts: laneFacts(), driveFacts, scopeFacts, localCheckFacts: `${localCheckFacts} ${turnFacts('build')}${surfaceFacts()}`, build: A.build, routing: claudeRole('build') })
+  const built = await runPart('lane-build', laneBuild, { delegatedLine: DELEGATED_LINE, laneFacts: laneFacts(), driveFacts, scopeFacts, localCheckFacts: `${localCheckFacts} ${turnFacts('build')}${surfaceFacts()}`, build: A.build, proofPublic: PROOF_PUBLIC, routing: claudeRole('build') })
   if (built?.problem && !claudeLimit) return await openResult('failed', 'build', { reason: `the builder step ${built.problem}` })
   if (!built || built.problem) {
     const checkpointStop = await checkpointOrFail('build', 'origin/main', { reason: `the builder returned no result; inspect ${A.worktree} for uncommitted work, checkpoint it, and hand it to a fresh finisher` })
@@ -2928,7 +2972,7 @@ if (A.build) {
   } else {
     if (built.blocked) return await openResult('escalated', 'build', { reason: blockedReasonOf(built) })
     if (!SHA.test(built.tip || '')) return await openResult('failed', 'build', { reason: `the builder returned a tip that is not a sha: ${String(built.tip).slice(0, 80)}` })
-    tip = built.tip; buildReuse = built.reuse; proofBody = built.body?.trim() || null
+    tip = built.tip; buildReuse = built.reuse; setProofBody(built.body?.trim() || null)
     log(`built ${tip}`)
   }
 } else {
@@ -2978,7 +3022,7 @@ async function reviewRound(which, range, from, sampledLook) {
   const after = sampledLook?.after ?? spent.total
   const owedRange = takeOwedGateRange()
   const reviewers = which.map(r => reviewerRow(r, owedRange))
-  const answer = await runPart('lane-review', laneReview, { item: A.item, pr, repo: A.repo, repoFlag: R, after, tip, delegatedLine: DELEGATED_LINE, noCheckout: NO_CHECKOUT, worktree: A.worktree, roots: checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, pullBody: pullRequestBody(), reuse: buildReuse, e2e: A.e2e, e2eNone: A.e2eNone, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
+  const answer = await runPart('lane-review', laneReview, { item: A.item, pr, repo: A.repo, repoFlag: R, after, tip, delegatedLine: DELEGATED_LINE, noCheckout: NO_CHECKOUT, worktree: A.worktree, roots: checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, bodyReading: pullBodyReading({ pr, repoFlag: R, pullBody: pullRequestBody() }), appendedBody: appendedPullBody(pr, R), reuse: buildReuse, e2e: A.e2e, e2eNone: A.e2eNone, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
   // A Codex seat (gate or review) that refused its model was replaced in its round by the stand-in; the run keeps it, so a re-check has the seat's row and the record names the one reviewer that ran.
   // A skipped sampled look gave no verdict, so no gate ran and the stand-in is neither held nor named.
   const skippedLook = sampledLook && LOOK_WITHOUT_VERDICT.has(answer.verdict?.state)
@@ -3175,7 +3219,7 @@ if (carriesBatch) {
   if (syncRaisedConflict) carriedFrom = conflictOnly ? 'the sync' : 'the sync and the head (carried over from the previous run)'
   const f = await fixRound(carriedOver, carriedFrom, carriedOver.some(isCiFinding) ? ROUND.mixed : ROUND.head, conflictOnly ? 'ci' : 'test', true)
   if (f.stop) return f.stop
-  firstReview = firstReviewRange({ deltaFrom: A.deltaFrom, answers: A.answers, tip, item: A.item, pr, repoFlag: R, pullBody: pullRequestBody(), fix: { ...f, findingsText: listFindings(carriedOver), foldInsText: foldInsInRange(f.foldIn, f.declinedBy) } })
+  firstReview = firstReviewRange({ deltaFrom: A.deltaFrom, answers: A.answers, tip, item: A.item, repoFlag: R, bodyReading: pullBodyReading({ pr, repoFlag: R, pullBody: pullRequestBody() }), fix: { ...f, findingsText: listFindings(carriedOver), foldInsText: foldInsInRange(f.foldIn, f.declinedBy) } })
 } else {
   firstReview = firstReviewRange({ deltaFrom: A.deltaFrom, answers: A.answers, pullRun: PULL_RUN })
 }
@@ -3186,40 +3230,6 @@ const lookStop = dutyOfGate.take ? await sampledLook() : null
 if (lookStop) return lookStop
 
 // ---------------------------- open the pull request
-// The lane opens the pull request after the review approves and before the first CI read: the builder opens none, so no CI run starts on a tip no reviewer has seen.
-// A pull request that already exists for the branch is adopted; a refused open ends at the open stage and the resume is the tip alone, which adopts whatever exists.
-// The courier writes the pull request body to the file and the printer step screens and posts it.
-async function relayBodyFile({ file, courierLabel, ...step }) {
-  const { brief, before } = textCourier({ text: pullRequestBody(), subject: 'the pull request body of one lane', file, worktree: A.worktree, label: courierLabel })
-  return await relay({ ...step, brief, before })
-}
-let unclosedParent = ''  // the parent aco check refused the pull request for leaving open, at the last read that answered
-async function openPullRequest() {
-  phase('Open')
-  const file = `${A.scratch}/${TAG}-pr-body.md`
-  const relayed = await relayBodyFile({ file, label: 'open', phase: 'Open', step: 'open', relayArgs: [A.item, A.branch, A.repo || '', file, 'open'], nonce: 'open', courierLabel: 'pr-body' })
-  const problem = openProblem(relayed)
-  if (problem) {
-    const exists = Number.isInteger(relayed?.values?.number)
-    let repair = `Run \`gh pr create --head ${A.branch} --title "$(gh issue view ${A.item}${R} --json title --jq .title)" --body-file ${file}${R}\` and \`aco check <pr>\``
-    if (exists) repair = `Pull request #${relayed.values.number} exists: edit its body at ${file} until \`aco check ${relayed.values.number}\` accepts it`
-    if (relayed?.values?.body?.code) repair = `Open it by hand with a body that names no local path (the body file is ${file})`
-    return await openResult('awaiting-head', 'open', { reason: `the pull request did not open: ${problem}${printedLine(relayed)}. ${repair}, or start a new run with ${runForm()}, which adopts a pull request that exists.` })
-  }
-  pr = relayed.values.number
-  unclosedParent = relayed.values.unclosed_parent
-  log(`opened PR #${pr} at ${tip}`)
-  return null
-}
-// A fixer's amended body goes onto the existing pull request by the lane, through the printer's screen: a worktree path is rewritten, any other local path stops the run before anything is posted.
-async function patchPullRequestBody() {
-  const file = `${A.scratch}/${TAG}-pr-body-${spent.total}.md`
-  const nonce = `patch-${spent.total}-${tip}`
-  const relayed = await relayBodyFile({ file, label: `patch-${spent.total}`, phase: 'Fix', step: 'patch', relayArgs: [pr, A.repo || '', file, nonce], nonce, courierLabel: `pr-body-${spent.total}` })
-  const problem = patchProblem(relayed)
-  if (!problem) return null
-  return await openResult('awaiting-head', 'fix', { reason: `the fixer's amended pull request body was not posted: ${problem}${printedLine(relayed)}. Its commits are pushed; post the text at ${file} once it names no local path (REST PATCH with --input), then start a new run with ${runForm()}.` })
-}
 if (!pr) {
   const openStop = await openPullRequest()
   if (openStop) return openStop
@@ -3232,9 +3242,6 @@ const explore = (n, fixRange, ciRead) => runPart('lane-test', laneTest, { fixRan
 const findingPaths = (failing = []) => [...new Set(failing.map(finding => findingPath(finding.where)).filter(Boolean))]
 // Review and tester (when the run declares one) both passed on the tip, so a CI read that stays refused leaves only the check runs for the head to read.
 const provenOnTip = () => approvedOn(history, tip) && !testBlocking.length && (E2E_NONE !== undefined || lastTestedTip === tip)
-const unclosedParentActions = () => unclosedParent ? [`aco check refuses pull request #${pr} only because it closes the last open child of parent ${unclosedParent}: before landing, edit its body to add \`Closes ${unclosedParent}\` when that parent's Done when is met, otherwise cut or name the work left in the parent; then run \`aco check ${pr}\`, which also names the paths outside the claim of item #${A.item} that this refusal hid, and revert each one that does not belong to the item`] : []
-// The actions of a stop after which the head reads the check runs by hand, then lands without a new run; what an unclosed parent asks before that landing comes first.
-const restCheckActions = () => [...unclosedParentActions(), `without a new run: read the check runs of ${tip} with \`gh api ${REPO_API}/commits/${tip}/check-runs --paginate\` (REST, outside the GraphQL budget); once at least one exists and every one is completed and green, ${landingRunText()}`]
 // The stop's reason names the shared checks and the withheld advisory findings; both are red on main too and fixed there.
 const withheldPath = (withheld, where) => { const rules = withheld.filter(finding => finding.where === where).map(finding => finding.rule).filter(Boolean); return `"${where}"` + (rules.length ? ` (${rules.join(', ')})` : '') }
 const redOnMainReason = (shared, withheld) => [
@@ -3332,7 +3339,7 @@ while (true) {
   if (!sameCommit(ci.head, tip)) return await openResult('failed', 'ci', { reason: `the pull request head ${ci.head} is not the lane tip ${tip}` })
   const { shared, withheld = [], unproven, ownRed, sharedOnly } = ci
   uncoveredPaths = ci.uncovered
-  if (ci.unclosedParent !== null) unclosedParent = ci.unclosedParent
+  if (ci.unclosedParent !== null) noteUnclosedParent(ci.unclosedParent)
   // A door that opens leaves no red for a fixer, as a green read does.
   const clear = ci.green || Boolean(ci.doorOpens)
   doorOpened = Boolean(ci.doorOpens)
@@ -3408,7 +3415,7 @@ return resultInOrder({
     ...(gateUnseen ? [`name ${gateUnseen.seenTip}..${tip} in the body of pull request #${pr}: the final gate, at its usage limit, did not see that range`] : []),
     ...(gateMissedRange() ? [`name ${gateMissedRange()} in the body of pull request #${pr}: the final gate did not see that range, so confirm it holds only mechanical or test-only changes before landing, or start a run with pr and tip so the gate judges it`] : []),
     ...unclosedParentActions(),
-    ...(uncoveredPaths === null && !unclosedParent ? [`the ci step's aco check read failed, so paths outside the claim of item #${A.item} are unknown: run \`aco check ${pr}\` before landing and revert each path that does not belong to the item`] : []),
+    ...(uncoveredPaths === null && !unclosedParentActions().length ? [`the ci step's aco check read failed, so paths outside the claim of item #${A.item} are unknown: run \`aco check ${pr}\` before landing and revert each path that does not belong to the item`] : []),
     ...(uncoveredPaths ? [`aco check names paths outside the claim of item #${A.item}: ${uncoveredPaths}. Revert each path that does not belong to the item and land the rest, which aco notes; the claim needs no rescope`] : []),
     ...(raisedBeforeTip(stillOpen).length ? ['re-check the follow-ups in raisedBeforeTip against the returned tip before routing them'] : []),
     ...(stillOpen.length ? [`route ${stillOpen.length} follow-up(s) to their owning items before landing: a pullable one of a container as an uncut [[slice]] row, else a body line`] : []),

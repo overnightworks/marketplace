@@ -20,14 +20,6 @@ let branchPull
 let tip = A.tip || null
 const moveTip = (next) => { tip = next }
 let buildReuse = null
-// The body the lane opens the pull request with: its own classification lines, then the builder's proof text (amended by a fixer) without any classification or closing line of its own, or the pointer to the lane record when the run did not build.
-const CLASSIFICATION_LINE = /^\s*(Work-Item:|Closes\s+#|No-Item:)/i
-const pullRequestBody = () => {
-  const proof = proofBody === null ? `The proof of this change lives in the lane record of item #${A.item} (aco lane-record show ${A.item}).` : proofBody.split('\n').filter(line => !CLASSIFICATION_LINE.test(line)).join('\n').trim()
-  return `Work-Item: #${A.item}\nCloses #${A.item}\n\n${proof}`
-}
-let proofBody = null  // the builder's proof text for the pull request body, or a fixer's amendment of it; a run that did not build has none
-const setProofBody = (next) => { proofBody = next }
 const spent = { review: 0, test: 0, ci: 0, total: 0 }
 let syncedTip = null  // the head the sync read: the start tip of a pr/tip run's begin
 let runId = null  // minted by the branch relay step: the id this run has on the claim in aco lane-record begin and add
@@ -195,7 +187,7 @@ if (A.build) {
   if (beginStop) return beginStop
   phase('Build')
   startedStages.build = true
-  const built = await runPart('lane-build', laneBuild, { delegatedLine: DELEGATED_LINE, laneFacts: laneFacts(), driveFacts, scopeFacts, localCheckFacts: `${localCheckFacts} ${turnFacts('build')}${surfaceFacts()}`, build: A.build, routing: claudeRole('build') })
+  const built = await runPart('lane-build', laneBuild, { delegatedLine: DELEGATED_LINE, laneFacts: laneFacts(), driveFacts, scopeFacts, localCheckFacts: `${localCheckFacts} ${turnFacts('build')}${surfaceFacts()}`, build: A.build, proofPublic: PROOF_PUBLIC, routing: claudeRole('build') })
   if (built?.problem && !claudeLimit) return await openResult('failed', 'build', { reason: `the builder step ${built.problem}` })
   if (!built || built.problem) {
     const checkpointStop = await checkpointOrFail('build', 'origin/main', { reason: `the builder returned no result; inspect ${A.worktree} for uncommitted work, checkpoint it, and hand it to a fresh finisher` })
@@ -203,7 +195,7 @@ if (A.build) {
   } else {
     if (built.blocked) return await openResult('escalated', 'build', { reason: blockedReasonOf(built) })
     if (!SHA.test(built.tip || '')) return await openResult('failed', 'build', { reason: `the builder returned a tip that is not a sha: ${String(built.tip).slice(0, 80)}` })
-    tip = built.tip; buildReuse = built.reuse; proofBody = built.body?.trim() || null
+    tip = built.tip; buildReuse = built.reuse; setProofBody(built.body?.trim() || null)
     log(`built ${tip}`)
   }
 } else {
@@ -253,7 +245,7 @@ async function reviewRound(which, range, from, sampledLook) {
   const after = sampledLook?.after ?? spent.total
   const owedRange = takeOwedGateRange()
   const reviewers = which.map(r => reviewerRow(r, owedRange))
-  const answer = await runPart('lane-review', laneReview, { item: A.item, pr, repo: A.repo, repoFlag: R, after, tip, delegatedLine: DELEGATED_LINE, noCheckout: NO_CHECKOUT, worktree: A.worktree, roots: checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, pullBody: pullRequestBody(), reuse: buildReuse, e2e: A.e2e, e2eNone: A.e2eNone, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
+  const answer = await runPart('lane-review', laneReview, { item: A.item, pr, repo: A.repo, repoFlag: R, after, tip, delegatedLine: DELEGATED_LINE, noCheckout: NO_CHECKOUT, worktree: A.worktree, roots: checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, bodyReading: pullBodyReading({ pr, repoFlag: R, pullBody: pullRequestBody() }), appendedBody: appendedPullBody(pr, R), reuse: buildReuse, e2e: A.e2e, e2eNone: A.e2eNone, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
   // A Codex seat (gate or review) that refused its model was replaced in its round by the stand-in; the run keeps it, so a re-check has the seat's row and the record names the one reviewer that ran.
   // A skipped sampled look gave no verdict, so no gate ran and the stand-in is neither held nor named.
   const skippedLook = sampledLook && LOOK_WITHOUT_VERDICT.has(answer.verdict?.state)
@@ -450,7 +442,7 @@ if (carriesBatch) {
   if (syncRaisedConflict) carriedFrom = conflictOnly ? 'the sync' : 'the sync and the head (carried over from the previous run)'
   const f = await fixRound(carriedOver, carriedFrom, carriedOver.some(isCiFinding) ? ROUND.mixed : ROUND.head, conflictOnly ? 'ci' : 'test', true)
   if (f.stop) return f.stop
-  firstReview = firstReviewRange({ deltaFrom: A.deltaFrom, answers: A.answers, tip, item: A.item, pr, repoFlag: R, pullBody: pullRequestBody(), fix: { ...f, findingsText: listFindings(carriedOver), foldInsText: foldInsInRange(f.foldIn, f.declinedBy) } })
+  firstReview = firstReviewRange({ deltaFrom: A.deltaFrom, answers: A.answers, tip, item: A.item, repoFlag: R, bodyReading: pullBodyReading({ pr, repoFlag: R, pullBody: pullRequestBody() }), fix: { ...f, findingsText: listFindings(carriedOver), foldInsText: foldInsInRange(f.foldIn, f.declinedBy) } })
 } else {
   firstReview = firstReviewRange({ deltaFrom: A.deltaFrom, answers: A.answers, pullRun: PULL_RUN })
 }
@@ -461,40 +453,6 @@ const lookStop = dutyOfGate.take ? await sampledLook() : null
 if (lookStop) return lookStop
 
 // ---------------------------- open the pull request
-// The lane opens the pull request after the review approves and before the first CI read: the builder opens none, so no CI run starts on a tip no reviewer has seen.
-// A pull request that already exists for the branch is adopted; a refused open ends at the open stage and the resume is the tip alone, which adopts whatever exists.
-// The courier writes the pull request body to the file and the printer step screens and posts it.
-async function relayBodyFile({ file, courierLabel, ...step }) {
-  const { brief, before } = textCourier({ text: pullRequestBody(), subject: 'the pull request body of one lane', file, worktree: A.worktree, label: courierLabel })
-  return await relay({ ...step, brief, before })
-}
-let unclosedParent = ''  // the parent aco check refused the pull request for leaving open, at the last read that answered
-async function openPullRequest() {
-  phase('Open')
-  const file = `${A.scratch}/${TAG}-pr-body.md`
-  const relayed = await relayBodyFile({ file, label: 'open', phase: 'Open', step: 'open', relayArgs: [A.item, A.branch, A.repo || '', file, 'open'], nonce: 'open', courierLabel: 'pr-body' })
-  const problem = openProblem(relayed)
-  if (problem) {
-    const exists = Number.isInteger(relayed?.values?.number)
-    let repair = `Run \`gh pr create --head ${A.branch} --title "$(gh issue view ${A.item}${R} --json title --jq .title)" --body-file ${file}${R}\` and \`aco check <pr>\``
-    if (exists) repair = `Pull request #${relayed.values.number} exists: edit its body at ${file} until \`aco check ${relayed.values.number}\` accepts it`
-    if (relayed?.values?.body?.code) repair = `Open it by hand with a body that names no local path (the body file is ${file})`
-    return await openResult('awaiting-head', 'open', { reason: `the pull request did not open: ${problem}${printedLine(relayed)}. ${repair}, or start a new run with ${runForm()}, which adopts a pull request that exists.` })
-  }
-  pr = relayed.values.number
-  unclosedParent = relayed.values.unclosed_parent
-  log(`opened PR #${pr} at ${tip}`)
-  return null
-}
-// A fixer's amended body goes onto the existing pull request by the lane, through the printer's screen: a worktree path is rewritten, any other local path stops the run before anything is posted.
-async function patchPullRequestBody() {
-  const file = `${A.scratch}/${TAG}-pr-body-${spent.total}.md`
-  const nonce = `patch-${spent.total}-${tip}`
-  const relayed = await relayBodyFile({ file, label: `patch-${spent.total}`, phase: 'Fix', step: 'patch', relayArgs: [pr, A.repo || '', file, nonce], nonce, courierLabel: `pr-body-${spent.total}` })
-  const problem = patchProblem(relayed)
-  if (!problem) return null
-  return await openResult('awaiting-head', 'fix', { reason: `the fixer's amended pull request body was not posted: ${problem}${printedLine(relayed)}. Its commits are pushed; post the text at ${file} once it names no local path (REST PATCH with --input), then start a new run with ${runForm()}.` })
-}
 if (!pr) {
   const openStop = await openPullRequest()
   if (openStop) return openStop
@@ -507,9 +465,6 @@ const explore = (n, fixRange, ciRead) => runPart('lane-test', laneTest, { fixRan
 const findingPaths = (failing = []) => [...new Set(failing.map(finding => findingPath(finding.where)).filter(Boolean))]
 // Review and tester (when the run declares one) both passed on the tip, so a CI read that stays refused leaves only the check runs for the head to read.
 const provenOnTip = () => approvedOn(history, tip) && !testBlocking.length && (E2E_NONE !== undefined || lastTestedTip === tip)
-const unclosedParentActions = () => unclosedParent ? [`aco check refuses pull request #${pr} only because it closes the last open child of parent ${unclosedParent}: before landing, edit its body to add \`Closes ${unclosedParent}\` when that parent's Done when is met, otherwise cut or name the work left in the parent; then run \`aco check ${pr}\`, which also names the paths outside the claim of item #${A.item} that this refusal hid, and revert each one that does not belong to the item`] : []
-// The actions of a stop after which the head reads the check runs by hand, then lands without a new run; what an unclosed parent asks before that landing comes first.
-const restCheckActions = () => [...unclosedParentActions(), `without a new run: read the check runs of ${tip} with \`gh api ${REPO_API}/commits/${tip}/check-runs --paginate\` (REST, outside the GraphQL budget); once at least one exists and every one is completed and green, ${landingRunText()}`]
 // The stop's reason names the shared checks and the withheld advisory findings; both are red on main too and fixed there.
 const withheldPath = (withheld, where) => { const rules = withheld.filter(finding => finding.where === where).map(finding => finding.rule).filter(Boolean); return `"${where}"` + (rules.length ? ` (${rules.join(', ')})` : '') }
 const redOnMainReason = (shared, withheld) => [
@@ -607,7 +562,7 @@ while (true) {
   if (!sameCommit(ci.head, tip)) return await openResult('failed', 'ci', { reason: `the pull request head ${ci.head} is not the lane tip ${tip}` })
   const { shared, withheld = [], unproven, ownRed, sharedOnly } = ci
   uncoveredPaths = ci.uncovered
-  if (ci.unclosedParent !== null) unclosedParent = ci.unclosedParent
+  if (ci.unclosedParent !== null) noteUnclosedParent(ci.unclosedParent)
   // A door that opens leaves no red for a fixer, as a green read does.
   const clear = ci.green || Boolean(ci.doorOpens)
   doorOpened = Boolean(ci.doorOpens)
@@ -683,7 +638,7 @@ return resultInOrder({
     ...(gateUnseen ? [`name ${gateUnseen.seenTip}..${tip} in the body of pull request #${pr}: the final gate, at its usage limit, did not see that range`] : []),
     ...(gateMissedRange() ? [`name ${gateMissedRange()} in the body of pull request #${pr}: the final gate did not see that range, so confirm it holds only mechanical or test-only changes before landing, or start a run with pr and tip so the gate judges it`] : []),
     ...unclosedParentActions(),
-    ...(uncoveredPaths === null && !unclosedParent ? [`the ci step's aco check read failed, so paths outside the claim of item #${A.item} are unknown: run \`aco check ${pr}\` before landing and revert each path that does not belong to the item`] : []),
+    ...(uncoveredPaths === null && !unclosedParentActions().length ? [`the ci step's aco check read failed, so paths outside the claim of item #${A.item} are unknown: run \`aco check ${pr}\` before landing and revert each path that does not belong to the item`] : []),
     ...(uncoveredPaths ? [`aco check names paths outside the claim of item #${A.item}: ${uncoveredPaths}. Revert each path that does not belong to the item and land the rest, which aco notes; the claim needs no rescope`] : []),
     ...(raisedBeforeTip(stillOpen).length ? ['re-check the follow-ups in raisedBeforeTip against the returned tip before routing them'] : []),
     ...(stillOpen.length ? [`route ${stillOpen.length} follow-up(s) to their owning items before landing: a pullable one of a container as an uncut [[slice]] row, else a body line`] : []),

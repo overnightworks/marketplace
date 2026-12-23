@@ -8,25 +8,6 @@ const SONAR_CHECK = RELAY_SHARED.SONAR_CHECK
 const DOOR_VERDICT = 'DOOR'
 // A fixer's unchanged tip answers the checkpoint finding when it is the only finding and the fixer reports the brief met.
 const checkpointMet = (fixed, blocking) => Boolean(fixed.briefMet) && blocking.length === 1 && blocking[0].where === CHECKPOINT_FINDING_WHERE
-// Why a step that posts a body has no clean result: its agent returned nothing, printed no relay line, the forge was unreachable or the printer's screen refused the body; otherwise what the step's own values say, or null.
-function postedBodyProblem(step, relayed, problemOf) {
-  if (!relayed || relayed.problem) return `the ${step} step ${relayed ? relayed.problem : 'returned no result'}`
-  if (relayed.unreachable) return relayed.unreachable
-  const { body } = relayed.values
-  if (body.code !== 0) return `the body names a local path, so nothing was posted (${body.err})`
-  return problemOf(relayed.values)
-}
-// Why a fixer's amended body was not patched onto the pull request, or null once the printer's screen passed it and the forge took it.
-const patchProblem = (relayed) => postedBodyProblem('patch', relayed, ({ patch }) => patch.code === 0 ? null : `gh api PATCH exited ${patch.code}: ${patch.err}`)
-// Why the pull request did not open, or null once it exists and aco check accepted its lines or refused only the unclosed parent, which the head closes or keeps at the landing; the printed values name the call that failed, and the number is the pull request that exists even when aco check refused it.
-const openProblem = (relayed) => postedBodyProblem('open', relayed, ({ list, item, create, check, number, unclosed_parent: unclosedParent }) => {
-  if (list.code !== 0) return `listing the pull requests of the branch exited ${list.code}: ${list.err}`
-  if (!Number.isInteger(number)) {
-    if (item.code !== 0) return `reading the item title exited ${item.code}: ${item.err}`
-    return create.code === 0 ? `gh pr create printed no pull request number: ${create.out}` : `gh pr create exited ${create.code}: ${create.err}`
-  }
-  return check.code === 0 || unclosedParent ? null : `aco check ${number} refused the pull request's lines: exit ${check.code}: ${check.err}`
-})
 // The relay request of a step that only runs commands: the facts of the lane when it has any, then the sentence that keeps the relaying agent from editing files.
 const commandRequest = ({ facts, ...request }) => {
   const factsLine = facts ? `${facts}\n` : ''
@@ -215,13 +196,6 @@ function syncBrief({ facts, branch, hasLedgers, hasGenerated, git }) {
 
 const fixerSubject = (pr, branch) => (pr ? `PR #${pr}` : `branch ${branch}`)
 const acoCheckDuty = (pr) => (pr ? ` Run \`aco check ${pr}\` from the worktree; closing a parent item is the head's, so add no closing line for one.` : '')
-// What a fixer is told about the pull request body: it never posts it, it returns the amended text and the lane screens and posts it.
-function fixerBodyDuty({ pr, repoFlag, pullBody }) {
-  const bodyReading = pr
-    ? `Read it live first, the lane's own copy may be a pointer: ${pullBodyReading({ pr, repoFlag, pullBody })}; return the whole live text amended.`
-    : `The text now:\n${pullBody}`
-  return `the lane alone posts the pull request body, so you never ${pr ? 'patch or edit it' : 'create it'} yourself: where your fix makes its proof false or a finding is about it, return the whole amended text in body, and the lane screens and ${pr ? 'patches' : 'opens the pull request with'} it; a finding the item body${pr ? ', the pull request body' : ''} or an item comment answers goes in outside under its number in finding, and commit nothing for it. ${PROOF_PUBLIC} ${bodyReading}\n`
-}
 
 // A shared check is the lane's own red when its job fails a test the same check's job on the base tip did not; a job that names no failing test stays shared by its name.
 const failsOtherTests = (red, name, baseFailed) => (red?.find(job => job.name === name)?.failedTests ?? []).some(test => !(baseFailed[name] ?? []).includes(test))
@@ -314,7 +288,7 @@ async function relayStep(A) {
       `A command that fails: stop, and put the command and its output in note. Last, whatever happened,`
   }
 
-  function fixerBrief({ facts, branch, pr, pullBody, tip, source, round, blocking, foldIns }) {
+  function fixerBrief({ facts, branch, pr, bodyDuty, tip, source, round, blocking, foldIns }) {
     const task = blocking
       ? `Then answer exactly these blocking findings from ${source}, and nothing else:\n${blocking}`
       : FOLLOWUPS_ONLY_TASK
@@ -324,7 +298,6 @@ async function relayStep(A) {
       `One that the item body, the pull request body or an item comment answers goes in outside under its fold-in's number in foldIn; commit nothing for it. One that does not meet the in-place rule (${IN_PLACE_RULE}) you leave undone and list in declined with the reason, under its fold-in's number in foldIn. When that leaves you nothing to change, change nothing:\n${foldIns}`
       : ''
     const mergeBrief = mergeInstruction(blocking, isCiRound(round))
-    const bodyDuty = fixerBodyDuty({ pr, repoFlag: R, pullBody })
     const answersBrief = A.answers ? `The head's answers on findings it settled, to read before you answer one of them:\n${A.answers}\n` : ''
     return (
       `${facts}\nYou are a fresh fixer for ${fixerSubject(pr, branch)} (lane tip ${tip}). ${mergeBrief} ${stoppedStepFacts(tip)} Commit each finding as soon as it is green. A blocking finding the lane tip already meets (for example by an earlier fixer's commit) is not redone: list it in resolved with its evidence, under its finding's number. List in noBehaviourChange the number of each blocking finding whose fix changes no behaviour of the code, and only those. Then commit what is green and return what is left in blockedReason with blocked true. ${task}${foldInBrief}\n\n` +

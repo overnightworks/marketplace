@@ -57,6 +57,11 @@ test('ci-setup-failure: with repo set the re-run targets that repository and doe
   assert.doesNotMatch(brief, /cd '\/w'/)
 })
 
+test('ci-setup-failure: the re-run brief calls a check that only misses an artifact of a failed run derived', async () => {
+  const { agentCalls } = await driveCi(redWatch([setupFailure]))
+  assert.match(agentCalls['ci-0-rerun-1'].prompt, /is derived too when another check of the same run failed on its own/)
+})
+
 test('ci-setup-failure: a setup failure whose re-run passes under a changed link reaches ready-to-land', async () => {
   const rerun = { link: 'https://github.com/o/n/actions/runs/11/job/99', bucket: 'pass', findings: [] }
   const { result } = await driveCi(redWatch([setupFailure], [check('Node: tests', 'pass')]), lane, undefined, { 'ci-0-rerun-1': rerun })

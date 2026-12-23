@@ -680,5 +680,5 @@ and a `build` run that ended without a tip passes the worktree's `HEAD`. The lan
 Any other refused begin or add, or one whose tip git cannot resolve, ends the run `awaiting-head` at `record` the same way; the `reason` holds the refusal and, for an add, the status
 and reason the run would have ended with. Once a run is begun, aco
 computes the record from the stored runs: the landing run runs `aco land <pr> --head <tip>` and an abandoned
-lane is released with `aco release <n> --abandoned REASON`. Every result past the input checks names that release command. A run that never began (it ended at `sync` or at its scope check before any fixer, or aco refused its begin) is released
+lane is released with `aco release <n> --abandoned REASON`. Past the input checks, every result that stops short of `ready-to-land` names that release command, except a landing run's and that of a pull run that finds nothing to pull. A run that never began (it ended at `sync` or at its scope check before any fixer, or aco refused its begin) is released
 with it, which, unless earlier runs of the claim are stored, records only outcome and wall time; reviewed work not yet stored is stored first, as the aco skill says.

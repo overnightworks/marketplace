@@ -45,9 +45,8 @@ const refusedInputs = [
   ].map(([name, value, reason]) => [`a malformed ${name} ${JSON.stringify(value)}, which run settings derive from,`, { ...resumedLane, [name]: value }, reason]),
   ['malformed budgets, which have no refusal of their own, beside another fault', { ...resumedLane, budgets: null, ledgers: 5 }, /ledgers must be/],
   ['a numeric tip and deltaFrom, which the pull run is read from, beside another fault', { ...resumeArgs, tip: 1234567, deltaFrom: 1234567, ledgers: 5 }, /ledgers must be/],
-  ...[1234567, [resumeTip]].map(deltaFrom => [`a deltaFrom ${JSON.stringify(deltaFrom)} beside the string tip of a pull request, which the pull run is read from, beside another fault`, { ...resumedLane, deltaFrom, ledgers: 5 }, /ledgers must be/]),
   ...['Haiku', 'a b', '', 'x'.repeat(41), 'a;b'].map(experiment => [`the experiment ${JSON.stringify(experiment)}`, { ...resumeArgs, experiment }, /experiment must be 1 to 40 lowercase letters, digits or hyphens/]),
-  ...['not a sha', 'ABCDEF0', 'abcdef', `${resumeTip}0`].map(deltaFrom => [`the deltaFrom ${JSON.stringify(deltaFrom)}, no lowercase 7 to 40 hex sha,`, { ...resumeArgs, deltaFrom }, /^deltaFrom is not a sha$/]),
+  ...['not a sha', 'ABCDEF0', 'abcdef', `${resumeTip}0`, 1234567, [resumeTip]].map(deltaFrom => [`the deltaFrom ${JSON.stringify(deltaFrom)}, no lowercase 7 to 40 hex sha,`, { ...resumeArgs, deltaFrom }, /^deltaFrom is not a sha$/]),
   ...[
     ['the full sha', resumeTip, {}],
     ['a short sha', resumeTip.slice(0, 12), {}],

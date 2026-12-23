@@ -42,7 +42,7 @@ const isPullRun = (args) => Boolean(args.pr) && sameCommit(String(args.deltaFrom
 
 // Why deltaFrom cannot name the run's delta, or null.
 function deltaFromProblem(args) {
-  if (args.deltaFrom && !SHA.test(args.deltaFrom)) return 'deltaFrom is not a sha'
+  if (args.deltaFrom && !(typeof args.deltaFrom === 'string' && SHA.test(args.deltaFrom))) return 'deltaFrom is not a sha'
   // Without a pull request, fixFirst or foldIn an empty delta has no reviewer to satisfy, and the lane cannot verify an earlier approval; the head names the honest resume. With a batch, the fixer's commits are the delta.
   if (sameCommit(args.deltaFrom, args.tip) && !carriesEntries(args) && !isPullRun(args)) return 'deltaFrom is the tip, so the delta is empty and nothing is reviewed. Start the run again without deltaFrom for a full review, name the commit before the commits no reviewer has seen as deltaFrom, or pass fixFirst or foldIn for a run that starts at the fixer.'
   return null

@@ -143,10 +143,10 @@ README owns how.
    declares, anchors as the `audit` skill's "Standing audit" bullet says (grammar
    and due rule: aco's `docs/specs/storage-pin.spec.md` and
    `docs/specs/next.spec.md`), with two exceptions: it opens its distributor
-   with `aco item new --kind container --audit <entry name>` not at its start but
-   as soon as step 1 has succeeded, also when the read turns out CLEAN, and its
-   line `audited through <full sha>` names the analysed commit, not the trunk tip
-   it reads. A CLEAN run closes
+   with that bullet's command not at its start but as soon as step 1 has
+   succeeded, also when the read turns out CLEAN, and its line
+   `audited through <full sha>` names the analysed commit, not the trunk tip it
+   reads. A CLEAN run closes
    that issue at once, so the anchor stays. A standing run
    always opens a new labelled distributor, never sharpens the last one (aco
    anchors on the newest issue with the label, so the old sha would keep the

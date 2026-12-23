@@ -153,7 +153,9 @@ names the call and its reason.
   `gh issue list -R <that repository> --state all --limit 1 --search 'in:title "Distributor:" <goal> sort:created-desc'`,
   which prints the newest created one, open or closed, and the report says
   new, resolved and unchanged.
-  A distributor is opened as a container (`aco item new --kind container`),
+  A distributor is opened as a container with
+  `aco item new --kind container --title "Distributor: <goal>" --now "<state>" --next "<step>" --done-when "<finish>"`
+  (the last three fill the block of a body piped without one),
   and each dispatchable finding or planned cut stands in its `aco` block as an
   uncut `[[slice]]` row: the head's `aco cut` turns a row into its child, and
   a landing passes while rows remain. A run that finds nothing closes its issue
@@ -163,9 +165,10 @@ names the call and its reason.
 - **Standing audit.** A recurring audit is declared as an `[[audit]]` entry in
   the repository's `.aco/board.toml`, and `aco next` names it when due (grammar
   and due rule: aco's `docs/specs/storage-pin.spec.md` and `docs/specs/next.spec.md`). The
-  run opens its distributor issue at its start with
-  `aco item new --kind container --audit <entry name>`, which sets the entry's
-  label; its body carries a line of its own
+  run opens its distributor issue at its start with the Distributor hand-off
+  command plus `--audit <entry name>`, which sets the entry's label, and
+  `--not-a-twin`, as the previous run's title would refuse it; the piped body
+  carries a line of its own
   `audited through <full sha of the trunk tip it reads>`. A run that finds
   nothing closes that issue at once, so the anchor stays. A standing
   run always opens a new labelled distributor, never sharpens the last one
@@ -248,9 +251,9 @@ ranked list of cuts and never executes them.
 4. **Report** the distributor text. The head finds the goal's latest
    `Distributor:` item, open or closed, as the delta rule above says, or the
    newest issue with the audit's label; if none exists it opens the
-   distributor as a container (`aco item new --kind container`, with
-   `--audit <entry name>` only for a run an `[[audit]]` entry declares) with one
-   uncut `[[slice]]` row per dispatchable finding (Distributor hand-off). Shape:
+   distributor with the Distributor hand-off command (`--audit <entry name>`
+   only for a run an `[[audit]]` entry declares) and one uncut `[[slice]]` row
+   per dispatchable finding. Shape:
 
    ```text
    Measurements: <counts, counting rule, commands, growth per area>

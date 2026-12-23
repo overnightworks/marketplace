@@ -345,8 +345,8 @@ such as `hand-1`, and `<file>` JSON you write:
 
 `verdicts` holds the independent review's verdict, `approve` or `revise`, `risk`
 is `material` or `normal`. `land` always names the landing choice; an abandoned
-lane's release leaves it out. Any other stage is `none` only when no agent did it,
-and otherwise names its `<model>/<effort>`.
+release of stored runs leaves it out. Any other stage is `none` only when no agent
+did it, and otherwise names its `<model>/<effort>`.
 A hand-written record names each stage's model by the lane's routing name (a key
 of `MODEL_PROVIDER` in `plugins/atelier/lane/main.js`), never by a model id;
 aco's check accepts either, so the slip shows only in its stats.

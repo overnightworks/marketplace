@@ -1,7 +1,6 @@
 // The run's arguments and every setting derived from them; no other part reads args. It is evaluated before the input refusal is returned, so no argument may make it throw.
 const A = args || {}
 const OPERATOR_WORD = A.operatorWord
-const MATERIAL = A.risk === 'material'
 const PULL_RUN = isPullRun(A)
 const E2E_AFTER_CI = A.e2eAfterCi === true
 const E2E_NONE = A.e2eNone
@@ -13,7 +12,7 @@ const TAG = `wf-${A.item}`
 const B = { review: 5, test: 2, ci: 3, total: 8, ...A.budgets }
 const LEDGERS = A.ledgers || []
 const GENERATED = Object.entries(A.generated || {})
-const { modelProvider: MODEL_PROVIDER, reviewer: REVIEWER_PROVIDER, defaults: DEFAULT_ROUTING } = routingTables(A)
+const { material: MATERIAL, modelProvider: MODEL_PROVIDER, reviewer: REVIEWER_PROVIDER, defaults: DEFAULT_ROUTING } = routingTables(A)
 const ROUTING = Object.fromEntries(Object.entries(DEFAULT_ROUTING).map(([role, chosen]) => [role, { ...chosen, ...A.routing?.[role] }]))
 const MECHANICAL = { agentType: 'atelier:relay', ...ROUTING.mechanical }
 // The relay re-read copies a line of about 500 characters, which the mechanical tier garbles.

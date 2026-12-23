@@ -24,13 +24,15 @@ const defaultRouting = (material, reviewer) => {
 // What one run's routing starts from and is judged by.
 const routingTables = ({ risk, reviewer, operatorWord }) => {
   const reviewerProvider = reviewer || 'claude'
+  const material = risk === 'material'
   return {
+    material,
     reviewer: reviewerProvider,
     operatorWord,
     modelProvider: operatorWord ? { ...LANE_MODEL_PROVIDER, ...OPERATOR_WORD_MODEL_PROVIDER } : LANE_MODEL_PROVIDER,
     providerEfforts: operatorWord ? { ...LANE_PROVIDER_EFFORTS, ...OPERATOR_WORD_PROVIDER_EFFORTS } : LANE_PROVIDER_EFFORTS,
     wordHint: operatorWord ? '' : '; more needs the operator\'s word, passed as operatorWord and quoted in the item',
-    defaults: defaultRouting(risk === 'material', reviewerProvider),
+    defaults: defaultRouting(material, reviewerProvider),
   }
 }
 

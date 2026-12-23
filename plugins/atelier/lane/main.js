@@ -15,59 +15,9 @@ const REVIEW = { key: 'review', get provider() { return run.reviewRefused ? 'cla
 const GATE = { key: 'gate', get provider() { return MODEL_PROVIDER[ROUTING.gate.model] }, role: 'final gate (architecture, data safety, public contract)' }
 const STANDIN = { key: 'standin', provider: 'claude', role: "stand-in reviewer (the final gate's provider is at its usage limit)" }
 const ALL = MATERIAL ? [REVIEW, GATE] : [REVIEW]
-function openFollowups() {
-  const open = new Map()
-  run.followups.forEach(f => { if (!folded.has(findingKey(f)) && !open.has(findingKey(f))) open.set(findingKey(f), declined.has(findingKey(f)) ? { ...f, declined: declined.get(findingKey(f)) } : f) })
-  return [...open.values()]
-}
-const raisedBeforeTip = (open) => open.filter(f => f.tip && !sameCommit(f.tip, run.tip))
-const gateUnseenView = () => run.gateUnseen ? { gateUnseen: { ...run.gateUnseen, tip: run.tip } } : {}
 // The range a material lane's tip holds past the last tip a gate judged, when no stand-in already names it: commits no gate saw, which only a mechanical or test-only delta may be.
 const lastGateTip = () => gateRounds.at(-1)?.tip
 const gateMissedRange = () => MATERIAL && !run.gateUnseen && lastGateTip() && !sameCommit(lastGateTip(), run.tip) ? `${lastGateTip()}..${run.tip}` : null
-// The one owner of the next run's form: the arguments that replace this run's build, pr, tip, deltaFrom, answers, fixFirst, foldIn and land as a whole (lane.md, Awaiting-head results).
-// A stop names only what its next review would have been told: its batch as fixFirst or foldIn, its delta as deltaFrom with the answers that go with it; without them the next run reviews the whole lane.
-// A deltaFrom at the tip with no batch is the pull run, which only a stop that names it (pullRun) hands on; a blocked fixer's answer reads no tip, so its resume has none.
-function resumeOf(next) {
-  if (!run.tip) return { build: A.build }
-  const resumeTip = next.tip ?? run.tip
-  const hasBatch = Boolean(next.fixFirst?.length || next.foldIn?.length)
-  const deltaFrom = hasBatch || next.withoutTip || next.pullRun || !sameCommit(next.deltaFrom, resumeTip) ? next.deltaFrom : undefined
-  return Object.fromEntries(Object.entries({ pr: run.pr ?? run.branchPull, tip: next.withoutTip ? undefined : resumeTip, fixFirst: next.fixFirst, foldIn: next.foldIn, deltaFrom, answers: next.answers, land: next.land }).filter(([, value]) => value && value.length !== 0))
-}
-// What a stop before any work hands back: the run's own arguments again. A build run has run its builder by every stop that calls it, so it resumes at tip, and at pr and tip once the pull request is open.
-const headsRunForm = () => A.build ? {} : { tip: A.tip, deltaFrom: A.deltaFrom, answers: A.answers, fixFirst: A.fixFirst, foldIn: A.foldIn, land: A.land, ...(PULL_RUN && { pullRun: true }) }
-const claudeLimitResetText = () => run.claudeLimit.resetsAt ? 'The account resets ' + run.claudeLimit.resetsAt + '.' : 'The error names no reset time.'
-const claudeLimitReason = (stage) =>
-  `a Claude agent hit its usage limit at stage ${stage}; the lane never moves a role to another model or provider. ${claudeLimitResetText()} After the reset`
-const claudeLimitOwnReason = (extra) => ' The stage\'s own reason: ' + extra.reason
-// How the head goes on from an end, the one place that decides it: a resume from what the stop passes as next, or the noResume it names.
-// An awaiting-head end carries exactly one of them; another end carries a resume only when its stop passes next. An end that aco's refused add turned into awaiting-head and no stop continues says so in its noResume.
-const withNextRun = (status, stage, { next, ...extra }, refusedAdd) => {
-  if (extra.noResume) return extra
-  if (next || status === 'awaiting-head') return { ...extra, resume: resumeOf(next ?? {}) }
-  return refusedAdd ? { ...extra, noResume: `the lane ended ${status} at stage ${stage}, which no single run continues; the head reads the reason and decides first` } : extra
-}
-// The host cuts a long result and keeps the rest in a file, so the fields the head acts on come first and the echoed routing and the long history last.
-const RESULT_KEYS_FIRST = new Set(['status', 'stage', 'reason', 'requiredHeadActions', 'resume', 'noResume', 'pr', 'tip', 'followups', 'raisedBeforeTip', 'folded', 'disputed', 'record', 'missesGap', 'storedRuns'])
-const RESULT_KEYS_LAST = new Set(['routing', 'history'])
-const resultInOrder = (result) => {
-  const middle = Object.keys(result).filter(key => !RESULT_KEYS_FIRST.has(key) && !RESULT_KEYS_LAST.has(key))
-  return Object.fromEntries([...RESULT_KEYS_FIRST, ...middle, ...RESULT_KEYS_LAST].filter(key => key in result).map(key => [key, result[key]]))
-}
-const openResult = async (status, stage, extra = {}) => {
-  if (status === 'failed' && run.claudeLimit) return openResult('awaiting-head', stage, { ...extra, claudeLimit: run.claudeLimit, next: { fixFirst: extra.lastBlocking, ...(stage === 'input' && headsRunForm()), ...extra.next }, reason: `${claudeLimitReason(stage)} start a new run with the arguments in resume.${claudeLimitOwnReason(extra)}` })
-  const { unusable, ...tester } = await settleTesterAtStop()
-  // A lane stopped by the Claude usage limit stores nothing more, since the add relay is a Claude agent too.
-  const refusedAdd = run.claudeLimit ? null : await addRecord()
-  const { status: endStatus, stage: endStage, extra: endExtra } = openEnd({ status, stage, extra: withNextRun(status, stage, extra, refusedAdd), refusedAdd, abandon: stage === 'input' ? [] : abandonActions(A.item) })
-  const open = openFollowups()
-  return resultInOrder({
-    status: endStatus, stage: endStage, pr: run.pr, tip: run.tip, spent: run.spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), ...recordView(lastStored, began), history: run.history,
-    followups: open, raisedBeforeTip: raisedBeforeTip(open), folded: foldedFollowups(), disputed: run.disputed, ...gateUnseenView(), ...sampledView(), ...tester, ...endExtra,
-    ...(unusable && { reason: [endExtra.reason, unusable].filter(Boolean).join('; ') }),
-  })
-}
 
 // The batch a head carries in may come from a run that printed absolute paths.
 const carriedBatchRelative = () => ([A.fixFirst, A.foldIn, run.carriedOver] = [A.fixFirst, A.foldIn, run.carriedOver].map(entries => relativeEntries(entries, run.checkoutRoots)))
@@ -243,12 +193,6 @@ async function reviewRound(which, range, from, sampledLook) {
   return { which, results, verdict, range, from, history: answer.history }
 }
 
-// The reason names the deltaFrom the resume holds, so the two never differ.
-function newRunOf(next) {
-  const { deltaFrom } = resumeOf(next)
-  const withDelta = deltaFrom ? ` and deltaFrom ${deltaFrom}` : ''
-  return `a new run with ${runFormKeys()}${withDelta}`
-}
 // The script, not the builder or fixer, makes sure the remote branch carries the lane tip, before the claim-scope check
 // and every review. Never a force push: a rejected push stops the lane.
 // The scope step pushes the branch and reads what origin and HEAD hold; the claim-scope check and the fixer-push retry differ only in label, phase and the values they read.
@@ -404,8 +348,8 @@ if (!run.carriesBatch && A.build) {
 if (firstScopeCheck?.stop) return firstScopeCheck.stop
 const synchronizedBeginStop = syncedTip && !run.carriesBatch ? await beginRun(syncedTip) : null
 if (synchronizedBeginStop) return synchronizedBeginStop
-const dutyOfGate = await sampledDuty(firstBegan)
-if (dutyOfGate.stop) return dutyOfGate.stop
+const dutyOfGate = sampledDuty(firstRead())
+if (dutyOfGate.gap) return await openResult('awaiting-head', 'record', { reason: `item #${A.item} is sampled for the final gate, but the stored runs cannot show whether the gate ran: ${dutyOfGate.gap}. A sampled lane takes no sample and skips no owed re-check. Start a new run with ${runForm()} once the stored runs can be read.`, next: headsRunForm() })
 // Re-entry after the head settled an awaiting-head result: review only the fix commits no reviewer has seen yet.
 // Re-entry at the fix: the head hands over blocking findings from an earlier run (for example the tester's), and
 // in-place follow-ups to fold in. The delta the fixer makes is reviewed before the test and CI run again.
@@ -439,8 +383,6 @@ if (!run.pr) {
 const explore = (n, fixRange, ciRead) => runPart('lane-test', laneTest, { fixRange, ciRead, repoFlag: R, delegatedLine: DELEGATED_LINE, n, pr: run.pr, tip: run.tip, worktree: A.worktree, repoApi: REPO_API, roots: run.checkoutRoots, scratch: A.scratch, tag: TAG, e2e: A.e2e, removeTesterTrees: (prefix) => relay(commandRequest({ label: `untree-${n}`, phase: 'Test and CI', step: 'untree', relayArgs: [prefix, 'untree'], nonce: 'untree', facts: laneFacts() })), contract: A.contract, laneFacts: laneFacts(), surfaceFacts: surfaceTesterFacts(), surfaced: surfaced(), blockingLine: BLOCKING_LINE, finding: FINDING, followup: REPORTED_FOLLOWUP, routing: claudeRole('test') })
 // The paths the watcher's findings name; the printer keeps those among the pull request's changed files.
 const findingPaths = (failing = []) => [...new Set(failing.map(finding => findingPath(finding.where)).filter(Boolean))]
-// Review and tester (when the run declares one) both passed on the tip, so a CI read that stays refused leaves only the check runs for the head to read.
-const provenOnTip = () => approvedOn(run.history, run.tip) && !testBlocking.length && (E2E_NONE !== undefined || lastTestedTip === run.tip)
 // The stop's reason names the shared checks and the withheld advisory findings; both are red on main too and fixed there.
 const withheldPath = (withheld, where) => { const rules = withheld.filter(finding => finding.where === where).map(finding => finding.rule).filter(Boolean); return `"${where}"` + (rules.length ? ` (${rules.join(', ')})` : '') }
 const redOnMainReason = (shared, withheld) => [
@@ -516,17 +458,17 @@ async function settleTest(ci, awaitRetry = true) {
 }
 while (true) {
   phase('Test and CI')
-  const testBeginStop = needTest && !pendingTest ? await beginRun() : null
+  const testBeginStop = needTest && !testPending() ? await beginRun() : null
   if (testBeginStop) return testBeginStop
   const secondWatch = firstPendingWatch?.number === n - 1
   // The second watch starts no tester: a tip that needs one gets it once that watch is clear.
-  if (needTest && !pendingTest && !E2E_AFTER_CI && !secondWatch) startTest()
+  if (needTest && !testPending() && !E2E_AFTER_CI && !secondWatch) startTest()
   const rerunBatch = rerunRed
   const ci = await watchCi(n, rerunBatch?.red)
   rerunRed = undefined
   n++
   if (!ci || ci.problem || ci.unreachable) {
-    const stop = pendingTest && await settleTest(ci)
+    const stop = testPending() && await settleTest(ci)
     if (ci?.unreachable) return stop || await openResult('awaiting-head', 'ci', { reason: `${ci.unreachable} Start a new run with ${runForm()} once it answers.`, ...(provenOnTip() && { requiredHeadActions: restCheckActions() }) })
     if (stop) return stop
     const lost = ci ? `the CI watcher ${ci.problem}` : 'the CI watcher returned no result'
@@ -543,8 +485,8 @@ while (true) {
   const clear = ci.green || Boolean(ci.doorOpens)
   doorOpened = Boolean(ci.doorOpens)
   // With e2eAfterCi the tester starts on the first clear read of a finished CI, never beside the watcher.
-  if (E2E_AFTER_CI && needTest && !pendingTest && clear && !ci.readError && !ci.pending && !ci.unproven) startTest(ci)
-  if (pendingTest && (testSettled || clear || sharedOnly || ci.doorRefusal)) {
+  if (E2E_AFTER_CI && needTest && !testPending() && clear && !ci.readError && !ci.pending && !ci.unproven) startTest(ci)
+  if (testPending() && (testAnswered() || clear || sharedOnly || ci.doorRefusal)) {
     const stop = await settleTest(ci, clear || sharedOnly || Boolean(ci.doorRefusal))
     if (stop) return stop
   }
@@ -565,15 +507,15 @@ while (true) {
   if (unproven) return await openResult('failed', 'ci', { reason: `CI reported green, but the check listing does not prove it: ${unproven}` })
   // The one re-run of a disputed flake came back red (a red shared with main aside): the disagreement between the fixer and CI is the head's.
   if (rerunBatch && !clear && !sharedOnly) return await awaitHeadOnDispute(rerunBatch.fixed, rerunBatch.blocking)
-  if (testBlocking.length === 0 && clear) {
+  if (heldTestFindings().length === 0 && clear) {
     if (!needTest) break
     continue
   }
-  if (ci.doorRefusal && testBlocking.length === 0) {
+  if (ci.doorRefusal && heldTestFindings().length === 0) {
     if (needTest && !E2E_AFTER_CI) continue
     return await openResult('awaiting-head', 'ci', { noResume: 'the head removes the cause the door names first, which the reason names; no run continues the lane', reason: doorRefusalReason(ci.doorRefusal), requiredHeadActions: unclosedParentActions() })
   }
-  if (sharedOnly && testBlocking.length === 0) {
+  if (sharedOnly && heldTestFindings().length === 0) {
     return await openResult('awaiting-head', 'ci', { reason: redOnMainReason(shared, withheld) })
   }
   const taken = takeTestBlocking()
@@ -605,7 +547,7 @@ if (lastJudged !== run.tip) return await openResult('awaiting-head', 'record', {
 const refusedFinalAdd = await addRecord()
 if (refusedFinalAdd) return await openResult('awaiting-head', 'record', { reason: refusedAddReason(refusedFinalAdd, 'ready-to-land') })
 return resultInOrder({
-  status: 'ready-to-land', pr: run.pr, tip: run.tip, spent: run.spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), ...recordView(lastStored, began), history: run.history, followups: stillOpen, raisedBeforeTip: raisedBeforeTip(stillOpen), folded: foldedFollowups(), disputed: run.disputed,
+  status: 'ready-to-land', pr: run.pr, tip: run.tip, spent: run.spent, routing: ROUTING, ...(OPERATOR_WORD && { operatorWord: OPERATOR_WORD }), ...recordView(), history: run.history, followups: stillOpen, raisedBeforeTip: raisedBeforeTip(stillOpen), folded: foldedFollowups(), disputed: run.disputed,
   ...gateUnseenView(), ...sampledView(), ...(ciSecondWatch && { ciSecondWatch }),
   requiredHeadActions: [
     ...(OPERATOR_WORD ? [`quote the operatorWord with its source in the body of pull request #${run.pr}: the lane may have run above the effort cap or on fable on the operator's word`] : []),

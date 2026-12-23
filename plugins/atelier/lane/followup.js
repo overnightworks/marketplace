@@ -41,3 +41,10 @@ async function followUpBatch() {
   phase('Review')
   return await settleReview(await reviewRound(withGate ? [REVIEW, GATE] : [REVIEW], fixed.range, fixed.deltaFrom)) ?? await storeProvenPoint()
 }
+
+function openFollowups() {
+  const open = new Map()
+  run.followups.forEach(f => { if (!folded.has(findingKey(f)) && !open.has(findingKey(f))) open.set(findingKey(f), declined.has(findingKey(f)) ? { ...f, declined: declined.get(findingKey(f)) } : f) })
+  return [...open.values()]
+}
+const raisedBeforeTip = (open) => open.filter(f => f.tip && !sameCommit(f.tip, run.tip))

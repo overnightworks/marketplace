@@ -10,11 +10,11 @@ const sampledView = () => ({ sampled: sampledSkip ? 'skipped' : sampled, ...(sam
 // The look as the record states it: the sample taken or the owed re-check run, the look skipped, or no look due.
 const recordedSample = () => ({ true: 'taken', false: 'none', skipped: 'skipped' })[sampledView().sampled]
 
-// What the first begin's read of the stored runs leaves the lane to do: a stop when the read failed, or whether to take the sample or to re-check the gate: owed after a stored REVISE or a lost run.
-async function sampledDuty(read) {
+// What the first begin's read of the stored runs leaves the lane to do: the gap of a read that failed, or whether to take the sample or to re-check the gate: owed after a stored REVISE or a lost run.
+function sampledDuty(read) {
   const none = { take: false, owed: false }
   if (MATERIAL || Number(A.item) % SAMPLE_EVERY !== 0) return none
-  if (read.gap) return { stop: await openResult('awaiting-head', 'record', { reason: `item #${A.item} is sampled for the final gate, but the stored runs cannot show whether the gate ran: ${read.gap}. A sampled lane takes no sample and skips no owed re-check. Start a new run with ${runForm()} once the stored runs can be read.`, next: headsRunForm() }) }
+  if (read.gap) return { gap: read.gap }
   // A lost run may have run the gate and said anything, so the lane owes the gate on the whole lane like a stored REVISE: its look is never skipped.
   const owed = read.lastGate === 'revise' || Boolean(read.lost)
   sampled = owed

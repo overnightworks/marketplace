@@ -1,8 +1,6 @@
 // The contract lets the lane's fixer resolve a small follow-up in a file the lane already changed, when its fix cannot change behaviour outside the reviewed diff.
 // A follow-up is in place when its raiser set inPlace or the head named it in foldIn; one the fixer declined is never handed to a fixer again.
 // A fold-in counts as folded only once the fix that carries it is accepted; until then it stays open.
-// The criterion the briefs and the schemas state for a follow-up the fixer resolves in place; the contract's section "Reviews" owns it.
-const IN_PLACE_RULE = 'it sits in a file the lane already changed, its fix cannot change behaviour outside the reviewed diff and it takes about ten lines'
 const folded = new Map()  // follow-up key -> the follow-up, marked `resolved: true`, with the tip of the accepted fix that folded it in
 const declined = new Map()  // follow-up key -> the reason the fixer gave for leaving it; it stays open and no fixer is handed it again
 const inPlaceFollowups = () => {
@@ -34,7 +32,7 @@ const foldInsInRange = (foldIn, declinedBy = {}, lead = 'The fixer was also give
 // A follow-up the re-check raises, one the fixer declined and one left by a spent budget stay open for the head.
 let followUpBatchRun = false
 async function followUpBatch() {
-  if (followUpBatchRun || !inPlaceFollowups().length || spent.review >= B.review || spent.total >= B.total) return null
+  if (followUpBatchRun || !inPlaceFollowups().length || run.spent.review >= B.review || run.spent.total >= B.total) return null
   followUpBatchRun = true
   const fixed = await fixRound([], "the passing review's follow-ups", ROUND.review, 'review', false)
   if (fixed.stop) return fixed.stop

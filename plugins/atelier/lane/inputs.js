@@ -32,6 +32,16 @@ const OPTIONAL_FORMS = [
   { name: 'repo', holds: isRepoOrNone, refusal: 'repo must be owner/name' },
 ]
 
+const LAND_BESIDE = ['build', 'fixFirst', 'foldIn', 'deltaFrom', 'answers']
+// Why the arguments cannot start a landing run, or null.
+function landInputProblem(args) {
+  if (args.land === undefined) return null
+  if (args.land !== true) return 'land must be true'
+  if (!/^[1-9]\d*$/.test(args.pr) || !FULL_SHA.test(args.tip)) return 'land needs pr, a positive number, and tip, the full sha of the pull request head the head looked at: aco land pins it'
+  const beside = LAND_BESIDE.filter(key => args[key] !== undefined)
+  return beside.length ? `land starts no builder, fixer or reviewer, so ${beside.join(', ')} cannot go with it` : null
+}
+
 // Why the arguments name no one way to start a run on an issue item, or null.
 function startProblem(args) {
   const need = ['item', 'worktree', 'branch', 'contract', ...(args.e2eNone === undefined ? ['e2e'] : []), 'scratch']

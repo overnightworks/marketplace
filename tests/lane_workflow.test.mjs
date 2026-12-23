@@ -28,6 +28,7 @@ const refusedInputs = [
   ['neither build nor tip', { ...resumedLane, pr: undefined, tip: undefined }, /pass build \(a brief\), tip, or pr \+ tip/],
   ['productionPaths that is no path list', { ...resumedLane, productionPaths: 'src/' }, /productionPaths must be a list/],
   ['ledgers that is no path list', { ...resumedLane, ledgers: [''] }, /ledgers must be a list/],
+  ['ledgers given as a text', { ...resumedLane, ledgers: 'docs/LEDGER.md' }, /ledgers must be a list/],
   ['a repo that is no owner/name', { ...resumedLane, repo: 'owner' }, /repo must be owner\/name/],
   ['a numeric experiment', { ...resumeArgs, experiment: 7 }, /experiment must be 1 to 40 lowercase letters, digits or hyphens/],
   ...[

@@ -72,6 +72,12 @@ for (const [name, lane, reason] of refusedInputs) {
   })
 }
 
+test('a deltaFrom refusal ends with the run\'s view of routing, history and spend', async () => {
+  const { result } = await runLane({ ...resumeArgs, deltaFrom: 'not a sha' })
+  assert.equal(result.stage, 'input')
+  assert.deepEqual(['routing', 'history', 'spent'].filter(key => !(key in result)), [])
+})
+
 test('refuses a run started without any args at input naming every required arg', async () => {
   const { result, launchedAgents } = await runLane(undefined)
   assert.deepEqual([result.status, result.stage], ['failed', 'input'])

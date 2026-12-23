@@ -1,0 +1,7 @@
+claim_id = "f5706797e6af48b6b203247c188ded10"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "d4544c32a5d32dcda22bac5265f6e6d100f14bbd"
+branch = "claude/issue-1588-release-reaches-dependents"
+scope = ["docs/contract/HEAD.md"]
+opened_commit = "4293bdeed3570599ba619fb49d295f32c3d6e7d2"

@@ -167,7 +167,9 @@ cd "$WT" && bwrap --ro-bind / / --dev-bind /dev /dev --bind "$AGY_DIR" "$AGY_DIR
 - The seat runs no shell command: a shell call, or a read outside `$WT` (of a
   file in `$AGY_DIR` too), is auto-denied and ends the run: exit 0, status
   `SUCCESS`, no `structured_output`, the tool in `denied_actions`. `$BRIEF` says
-  to run no shell command and to read only with the file tools inside `$WT`; what
+  that a shell call ends the run without a verdict, so the seat runs no shell
+  command, git included, whatever the inlined role says, and reads only with the
+  file tools inside `$WT`; what
   the seat needs from elsewhere (item text, diff, command output) stands in the
   brief or in a file under `$WT`.
 - A denied MCP call returns a tool error and the run continues (1.5.30).

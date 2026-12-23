@@ -29,8 +29,32 @@ const refusedInputs = [
   ['productionPaths that is no path list', { ...resumedLane, productionPaths: 'src/' }, /productionPaths must be a list/],
   ['ledgers that is no path list', { ...resumedLane, ledgers: [''] }, /ledgers must be a list/],
   ['a repo that is no owner/name', { ...resumedLane, repo: 'owner' }, /repo must be owner\/name/],
+  ['a numeric experiment', { ...resumeArgs, experiment: 7 }, /experiment must be 1 to 40 lowercase letters, digits or hyphens/],
+  ...[
+    ['item', null, /missing args: item/],
+    ['risk', null, /risk must be/],
+    ['reviewer', null, /reviewer must be/],
+    ['operatorWord', null, /operatorWord must be/],
+    ['e2eAfterCi', null, /e2eAfterCi must be/],
+    ['e2eNone', null, /e2eNone must be/],
+    ['ledgers', null, /ledgers must be/],
+    ['generated', null, /generated must map/],
+    ['repo', 5, /repo must be/],
+    ['routing', null, /routing must be an object/],
+    ['routing', { mechanical: null }, /routing for mechanical must be/],
+  ].map(([name, value, reason]) => [`a malformed ${name} ${JSON.stringify(value)}, which run settings derive from,`, { ...resumedLane, [name]: value }, reason]),
+  ['malformed budgets, which have no refusal of their own, beside another fault', { ...resumedLane, budgets: null, ledgers: 5 }, /ledgers must be/],
+  ['a numeric tip and deltaFrom, which the pull run is read from, beside another fault', { ...resumeArgs, tip: 1234567, deltaFrom: 1234567, ledgers: 5 }, /ledgers must be/],
   ...['Haiku', 'a b', '', 'x'.repeat(41), 'a;b'].map(experiment => [`the experiment ${JSON.stringify(experiment)}`, { ...resumeArgs, experiment }, /experiment must be 1 to 40 lowercase letters, digits or hyphens/]),
-  ...['not a sha', 'ABCDEF0', 'abcdef', `${resumeTip}0`].map(deltaFrom => [`the deltaFrom ${JSON.stringify(deltaFrom)}, no lowercase 7 to 40 hex sha,`, { ...resumeArgs, deltaFrom }, /^deltaFrom is not a sha$/]),
+  ...['not a sha', 'ABCDEF0', 'abcdef', `${resumeTip}0`, 1234567, [resumeTip]].map(deltaFrom => [`the deltaFrom ${JSON.stringify(deltaFrom)}, no lowercase 7 to 40 hex sha,`, { ...resumeArgs, deltaFrom }, /^deltaFrom is not a sha$/]),
+  ...[
+    ['a number without a deltaFrom', 1234567, {}],
+    ['a number beside a string deltaFrom', 1234567, { deltaFrom: 'abcdef1' }],
+    ['a number beside the equal string deltaFrom', 1234567, { deltaFrom: '1234567' }],
+    ['a list', [resumeTip], {}],
+  ].map(([what, tip, more]) => [`a tip that is ${what}, no string,`, { ...resumeArgs, ...more, tip }, /^tip is not a sha$/]),
+  ['a numeric tip beside a deltaFrom that is no sha, which is named first,', { ...resumeArgs, tip: 1234567, deltaFrom: 'xyz' }, /^deltaFrom is not a sha$/],
+  ['a numeric tip beside the equal string deltaFrom on a lane without a pull request, which names the empty delta first,', { ...resumeArgs, pr: undefined, tip: 1234567, deltaFrom: '1234567' }, /^deltaFrom is the tip, so the delta is empty/],
   ...[
     ['the full sha', resumeTip, {}],
     ['a short sha', resumeTip.slice(0, 12), {}],
@@ -47,6 +71,12 @@ for (const [name, lane, reason] of refusedInputs) {
     assert.deepEqual(launchedAgents, [])
   })
 }
+
+test('a deltaFrom refusal ends with the run\'s view of routing, history and spend', async () => {
+  const { result } = await runLane({ ...resumeArgs, deltaFrom: 'not a sha' })
+  assert.equal(result.stage, 'input')
+  assert.deepEqual(['routing', 'history', 'spent'].filter(key => !(key in result)), [])
+})
 
 test('refuses a run started without any args at input naming every required arg', async () => {
   const { result, launchedAgents } = await runLane(undefined)

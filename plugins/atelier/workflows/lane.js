@@ -16,7 +16,7 @@ export const meta = {
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"exhausted":[],"quotas":[],"slept":0,"until":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"begin":{"start":{"code":0,"err":""},"begin":{"code":0,"err":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":""},"add":{"code":0,"err":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}}}
 const PRINTER_BLOB = '3f3bc3dd22aac2456c66aa18904c73597413958c'
 const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
-const LANE_BUILD = 'ce74848645ae36f4'
+const LANE_BUILD = 'aa4862b14c610587'
 const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
 
 // For every brief whose text becomes the pull request body: the body is posted publicly and the printer's screen refuses a local path.
@@ -39,44 +39,84 @@ async function laneBuild(A) {
   return answer?.blocked || answer?.tip ? answer : null
 }
 
-// The refusals of a routing override against the lane's routing tables (the model, provider and effort constants of the lane's inputs).
+// The one table of every role's model and effort (docs/contract/HEAD.md, "Model routing"), by the lane's risk: the models and the efforts each provider accepts,
+// with what the operator's word adds, and the effort cap per model that the word lifts (opus medium, others high).
+const LANE_MODEL_PROVIDER = { haiku: 'claude', sonnet: 'claude', opus: 'claude', 'gpt-6-astra': 'codex', 'gemini-4-neon': 'antigravity' }
+const OPERATOR_WORD_MODEL_PROVIDER = { fable: 'claude' }
+const LANE_PROVIDER_EFFORTS = { claude: ['low', 'medium', 'high'], codex: ['low', 'medium', 'high'], antigravity: ['high'] }
+const OPERATOR_WORD_PROVIDER_EFFORTS = { claude: ['low', 'medium', 'high', 'xhigh', 'max'] }
+const EFFORT_CAP = { opus: 'medium' }
+// The one Claude gate: opus at high stands in while Codex is at its usage limit or refuses the gate model (docs/contract/HEAD.md, Reviews and gates); it is the one effort above medium opus may have.
+const GATE_STAND_IN = { model: 'opus', effort: 'high' }
+const isGateStandIn = (role, model, effort) => role === 'gate' && model === GATE_STAND_IN.model && effort === GATE_STAND_IN.effort
+const HARD_ROW = { model: 'sonnet', effort: 'high' }
+const defaultRouting = (material, reviewer) => {
+  const writer = material ? HARD_ROW : { model: 'sonnet', effort: 'medium' }
+  const claudeReview = material ? { model: 'opus', effort: 'medium' } : { model: 'sonnet', effort: 'high' }
+  const codexReview = { model: 'gpt-6-astra', effort: material ? 'high' : 'medium' }
+  return {
+    mechanical: { model: 'haiku', effort: 'low' },
+    copy: { model: 'sonnet', effort: 'low' },
+    build: writer, fix: writer,
+    rework: HARD_ROW,
+    test: { model: 'sonnet', effort: material ? 'high' : 'medium' },
+    review: reviewer === 'codex' ? codexReview : claudeReview,
+    gate: { model: 'gpt-6-astra', effort: 'high' },
+  }
+}
+// What one run's routing starts from and is judged by.
+const routingTables = ({ risk, reviewer, operatorWord }) => {
+  const reviewerProvider = reviewer || 'claude'
+  const material = risk === 'material'
+  return {
+    material,
+    reviewer: reviewerProvider,
+    operatorWord,
+    modelProvider: operatorWord ? { ...LANE_MODEL_PROVIDER, ...OPERATOR_WORD_MODEL_PROVIDER } : LANE_MODEL_PROVIDER,
+    providerEfforts: operatorWord ? { ...LANE_PROVIDER_EFFORTS, ...OPERATOR_WORD_PROVIDER_EFFORTS } : LANE_PROVIDER_EFFORTS,
+    wordHint: operatorWord ? '' : '; more needs the operator\'s word, passed as operatorWord and quoted in the item',
+    defaults: defaultRouting(material, reviewerProvider),
+  }
+}
+
+// The refusals of a routing override against these tables.
 // The provider each role must run on: reviews on the reviewer provider, the gate on any provider but the builder's or the Opus stand-in, every other role on Claude.
-function providerAllowed(role, model, effort) {
-  const provider = MODEL_PROVIDER[model]
+function providerAllowed(role, model, effort, tables) {
+  const provider = tables.modelProvider[model]
   if (role === 'gate') return provider !== 'claude' || isGateStandIn(role, model, effort)
-  return provider === (role === 'review' ? REVIEWER_PROVIDER : 'claude')
+  return provider === (role === 'review' ? tables.reviewer : 'claude')
 }
 
 // Why the resolved effort of one role is refused: not accepted by the provider, or above the model's cap without the operator's word; or null.
-function effortRefusal(role, model, effort) {
-  const efforts = PROVIDER_EFFORTS[MODEL_PROVIDER[model]]
-  if (!efforts.includes(effort)) return `routing for ${role} sets effort "${effort}"; ${MODEL_PROVIDER[model]} accepts ${efforts.join(', ')}${MODEL_PROVIDER[model] in OPERATOR_WORD_PROVIDER_EFFORTS ? WORD_HINT : ''}`
+function effortRefusal(role, model, effort, { modelProvider, providerEfforts, operatorWord, wordHint }) {
+  const efforts = providerEfforts[modelProvider[model]]
+  if (!efforts.includes(effort)) return `routing for ${role} sets effort "${effort}"; ${modelProvider[model]} accepts ${efforts.join(', ')}${modelProvider[model] in OPERATOR_WORD_PROVIDER_EFFORTS ? wordHint : ''}`
   const cap = EFFORT_CAP[model] || 'high'
-  if (!OPERATOR_WORD && efforts.indexOf(effort) > efforts.indexOf(cap) && !isGateStandIn(role, model, effort)) return `routing for ${role} sets ${model} to effort "${effort}"; ${model} is capped at ${cap}${WORD_HINT}`
+  if (!operatorWord && efforts.indexOf(effort) > efforts.indexOf(cap) && !isGateStandIn(role, model, effort)) return `routing for ${role} sets ${model} to effort "${effort}"; ${model} is capped at ${cap}${wordHint}`
   return null
 }
 
 // Why a role on its resolved model and effort breaks the provider it must run on, or null.
-function providerRefusal(role, model, effort) {
-  if (providerAllowed(role, model, effort)) return null
-  return `routing for ${role} puts it on ${MODEL_PROVIDER[model]}, which breaks ${role === 'gate' ? 'gate provider separation from the builder; the one Claude gate is the stand-in opus at high effort' : 'the role\'s provider'}`
+function providerRefusal(role, model, effort, tables) {
+  if (providerAllowed(role, model, effort, tables)) return null
+  return `routing for ${role} puts it on ${tables.modelProvider[model]}, which breaks ${role === 'gate' ? 'gate provider separation from the builder; the one Claude gate is the stand-in opus at high effort' : 'the role\'s provider'}`
 }
 
 // Why one role's override is refused, or null.
-function roleChoiceRefusal(role, choice) {
-  if (!Object.hasOwn(DEFAULT_ROUTING, role)) return `routing names an unknown role "${role}"`
+function roleChoiceRefusal(role, choice, tables) {
+  if (!Object.hasOwn(tables.defaults, role)) return `routing names an unknown role "${role}"`
   if (typeof choice !== 'object' || choice === null) return `routing for ${role} must be {model, effort}`
-  const knownModel = typeof choice.model === 'string' && Object.hasOwn(MODEL_PROVIDER, choice.model)
-  if (choice.model !== undefined && !knownModel) return `routing for ${role} names an unknown model "${choice.model}"${Object.hasOwn(OPERATOR_WORD_MODEL_PROVIDER, choice.model) ? WORD_HINT : ''}`
-  const model = choice.model || DEFAULT_ROUTING[role].model
-  const effort = choice.effort || DEFAULT_ROUTING[role].effort
-  return effortRefusal(role, model, effort) ?? providerRefusal(role, model, effort)
+  const knownModel = typeof choice.model === 'string' && Object.hasOwn(tables.modelProvider, choice.model)
+  if (choice.model !== undefined && !knownModel) return `routing for ${role} names an unknown model "${choice.model}"${Object.hasOwn(OPERATOR_WORD_MODEL_PROVIDER, choice.model) ? tables.wordHint : ''}`
+  const model = choice.model || tables.defaults[role].model
+  const effort = choice.effort || tables.defaults[role].effort
+  return effortRefusal(role, model, effort, tables) ?? providerRefusal(role, model, effort, tables)
 }
 
 // Why a routing override is refused, or null. An override never bypasses reviewer independence or gate provider separation beyond the Opus stand-in, and bypasses the per-model effort caps only with the operator's word.
-function routingRefusal(overrides) {
+function routingRefusal(overrides, tables) {
   if (typeof overrides !== 'object' || overrides === null || Array.isArray(overrides)) return 'routing must be an object of roles'
-  return Object.entries(overrides).map(([role, choice]) => roleChoiceRefusal(role, choice)).find(Boolean) ?? null
+  return Object.entries(overrides).map(([role, choice]) => roleChoiceRefusal(role, choice, tables)).find(Boolean) ?? null
 }
 
 const QUALITY_LOG_AREA_RULE = `A quality check's log marks each area with a summary line and its entries below it: take its blocking findings only from lines marked \`!\` or \`✗\` under an area its summary does not call clean, never from a \`·\`, \`open\` or \`allowed\` entry or from any line under an area marked \`✓ ... clean\`; those entries are informational and unchanged by this pull request (a log with \`! debt 1 finding\` beside \`✓ code clean\` listing \`· src/y.py:122 ... open\` entries yields exactly one finding, the debt line).`
@@ -439,6 +479,86 @@ async function followUpBatch() {
   const withGate = MATERIAL && (fixed.gateAgain || fixed.foldIn.some(f => f.stage === 'gate'))
   phase('Review')
   return await settleReview(await reviewRound(withGate ? [REVIEW, GATE] : [REVIEW], fixed.range, fixed.deltaFrom)) ?? await storeProvenPoint()
+}
+
+const isCommandMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) && Object.entries(value).every(([path, command]) => path.length > 0 && typeof command === 'string' && command.length > 0)
+const isPathList = (value) => Array.isArray(value) && value.every(path => typeof path === 'string' && path.length > 0)
+
+const isBoolean = (value) => typeof value === 'boolean'
+const isText = (value) => typeof value === 'string' && /\S/.test(value)
+const isRisk = (value) => ['normal', 'material'].includes(value)
+const isReviewer = (value) => ['claude', 'codex'].includes(value)
+const isExperimentTag = (value) => typeof value === 'string' && /^[a-z0-9-]{1,40}$/.test(value)
+const drivesNothing = (_, args) => !args.e2e && args.e2eAfterCi === undefined
+const isRepoOrNone = (value) => !value || /^[\w.-]+\/[\w.-]+$/.test(value)
+
+// The form of each optional argument, judged only when it is given, in the order the refusals are named: the argument, whether it holds and the refusal.
+const OPTIONAL_FORMS = [
+  { name: 'productionPaths', holds: isPathList, refusal: 'productionPaths must be a list of path prefixes' },
+  { name: 'ledgers', holds: isPathList, refusal: 'ledgers must be a list of file paths' },
+  { name: 'generated', holds: isCommandMap, refusal: 'generated must map file paths to regenerate commands' },
+  // A misspelled choice must never fall back to its default: a misspelled risk would silently drop the material lane's final gate.
+  { name: 'risk', holds: isRisk, refusal: 'risk must be "normal" or "material"' },
+  { name: 'reviewer', holds: isReviewer, refusal: 'reviewer must be "claude" or "codex"' },
+  // The tag is a value the lane record stores (aco's docs/specs/lane-record.spec.md owns the schema), so a malformed one fails here.
+  { name: 'experiment', holds: isExperimentTag, refusal: 'experiment must be 1 to 40 lowercase letters, digits or hyphens' },
+  // The head's word that this run is the first after a re-cut or a redone landing; a stray string must never count as true.
+  { name: 'recut', holds: isBoolean, refusal: 'recut must be true or false' },
+  // The head's word that the lane's e2e drives nothing locally, so its tester starts after the CI read; a stray string must never count as true.
+  { name: 'e2eAfterCi', holds: isBoolean, refusal: 'e2eAfterCi must be true or false' },
+  // The head's word, with its reason, that the lane changes nothing a person or agent drives, so no tester runs; the lane never infers it from prose.
+  { name: 'e2eNone', holds: isText, refusal: 'e2eNone must be a non-empty string: the reason no entry point is driven' },
+  { name: 'e2eNone', holds: drivesNothing, refusal: 'e2eNone excludes e2e and e2eAfterCi: a lane drives something or it does not' },
+  // The operator's words, as the item quotes them; the lane's one entry to routing above the effort cap and to models the table lacks.
+  { name: 'operatorWord', holds: isText, refusal: 'operatorWord must be a non-empty string: the operator\'s words as the item quotes them' },
+  // Every gh call names the repository explicitly: agents start in the head's own checkout, which may be another repository.
+  { name: 'repo', holds: isRepoOrNone, refusal: 'repo must be owner/name' },
+]
+
+// Why the arguments name no one way to start a run on an issue item, or null.
+function startProblem(args) {
+  const need = ['item', 'worktree', 'branch', 'contract', ...(args.e2eNone === undefined ? ['e2e'] : []), 'scratch']
+  const missing = need.filter(k => !args[k])
+  if (missing.length) return `missing args: ${missing.join(', ')}`
+  if (!/^[1-9]\d*$/.test(String(args.item))) return 'item must be a GitHub issue number: the lane carries only issue items, and an issue-less claim runs by hand'
+  if (args.pr && !args.tip) return 'with pr, pass tip (the PR head sha) so the first delta range is right'
+  if (args.build && (args.pr || args.tip)) return 'build starts a lane, tip alone continues one that has no pull request yet and pr + tip start a new run on an open pull request; pass one of them'
+  if (!args.tip && !args.build) return 'pass build (a brief), tip, or pr + tip'
+  return landInputProblem(args)
+}
+
+// Why an optional argument's form refuses the run, or null.
+const formProblem = (args) => OPTIONAL_FORMS.find(({ name, holds }) => args[name] !== undefined && !holds(args[name], args))?.refusal ?? null
+
+// Why the form, the choices or the carried entries of the arguments cannot start a run, or null.
+function argumentProblem(args) {
+  const problem = startProblem(args) || formProblem(args)
+  if (problem) return problem
+  const routingProblem = args.routing === undefined ? null : routingRefusal(args.routing, routingTables(args))
+  return routingProblem || badEntry('fixFirst', args.fixFirst, FINDING) || badEntry('foldIn', args.foldIn, FOLLOWUP)
+}
+
+// Whether the head carries a batch in, so the run starts at the fixer.
+const carriesEntries = (args) => args.fixFirst?.length || args.foldIn?.length
+// pr, tip and deltaFrom = tip without a batch is the pull run: the head's word that the lane is approved at tip and needs main. It is read before the refusal is returned, so it compares the two shas as strings and throws for neither a number nor a list.
+const isPullRun = (args) => Boolean(args.pr) && sameCommit(String(args.deltaFrom), String(args.tip)) && !carriesEntries(args)
+
+// Why deltaFrom cannot name the run's delta, or null.
+function deltaFromProblem(args) {
+  if (args.deltaFrom && !(typeof args.deltaFrom === 'string' && SHA.test(args.deltaFrom))) return 'deltaFrom is not a sha'
+  // Without a pull request, fixFirst or foldIn an empty delta has no reviewer to satisfy, and the lane cannot verify an earlier approval; the head names the honest resume. With a batch, the fixer's commits are the delta.
+  if (sameCommit(args.deltaFrom, String(args.tip)) && !carriesEntries(args) && !isPullRun(args)) return 'deltaFrom is the tip, so the delta is empty and nothing is reviewed. Start the run again without deltaFrom for a full review, name the commit before the commits no reviewer has seen as deltaFrom, or pass fixFirst or foldIn for a run that starts at the fixer.'
+  return null
+}
+
+// Why the arguments alone refuse the run, before any agent starts, as {reason}, or null. A refusal of deltaFrom ends with the run's view (routing, history, spend), which it says with inRunView.
+function inputRefusal(args) {
+  const reason = argumentProblem(args)
+  if (reason) return { reason }
+  const deltaReason = deltaFromProblem(args)
+  if (deltaReason) return { reason: deltaReason, inRunView: true }
+  // A number or a list passes a sha's pattern test and then throws where two commits are compared. It is judged last, so it hides no other refusal.
+  return args.tip && typeof args.tip !== 'string' ? { reason: 'tip is not a sha' } : null
 }
 
 // The landing run: the head approves the tip it looked at by starting the lane with land, pr and that tip. The run lands it through aco, appends the sentence to the parent and ends landed.
@@ -2083,6 +2203,27 @@ function firstReviewRange({ deltaFrom, answers, tip, item, pr, repoFlag, pullBod
   return { from: fix.deltaFrom, range: `${scope}. The head's answers:\n${answers || '(none)'}\n${fix.range}\n${READ_BODIES_LIVE_RULE} (gh issue view ${item}${repoFlag} --json body --jq .body); ${pullBodyReading({ pr, repoFlag, pullBody })} for each finding say whether it still holds, and whether ${what} does more or less than the changed body asks.` }
 }
 
+// The run's arguments and every setting derived from them; no other part reads args. It is evaluated before the input refusal is returned, so no value of a wrong plain type may make it throw.
+const A = args || {}
+const OPERATOR_WORD = A.operatorWord
+const PULL_RUN = isPullRun(A)
+const E2E_AFTER_CI = A.e2eAfterCi === true
+const E2E_NONE = A.e2eNone
+const R = A.repo ? ` -R ${A.repo}` : ''
+const IN_REPO = A.repo ? ` in ${A.repo}` : ''
+const REPO_API = `repos/${A.repo || '{owner}/{repo}'}`  // the REST path of the repository; the printer derives its own
+const TAG = `wf-${A.item}`
+// Separate budgets per phase plus one total: review usually needs 2-4 rounds, a tester or CI rarely more than 2.
+const B = { review: 5, test: 2, ci: 3, total: 8, ...A.budgets }
+const LEDGERS = A.ledgers || []
+const GENERATED = Object.entries(A.generated || {})
+const { material: MATERIAL, modelProvider: MODEL_PROVIDER, reviewer: REVIEWER_PROVIDER, defaults: DEFAULT_ROUTING } = routingTables(A)
+const ROUTING = Object.fromEntries(Object.entries(DEFAULT_ROUTING).map(([role, chosen]) => [role, { ...chosen, ...A.routing?.[role] }]))
+const MECHANICAL = { agentType: 'atelier:relay', ...ROUTING.mechanical }
+// The relay re-read copies a line of about 500 characters, which the mechanical tier garbles.
+const COPY = { agentType: 'atelier:relay', ...ROUTING.copy }
+const claudeRole = (role) => ({ model: ROUTING[role].model, effort: ROUTING[role].effort })
+
 // One normal lane in ten also gets the final gate (docs/contract/HEAD.md, Re-measurement): the gate reviews the tip the review approved, on its own, so the blocking findings it raises
 // are the ones one review let through. The look is a measurement, so one that ends without a verdict is skipped and leaves nothing in the record; a re-check it owes is never skipped.
 const SAMPLE_EVERY = 10
@@ -2505,91 +2646,14 @@ const relativeAnswer = (answer, roots) => {
 }
 
 // ---------------------------------------------------------------- inputs
-const A = args || {}
-const need = ['item', 'worktree', 'branch', 'contract', ...(A.e2eNone === undefined ? ['e2e'] : []), 'scratch']
-const missing = need.filter(k => !A[k])
-if (missing.length) return { status: 'failed', stage: 'input', reason: `missing args: ${missing.join(', ')}` }
-if (!/^[1-9]\d*$/.test(String(A.item))) return { status: 'failed', stage: 'input', reason: 'item must be a GitHub issue number: the lane carries only issue items, and an issue-less claim runs by hand' }
-if (A.pr && !A.tip) return { status: 'failed', stage: 'input', reason: 'with pr, pass tip (the PR head sha) so the first delta range is right' }
-if (A.build && (A.pr || A.tip)) return { status: 'failed', stage: 'input', reason: 'build starts a lane, tip alone continues one that has no pull request yet and pr + tip start a new run on an open pull request; pass one of them' }
-if (!A.tip && !A.build) return { status: 'failed', stage: 'input', reason: 'pass build (a brief), tip, or pr + tip' }
-const landProblem = landInputProblem(A)
-if (landProblem) return { status: 'failed', stage: 'input', reason: landProblem }
-const isCommandMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) && Object.entries(value).every(([path, command]) => path.length > 0 && typeof command === 'string' && command.length > 0)
-const isPathList = (value) => Array.isArray(value) && value.every(path => typeof path === 'string' && path.length > 0)
-if (A.productionPaths !== undefined && !isPathList(A.productionPaths)) return { status: 'failed', stage: 'input', reason: 'productionPaths must be a list of path prefixes' }
-if (A.ledgers !== undefined && !isPathList(A.ledgers)) return { status: 'failed', stage: 'input', reason: 'ledgers must be a list of file paths' }
-if (A.generated !== undefined && !isCommandMap(A.generated)) return { status: 'failed', stage: 'input', reason: 'generated must map file paths to regenerate commands' }
-// A misspelled choice must never fall back to its default: a misspelled risk would silently drop the material lane's final gate.
-if (A.risk !== undefined && !['normal', 'material'].includes(A.risk)) return { status: 'failed', stage: 'input', reason: 'risk must be "normal" or "material"' }
-if (A.reviewer !== undefined && !['claude', 'codex'].includes(A.reviewer)) return { status: 'failed', stage: 'input', reason: 'reviewer must be "claude" or "codex"' }
-// The tag is a value the lane record stores (aco's docs/specs/lane-record.spec.md owns the schema), so a malformed one fails here.
-if (A.experiment !== undefined && !/^[a-z0-9-]{1,40}$/.test(A.experiment)) return { status: 'failed', stage: 'input', reason: 'experiment must be 1 to 40 lowercase letters, digits or hyphens' }
-// The head's word that this run is the first after a re-cut or a redone landing; a stray string must never count as true.
-if (A.recut !== undefined && typeof A.recut !== 'boolean') return { status: 'failed', stage: 'input', reason: 'recut must be true or false' }
-// The head's word that the lane's e2e drives nothing locally, so its tester starts after the CI read; a stray string must never count as true.
-if (A.e2eAfterCi !== undefined && typeof A.e2eAfterCi !== 'boolean') return { status: 'failed', stage: 'input', reason: 'e2eAfterCi must be true or false' }
-// The head's word, with its reason, that the lane changes nothing a person or agent drives, so no tester runs; the lane never infers it from prose.
-if (A.e2eNone !== undefined && !(typeof A.e2eNone === 'string' && /\S/.test(A.e2eNone))) return { status: 'failed', stage: 'input', reason: 'e2eNone must be a non-empty string: the reason no entry point is driven' }
-if (A.e2eNone !== undefined && (A.e2e || A.e2eAfterCi !== undefined)) return { status: 'failed', stage: 'input', reason: 'e2eNone excludes e2e and e2eAfterCi: a lane drives something or it does not' }
-// The operator's words, as the item quotes them; the lane's one entry to routing above the effort cap and to models the table lacks.
-if (A.operatorWord !== undefined && !(typeof A.operatorWord === 'string' && /\S/.test(A.operatorWord))) return { status: 'failed', stage: 'input', reason: 'operatorWord must be a non-empty string: the operator\'s words as the item quotes them' }
-const OPERATOR_WORD = A.operatorWord
-const MATERIAL = A.risk === 'material'
-const E2E_AFTER_CI = A.e2eAfterCi === true
-const E2E_NONE = A.e2eNone
-// Every gh call names the repository explicitly: agents start in the head's own checkout, which may be another repository.
-if (A.repo && !/^[\w.-]+\/[\w.-]+$/.test(A.repo)) return { status: 'failed', stage: 'input', reason: 'repo must be owner/name' }
-const R = A.repo ? ` -R ${A.repo}` : ''
-const IN_REPO = A.repo ? ` in ${A.repo}` : ''
-const REPO_API = `repos/${A.repo || '{owner}/{repo}'}`  // the REST path of the repository; the printer derives its own
-const TAG = `wf-${A.item}`
-// Separate budgets per phase plus one total: review usually needs 2-4 rounds, a tester or CI rarely more than 2.
-const B = { review: 5, test: 2, ci: 3, total: 8, ...A.budgets }
-const LEDGERS = A.ledgers || []
-const GENERATED = Object.entries(A.generated || {})
-// The one table of every role's model and effort (docs/contract/HEAD.md, "Model routing"), by the lane's risk: the models and the efforts each provider accepts,
-// with what the operator's word adds, and the effort cap per model that the word lifts (opus medium, others high).
-const LANE_MODEL_PROVIDER = { haiku: 'claude', sonnet: 'claude', opus: 'claude', 'gpt-6-astra': 'codex', 'gemini-4-neon': 'antigravity' }
-const OPERATOR_WORD_MODEL_PROVIDER = { fable: 'claude' }
-const LANE_PROVIDER_EFFORTS = { claude: ['low', 'medium', 'high'], codex: ['low', 'medium', 'high'], antigravity: ['high'] }
-const OPERATOR_WORD_PROVIDER_EFFORTS = { claude: ['low', 'medium', 'high', 'xhigh', 'max'] }
-const MODEL_PROVIDER = OPERATOR_WORD ? { ...LANE_MODEL_PROVIDER, ...OPERATOR_WORD_MODEL_PROVIDER } : LANE_MODEL_PROVIDER
-const PROVIDER_EFFORTS = OPERATOR_WORD ? { ...LANE_PROVIDER_EFFORTS, ...OPERATOR_WORD_PROVIDER_EFFORTS } : LANE_PROVIDER_EFFORTS
-const EFFORT_CAP = { opus: 'medium' }
-const WORD_HINT = OPERATOR_WORD ? '' : '; more needs the operator\'s word, passed as operatorWord and quoted in the item'
-// The one Claude gate: opus at high stands in while Codex is at its usage limit or refuses the gate model (docs/contract/HEAD.md, Reviews and gates); it is the one effort above medium opus may have.
-const GATE_STAND_IN = { model: 'opus', effort: 'high' }
-const isGateStandIn = (role, model, effort) => role === 'gate' && model === GATE_STAND_IN.model && effort === GATE_STAND_IN.effort
-const REVIEWER_PROVIDER = A.reviewer || 'claude'
-const HARD_ROW = { model: 'sonnet', effort: 'high' }
-const WRITER = MATERIAL ? HARD_ROW : { model: 'sonnet', effort: 'medium' }
-const CLAUDE_REVIEW = MATERIAL ? { model: 'opus', effort: 'medium' } : { model: 'sonnet', effort: 'high' }
-const CODEX_REVIEW = { model: 'gpt-6-astra', effort: MATERIAL ? 'high' : 'medium' }
-const DEFAULT_ROUTING = {
-  mechanical: { model: 'haiku', effort: 'low' },
-  copy: { model: 'sonnet', effort: 'low' },
-  build: WRITER, fix: WRITER,
-  rework: HARD_ROW,
-  test: { model: 'sonnet', effort: MATERIAL ? 'high' : 'medium' },
-  review: REVIEWER_PROVIDER === 'codex' ? CODEX_REVIEW : CLAUDE_REVIEW,
-  gate: { model: 'gpt-6-astra', effort: 'high' },
-}
-const routingProblem = A.routing === undefined ? null : routingRefusal(A.routing)
-if (routingProblem) return { status: 'failed', stage: 'input', reason: routingProblem }
-const ROUTING = Object.fromEntries(Object.entries(DEFAULT_ROUTING).map(([role, chosen]) => [role, { ...chosen, ...A.routing?.[role] }]))
-const MECHANICAL = { agentType: 'atelier:relay', ...ROUTING.mechanical }
-// The relay re-read copies a line of about 500 characters, which the mechanical tier garbles.
-const COPY = { agentType: 'atelier:relay', ...ROUTING.copy }
-const claudeRole = (role) => ({ model: ROUTING[role].model, effort: ROUTING[role].effort })
+const refusal = inputRefusal(A)
+if (refusal && !refusal.inRunView) return { status: 'failed', stage: 'input', reason: refusal.reason }
 
 // Every prompt opens with the delegated line, as do the parts'.
 const DELEGATED_LINE = 'This is a delegated step started by a head, not a main session: skip the session-start routine and do only this brief.'
 
 // Every path the lane stores or prints is repo-relative against these roots: the worktree, and once the lane has read them its symlink-resolved path and the main checkout.
 const checkoutRoots = [A.worktree]
-const entryProblem = badEntry('fixFirst', A.fixFirst, FINDING) || badEntry('foldIn', A.foldIn, FOLLOWUP)
-if (entryProblem) return { status: 'failed', stage: 'input', reason: entryProblem }
 // A part that throws is a problem naming it, which its caller stops on at the stage of its own step.
 // A Claude agent at its usage limit also sets claudeLimit, which turns every failure the lane reports afterwards into awaiting-head (openResult).
 let claudeLimit = null
@@ -2758,13 +2822,9 @@ let carriedOver = A.fixFirst || []
 // The batch a head carries in may come from a run that printed absolute paths.
 const carriedBatchRelative = () => ([A.fixFirst, A.foldIn, carriedOver] = [A.fixFirst, A.foldIn, carriedOver].map(entries => relativeEntries(entries, checkoutRoots)))
 carriedBatchRelative()
-let carriesBatch = carriedOver.length || A.foldIn?.length
+let carriesBatch = carriesEntries(A)
 let syncRaisedConflict = false  // the sync's conflict is the first finding of the carried batch
-if (A.deltaFrom && !SHA.test(A.deltaFrom)) return await openResult('failed', 'input', { reason: 'deltaFrom is not a sha' })
-// pr, tip and deltaFrom = tip without a batch is the pull run: the head's word that the lane is approved at tip and needs main.
-const PULL_RUN = Boolean(A.pr) && sameCommit(A.deltaFrom, A.tip) && !carriesBatch
-// Without a pull request, fixFirst or foldIn an empty delta has no reviewer to satisfy, and the lane cannot verify an earlier approval; the head names the honest resume. With a batch, the fixer's commits are the delta.
-if (sameCommit(A.deltaFrom, A.tip) && !carriesBatch && !PULL_RUN) return await openResult('failed', 'input', { reason: 'deltaFrom is the tip, so the delta is empty and nothing is reviewed. Start the run again without deltaFrom for a full review, name the commit before the commits no reviewer has seen as deltaFrom, or pass fixFirst or foldIn for a run that starts at the fixer.' })
+if (refusal) return await openResult('failed', 'input', { reason: refusal.reason })
 
 // A builder or fixer that ends without a result may leave commits or uncommitted work in the worktree. The lane saves
 // it (commit and push) and hands the head a resumable awaiting-head result; a worktree with nothing new keeps the failed result.

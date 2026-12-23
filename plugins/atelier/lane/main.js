@@ -1,89 +1,12 @@
 // ---------------------------------------------------------------- inputs
-const A = args || {}
-const need = ['item', 'worktree', 'branch', 'contract', ...(A.e2eNone === undefined ? ['e2e'] : []), 'scratch']
-const missing = need.filter(k => !A[k])
-if (missing.length) return { status: 'failed', stage: 'input', reason: `missing args: ${missing.join(', ')}` }
-if (!/^[1-9]\d*$/.test(String(A.item))) return { status: 'failed', stage: 'input', reason: 'item must be a GitHub issue number: the lane carries only issue items, and an issue-less claim runs by hand' }
-if (A.pr && !A.tip) return { status: 'failed', stage: 'input', reason: 'with pr, pass tip (the PR head sha) so the first delta range is right' }
-if (A.build && (A.pr || A.tip)) return { status: 'failed', stage: 'input', reason: 'build starts a lane, tip alone continues one that has no pull request yet and pr + tip start a new run on an open pull request; pass one of them' }
-if (!A.tip && !A.build) return { status: 'failed', stage: 'input', reason: 'pass build (a brief), tip, or pr + tip' }
-const landProblem = landInputProblem(A)
-if (landProblem) return { status: 'failed', stage: 'input', reason: landProblem }
-const isCommandMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) && Object.entries(value).every(([path, command]) => path.length > 0 && typeof command === 'string' && command.length > 0)
-const isPathList = (value) => Array.isArray(value) && value.every(path => typeof path === 'string' && path.length > 0)
-if (A.productionPaths !== undefined && !isPathList(A.productionPaths)) return { status: 'failed', stage: 'input', reason: 'productionPaths must be a list of path prefixes' }
-if (A.ledgers !== undefined && !isPathList(A.ledgers)) return { status: 'failed', stage: 'input', reason: 'ledgers must be a list of file paths' }
-if (A.generated !== undefined && !isCommandMap(A.generated)) return { status: 'failed', stage: 'input', reason: 'generated must map file paths to regenerate commands' }
-// A misspelled choice must never fall back to its default: a misspelled risk would silently drop the material lane's final gate.
-if (A.risk !== undefined && !['normal', 'material'].includes(A.risk)) return { status: 'failed', stage: 'input', reason: 'risk must be "normal" or "material"' }
-if (A.reviewer !== undefined && !['claude', 'codex'].includes(A.reviewer)) return { status: 'failed', stage: 'input', reason: 'reviewer must be "claude" or "codex"' }
-// The tag is a value the lane record stores (aco's docs/specs/lane-record.spec.md owns the schema), so a malformed one fails here.
-if (A.experiment !== undefined && !/^[a-z0-9-]{1,40}$/.test(A.experiment)) return { status: 'failed', stage: 'input', reason: 'experiment must be 1 to 40 lowercase letters, digits or hyphens' }
-// The head's word that this run is the first after a re-cut or a redone landing; a stray string must never count as true.
-if (A.recut !== undefined && typeof A.recut !== 'boolean') return { status: 'failed', stage: 'input', reason: 'recut must be true or false' }
-// The head's word that the lane's e2e drives nothing locally, so its tester starts after the CI read; a stray string must never count as true.
-if (A.e2eAfterCi !== undefined && typeof A.e2eAfterCi !== 'boolean') return { status: 'failed', stage: 'input', reason: 'e2eAfterCi must be true or false' }
-// The head's word, with its reason, that the lane changes nothing a person or agent drives, so no tester runs; the lane never infers it from prose.
-if (A.e2eNone !== undefined && !(typeof A.e2eNone === 'string' && /\S/.test(A.e2eNone))) return { status: 'failed', stage: 'input', reason: 'e2eNone must be a non-empty string: the reason no entry point is driven' }
-if (A.e2eNone !== undefined && (A.e2e || A.e2eAfterCi !== undefined)) return { status: 'failed', stage: 'input', reason: 'e2eNone excludes e2e and e2eAfterCi: a lane drives something or it does not' }
-// The operator's words, as the item quotes them; the lane's one entry to routing above the effort cap and to models the table lacks.
-if (A.operatorWord !== undefined && !(typeof A.operatorWord === 'string' && /\S/.test(A.operatorWord))) return { status: 'failed', stage: 'input', reason: 'operatorWord must be a non-empty string: the operator\'s words as the item quotes them' }
-const OPERATOR_WORD = A.operatorWord
-const MATERIAL = A.risk === 'material'
-const E2E_AFTER_CI = A.e2eAfterCi === true
-const E2E_NONE = A.e2eNone
-// Every gh call names the repository explicitly: agents start in the head's own checkout, which may be another repository.
-if (A.repo && !/^[\w.-]+\/[\w.-]+$/.test(A.repo)) return { status: 'failed', stage: 'input', reason: 'repo must be owner/name' }
-const R = A.repo ? ` -R ${A.repo}` : ''
-const IN_REPO = A.repo ? ` in ${A.repo}` : ''
-const REPO_API = `repos/${A.repo || '{owner}/{repo}'}`  // the REST path of the repository; the printer derives its own
-const TAG = `wf-${A.item}`
-// Separate budgets per phase plus one total: review usually needs 2-4 rounds, a tester or CI rarely more than 2.
-const B = { review: 5, test: 2, ci: 3, total: 8, ...A.budgets }
-const LEDGERS = A.ledgers || []
-const GENERATED = Object.entries(A.generated || {})
-// The one table of every role's model and effort (docs/contract/HEAD.md, "Model routing"), by the lane's risk: the models and the efforts each provider accepts,
-// with what the operator's word adds, and the effort cap per model that the word lifts (opus medium, others high).
-const LANE_MODEL_PROVIDER = { haiku: 'claude', sonnet: 'claude', opus: 'claude', 'gpt-6-astra': 'codex', 'gemini-4-neon': 'antigravity' }
-const OPERATOR_WORD_MODEL_PROVIDER = { fable: 'claude' }
-const LANE_PROVIDER_EFFORTS = { claude: ['low', 'medium', 'high'], codex: ['low', 'medium', 'high'], antigravity: ['high'] }
-const OPERATOR_WORD_PROVIDER_EFFORTS = { claude: ['low', 'medium', 'high', 'xhigh', 'max'] }
-const MODEL_PROVIDER = OPERATOR_WORD ? { ...LANE_MODEL_PROVIDER, ...OPERATOR_WORD_MODEL_PROVIDER } : LANE_MODEL_PROVIDER
-const PROVIDER_EFFORTS = OPERATOR_WORD ? { ...LANE_PROVIDER_EFFORTS, ...OPERATOR_WORD_PROVIDER_EFFORTS } : LANE_PROVIDER_EFFORTS
-const EFFORT_CAP = { opus: 'medium' }
-const WORD_HINT = OPERATOR_WORD ? '' : '; more needs the operator\'s word, passed as operatorWord and quoted in the item'
-// The one Claude gate: opus at high stands in while Codex is at its usage limit or refuses the gate model (docs/contract/HEAD.md, Reviews and gates); it is the one effort above medium opus may have.
-const GATE_STAND_IN = { model: 'opus', effort: 'high' }
-const isGateStandIn = (role, model, effort) => role === 'gate' && model === GATE_STAND_IN.model && effort === GATE_STAND_IN.effort
-const REVIEWER_PROVIDER = A.reviewer || 'claude'
-const HARD_ROW = { model: 'sonnet', effort: 'high' }
-const WRITER = MATERIAL ? HARD_ROW : { model: 'sonnet', effort: 'medium' }
-const CLAUDE_REVIEW = MATERIAL ? { model: 'opus', effort: 'medium' } : { model: 'sonnet', effort: 'high' }
-const CODEX_REVIEW = { model: 'gpt-6-astra', effort: MATERIAL ? 'high' : 'medium' }
-const DEFAULT_ROUTING = {
-  mechanical: { model: 'haiku', effort: 'low' },
-  copy: { model: 'sonnet', effort: 'low' },
-  build: WRITER, fix: WRITER,
-  rework: HARD_ROW,
-  test: { model: 'sonnet', effort: MATERIAL ? 'high' : 'medium' },
-  review: REVIEWER_PROVIDER === 'codex' ? CODEX_REVIEW : CLAUDE_REVIEW,
-  gate: { model: 'gpt-6-astra', effort: 'high' },
-}
-const routingProblem = A.routing === undefined ? null : routingRefusal(A.routing)
-if (routingProblem) return { status: 'failed', stage: 'input', reason: routingProblem }
-const ROUTING = Object.fromEntries(Object.entries(DEFAULT_ROUTING).map(([role, chosen]) => [role, { ...chosen, ...A.routing?.[role] }]))
-const MECHANICAL = { agentType: 'atelier:relay', ...ROUTING.mechanical }
-// The relay re-read copies a line of about 500 characters, which the mechanical tier garbles.
-const COPY = { agentType: 'atelier:relay', ...ROUTING.copy }
-const claudeRole = (role) => ({ model: ROUTING[role].model, effort: ROUTING[role].effort })
+const refusal = inputRefusal(A)
+if (refusal && !refusal.inRunView) return { status: 'failed', stage: 'input', reason: refusal.reason }
 
 // Every prompt opens with the delegated line, as do the parts'.
 const DELEGATED_LINE = 'This is a delegated step started by a head, not a main session: skip the session-start routine and do only this brief.'
 
 // Every path the lane stores or prints is repo-relative against these roots: the worktree, and once the lane has read them its symlink-resolved path and the main checkout.
 const checkoutRoots = [A.worktree]
-const entryProblem = badEntry('fixFirst', A.fixFirst, FINDING) || badEntry('foldIn', A.foldIn, FOLLOWUP)
-if (entryProblem) return { status: 'failed', stage: 'input', reason: entryProblem }
 // A part that throws is a problem naming it, which its caller stops on at the stage of its own step.
 // A Claude agent at its usage limit also sets claudeLimit, which turns every failure the lane reports afterwards into awaiting-head (openResult).
 let claudeLimit = null
@@ -252,13 +175,9 @@ let carriedOver = A.fixFirst || []
 // The batch a head carries in may come from a run that printed absolute paths.
 const carriedBatchRelative = () => ([A.fixFirst, A.foldIn, carriedOver] = [A.fixFirst, A.foldIn, carriedOver].map(entries => relativeEntries(entries, checkoutRoots)))
 carriedBatchRelative()
-let carriesBatch = carriedOver.length || A.foldIn?.length
+let carriesBatch = carriesEntries(A)
 let syncRaisedConflict = false  // the sync's conflict is the first finding of the carried batch
-if (A.deltaFrom && !SHA.test(A.deltaFrom)) return await openResult('failed', 'input', { reason: 'deltaFrom is not a sha' })
-// pr, tip and deltaFrom = tip without a batch is the pull run: the head's word that the lane is approved at tip and needs main.
-const PULL_RUN = Boolean(A.pr) && sameCommit(A.deltaFrom, A.tip) && !carriesBatch
-// Without a pull request, fixFirst or foldIn an empty delta has no reviewer to satisfy, and the lane cannot verify an earlier approval; the head names the honest resume. With a batch, the fixer's commits are the delta.
-if (sameCommit(A.deltaFrom, A.tip) && !carriesBatch && !PULL_RUN) return await openResult('failed', 'input', { reason: 'deltaFrom is the tip, so the delta is empty and nothing is reviewed. Start the run again without deltaFrom for a full review, name the commit before the commits no reviewer has seen as deltaFrom, or pass fixFirst or foldIn for a run that starts at the fixer.' })
+if (refusal) return await openResult('failed', 'input', { reason: refusal.reason })
 
 // A builder or fixer that ends without a result may leave commits or uncommitted work in the worktree. The lane saves
 // it (commit and push) and hands the head a resumable awaiting-head result; a worktree with nothing new keeps the failed result.

@@ -1,8 +1,0 @@
-claim_id = "d508222427524ac288ab507b5bfc0ef9"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "752d44815a2bc71966ad4859d117d5bfd1759aa0"
-branch = "claude/issue-1598-inputs-and-settings"
-scope = ["plugins/atelier/lane", "plugins/atelier/skills/aco/SKILL.md", "plugins/atelier/workflows", "tests"]
-opened_commit = "da9296cbdb87efb1eb6d0e1539eddcad38fd75d3"
-whole_reason = "The refusal, the tables it judges by and the settings derived from the same arguments move together, else each part would read the other's names."

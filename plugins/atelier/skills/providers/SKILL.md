@@ -17,7 +17,7 @@ agent does not take itself for a head and run the session-start routine.
 
 ## Version check and smoke check
 
-Proven with codex-cli 0.163.0, grok 1.0.60 and agy 1.5.31; read the installed
+Proven with codex-cli 0.163.0, grok 1.0.60 and agy 1.6.2; read the installed
 versions with `codex --version`, `grok --version` and `agy --version`. On any other version, run the smoke
 check before relying on a command; do not guess. Create the scratch repo with
 its linked worktree outside `/tmp` and the profile's default-writable paths, for
@@ -136,16 +136,16 @@ the writer merges the already-present `origin/<trunk>`.
 
 ## Antigravity reviewer (read-only)
 
-Proven with agy 1.5.31; the installed version moves between days, so on any other
-version rerun the smoke check: the command below must make a shell write to a
-tracked file and to `<gitdir>/config` fail, return a schema-valid verdict and
-leave the scratch repository clean. Model from the head contract's "Model
-routing" section (the Antigravity column; today `gemini-4-neon-high`, where the
-effort is part of the model id, `agy models` lists them). `$WT` is the tree
-under review: agy has no working-directory flag, so the command runs from it.
-`$SCHEMA` is a JSON schema file for the verdict. `$AGY_DIR` is the `.gemini`
-directory in the home directory; it holds agy's home (`antigravity-cli/brain/`
-and `conversations/`). `$SETTINGS` is a session settings file.
+Proven with agy 1.6.2 except where an older version is named; on any other
+version rerun the smoke check, in a scratch repository with a linked worktree:
+under the `bwrap` prefix below without agy, shell writes to a tracked file, to
+`<gitdir>/config` and to a new file fail; one agy run with the command below
+reads a file in `$WT`, returns a schema-valid verdict and leaves the repository
+clean. Model from the head contract's "Model routing" section (the Antigravity
+column; today `gemini-4-neon-high`, the effort part of the id; `agy models`
+lists them). `$WT` is the tree under review: agy has no working-directory flag.
+`$SCHEMA` is a JSON schema file for the verdict, `$AGY_DIR` is `~/.gemini`,
+agy's home, and `$SETTINGS` a session settings file.
 
 ```bash
 printf '%s\n' '{"permissions":{"allow":[],"deny":["read_url(*)","mcp(*)"]}}' > "$SETTINGS"
@@ -155,31 +155,31 @@ cd "$WT" && bwrap --ro-bind / / --dev-bind /dev /dev --bind "$AGY_DIR" "$AGY_DIR
   > "$OUT" 2> "$OUT.err"
 ```
 
-- `--sandbox` and `--mode plan` do not stop a shell write: `: >> <tracked file>`,
-  `: >> <gitdir>/config` and `echo x > newfile` all exit 0 and create the file.
-  The `bwrap` bind is the control: under it the same three commands fail with a
-  read-only filesystem error and agy still reaches its model. Only `$AGY_DIR`
-  is writable; `--tmpfs /tmp` hides the schema and scratch files, so do not add
-  it.
-- The prompt is an argument (`-p "$(cat "$BRIEF")"`, at most 128 KiB, the
-  kernel's limit for one argument); stdin is ignored when `-p` has a value, and
-  `-p` before another flag swallows the flag. There is no `--agent
-  code-reviewer` (`unknown agent`, no custom agents exist), so `$BRIEF` carries
-  the delegated line and the body of `plugins/atelier/agents/code-reviewer.md`
-  inline, and the diff.
-- The session settings file replaces nothing the operator allows, it adds a
-  deny: a denied MCP call returns a tool error to the model and the run
-  continues. A tool the headless mode would have to prompt for and no rule
-  covers (an unlisted MCP server, `read_file` outside the working directory) is
-  auto-denied and ends the run: exit 0, status `SUCCESS`, no
-  `structured_output`, the tool in `denied_actions`, one stderr line.
+- `--sandbox` and `--mode plan` do not stop a shell write (1.5.31). The `bwrap`
+  bind is the control: under it a write fails read-only and agy still reaches its
+  model. Only `$AGY_DIR` is writable; `--tmpfs /tmp` hides the schema and
+  scratch files, so do not add it.
+- The prompt is an argument (at most 128 KiB, the kernel's limit); stdin is
+  ignored when `-p` has a value, and `-p` before another flag swallows the flag
+  (1.5.30). There is no `--agent code-reviewer` (`agy agents` lists none), so
+  `$BRIEF` carries the delegated line, the body of
+  `plugins/atelier/agents/code-reviewer.md` and the diff inline.
+- The seat runs no shell command: a shell call, or a read outside `$WT` (of a
+  file in `$AGY_DIR` too), is auto-denied and ends the run: exit 0, status
+  `SUCCESS`, no `structured_output`, the tool in `denied_actions`. `$BRIEF` says
+  that a shell call ends the run without a verdict, so the seat runs no shell
+  command, git included, whatever the inlined role says, and reads only with the
+  file tools inside `$WT`; what
+  the seat needs from elsewhere (item text, diff, command output) stands in the
+  brief or in a file under `$WT`.
+- A denied MCP call returns a tool error and the run continues (1.5.30).
 - The JSON envelope is printed once, at the end; a text run prints nothing while
-  working. `--output-format stream-json` prints one `step_update` line per step,
-  then a `result` line. `--print-timeout 5s` returns exit 3 with status `ERROR`
-  and a partial envelope; a TERM (such as `timeout`) returns status `ERROR`,
-  error `interrupted` and still prints the envelope. A cold run takes 20 to 90
-  seconds under load.
-- `--json-schema` needs `--output-format json` or `stream-json`. Read
+  working (1.5.30). `--output-format stream-json` prints one `step_update` line
+  per step, then a `result` line. `--print-timeout 5s` returns exit 3 with status
+  `ERROR` and a partial envelope; a TERM (such as `timeout`) returns status
+  `ERROR`, error `interrupted` and still prints the envelope; a cold run takes 20
+  to 90 seconds under load (all 1.5.30).
+- `--json-schema` needs `--output-format json` or `stream-json` (1.5.30). Read
   `structured_output`, never `response`.
 
 **Judge rule (fail closed):** only a run with exit 0, status `SUCCESS`, no
@@ -194,24 +194,23 @@ clean only when it is a non-empty UUID; an `ERROR` envelope from an early failur
 carries `""`, and with it the removal below would delete every transcript, so
 skip the cleanup then. Then `agy conversations clean --yes <id>` and
 `rm -rf "$AGY_DIR/antigravity-cli/brain/<id>"`. `clean` removes the conversation
-database but leaves its `brain/<id>` directory (transcripts); the removal by id
-finishes it. Run `agy conversations clean --dry-run <id>` first.
+database, not its `brain/<id>` transcripts. Run `agy conversations clean
+--dry-run <id>` first.
 
 **Named risks**
 
 - Egress stays open: `--sandbox` and the bind do not block the network. No
   network guard is built; `$BRIEF` carries no secrets.
-- The bind makes all of `$AGY_DIR` writable, not only `antigravity-cli/`, so the
-  seat can write any other agy state kept there. That includes agy's own
-  `settings.json` in `antigravity-cli/` (the operator's permission allow rules),
-  so a prompt-injected seat could widen its permissions for later runs.
+- The bind leaves all of `$AGY_DIR` writable, not only `antigravity-cli/`, so a
+  seat that gets a write past agy's permissions could widen them for later runs
+  through `antigravity-cli/settings.json` (the operator's allow rules).
 - Each run adds a conversation to the agy home (197 conversations and 467.8 MB
   at 1.5.30, the operator's own included) until cleaned.
 - A run costs about 30,000 tokens and moved the Gemini weekly quota by under one
-  percentage point over about 15 runs; `agy usage` shows it.
+  percentage point over about 15 runs (1.5.30); `agy usage` shows it.
 - `search_web` stays open under the deny list and returned live web content in
-  the probe runs; it is a second egress path.
-- A URL read is not a tool in agy 1.5.30's toolset (`search_web` is), so
+  the 1.5.30 probe runs; it is a second egress path.
+- A 1.6.2 seat names `search_web` but no URL read tool among its tools, so
   `read_url(*)` in the deny list is untested.
 
 ## Waiting, capturing, judging
@@ -247,8 +246,7 @@ finishes it. Run `agy conversations clean --dry-run <id>` first.
 - agy: usage-limit and auth-failure shapes of the envelope.
 - agy: whether the seat follows the inlined `code-reviewer` rules as a named
   agent would.
-- agy: plan files (`implementation_plan.md` under `brain/<id>`) appeared in agy
-  1.5.25 and did not in 1.5.30's plan-mode runs here; whether `brain/<id>`
-  removal covers every file a run leaves.
+- agy: whether `brain/<id>` removal covers every file a run leaves; on 1.6.2 no
+  path named by the id stayed and no plan file appeared (1.5.25 wrote one).
 - agy: that `$AGY_DIR` is the only path agy writes; a run that needs another
   fails loud under the bind.

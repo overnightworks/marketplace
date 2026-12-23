@@ -347,7 +347,7 @@ such as `hand-1`, and `<file>` JSON you write:
 is `material` or `normal`, `land` always names the landing model. A stage is
 `none` only when no agent did it, and otherwise names its `<model>/<effort>`.
 A hand-written record names each stage's model by the lane's routing name (a key
-of `MODEL_PROVIDER` in `plugins/atelier/lane/main.js`), never by a model id;
+of `LANE_MODEL_PROVIDER` or `OPERATOR_WORD_MODEL_PROVIDER` in `plugins/atelier/lane/choice.js`), never by a model id;
 aco's check accepts either, so the slip shows only in its stats.
 `--ran` names every stage the file does not call `none`, except `land` (`review`
 alone for a dependency update); a stage

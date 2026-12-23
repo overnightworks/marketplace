@@ -18,7 +18,7 @@ starts after its look (`land`, below); the result lists `requiredHeadActions`.
    body, and a fixer whose fix changes the proof returns an amended `body`, which the lane posts; a
    run with no builder `body` quotes a pointer to the lane record. An answer
    without a `tip` ends like a builder without a result (checkpoint, below).
-2. Review: a fresh Claude reviewer (model and effort from `DEFAULT_ROUTING`). A
+2. Review: a fresh Claude reviewer (model and effort from `defaultRouting`). A
    material lane adds a Codex final gate, or an Antigravity or Claude gate through `routing.gate`. One normal lane in
    ten, the one whose item number is divisible by ten, gets the gate once, after its review approved
    a tip and before the tester and CI start: it reads the whole lane (`git diff origin/main...HEAD`,
@@ -128,16 +128,16 @@ The design skill is advice and never blocks a landing:
 
 - `risk`: `"normal"` (default) or `"material"`, which adds a Codex final gate (`gate` in `routing` may name Antigravity or the Opus stand-in instead).
 - `reviewer`: `"claude"` (default) or `"codex"`, which routes the review to Codex
-  (model and effort from `DEFAULT_ROUTING`).
+  (model and effort from `defaultRouting`).
 - `routing`: none by default. Per-role overrides `{role: {model, effort}}` of the
-  table at the top of the script, for `build`, `fix`, `rework`, `test`, `review`,
+  routing table (`lane/choice.js`), for `build`, `fix`, `rework`, `test`, `review`,
   `gate`, `mechanical` and `copy` (the agent that reads a relay line again after
   an unreadable copy).
 - `operatorWord`: none by default. A non-empty string, the operator's words as
   the item quotes them. With it, a `routing` override may name a Claude role
   at `xhigh` or `max` and the model `fable`, and the per-model effort cap does
-  not apply; the efforts each provider accepts are `PROVIDER_EFFORTS` in
-  `lane/main.js`, and a Codex role stays at `low`, `medium` or `high`. Provider
+  not apply; the efforts each provider accepts are `LANE_PROVIDER_EFFORTS` and
+  `OPERATOR_WORD_PROVIDER_EFFORTS` in `lane/choice.js`, and a Codex role stays at `low`, `medium` or `high`. Provider
   separation, reviewer independence and the stand-in rule hold as without it.
   Before any builder or reviewer starts, the branch step reads the item body and
   checks that the word equals the whole text between one pair of quotation
@@ -164,7 +164,7 @@ The design skill is advice and never blocks a landing:
   path stays unmerged after `git add`. A conflict that
   reaches any other file goes to a fixer (see the sync conflict below). Every
   entry needs a CI check that fails when the file is stale.
-- `budgets`: `B` in `lane/main.js` holds the defaults, the fix rounds per phase and
+- `budgets`: `B` in `lane/run.js` holds the defaults, the fix rounds per phase and
   in total; a partial object overrides single keys.
 - `deltaFrom`: none. A sha; review only the commits since it, after the head
   settled an awaiting-head result. Without it, a new run with `pr` and `tip` and
@@ -240,7 +240,7 @@ The design skill is advice and never blocks a landing:
 
 ## Routing defaults
 
-`DEFAULT_ROUTING` in `lane/main.js` is the table, by the lane's risk.
+`defaultRouting` in `lane/choice.js` is the table, by the lane's risk.
 
 - The fixer runs as `rework` from the third fix round of a run on,
   counted over review, test and ci rounds together. A continued run counts its

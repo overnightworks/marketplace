@@ -157,3 +157,10 @@ function takeTestBlocking() {
 }
 // A round after a settled one, on a later tip, re-checks the fix range of the findings that round raised; a first round and a retry of one without a verdict carry none.
 const fixRangeOfTest = () => lastTestedTip && !sameCommit(lastTestedTip, run.tip) ? { from: lastTestedTip, findings: lastTestRaised.length ? listFindings(lastTestRaised) : '(none: the fix answers CI or review only)' } : undefined
+
+// What other parts read of the tester: whether one runs, whether it has answered and the findings held for a fix batch.
+const testPending = () => Boolean(pendingTest)
+const testAnswered = () => testSettled
+const heldTestFindings = () => testBlocking
+// Review and tester (when the run declares one) both passed on the tip, so a CI read that stays refused leaves only the check runs for the head to read.
+const provenOnTip = () => approvedOn(run.history, run.tip) && !testBlocking.length && (E2E_NONE !== undefined || lastTestedTip === run.tip)

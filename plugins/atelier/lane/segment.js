@@ -22,25 +22,26 @@ function countFixRound(stage, role) {
 
 const segmentRunIdNow = () => segmentRunId(resumes ? resumedRunId(run.runId, resumes) : run.runId, segmentNumber)
 // A tester that has not answered belongs to the segment its answer lands in, so it counts as started only once it is judged.
-const segmentSlice = () => ({ history: run.history.slice(segmentFrom.history), fixRole: fixRolesRun.slice(segmentFrom.fixRoles).at(-1) ?? null, testStarted: startedStages.test && !pendingTest, builderRan: startedStages.build, reviewStarted: startedStages.review })
+const segmentSlice = () => ({ history: run.history.slice(segmentFrom.history), fixRole: fixRolesRun.slice(segmentFrom.fixRoles).at(-1) ?? null, testStarted: startedStages.test && !testPending(), builderRan: startedStages.build, reviewStarted: startedStages.review })
 // The stages the open segment started, in aco's order; a segment that started none (the run ending after a CI finding read at a proven point, with no fixer) stores nothing, since aco takes no empty --ran and a stage that did not run is never claimed.
 const stagesStarted = () => stagesRan(segmentSlice())
 
 // The counts are the run's up to now minus its up to the segment's start, so the segments sum to the unsplit run's figures.
 const segmentRecord = () => laneRecord({ routing: ROUTING, ...segmentSlice(), history: run.history, since: segmentFrom.history, fixRounds: fixRoundsSince(fixRoundsByStage, segmentFrom.fixRounds), risk: MATERIAL ? 'material' : 'normal', experiment: A.experiment, sample: recordedSample(), recut: A.recut === true, earlier: firstBegan })
 // The first segment begins right after the run's input checks (the branch check, or the sync and, unless it starts at a fixer, the scope check), a later one right before its first stage; a refused begin ends the run, since nothing is stored for the segment.
-// The run's first segment did none of its work, so its stop hands the run's own arguments back; a later one hands back its resume form (tip, and pr once open) with the batch it was about to fix, never a delta.
-async function beginRun(startTip = segmentStartTip, batch = {}) {
+// Returns what refused the begin and whether it is the run's first segment, or null once the open segment has begun.
+async function beginSegment(startTip = segmentStartTip) {
   if (segmentBegun) return null
   const runId = segmentRunIdNow()
   const begun = await beganRun({ item: A.item, runId, startTip, facts: laneFacts() }, printedLine, relay)
-  const unstored = segmentNumber === 1 ? 'this run on the claim, so the run did none of its work' : 'the next stored run of this lane run on the claim, so the run stopped before its next stage'
-  if (begun.problem) return await openResult('awaiting-head', 'record', { reason: `aco did not begin ${unstored}: ${begun.problem}`, next: segmentNumber === 1 ? headsRunForm() : batch })
+  if (begun.problem) return { problem: begun.problem, firstSegment: segmentNumber === 1 }
   began = begun.read
   firstBegan ??= begun.read
   segmentBegun = true
   return null
 }
+// The read of the run's first begin.
+const firstRead = () => firstBegan
 // The open segment's record goes to the claim once, with the stages the segment started; aco takes no empty --ran, so a begun segment that started no stage stores nothing and runs no relay.
 // A refusal that the run id holds another entry (the stopped run stored it before the resume) begins the segment under a new run id at the stored entry's end tip (a stored entry begun and never added gives its start tip), so the new entry follows it when it ended, and adds there; the stored entry stays and the run goes on.
 async function addRecord() {
@@ -71,16 +72,22 @@ const addUnderRunId = async (ran, { file, record }) => {
   if (!problem) lastStored = file
   return { problem: problem && reason === RUNS_CHANGED ? `the stored runs changed after aco read them, so this run needs a resume: ${problem}` : problem, reason }
 }
+
 // A proven point adds the open segment, ending at the tip, and the next segment starts from that tip; a segment that started no stage since the last point stores nothing.
-async function storeProvenPoint() {
+// Returns aco's refusal, or null once the next segment is open.
+async function closeSegment() {
   const refusedAdd = await addRecord()
-  if (refusedAdd) return await openResult('awaiting-head', 'record', { reason: refusedAddReason(refusedAdd, `by going on past the proven point at ${run.tip}`) })
+  if (refusedAdd) return refusedAdd
   segmentNumber++
   segmentBegun = false
   addAttempted = false
   segmentStartTip = run.tip
   segmentFrom = { history: run.history.length, fixRoles: fixRolesRun.length, fixRounds: { ...fixRoundsByStage } }
-  Object.assign(startedStages, { build: false, review: false, test: Boolean(pendingTest) })
-  // A tester still running is work to come: its answer needs a begun segment, and a run killed meanwhile must leave one with no record.
-  return pendingTest ? await beginRun() : null
+  Object.assign(startedStages, { build: false, review: false, test: testPending() })
+  return null
+}
+// The result names the last record file aco stored and shows what the read of the stored runs found (this run's follows and the earlier runs' approving shas), or names the failed read that leaves the misses out.
+const recordView = () => {
+  const { gap, follows, approved } = began ?? {}
+  return { ...(lastStored && { record: lastStored }), ...(gap && { missesGap: `the record leaves misses out, so aco shows the lane's misses as unknown: ${gap}` }), ...(began && !gap && { storedRuns: { follows, approved } }) }
 }

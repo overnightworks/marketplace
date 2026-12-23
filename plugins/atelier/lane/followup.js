@@ -27,17 +27,9 @@ const foldInsInRange = (foldIn, declinedBy = {}, lead = 'The fixer was also give
     .filter(Boolean).map(text => `\n${text}`).join('')
 }
 
-// A review that passes with in-place follow-ups open runs one batch per run, when the review and total budgets allow it. The batch's re-check
-// always runs the ordinary review, and the gate too when a fold-in came from the gate or the fix touched production on a material lane.
-// A follow-up the re-check raises, one the fixer declined and one left by a spent budget stay open for the head.
-let followUpBatchRun = false
-async function followUpBatch() {
-  if (followUpBatchRun || !inPlaceFollowups().length || run.spent.review >= B.review || run.spent.total >= B.total) return null
-  followUpBatchRun = true
-  const fixed = await fixRound([], "the passing review's follow-ups", ROUND.review, 'review', false)
-  if (fixed.stop) return fixed.stop
-  if (!fixed.range) return null
-  const withGate = MATERIAL && (fixed.gateAgain || fixed.foldIn.some(f => f.stage === 'gate'))
-  phase('Review')
-  return await settleReview(await reviewRound(withGate ? [REVIEW, GATE] : [REVIEW], fixed.range, fixed.deltaFrom)) ?? await storeProvenPoint()
+function openFollowups() {
+  const open = new Map()
+  run.followups.forEach(f => { if (!folded.has(findingKey(f)) && !open.has(findingKey(f))) open.set(findingKey(f), declined.has(findingKey(f)) ? { ...f, declined: declined.get(findingKey(f)) } : f) })
+  return [...open.values()]
 }
+const raisedBeforeTip = (open) => open.filter(f => f.tip && !sameCommit(f.tip, run.tip))

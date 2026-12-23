@@ -37,6 +37,7 @@ const run = {
   // A batch of CI findings only, every one disputed with counter-evidence and nothing committed, is a flake the lane re-runs once before the head sees it.
   flakeRerunUsed: false,
   productionSinceTest: false,  // any fix since the last end-to-end test touched production
+  needTest: !E2E_NONE,  // the tip needs a tester round
   productionSinceGate: false,  // any fix since the last unlimited gate result touched production
   gateRefused: false,  // a Codex gate refused its model in this run, so the stand-in ran for that reason
   reviewRefused: false,  // a Codex review seat refused its model in this run, so the stand-in ran for that reason

@@ -399,15 +399,20 @@ const WHOLE_LANE = 'the whole lane: git diff origin/main...HEAD'
 // The whole lane, with the head's answers when no delta carries them: they say what the lane's commits answer, which a review without a delta would otherwise not know.
 const wholeLaneRange = (answers, deltaFrom) => answers && !deltaFrom ? `${WHOLE_LANE}. The head's answers to findings of earlier runs, which commits of the lane may answer:\n${answers}` : WHOLE_LANE
 
+// What a review of the head's delta reads, and what those commits answer.
+function deltaReading({ deltaFrom, answers, pullRun }) {
+  const unseen = pullRun ? `the commits since the approved tip, which bring the lane up to date with main (main's clean changes are not shown; a lane edit inside a merge of main is)` : 'fix commits made for earlier blocking findings that no reviewer has seen yet'
+  // A pull run's merge answers no finding, so without the head's answers it names none.
+  const answered = pullRun && !answers ? '' : ` They answer:\n${answers || '(see the commit messages in the range)'}`
+  return `only this delta: git log -p --first-parent --remerge-diff ${deltaFrom}..HEAD — ${unseen}.${answered}`
+}
+
 // The range the first review round reads, and the commit it reviews from (none: the whole lane). Without a fixer's batch the head's
 // deltaFrom bounds it; with one the fixer's own range joins it. A fixer that changed nothing but answered in a body leaves no commit to
 // diff, so the re-check judges the whole tip against the bodies as they stand now.
 function firstReviewRange({ deltaFrom, answers, tip, item, pr, repoFlag, pullBody, fix, pullRun }) {
   const whole = wholeLaneRange(answers, deltaFrom)
-  const unseen = pullRun ? `the commits since the approved tip, which bring the lane up to date with main (main's clean changes are not shown; a lane edit inside a merge of main is)` : 'fix commits made for earlier blocking findings that no reviewer has seen yet'
-  // A pull run's merge answers no finding, so without the head's answers it names none.
-  const answered = pullRun && !answers ? '' : ` They answer:\n${answers || '(see the commit messages in the range)'}`
-  const delta = deltaFrom && `only this delta: git log -p --first-parent --remerge-diff ${deltaFrom}..HEAD — ${unseen}.${answered}`
+  const delta = deltaFrom && deltaReading({ deltaFrom, answers, pullRun })
   if (!fix) return { range: delta || whole, from: deltaFrom }
   const nothingNewSinceDelta = !fix.range && !fix.answeredOutside && sameCommit(deltaFrom, tip)  // an unchanged tip at deltaFrom leaves an empty delta
   const asDelta = deltaFrom && !fix.checkpointMet && !nothingNewSinceDelta  // without deltaFrom the round covers the whole lane

@@ -29,7 +29,7 @@ export async function laneTest(A) {
       `Run the lane's code, not the installed tool. ${testerTreeRule(A.worktree, A.tag, A.n, tip)} What to drive:\n${A.e2e}\n\nContract:\n${A.contract}\n\n${fixRange || ''}${A.blockingLine}${A.surfaceFacts}${A.surfaced ? recordingTesterFacts(names) : ''}\n` +
       `For every blocking finding give a scenario name in where, unique within your report, the command that shows it in repro, and — when it can be automated stably — a failing test draft ` +
       `under your scratch path in testDraft (a live or UI case stays a manual proof; leave testDraft empty then). ` +
-      `First create your own directory with \`mktemp -d ${A.scratch}/${A.tag}-e2e-${A.n}-XXXXXX\` and write only there, besides ${A.surfaced ? 'the recording file and ' : ''}your tree. For any server, browser or E2E run load the atelier:explorative-testing skill and follow its Probe stack section; use a free port above 8790 and keep your pid files in your directory. ` +
+      `${scratchFacts(A.scratch)} For any server, browser or E2E run load the atelier:explorative-testing skill and follow its Probe stack section; use a free port above 8790 and keep your pid files in your directory. ` +
       `Never touch another session's server. ` +
       `${TESTER_CI_PROOF_RULE} ${testerCiTipRule(A.repoApi, tip)} ` +
       `${A.ciRead ? testerCiReadRule(A.ciRead, pr, A.repoFlag) + ' ' : ''}` +

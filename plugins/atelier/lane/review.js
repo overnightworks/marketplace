@@ -162,7 +162,7 @@ export async function laneReview(A) {
 
   // A Claude reviewer that fails (no usable answer, an error, or verdict failed) is started once more as a fresh agent with the same brief. Only the second failure counts, with both texts.
   async function claudeReview(label, routing, role, range) {
-    const prompt = `${A.delegatedLine}\nWork read-only in ${A.worktree} on branch ${A.branch}: read files and run read-only commands freely; do not run tests and do not edit anything. ${A.noCheckout}\n` +
+    const prompt = `${A.delegatedLine}\nWork read-only in ${A.worktree} on branch ${A.branch}: read files and run read-only commands freely; do not run tests and do not edit anything. ${A.noCheckout} ${scratchFacts(A.scratch)}\n` +
       `Before judging, read the current item body (gh issue view ${A.item}${R} --json body --jq .body) and ${pullBodyReading({ pr: A.pr, repoFlag: R, pullBody: A.pullBody })}: the contract core and the verification evidence.\n` + reviewerBrief(role, range)
     const start = reviewLabel => safeAgent(prompt, { label: reviewLabel, phase: 'Review', schema: VERDICT, agentType: 'atelier:code-reviewer', ...routing })
     const first = await start(label)
@@ -190,7 +190,7 @@ export async function laneReview(A) {
     const emptyRevise = answer?.verdict === 'REVISE' && answer.blocking.length === 0
     if (!((answer?.verdict === 'failed' || emptyRevise) && answer.codexExit === 0)) return answer
     const rereading = safeAgent(
-      `${A.delegatedLine}\nYou are a courier re-reading a finished ${seat.name} review. Do not start ${seat.name}, do not review anything yourself and do not edit anything.\n` +
+      `${A.delegatedLine}\nYou are a courier re-reading a finished ${seat.name} review. Do not start ${seat.name}, do not review anything yourself and do not edit anything. ${scratchFacts(A.scratch)}\n` +
       `Read ${base}-out.json.exit and ${base}-out.json. If the exit status is 0 and the file is valid JSON, copy its verdict, blocking and followups verbatim into the StructuredOutput call, with reportPath ${base}-out.json and codexExit 0. ` +
       `Otherwise return verdict failed with the exit status in codexExit (-1 when there is no marker) and the reason in note.\n${STRUCTURED_OUTPUT_ONLY_LINE}`,
       { label: `${label}-reread`, phase: 'Review', schema: COURIER_VERDICT, ...MECHANICAL })
@@ -228,7 +228,7 @@ export async function laneReview(A) {
     const bodySteps = [appendBodies, ...seat.afterBodies(base)].join(' && ')
     const detachedRun = `echo $$ > ${base}-run.pid; ${seat.run(base, routing, A.worktree)}; echo $? > ${base}-out.json.exit.tmp && mv ${base}-out.json.exit.tmp ${base}-out.json.exit`
     const courierPrompt =
-      `${A.delegatedLine}\nYou are a courier for one independent ${seat.name} review. Do not review anything yourself and do not edit the repository.\n` +
+      `${A.delegatedLine}\nYou are a courier for one independent ${seat.name} review. Do not review anything yourself and do not edit the repository. ${scratchFacts(A.scratch)}\n` +
       `1. mkdir -p ${A.scratch} && rm -f ${base}-out.json ${base}-out.json.exit ${base}-out.json.exit.tmp ${base}-run.pid ${base}-brief.md ${base}-brief.md.tmp ${base}-run.log${seat.leftovers(base)}\n` +
       `2. Write the output schema and the brief file, append the current item body and pull request body to the brief and start ${seat.name} detached, recording its exit status in a marker file, with this one shell command line, exactly as written, never retyped from memory, split or summarised. The line cuts the brief out of your own transcript, where the text between the two marker lines below stands, and checks it against its checksum; you copy nothing yourself. ${seat.name} starts only if every step before it succeeded. If the line exits non-zero, ${seat.name} did not start: return verdict failed with codexExit -1 and the error in note.\n` +
       `   ${schemaSteps} && cd ${A.worktree} && ${cutBrief} && ${bodySteps} && { setsid nohup bash -c ${shellQuoted(detachedRun)} > ${base}-run.log 2>&1 & }\n` +

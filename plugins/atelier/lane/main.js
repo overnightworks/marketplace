@@ -132,7 +132,7 @@ const localCheckFacts =
 const TURN_BUDGET = { build: 150, fix: 150 }
 const turnFacts = (role) => `You have ${TURN_BUDGET[role]} turns; do not stop earlier on a guess of how many are left. Work cut at the cap is committed and handed to a finisher.`
 
-const driveFacts = `Any drive you run keeps its pidfiles and evidence under ${A.scratch}.`
+const driveFacts = `${scratchFacts(A.scratch)} Any drive you run keeps its pidfiles and evidence in that directory.`
 
 const BLOCKING_LINE =
   `Mark every finding **blocking** or **follow-up** as the contract's section "Reviews" defines them, the tripwire exception included. ` +

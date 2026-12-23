@@ -175,11 +175,9 @@ let carriedOver = A.fixFirst || []
 // The batch a head carries in may come from a run that printed absolute paths.
 const carriedBatchRelative = () => ([A.fixFirst, A.foldIn, carriedOver] = [A.fixFirst, A.foldIn, carriedOver].map(entries => relativeEntries(entries, checkoutRoots)))
 carriedBatchRelative()
-let carriesBatch = carriedOver.length || A.foldIn?.length
+let carriesBatch = carriesEntries(A)
 let syncRaisedConflict = false  // the sync's conflict is the first finding of the carried batch
 if (refusal) return await openResult('failed', 'input', { reason: refusal.reason })
-// pr, tip and deltaFrom = tip without a batch is the pull run: the head's word that the lane is approved at tip and needs main.
-const PULL_RUN = Boolean(A.pr) && sameCommit(A.deltaFrom, A.tip) && !carriesBatch
 
 // A builder or fixer that ends without a result may leave commits or uncommitted work in the worktree. The lane saves
 // it (commit and push) and hands the head a resumable awaiting-head result; a worktree with nothing new keeps the failed result.

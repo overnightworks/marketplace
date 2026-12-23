@@ -35,12 +35,16 @@ function argumentProblem(args) {
   return routingProblem || badEntry('fixFirst', args.fixFirst, FINDING) || badEntry('foldIn', args.foldIn, FOLLOWUP)
 }
 
+// Whether the head carries a batch in, so the run starts at the fixer.
+const carriesEntries = (args) => args.fixFirst?.length || args.foldIn?.length
+// pr, tip and deltaFrom = tip without a batch is the pull run: the head's word that the lane is approved at tip and needs main. It is read before the refusal is returned, so a sha that is no string must not reach sameCommit.
+const isPullRun = (args) => Boolean(args.pr) && typeof args.tip === 'string' && sameCommit(args.deltaFrom, args.tip) && !carriesEntries(args)
+
 // Why deltaFrom cannot name the run's delta, or null.
 function deltaFromProblem(args) {
   if (args.deltaFrom && !SHA.test(args.deltaFrom)) return 'deltaFrom is not a sha'
   // Without a pull request, fixFirst or foldIn an empty delta has no reviewer to satisfy, and the lane cannot verify an earlier approval; the head names the honest resume. With a batch, the fixer's commits are the delta.
-  const carriesEntries = args.fixFirst?.length || args.foldIn?.length
-  if (sameCommit(args.deltaFrom, args.tip) && !carriesEntries && !args.pr) return 'deltaFrom is the tip, so the delta is empty and nothing is reviewed. Start the run again without deltaFrom for a full review, name the commit before the commits no reviewer has seen as deltaFrom, or pass fixFirst or foldIn for a run that starts at the fixer.'
+  if (sameCommit(args.deltaFrom, args.tip) && !carriesEntries(args) && !isPullRun(args)) return 'deltaFrom is the tip, so the delta is empty and nothing is reviewed. Start the run again without deltaFrom for a full review, name the commit before the commits no reviewer has seen as deltaFrom, or pass fixFirst or foldIn for a run that starts at the fixer.'
   return null
 }
 

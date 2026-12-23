@@ -2,6 +2,7 @@
 const A = args || {}
 const OPERATOR_WORD = A.operatorWord
 const MATERIAL = A.risk === 'material'
+const PULL_RUN = isPullRun(A)
 const E2E_AFTER_CI = A.e2eAfterCi === true
 const E2E_NONE = A.e2eNone
 const R = A.repo ? ` -R ${A.repo}` : ''

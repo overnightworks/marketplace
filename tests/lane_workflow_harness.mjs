@@ -747,19 +747,6 @@ export const withHome = { ...noWait, printerTransform: printer => noWait.printer
 // Screens against the worktree the lane is given, which the printer otherwise takes as the current directory.
 export const withWorktree = { ...noWait, printerTransform: printer => noWait.printerTransform(printer).replace("Commands('.', worktree)", 'Commands(worktree, worktree)') }
 
-// The value a top-level constant of the bundle holds, such as a brief sentence the lane prints or a bound it keeps; a name the bundle does not declare throws.
-export const bundleConstant = async (name) => {
-  const declaration = `const ${name} = `
-  const source = laneSource()
-  if (!new RegExp(`^${declaration}`, 'm').test(source)) throw new Error(`the bundle declares no top-level constant ${name}`)
-  const context = vm.createContext({})
-  const reading = vm.runInContext(`(async function (args, agent) {\n${source.replace(new RegExp(`^${declaration}`, 'm'), `${declaration}__constant = `)}\n})`, context)
-  // The constant is assigned while the script's top level runs, before its first agent call, which this stand-in refuses.
-  await reading({}, async () => { throw new Error('no agent runs') }).catch(() => {})
-  if (context.__constant === undefined) throw new Error(`the bundle never assigned the constant ${name}`)
-  return context.__constant
-}
-
 // Returns once the condition holds and fails naming the condition when it does not within the seconds; the condition is a named function, so its name says what the test waited for.
 export const waitFor = async (condition, seconds) => {
   const POLL_MILLISECONDS = 50
@@ -769,9 +756,21 @@ export const waitFor = async (condition, seconds) => {
   }
 }
 
-// Asserts that a prompt holds, whole, each sentence the named top-level constants of the bundle write.
+// Every part a test can import: main.js is the run itself and meta.js the script's header. A part that reads the run's arguments reads them from the runtime's global, which holds none here.
+const LANE_PARTS = new URL('../plugins/atelier/lane/', import.meta.url)
+const laneParts = () => {
+  globalThis.args = undefined
+  return Promise.all(fs.readdirSync(LANE_PARTS).filter(name => name.endsWith('.js') && !['main.js', 'meta.js'].includes(name)).map(name => import(new URL(name, LANE_PARTS))))
+}
+
+// Asserts that a prompt holds, whole, each sentence the named constants of the parts write.
 export const briefStates = async (prompt, ...names) => {
-  for (const name of names) assert.ok(prompt.includes(await bundleConstant(name)), `the brief states ${name}`)
+  const parts = await laneParts()
+  for (const name of names) {
+    const declaring = parts.filter(part => name in part)
+    assert.equal(declaring.length, 1, `one part exports ${name}`)
+    assert.ok(prompt.includes(declaring[0][name]), `the brief states ${name}`)
+  }
 }
 
 export const resumeTip = 'c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0'

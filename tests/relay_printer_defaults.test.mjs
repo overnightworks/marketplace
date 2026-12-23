@@ -3,12 +3,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { bundleConstant } from './lane_workflow_harness.mjs'
+import { RELAY_SHARED as shared } from '../plugins/atelier/lane/baked.js'
+import { relayDefaults, withoutDefaults } from '../plugins/atelier/lane/relay.js'
 
 const PRINTER = fileURLToPath(new URL('../plugins/atelier/lane/printer.py', import.meta.url))
-const shared = await bundleConstant('RELAY_SHARED')
-const withoutDefaults = await bundleConstant('withoutDefaults')
-const relayDefaults = await bundleConstant('relayDefaults')
 const plain = (value) => JSON.parse(JSON.stringify(value))
 
 // The values a copier or a command could report in place of a default: each one equal to some default only by loose comparison (0 and false, an empty text and null) or not at all.

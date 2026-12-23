@@ -19,7 +19,7 @@ test('lane-record: a lane that is ready to land writes the stages it ran, no fin
   assert.equal(result.record, recordFile)
   assert.deepEqual(writtenRecord(run), {
     version: 1,
-    stages: { build: modelAndEffort(result.routing, 'build'), fix: 'none', review: modelAndEffort(result.routing, 'review'), test: modelAndEffort(result.routing, 'test'), gate: 'none', land: modelAndEffort(result.routing, 'mechanical') },
+    stages: { build: 'none', fix: 'none', review: modelAndEffort(result.routing, 'review'), test: modelAndEffort(result.routing, 'test'), gate: 'none', land: modelAndEffort(result.routing, 'mechanical') },
     fix_rounds: { review: 0, gate: 0, ci: 0, test: 0 },
     blocking: { review: 0, gate: 0, ci: 0, test: 0 },
     misses: { review: 0, gate: 0, ci: 0, test: 0 },
@@ -33,9 +33,9 @@ test('lane-record: a lane that is ready to land writes the stages it ran, no fin
 
 // The tag makes the record's CRC32 end in "cd", which the harness once cut out of the courier command together with the file argument after it.
 test('lane-record: a record whose CRC32 ends in cd still reaches the file through the courier command', async () => {
-  const run = await runLane({ ...resumeArgs, experiment: 'trial-454' }, { ...reachesTheEnd, 'r0-review': APPROVE })
+  const run = await runLane({ ...resumeArgs, experiment: 'trial-281' }, { ...reachesTheEnd, 'r0-review': APPROVE })
   assert.equal(run.result.status, 'ready-to-land', run.result.reason)
-  assert.equal(writtenRecord(run).experiment, 'trial-454')
+  assert.equal(writtenRecord(run).experiment, 'trial-281')
   const [, checksum] = run.agentCalls.add.prompt.match(/^BRIEF-START \S+-([0-9a-f]{8})$/m)
   assert.ok(checksum.endsWith('cd'), `the add courier carries no checksum ending in cd: ${checksum}`)
 })

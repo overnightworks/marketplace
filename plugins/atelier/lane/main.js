@@ -320,8 +320,8 @@ const reviewerRow = (r, owedRange) => ({ key: r.key, provider: r.provider, role:
 async function reviewRound(which, range, from, sampledLook) {
   const beginStop = await beginRun()
   if (beginStop) return { which, results: [], verdict: { state: 'stopped', stop: beginStop }, range, from }
-  // The sampled look is the gate alone and may be skipped, so it never marks the review stage as started.
-  if (!sampledLook) startedStages.review = true
+  // The review stage is the independent review alone: a round of only the gate or its stand-in, the sampled look included, never marks it as started.
+  if (which.includes(REVIEW)) startedStages.review = true
   const after = sampledLook?.after ?? spent.total
   const owedRange = takeOwedGateRange()
   const reviewers = which.map(r => reviewerRow(r, owedRange))

@@ -76,24 +76,19 @@ function blockingStages(history, approvedBefore) {
 
 const historyRan = (history, key) => history.some(entry => entry.by === key || entry.by?.startsWith(`${key}-`))
 
-// The stages the history and the fixers show for fix, test and gate, a tester that started counting as the test; a stand-in review is the gate that ran.
-const stagesOfHistory = ({ history, fixRole, testStarted }) => ({ fix: Boolean(fixRole), test: testStarted || historyRan(history, 'e2e'), gate: GATE_KEYS.some(key => historyRan(history, key)) })
-
 // The stages this segment started, in the order aco names them; the record's own slots and the --ran stages of aco lane-record add read this one history.
+// A tester that started counts as the test; a stand-in review is the gate that ran.
 function stagesRan({ history, fixRole, testStarted, builderRan, reviewStarted }) {
-  const ofHistory = stagesOfHistory({ history, fixRole, testStarted })
-  return [['build', builderRan], ['review', reviewStarted], ...Object.entries(ofHistory)].filter(([, ran]) => ran).map(([stage]) => stage)
+  const started = { build: builderRan, review: reviewStarted, fix: Boolean(fixRole), test: testStarted || historyRan(history, 'e2e'), gate: GATE_KEYS.some(key => historyRan(history, key)) }
+  return Object.keys(started).filter(stage => started[stage])
 }
 
-// The model and effort each stage ran on, or none for a stage that did not run.
-function stageChoices({ routing, history, fixRole, testStarted }) {
+// The model and effort each stage ran on, or none for a stage the segment did not start; land always names the landing choice.
+function stageChoices({ routing, ...segment }) {
+  const ran = stagesRan(segment)
+  const roles = { build: 'build', fix: segment.fixRole, review: 'review', test: 'test', gate: REVIEWER_ROUTING_ROWS[GATE_KEYS.findLast(key => historyRan(segment.history, key))], land: 'mechanical' }
   const choiceOf = (role) => `${routing[role].model}/${routing[role].effort}`
-  const ofHistory = stagesOfHistory({ history, fixRole, testStarted })
-  const choiceOrNone = (ran, role) => ran ? choiceOf(role) : 'none'
-  return {
-    build: choiceOf('build'), fix: choiceOrNone(ofHistory.fix, fixRole), review: choiceOf('review'),
-    test: choiceOrNone(ofHistory.test, 'test'), gate: choiceOrNone(ofHistory.gate, REVIEWER_ROUTING_ROWS[GATE_KEYS.findLast(key => historyRan(history, key)) ?? 'gate']), land: choiceOf('mechanical'),
-  }
+  return Object.fromEntries(RECORD_STAGES.map(stage => [stage, stage === 'land' || ran.includes(stage) ? choiceOf(roles[stage]) : 'none']))
 }
 
 // Each review and gate verdict with the commit it judged, oldest first; a verdict that is neither approve nor revise, or whose commit is not a full sha, states nothing aco reads.
@@ -140,16 +135,16 @@ function findingCounts(history, approvedBefore) {
 // so the records of a segmented run sum to the figures of one unsplit run. A miss a later fix proof takes back stays counted in the record it was stored in.
 // A finding that an earlier segment raised with a fix proof and a later one raises again without one leaves its blocking count in the earlier record and its miss in the later: a segment's misses may exceed its blocking.
 // The misses stay at or below the blocking findings over the claim's stored runs where aco knows the counts (it judges each add, not each record, and leaves a lost run's count unjudged).
-function laneRecord({ routing, history, since = 0, fixRole, testStarted = false, fixRounds, risk, experiment, sample, recut, earlier }) {
+function laneRecord({ routing, history, since = 0, fixRole, testStarted = false, builderRan, reviewStarted, fixRounds, risk, experiment, sample, recut, earlier }) {
   const slice = history.slice(since)
-  const stages = stageChoices({ routing, history: slice, fixRole, testStarted })
+  const stages = stageChoices({ routing, history: slice, fixRole, testStarted, builderRan, reviewStarted })
   const approvedBefore = approvedBeforeRun(earlier)
   const [total, before] = [findingCounts(history, approvedBefore), findingCounts(history.slice(0, since), approvedBefore)]
   const delta = (kind) => Object.fromEntries(FINDING_STAGE_NAMES.map(stage => [stage, Math.min(RECORD_COUNT_LIMIT, Math.max(0, total[kind][stage] - before[kind][stage]))]))
   const [blocking, misses] = [delta('blocking'), delta('misses')]
   return {
     version: RECORD_VERSION,
-    stages: Object.fromEntries(RECORD_STAGES.map(stage => [stage, stages[stage]])),
+    stages,
     fix_rounds: Object.fromEntries(FINDING_STAGE_NAMES.map(stage => [stage, Math.min(RECORD_COUNT_LIMIT, fixRounds[stage])])),
     blocking,
     ...(earlier?.gap ? {} : { misses }),

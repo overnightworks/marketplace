@@ -11,13 +11,15 @@ const isGateStandIn = (role, model, effort) => role === 'gate' && model === GATE
 const HARD_ROW = { model: 'sonnet', effort: 'high' }
 const defaultRouting = (material, reviewer) => {
   const writer = material ? HARD_ROW : { model: 'sonnet', effort: 'medium' }
+  const claudeReview = material ? { model: 'opus', effort: 'medium' } : { model: 'sonnet', effort: 'high' }
+  const codexReview = { model: 'gpt-6-astra', effort: material ? 'high' : 'medium' }
   return {
     mechanical: { model: 'haiku', effort: 'low' },
     copy: { model: 'sonnet', effort: 'low' },
     build: writer, fix: writer,
     rework: HARD_ROW,
     test: { model: 'sonnet', effort: material ? 'high' : 'medium' },
-    review: reviewer === 'codex' ? { model: 'gpt-6-astra', effort: material ? 'high' : 'medium' } : material ? { model: 'opus', effort: 'medium' } : { model: 'sonnet', effort: 'high' },
+    review: reviewer === 'codex' ? codexReview : claudeReview,
     gate: { model: 'gpt-6-astra', effort: 'high' },
   }
 }

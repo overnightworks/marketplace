@@ -102,7 +102,7 @@ exit "$FAKE_DOOR_CODE"
 // aco's `--json` success answer of a begin or an add (its docs/specs/lane-record.spec.md, LANREC-69), as a relay agent that ran aco itself prints it; the fake aco prints the same shape with its item and run substituted.
 export const acoAnswer = (reason, runId, item = 1) => JSON.stringify({ ok: true, reason, item, branch: null, run: runId, ...(reason.endsWith('added') ? { stored: 1 } : { follows: true }) })
 // recording add logs its arguments in a file beside the fake, prints FAKE_RECORDING_OUTPUT and exits 0, or prints FAKE_RECORDING_ERROR and exits 2, as aco does.
-// aco lane-record reads no network: check prints the file path on success and FAKE_RECORD_ERROR makes it refuse the file, as aco does; begin and add log their arguments in a file beside the fake and
+// aco lane-record reads no network: begin and add log their arguments in a file beside the fake, an add under a run id already added answers already_added, and
 // FAKE_BEGIN_ERROR and FAKE_ADD_ERROR make them refuse, as aco does, with the exit code FAKE_REFUSAL_CODE (124 as the relay's timeout does); FAKE_BEGIN_ANSWER is a begin's success answer; a refusal prints aco's `--json` object with the reason token FAKE_REFUSAL_REASON beside the error line, but a timeout prints none.
 // The begin and its retry are two relay agents, so each takes its own scenario. An add refuses only once FAKE_ADDS_BEFORE_ADD_REFUSAL adds are logged, and for FAKE_ADD_REFUSALS adds,
 // and FAKE_LATER_BEGIN_ERROR makes a begin refuse once FAKE_ADDS_BEFORE_REFUSAL adds are logged; show prints FAKE_SHOW_OUTPUT with the run id of the logged begin in place of @RUN@, or fails with FAKE_SHOW_CODE and FAKE_SHOW_ERROR.
@@ -112,14 +112,13 @@ refuse() { logged "$@"; [ -z "$FAKE_REFUSAL" ] || { printf '%s\\n' "$FAKE_REFUSA
 answered() { printf '%s\\n' "$1" | sed "s/@RUN@/$3/;s/\\"item\\":0/\\"item\\":$2/"; }
 case "$1 $2" in
   "check "*) printf '%s\\n' "$*" >> "$0.checked"; [ -z "$FAKE_CHECK_ERROR" ] || { printf '%s\\n' "$FAKE_CHECK_ERROR" >&2; exit 2; }; [ -z "$FAKE_CHECK_OUTPUT" ] || printf '%s\\n' "$FAKE_CHECK_OUTPUT"; exit 0 ;;
-  "lane-record check") [ -z "$FAKE_RECORD_ERROR" ] || { printf '%s\\n' "$FAKE_RECORD_ERROR" >&2; exit 2; }; printf 'lane record %s\\n' "$3"; exit 0 ;;
   "lane-record begin") FAKE_REFUSAL=$FAKE_BEGIN_ERROR; [ -z "$FAKE_LATER_BEGIN_ERROR" ] || [ "$(cat "$0.lane-record" 2>/dev/null | grep -c '^lane-record add ')" -lt "$FAKE_ADDS_BEFORE_REFUSAL" ] || FAKE_REFUSAL=$FAKE_LATER_BEGIN_ERROR; refuse "$@"; run=$(printf '%s\\n' "$*" | sed -n 's/.* --run \\([0-9a-f-]*\\).*/\\1/p'); [ -n "$FAKE_BEGIN_ANSWER" ] && printf '%s\\n' "$FAKE_BEGIN_ANSWER" || answered '${acoAnswer('begun', '@RUN@', 0)}' "$3" "$run"; exit 0 ;;
   "lane-record show") [ "$FAKE_SHOW_CODE" = 0 ] || { printf '%s\\n' "$FAKE_SHOW_ERROR" >&2; exit "$FAKE_SHOW_CODE"; }; run=$(sed -n 's/.* --run \\([0-9a-f-]*\\).*/\\1/p' "$0.lane-record" | tail -1); printf '%s' "$FAKE_SHOW_OUTPUT" | sed "s/@RUN@/$run/g"; exit 0 ;;
   "land "*) printf '%s\\n' "$*" >> "$0.land"; [ -z "$FAKE_LAND_SLEEP" ] || sleep "$FAKE_LAND_SLEEP"; [ "$FAKE_PR_HEAD" = "$4" ] || { printf 'ERROR: pull request head %s is not the pinned %s\\n' "$FAKE_PR_HEAD" "$4" >&2; exit 2; }; printf '%s\\n' "$FAKE_LAND_OUTPUT"; exit "$FAKE_LAND_CODE" ;;
   "item show") [ "$3" != "$FAKE_PARENT" ] || { [ -z "$FAKE_PARENT_ERROR" ] || { printf '%s\\n' "$FAKE_PARENT_ERROR" >&2; exit 2; }; printf '%s\\n' "$FAKE_PARENT_SHOW"; exit 0; }; [ -z "$FAKE_ITEM_SHOW_ERROR" ] || { printf '%s\\n' "$FAKE_ITEM_SHOW_ERROR" >&2; exit 2; }; printf '{"ok":true,"reason":"shown","state":"%s","parent":%s}\\n' "$FAKE_ITEM_STATE" "$FAKE_PARENT_JSON"; exit 0 ;;
   "item edit") [ -z "$FAKE_NOW_ERROR" ] || { printf '%s\\n' "$FAKE_NOW_ERROR" >&2; exit 2; }; grep -qxF -- "$3 $5" "$0.now" 2>/dev/null || printf '%s %s\\n' "$3" "$5" >> "$0.now"; exit 0 ;;
   "recording add") printf '%s\\n' "$*" >> "$0.recording"; [ -z "$FAKE_RECORDING_ERROR" ] || { printf '%s\\n' "$FAKE_RECORDING_ERROR" >&2; exit 2; }; printf '%s\\n' "$FAKE_RECORDING_OUTPUT"; exit 0 ;;
-  "lane-record add") FAKE_REFUSAL=$FAKE_ADD_ERROR; adds=$(cat "$0.lane-record" 2>/dev/null | grep -c '^lane-record add '); { [ "$adds" -ge "$FAKE_ADDS_BEFORE_ADD_REFUSAL" ] && [ "$adds" -lt $((FAKE_ADDS_BEFORE_ADD_REFUSAL + FAKE_ADD_REFUSALS)) ]; } || FAKE_REFUSAL=; refuse "$@"; run=$(printf '%s\\n' "$*" | sed -n 's/.* --run \\([0-9a-f-]*\\).*/\\1/p'); answered '${acoAnswer('added', '@RUN@', 0)}' "$3" "$run"; exit 0 ;;
+  "lane-record add") FAKE_REFUSAL=$FAKE_ADD_ERROR; adds=$(cat "$0.lane-record" 2>/dev/null | grep -c '^lane-record add '); { [ "$adds" -ge "$FAKE_ADDS_BEFORE_ADD_REFUSAL" ] && [ "$adds" -lt $((FAKE_ADDS_BEFORE_ADD_REFUSAL + FAKE_ADD_REFUSALS)) ]; } || FAKE_REFUSAL=; refuse "$@"; run=$(printf '%s\\n' "$*" | sed -n 's/.* --run \\([0-9a-f-]*\\).*/\\1/p'); [ "$(grep -c "^lane-record add .* --run $run " "$0.lane-record")" -gt 1 ] && answered '${acoAnswer('already_added', '@RUN@', 0)}' "$3" "$run" || answered '${acoAnswer('added', '@RUN@', 0)}' "$3" "$run"; exit 0 ;;
 esac
 ${NETWORK_DOWN}[ -z "$FAKE_BRIEF_ERROR" ] || printf '%s\\n' "$FAKE_BRIEF_ERROR" >&2
 printf '%s' "$FAKE_BRIEF_OUTPUT"
@@ -151,7 +150,7 @@ export const withoutEmptyEntries = (values) => Object.fromEntries(Object.entries
   .filter(entry => !isEmptyEntry(entry))
   .map(([key, value]) => [key, value && typeof value === 'object' && !Array.isArray(value) ? withoutEmptyEntries(value) : value]))
 export const withoutEmpty = copiedWith(withoutEmptyEntries)
-// A relay command line whose arguments a harness rewrites on purpose (the scratch directory of the record courier, the nonce a scenario prints), signed again with the CRC32 of the new arguments: only a scenario's typedCommand leaves its line unsigned.
+// A relay command line whose arguments a harness rewrites on purpose (the scratch directory of a courier, the nonce a scenario prints), signed again with the CRC32 of the new arguments: only a scenario's typedCommand leaves its line unsigned.
 const SHELL_WORD = /'(?:[^']|'\\'')*'|[^\s']+/g
 const LAUNCHER_CALL = /atelier_relay\.py [0-9a-f]{40}/g
 // The values the shell hands the program for these words: single-quoted ones and bare ones.
@@ -162,8 +161,14 @@ const resignedCall = (call) => {
   const values = shellValues(words.slice(0, -1))
   return `${command}${words.slice(0, -1).join(' ')} ${zlib.crc32(values.join('\0')).toString(16).padStart(8, '0')}`
 }
-// A line may chain launcher calls (the record courier's brief cut, then the record step), each under a CRC of its own.
+// A line may chain launcher calls (a courier's brief cut, then its step), each under a CRC of its own.
 export const resigned = (line) => line.split(' && ').map(resignedCall).join(' && ')
+// A courier's line with a test's scratch directory in place of the lane's: in every call, or in the brief cut alone where the calls after it read no file.
+const inTestScratch = (line, laneScratch, scratch, cutOnly) => {
+  const moved = (calls) => resigned(calls.replaceAll(`'${laneScratch}'`, `'${scratch}'`).replaceAll(`'${laneScratch}/`, `'${scratch}/`))
+  const [cut, ...rest] = line.split(' && ')
+  return cutOnly ? [moved(cut), ...rest].join(' && ') : moved(line)
+}
 
 // The relay command runs the plugin's launcher, which finds the printer by its git blob id in the launcher's own plugin root. A test runs the real launcher in a temporary root of its own, whose printer.py is a transformed copy of
 // the real one: the lane's worktree is absent in a test and the printer's sleeps would hold the run, so the copy skips both (a line-keeping edit, so a coverage run still attributes to the true lines), and a test may change the copy further
@@ -286,7 +291,7 @@ const mergeTreeEnvironment = (scenario) => ({
 })
 const gitEnvironment = (scenario, newestTip, branch) => ({ ...headEnvironment(scenario, newestTip, branch), ...mergeTreeEnvironment(scenario) })
 const recordEnvironment = (scenario) => ({
-  FAKE_RECORD_ERROR: scenario.record_error ?? '', FAKE_BEGIN_ERROR: scenario.begin_error ?? '', FAKE_REFUSAL_CODE: scenario.refusal_code ?? 2, FAKE_BEGIN_ANSWER: scenario.begin_answer ?? '', FAKE_REFUSAL_REASON: scenario.refusal_reason ?? 'unavailable', FAKE_ADD_ERROR: scenario.add_error ?? '', FAKE_RECORDING_ERROR: scenario.recording_error ?? '', FAKE_RECORDING_OUTPUT: scenario.recording_output ?? STORED_DIGEST, FAKE_SHOW_CODE: scenario.show_code ?? 0, FAKE_SHOW_ERROR: scenario.show_error ?? '', FAKE_RESOLVE_CODE: scenario.resolve_code ?? 0,
+  FAKE_BEGIN_ERROR: scenario.begin_error ?? '', FAKE_REFUSAL_CODE: scenario.refusal_code ?? 2, FAKE_BEGIN_ANSWER: scenario.begin_answer ?? '', FAKE_REFUSAL_REASON: scenario.refusal_reason ?? 'unavailable', FAKE_ADD_ERROR: scenario.add_error ?? '', FAKE_RECORDING_ERROR: scenario.recording_error ?? '', FAKE_RECORDING_OUTPUT: scenario.recording_output ?? STORED_DIGEST, FAKE_SHOW_CODE: scenario.show_code ?? 0, FAKE_SHOW_ERROR: scenario.show_error ?? '', FAKE_RESOLVE_CODE: scenario.resolve_code ?? 0,
 })
 // The fake git's answers to the checkout's top-level directory and common git directory.
 const checkoutEnvironment = (scenario) => ({ FAKE_TOPLEVEL: scenario.toplevel ?? '', FAKE_COMMON_DIR: scenario.common_dir ?? '' })
@@ -408,7 +413,7 @@ export async function runLane(args, answers = {}, options = {}) {
   const LIMIT_PROBE = 'limit-probe-'
   // A rate-limit wait agent answers with the scenario of the relay agent it waits for.
   const baseLabel = (label) => (label.endsWith(REREAD) ? label.slice(0, -REREAD.length) : label).replace(/-wait-\d+$/, '')
-  const isRelayed = (label) => /^(branch|begin|add|recording-|untree-|sync|scope-|ci-read-|fix-|checkpoint-|record-|patch-|open|land|aftermath)/.test(baseLabel(label))
+  const isRelayed = (label) => /^(branch|begin|add|recording-|untree-|sync|scope-|ci-read-|fix-|checkpoint-|patch-|open|land|aftermath)/.test(baseLabel(label))
   const defaultAnswerFor = (label) => label.startsWith(LIMIT_PROBE) ? 'ok' : isRelayed(label) && !isFixer(label) ? {} : null
   // The branch carries the newest tip a builder, fixer or sync returned. A scope, sync or fixer answer says what the fake
   // git and aco print (scope: push_error, remote_tip, brief_error, claim; sync and fixer: head, parents, head_code,
@@ -442,15 +447,15 @@ export async function runLane(args, answers = {}, options = {}) {
     const watcher = answers[label.replace('ci-read-', 'ci-')]
     return watcher && typeof watcher === 'object' ? { pr_head: watcher.head, checks: watcher.checks, required: watcher.requiredChecks, base_runs: watcher.baseChecks, base_log: watcher.base_log, changed_files: watcher.changedFiles } : {}
   }
-  // The command of a courier relay (the record's, the pull request body's) as the agent runs it: its brief is cut out of a transcript of the courier (in a home it shares with its reread, as the runtime keeps both transcripts) into the scratch directory (a temporary one in place of the lane's), and the file it wrote is kept for the test.
+  // The command of a courier relay (the add's, the pull request body's) as the agent runs it: its brief is cut out of a transcript of the courier (in a home it shares with its reread, as the runtime keeps both transcripts) into the scratch directory (a temporary one in place of the lane's), and a lane record it wrote is kept for the test.
   const recordHomes = {}
-  const recordPrinted = (prompt, line, env, scenario, label) => {
+  const courierPrinted = (prompt, line, env, scenario, label) => {
     const directory = fs.mkdtempSync(path.join(fakeCommands(), 'record-'))
     const home = (recordHomes[baseLabel(label)] ??= path.join(directory, 'home'))
     writeCourierTranscript(home, prompt, label.endsWith(REREAD) ? 'courier-reread' : 'courier')
     const scratch = path.join(directory, 'scratch')
-    // The lane's own working directory is absent here; the word boundary keeps a token ending in "cd" from being read as that command.
-    const command = relayCommandOf(resigned(line.replaceAll(`'${args.scratch}'`, `'${scratch}'`).replaceAll(`'${args.scratch}/`, `'${scratch}/`)), options.printerTransform)
+    const moved = inTestScratch(line, args.scratch, scratch, baseLabel(label) === 'add')
+    const command = relayCommandOf(typedLine(scenario, label.endsWith(REREAD), moved), options.printerTransform)
     const printed = runCommandLine(scenario.record_command ? scenario.record_command(command) : command, { cwd: os.tmpdir(), shell: 'bash', env: { ...env, HOME: home } })
     const file = path.join(scratch, 'lane-record.json')
     if (fs.existsSync(file)) writtenRecords.push(fs.readFileSync(file, 'utf8'))
@@ -474,7 +479,7 @@ export async function runLane(args, answers = {}, options = {}) {
     if ('printed' in scenario) return scenario.printed
     const line = prompt.split('\n').at(-1)
     const env = printerEnvironment(scenario, line)
-    if (label.startsWith('record-') || label.startsWith('patch-') || label === 'open') return editedBy(scenario, recordPrinted(prompt, line, env, scenario, label))
+    if (line.includes(" 'cut' ")) return editedBy(scenario, courierPrinted(prompt, line, env, scenario, label))
     const typed = typedLine(scenario, reread, line)
     const asked = scenario.printerMode ? resigned(typed.replace(/ 'scope' .* ('[^']*') [0-9a-f]{8}$/, ` '${scenario.printerMode}' $1 0`)) : typed
     const printed = runCommandLine(relayCommandOf(scenario.nonce ? resigned(asked.replace(/'[^']*' [0-9a-f]{8}$/, `'${scenario.nonce}' 0`)) : asked, options.printerTransform), { cwd: os.tmpdir(), env })
@@ -495,12 +500,12 @@ export async function runLane(args, answers = {}, options = {}) {
     const { installed_build: _installedBuild, item_title: _itemTitle, item_body: _itemBody, item_code: _itemCode, item_error: _itemError, open_pulls: _openPulls, list_code: _listCode, list_error: _listError, create_code: _createCode, create_error: _createError, created_pull: _createdPull, create_suffix: _createSuffix, patch_code: _patchCode, patch_error: _patchError, check_error: _checkError, check_output: _checkOutput, pr_head: _prHead, checks: _checks, required: _required, base_runs: _baseRuns, changed_files: _changedFiles, changed_code: _changedCode, changed_error: _changedError, head_runs: _headRuns, runlist_code: _runlistCode, runlist_error: _runlistError, head: _head, parents: _parents, head_code: _headCode, branch_code: _branchCode, toplevel: _toplevel, common_dir: _commonDir, main_code: _mainCode, touched_paths: _touchedPaths, touched_surfaces: _touchedSurfaces, nonce: _nonce, edit: _edit, typedCommand: _typedCommand, typedAlways: _typedAlways, printerMode: _printerMode, push_error: _pushError, network_error: _networkError, network_fails: _networkFails, remote_tip: _remoteTip, brief_error: _briefError, claim: _claim, rate_exhausted_calls: _rateExhaustedCalls, rate_open_rounds: _rateOpenRounds, rate_reset_in: _rateResetIn, rate_error: _rateError, rate_graphql_refused: _rateGraphqlRefused, rate_retry_after: _rateRetryAfter, printed: _printed, ...report } = answer
     return reread ? { printed } : { ...report, printed }
   }
-  // The worktree check and the begin of the run come before every lane's work and the add and the record courier after every lane that leaves one, so the launch lists hold only the agents between them; agentCalls keeps both.
+  // The worktree check and the begin of the run come before every lane's work and the add after every lane that leaves one, so the launch lists hold only the agents between them; agentCalls keeps both.
   // options.killAt names the agent whose launch ends the run: the Workflow runtime stops there, so every later agent and the script itself never answer.
   let killed = false
   let endRun
   const runEnded = new Promise(resolve => { endRun = resolve })
-  const agent = async (prompt, agentOptions = {}) => { if (killed || agentOptions.label === options.killAt) { killed = true; endRun(); return new Promise(() => {}) } if (![WORKTREE_CHECK, 'begin', 'begin-retry', 'begin-show', 'begin-resume-show', 'add'].includes(agentOptions.label) && !agentOptions.label.startsWith('record-') && !agentOptions.label.startsWith('recording-') && !agentOptions.label.startsWith('untree-') && !agentOptions.label.startsWith(LIMIT_PROBE)) { launchedAgents.push(agentOptions.label); launchedPrompts.push(prompt) } agentCalls[agentOptions.label] = { prompt, options: structuredClone(agentOptions) }; return answerFor(agentOptions.label, prompt) }
+  const agent = async (prompt, agentOptions = {}) => { if (killed || agentOptions.label === options.killAt) { killed = true; endRun(); return new Promise(() => {}) } if (![WORKTREE_CHECK, 'begin', 'begin-retry', 'begin-show', 'begin-resume-show', 'add'].includes(agentOptions.label) && !agentOptions.label.startsWith('recording-') && !agentOptions.label.startsWith('untree-') && !agentOptions.label.startsWith(LIMIT_PROBE)) { launchedAgents.push(agentOptions.label); launchedPrompts.push(prompt) } agentCalls[agentOptions.label] = { prompt, options: structuredClone(agentOptions) }; return answerFor(agentOptions.label, prompt) }
   // A thunk that throws resolves to null, as in the Workflow runtime.
   const parallel = async thunks => Promise.all(thunks.map(thunk => thunk().catch(() => null)))
   const ignore = () => {}
@@ -513,7 +518,7 @@ export async function runLane(args, answers = {}, options = {}) {
 }
 
 // The lane's record as aco computes it from the runs a lane run stored (aco's docs/specs/lane-record.spec.md, LANREC-77 to LANREC-83): the counts summed, the verdicts joined in order, each stage the choice of the last run that ran it, the sample taken if any run took it, else skipped if any skipped it, and a re-cut if any run states one.
-// The records written after the last add belong to no stored run.
+// A record cut again after the last add belongs to no stored run.
 export const storedLane = (run) => {
   const stored = run.writtenRecords.slice(0, run.laneRecordCalls.filter(call => call[1] === 'add').length).map(text => JSON.parse(text))
   const summed = (kind) => Object.fromEntries(['review', 'gate', 'ci', 'test'].map(stage => [stage, stored.reduce((total, record) => total + (record[kind]?.[stage] ?? 0), 0)]))

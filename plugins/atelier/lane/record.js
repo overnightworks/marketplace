@@ -186,7 +186,11 @@ const fixRoundsSince = (counts, from) => Object.fromEntries(Object.entries(count
 const beginRequest = ({ item, runId, startTip, facts }, label = 'begin') => commandRequest({ label, phase: 'Record', step: 'begin', relayArgs: [item, runId, ...(startTip ? [startTip] : []), 'begin'], nonce: 'begin', facts })
 // The read-back of the stored runs after a begin whose relay line carried none: the same read the begin step makes, as a step of its own.
 const showRequest = ({ item, runId, facts }, label = 'begin-show') => commandRequest({ label, phase: 'Record', step: 'show', relayArgs: [item, runId, 'show'], nonce: 'show', facts })
-const addRequest = ({ item, runId, file, tip, ran, facts }) => commandRequest({ label: 'add', phase: 'Record', step: 'add', relayArgs: [item, file, runId, tip ?? 'HEAD', ...ran, 'add'], nonce: 'add', facts })
+// An add that brings the record is a courier: it cuts the record out of its own prompt into the file before aco reads it. An add without one reads the file already written.
+const addRequest = ({ item, runId, file, tip, ran, facts, record, worktree }) => {
+  const request = { label: 'add', phase: 'Record', step: 'add', relayArgs: [item, file, runId, tip ?? 'HEAD', ...ran, 'add'], nonce: 'add' }
+  return record ? { ...request, ...recordCourier({ record, file, worktree, label: request.label }) } : commandRequest({ ...request, facts })
+}
 // aco's own `--json` success answers (its docs/specs/lane-record.spec.md owns them): a relay agent that ran aco itself and printed its answer instead of the relay line still proves the run began or was added.
 // A begin answered `already_begun` and an add answered `already_added` are retries that changed nothing.
 const SUCCESS_REASONS = { begin: ['begun', 'already_begun'], add: ['added', 'already_added'] }
@@ -252,16 +256,14 @@ async function storedEndTip(claim, printedLine, relay) {
 }
 const refusedAddReason = (problem, wouldHaveEnded) => `aco did not store this run's record on the claim: ${problem}. The run would have ended ${wouldHaveEnded}`
 
-// The result shows what the read of the stored runs found (this run's follows and the earlier runs' approving shas), or names the failed read next to the record whose misses it left out.
-const recordView = (written, earlier) => {
-  if (!written) return {}
-  if (written.problem) return { recordProblem: written.problem }
+// The result names the last record file aco stored and shows what the read of the stored runs found (this run's follows and the earlier runs' approving shas), or names the failed read that leaves the misses out.
+const recordView = (stored, earlier) => {
   const { gap, follows, approved } = earlier ?? {}
-  return { record: written.file, ...(gap && { missesGap: `the record leaves misses out, so aco shows the lane's misses as unknown: ${gap}` }), ...(earlier && !gap && { storedRuns: { follows, approved } }) }
+  return { ...(stored && { record: stored }), ...(gap && { missesGap: `the record leaves misses out, so aco shows the lane's misses as unknown: ${gap}` }), ...(earlier && !gap && { storedRuns: { follows, approved } }) }
 }
 
-// An open result with a written record leaves the head either a resume or an abandon; a release reads the runs stored on the claim, and a claim without one records no per-stage counts, risk or misses, only outcome and wall time.
-const abandonActions = (item, written) => written?.file ? [`to abandon the lane instead, run \`aco release ${item} --abandoned REASON\``] : []
+// An open result past the input checks leaves the head either a resume or an abandon; a release reads the runs stored on the claim, and a claim without one records no per-stage counts, risk or misses, only outcome and wall time.
+const abandonActions = (item) => [`to abandon the lane instead, run \`aco release ${item} --abandoned REASON\``]
 
 const NO_BLOCKED_REASON = 'the agent reported blocked without a reason'
 const blockedReasonOf = (answered) => answered.blockedReason ?? NO_BLOCKED_REASON

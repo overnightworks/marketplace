@@ -372,7 +372,7 @@ test('a fixer that only merged main fixes nothing for a review finding, and no r
 const builtAnswer = { pr: 2, tip: 'abcdef1', blocked: false }
 
 test('a relay part that throws fails a resumed lane at sync and a built lane at scope, naming the error', async () => {
-  const throwing = { transform: partReplaced('laneRelay', "if (!['branch', 'begin'].includes(A.step)) throw new Error('the child exploded')") }
+  const throwing = { transform: partReplaced('laneRelay', "if (!['branch', 'begin', 'add'].includes(A.step)) throw new Error('the child exploded')") }
   const resumed = await runLane(resumedLane, {}, throwing)
   assert.deepEqual([resumed.result.status, resumed.result.stage], ['failed', 'sync'])
   assert.match(resumed.result.reason, /the child exploded/)
@@ -540,7 +540,6 @@ const relayStepRuns = {
   branch: (edit) => [stepsRun, { ...stepFlow, branch: { edit } }],
   sync: (edit) => [stepsRun, { ...stepFlow, sync: { edit } }],
   scope: (edit) => [stepsRun, { ...stepFlow, 'scope-1': { edit } }],
-  record: (edit) => [stepsRun, { ...stepFlow, 'record-1': { edit } }],
   begin: (edit) => [stepsRun, { ...stepFlow, begin: { edit } }],
   show: (edit) => [stepsRun, { ...stepFlow, begin: bareBegin, 'begin-show': { edit } }],
   add: (edit) => [stepsRun, { ...stepFlow, add: { edit } }],

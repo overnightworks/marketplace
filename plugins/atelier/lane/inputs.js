@@ -9,27 +9,27 @@ const isExperimentTag = (value) => typeof value === 'string' && /^[a-z0-9-]{1,40
 const drivesNothing = (_, args) => !args.e2e && args.e2eAfterCi === undefined
 const isRepoOrNone = (value) => !value || /^[\w.-]+\/[\w.-]+$/.test(value)
 
-// The form of each optional argument, judged only when it is given, in the order the refusals are named: [argument, whether it holds, the refusal].
+// The form of each optional argument, judged only when it is given, in the order the refusals are named: the argument, whether it holds and the refusal.
 const OPTIONAL_FORMS = [
-  ['productionPaths', isPathList, 'productionPaths must be a list of path prefixes'],
-  ['ledgers', isPathList, 'ledgers must be a list of file paths'],
-  ['generated', isCommandMap, 'generated must map file paths to regenerate commands'],
+  { name: 'productionPaths', holds: isPathList, refusal: 'productionPaths must be a list of path prefixes' },
+  { name: 'ledgers', holds: isPathList, refusal: 'ledgers must be a list of file paths' },
+  { name: 'generated', holds: isCommandMap, refusal: 'generated must map file paths to regenerate commands' },
   // A misspelled choice must never fall back to its default: a misspelled risk would silently drop the material lane's final gate.
-  ['risk', isRisk, 'risk must be "normal" or "material"'],
-  ['reviewer', isReviewer, 'reviewer must be "claude" or "codex"'],
+  { name: 'risk', holds: isRisk, refusal: 'risk must be "normal" or "material"' },
+  { name: 'reviewer', holds: isReviewer, refusal: 'reviewer must be "claude" or "codex"' },
   // The tag is a value the lane record stores (aco's docs/specs/lane-record.spec.md owns the schema), so a malformed one fails here.
-  ['experiment', isExperimentTag, 'experiment must be 1 to 40 lowercase letters, digits or hyphens'],
+  { name: 'experiment', holds: isExperimentTag, refusal: 'experiment must be 1 to 40 lowercase letters, digits or hyphens' },
   // The head's word that this run is the first after a re-cut or a redone landing; a stray string must never count as true.
-  ['recut', isBoolean, 'recut must be true or false'],
+  { name: 'recut', holds: isBoolean, refusal: 'recut must be true or false' },
   // The head's word that the lane's e2e drives nothing locally, so its tester starts after the CI read; a stray string must never count as true.
-  ['e2eAfterCi', isBoolean, 'e2eAfterCi must be true or false'],
+  { name: 'e2eAfterCi', holds: isBoolean, refusal: 'e2eAfterCi must be true or false' },
   // The head's word, with its reason, that the lane changes nothing a person or agent drives, so no tester runs; the lane never infers it from prose.
-  ['e2eNone', isText, 'e2eNone must be a non-empty string: the reason no entry point is driven'],
-  ['e2eNone', drivesNothing, 'e2eNone excludes e2e and e2eAfterCi: a lane drives something or it does not'],
+  { name: 'e2eNone', holds: isText, refusal: 'e2eNone must be a non-empty string: the reason no entry point is driven' },
+  { name: 'e2eNone', holds: drivesNothing, refusal: 'e2eNone excludes e2e and e2eAfterCi: a lane drives something or it does not' },
   // The operator's words, as the item quotes them; the lane's one entry to routing above the effort cap and to models the table lacks.
-  ['operatorWord', isText, 'operatorWord must be a non-empty string: the operator\'s words as the item quotes them'],
+  { name: 'operatorWord', holds: isText, refusal: 'operatorWord must be a non-empty string: the operator\'s words as the item quotes them' },
   // Every gh call names the repository explicitly: agents start in the head's own checkout, which may be another repository.
-  ['repo', isRepoOrNone, 'repo must be owner/name'],
+  { name: 'repo', holds: isRepoOrNone, refusal: 'repo must be owner/name' },
 ]
 
 // Why the arguments name no one way to start a run on an issue item, or null.
@@ -45,7 +45,7 @@ function startProblem(args) {
 }
 
 // Why an optional argument's form refuses the run, or null.
-const formProblem = (args) => OPTIONAL_FORMS.find(([name, holds]) => args[name] !== undefined && !holds(args[name], args))?.[2] ?? null
+const formProblem = (args) => OPTIONAL_FORMS.find(({ name, holds }) => args[name] !== undefined && !holds(args[name], args))?.refusal ?? null
 
 // Why the form, the choices or the carried entries of the arguments cannot start a run, or null.
 function argumentProblem(args) {

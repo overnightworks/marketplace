@@ -17,7 +17,7 @@ agent does not take itself for a head and run the session-start routine.
 
 ## Version check and smoke check
 
-Proven with codex-cli 0.163.0, grok 1.0.60 and agy 1.5.31; read the installed
+Proven with codex-cli 0.163.0, grok 1.0.60 and agy 1.6.2; read the installed
 versions with `codex --version`, `grok --version` and `agy --version`. On any other version, run the smoke
 check before relying on a command; do not guess. Create the scratch repo with
 its linked worktree outside `/tmp` and the profile's default-writable paths, for
@@ -136,7 +136,7 @@ the writer merges the already-present `origin/<trunk>`.
 
 ## Antigravity reviewer (read-only)
 
-Proven with agy 1.5.31; the installed version moves between days, so on any other
+Proven with agy 1.6.2 except where an older version is named; on any other
 version rerun the smoke check: the command below must make a shell write to a
 tracked file and to `<gitdir>/config` fail, return a schema-valid verdict and
 leave the scratch repository clean. Model from the head contract's "Model
@@ -148,38 +148,38 @@ directory in the home directory; it holds agy's home (`antigravity-cli/brain/`
 and `conversations/`). `$SETTINGS` is a session settings file.
 
 ```bash
-printf '%s\n' '{"permissions":{"allow":[],"deny":["read_url(*)","mcp(*)"]}}' > "$SETTINGS"
+printf '%s\n' '{"permissions":{"allow":["command(*)"],"deny":["read_url(*)","mcp(*)"]}}' > "$SETTINGS"
 cd "$WT" && bwrap --ro-bind / / --dev-bind /dev /dev --bind "$AGY_DIR" "$AGY_DIR" \
   agy -p "$(cat "$BRIEF")" --model "$MODEL" --mode plan --sandbox \
   --settings "$SETTINGS" --output-format json --json-schema "$SCHEMA" \
   > "$OUT" 2> "$OUT.err"
 ```
 
-- `--sandbox` and `--mode plan` do not stop a shell write: `: >> <tracked file>`,
-  `: >> <gitdir>/config` and `echo x > newfile` all exit 0 and create the file.
+- `--sandbox` and `--mode plan` do not stop a shell write (1.5.31):
+  `: >> <tracked file>`, `: >> <gitdir>/config` and `echo x > newfile` succeed.
   The `bwrap` bind is the control: under it the same three commands fail with a
   read-only filesystem error and agy still reaches its model. Only `$AGY_DIR`
   is writable; `--tmpfs /tmp` hides the schema and scratch files, so do not add
   it.
 - The prompt is an argument (`-p "$(cat "$BRIEF")"`, at most 128 KiB, the
   kernel's limit for one argument); stdin is ignored when `-p` has a value, and
-  `-p` before another flag swallows the flag. There is no `--agent
-  code-reviewer` (`unknown agent`, no custom agents exist), so `$BRIEF` carries
+  `-p` before another flag swallows the flag (1.5.30). There is no `--agent
+  code-reviewer` (`agy agents` lists none), so `$BRIEF` carries
   the delegated line and the body of `plugins/atelier/agents/code-reviewer.md`
   inline, and the diff.
-- The session settings file replaces nothing the operator allows, it adds a
-  deny: a denied MCP call returns a tool error to the model and the run
-  continues. A tool the headless mode would have to prompt for and no rule
-  covers (an unlisted MCP server, `read_file` outside the working directory) is
-  auto-denied and ends the run: exit 0, status `SUCCESS`, no
-  `structured_output`, the tool in `denied_actions`, one stderr line.
+- The settings file adds the shell and a deny. An MCP call it denies returns a
+  tool error and the run continues. A tool the headless mode would have to
+  prompt for and no rule covers (the shell without that allow, `read_file` on a
+  file outside `$WT` and `$AGY_DIR`) is auto-denied and ends the run: exit 0,
+  status `SUCCESS`, no `structured_output`, the tool in `denied_actions`, one
+  stderr line.
 - The JSON envelope is printed once, at the end; a text run prints nothing while
-  working. `--output-format stream-json` prints one `step_update` line per step,
-  then a `result` line. `--print-timeout 5s` returns exit 3 with status `ERROR`
-  and a partial envelope; a TERM (such as `timeout`) returns status `ERROR`,
-  error `interrupted` and still prints the envelope. A cold run takes 20 to 90
-  seconds under load.
-- `--json-schema` needs `--output-format json` or `stream-json`. Read
+  working (1.5.30). `--output-format stream-json` prints `step_update` lines per
+  step, then a `result` line. `--print-timeout 5s` returns exit 3 with status
+  `ERROR` and a partial envelope; a TERM (such as `timeout`) returns status
+  `ERROR`, error `interrupted` and still prints the envelope; a cold run takes
+  20 to 90 seconds under load (all 1.5.30).
+- `--json-schema` needs `--output-format json` or `stream-json` (1.5.30). Read
   `structured_output`, never `response`.
 
 **Judge rule (fail closed):** only a run with exit 0, status `SUCCESS`, no
@@ -199,8 +199,8 @@ finishes it. Run `agy conversations clean --dry-run <id>` first.
 
 **Named risks**
 
-- Egress stays open: `--sandbox` and the bind do not block the network. No
-  network guard is built; `$BRIEF` carries no secrets.
+- Egress stays open: the shell reads what the operator's account reads, and
+  nothing blocks the network. `$BRIEF` carries no secrets.
 - The bind makes all of `$AGY_DIR` writable, not only `antigravity-cli/`, so the
   seat can write any other agy state kept there. That includes agy's own
   `settings.json` in `antigravity-cli/` (the operator's permission allow rules),
@@ -208,11 +208,11 @@ finishes it. Run `agy conversations clean --dry-run <id>` first.
 - Each run adds a conversation to the agy home (197 conversations and 467.8 MB
   at 1.5.30, the operator's own included) until cleaned.
 - A run costs about 30,000 tokens and moved the Gemini weekly quota by under one
-  percentage point over about 15 runs; `agy usage` shows it.
+  percentage point over about 15 runs (1.5.30); `agy usage` shows it.
 - `search_web` stays open under the deny list and returned live web content in
-  the probe runs; it is a second egress path.
-- A URL read is not a tool in agy 1.5.30's toolset (`search_web` is), so
-  `read_url(*)` in the deny list is untested.
+  the 1.5.30 probe runs; it is a second egress path.
+- agy 1.6.2 lists `read_url_content` and `browser_*` tools; whether the deny
+  list stops them is untested.
 
 ## Waiting, capturing, judging
 
@@ -247,8 +247,7 @@ finishes it. Run `agy conversations clean --dry-run <id>` first.
 - agy: usage-limit and auth-failure shapes of the envelope.
 - agy: whether the seat follows the inlined `code-reviewer` rules as a named
   agent would.
-- agy: plan files (`implementation_plan.md` under `brain/<id>`) appeared in agy
-  1.5.25 and did not in 1.5.30's plan-mode runs here; whether `brain/<id>`
-  removal covers every file a run leaves.
+- agy: whether `brain/<id>` removal covers every file a run leaves; on 1.6.2 no
+  path named by the id stayed and no plan file appeared (1.5.25 wrote one).
 - agy: that `$AGY_DIR` is the only path agy writes; a run that needs another
   fails loud under the bind.

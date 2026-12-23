@@ -1,9 +1,5 @@
-// The run's arguments and every setting derived from them; no other part reads args. It is evaluated before the input refusal is returned, so no argument may make it throw.
-// A JSON object with its own toString key has no string form, so every coercion of it throws; it is given the one any other object has, and each check then refuses it as any other object.
-const withStringForm = (_, value) => value !== null && typeof value === 'object' && Object.hasOwn(value, 'toString')
-  ? Object.defineProperty(value, Symbol.toPrimitive, { value: () => '[object Object]' })
-  : value
-const A = JSON.parse(JSON.stringify(args || {}), withStringForm)
+// The run's arguments and every setting derived from them; no other part reads args. It is evaluated before the input refusal is returned, so no value of a wrong plain type may make it throw.
+const A = args || {}
 const OPERATOR_WORD = A.operatorWord
 const PULL_RUN = isPullRun(A)
 const E2E_AFTER_CI = A.e2eAfterCi === true

@@ -45,18 +45,6 @@ const refusedInputs = [
   ].map(([name, value, reason]) => [`a malformed ${name} ${JSON.stringify(value)}, which run settings derive from,`, { ...resumedLane, [name]: value }, reason]),
   ['malformed budgets, which have no refusal of their own, beside another fault', { ...resumedLane, budgets: null, ledgers: 5 }, /ledgers must be/],
   ['a numeric tip and deltaFrom, which the pull run is read from, beside another fault', { ...resumeArgs, tip: 1234567, deltaFrom: 1234567, ledgers: 5 }, /ledgers must be/],
-  // A JSON object with its own toString key has no string form, so a coercion of it throws.
-  ...[
-    ['the item', { ...resumeArgs, item: { toString: 1 } }, /item must be a GitHub issue number/],
-    ['the repo', { ...resumeArgs, repo: { toString: 1 } }, /repo must be owner\/name/],
-    ['the tip', { ...resumeArgs, tip: { toString: 1 } }, /^tip is not a sha$/],
-    ['the deltaFrom', { ...resumeArgs, deltaFrom: { toString: 1 } }, /^deltaFrom is not a sha$/],
-    ['the repo of a pr without its tip', { ...resumedLane, tip: undefined, repo: { toString: 1 } }, /with pr, pass tip/],
-    ['the deltaFrom of a pr without its tip', { ...resumedLane, tip: undefined, deltaFrom: { toString: 1 } }, /with pr, pass tip/],
-    ['a routed model', { ...resumeArgs, routing: { build: { model: { toString: 1 } } } }, /routing for build names an unknown model/],
-    ['a routed effort', { ...resumeArgs, routing: { build: { effort: [{ toString: 1 }] } } }, /routing for build sets effort/],
-    ['the pr of a landing run', { ...resumeArgs, land: true, pr: { toString: 1 } }, /land needs pr/],
-  ].map(([what, lane, reason]) => [`an object without a string form as ${what}`, lane, reason]),
   ...['Haiku', 'a b', '', 'x'.repeat(41), 'a;b'].map(experiment => [`the experiment ${JSON.stringify(experiment)}`, { ...resumeArgs, experiment }, /experiment must be 1 to 40 lowercase letters, digits or hyphens/]),
   ...['not a sha', 'ABCDEF0', 'abcdef', `${resumeTip}0`, 1234567, [resumeTip]].map(deltaFrom => [`the deltaFrom ${JSON.stringify(deltaFrom)}, no lowercase 7 to 40 hex sha,`, { ...resumeArgs, deltaFrom }, /^deltaFrom is not a sha$/]),
   ...[

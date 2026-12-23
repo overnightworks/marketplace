@@ -1,8 +1,39 @@
 const isCommandMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) && Object.entries(value).every(([path, command]) => path.length > 0 && typeof command === 'string' && command.length > 0)
 const isPathList = (value) => Array.isArray(value) && value.every(path => typeof path === 'string' && path.length > 0)
 
-// Why the form, the choices or the carried entries of the arguments cannot start a run, or null.
-function argumentProblem(args) {
+const isBoolean = (value) => typeof value === 'boolean'
+const isText = (value) => typeof value === 'string' && /\S/.test(value)
+const isRisk = (value) => ['normal', 'material'].includes(value)
+const isReviewer = (value) => ['claude', 'codex'].includes(value)
+const isExperimentTag = (value) => typeof value === 'string' && /^[a-z0-9-]{1,40}$/.test(value)
+const drivesNothing = (_, args) => !args.e2e && args.e2eAfterCi === undefined
+const isRepoOrNone = (value) => !value || /^[\w.-]+\/[\w.-]+$/.test(value)
+
+// The form of each optional argument, judged only when it is given, in the order the refusals are named: [argument, whether it holds, the refusal].
+const OPTIONAL_FORMS = [
+  ['productionPaths', isPathList, 'productionPaths must be a list of path prefixes'],
+  ['ledgers', isPathList, 'ledgers must be a list of file paths'],
+  ['generated', isCommandMap, 'generated must map file paths to regenerate commands'],
+  // A misspelled choice must never fall back to its default: a misspelled risk would silently drop the material lane's final gate.
+  ['risk', isRisk, 'risk must be "normal" or "material"'],
+  ['reviewer', isReviewer, 'reviewer must be "claude" or "codex"'],
+  // The tag is a value the lane record stores (aco's docs/specs/lane-record.spec.md owns the schema), so a malformed one fails here.
+  ['experiment', isExperimentTag, 'experiment must be 1 to 40 lowercase letters, digits or hyphens'],
+  // The head's word that this run is the first after a re-cut or a redone landing; a stray string must never count as true.
+  ['recut', isBoolean, 'recut must be true or false'],
+  // The head's word that the lane's e2e drives nothing locally, so its tester starts after the CI read; a stray string must never count as true.
+  ['e2eAfterCi', isBoolean, 'e2eAfterCi must be true or false'],
+  // The head's word, with its reason, that the lane changes nothing a person or agent drives, so no tester runs; the lane never infers it from prose.
+  ['e2eNone', isText, 'e2eNone must be a non-empty string: the reason no entry point is driven'],
+  ['e2eNone', drivesNothing, 'e2eNone excludes e2e and e2eAfterCi: a lane drives something or it does not'],
+  // The operator's words, as the item quotes them; the lane's one entry to routing above the effort cap and to models the table lacks.
+  ['operatorWord', isText, 'operatorWord must be a non-empty string: the operator\'s words as the item quotes them'],
+  // Every gh call names the repository explicitly: agents start in the head's own checkout, which may be another repository.
+  ['repo', isRepoOrNone, 'repo must be owner/name'],
+]
+
+// Why the arguments name no one way to start a run on an issue item, or null.
+function startProblem(args) {
   const need = ['item', 'worktree', 'branch', 'contract', ...(args.e2eNone === undefined ? ['e2e'] : []), 'scratch']
   const missing = need.filter(k => !args[k])
   if (missing.length) return `missing args: ${missing.join(', ')}`
@@ -10,27 +41,16 @@ function argumentProblem(args) {
   if (args.pr && !args.tip) return 'with pr, pass tip (the PR head sha) so the first delta range is right'
   if (args.build && (args.pr || args.tip)) return 'build starts a lane, tip alone continues one that has no pull request yet and pr + tip start a new run on an open pull request; pass one of them'
   if (!args.tip && !args.build) return 'pass build (a brief), tip, or pr + tip'
-  const landProblem = landInputProblem(args)
-  if (landProblem) return landProblem
-  if (args.productionPaths !== undefined && !isPathList(args.productionPaths)) return 'productionPaths must be a list of path prefixes'
-  if (args.ledgers !== undefined && !isPathList(args.ledgers)) return 'ledgers must be a list of file paths'
-  if (args.generated !== undefined && !isCommandMap(args.generated)) return 'generated must map file paths to regenerate commands'
-  // A misspelled choice must never fall back to its default: a misspelled risk would silently drop the material lane's final gate.
-  if (args.risk !== undefined && !['normal', 'material'].includes(args.risk)) return 'risk must be "normal" or "material"'
-  if (args.reviewer !== undefined && !['claude', 'codex'].includes(args.reviewer)) return 'reviewer must be "claude" or "codex"'
-  // The tag is a value the lane record stores (aco's docs/specs/lane-record.spec.md owns the schema), so a malformed one fails here.
-  if (args.experiment !== undefined && !(typeof args.experiment === 'string' && /^[a-z0-9-]{1,40}$/.test(args.experiment))) return 'experiment must be 1 to 40 lowercase letters, digits or hyphens'
-  // The head's word that this run is the first after a re-cut or a redone landing; a stray string must never count as true.
-  if (args.recut !== undefined && typeof args.recut !== 'boolean') return 'recut must be true or false'
-  // The head's word that the lane's e2e drives nothing locally, so its tester starts after the CI read; a stray string must never count as true.
-  if (args.e2eAfterCi !== undefined && typeof args.e2eAfterCi !== 'boolean') return 'e2eAfterCi must be true or false'
-  // The head's word, with its reason, that the lane changes nothing a person or agent drives, so no tester runs; the lane never infers it from prose.
-  if (args.e2eNone !== undefined && !(typeof args.e2eNone === 'string' && /\S/.test(args.e2eNone))) return 'e2eNone must be a non-empty string: the reason no entry point is driven'
-  if (args.e2eNone !== undefined && (args.e2e || args.e2eAfterCi !== undefined)) return 'e2eNone excludes e2e and e2eAfterCi: a lane drives something or it does not'
-  // The operator's words, as the item quotes them; the lane's one entry to routing above the effort cap and to models the table lacks.
-  if (args.operatorWord !== undefined && !(typeof args.operatorWord === 'string' && /\S/.test(args.operatorWord))) return 'operatorWord must be a non-empty string: the operator\'s words as the item quotes them'
-  // Every gh call names the repository explicitly: agents start in the head's own checkout, which may be another repository.
-  if (args.repo && !/^[\w.-]+\/[\w.-]+$/.test(args.repo)) return 'repo must be owner/name'
+  return landInputProblem(args)
+}
+
+// Why an optional argument's form refuses the run, or null.
+const formProblem = (args) => OPTIONAL_FORMS.find(([name, holds]) => args[name] !== undefined && !holds(args[name], args))?.[2] ?? null
+
+// Why the form, the choices or the carried entries of the arguments cannot start a run, or null.
+function argumentProblem(args) {
+  const problem = startProblem(args) || formProblem(args)
+  if (problem) return problem
   const routingProblem = args.routing === undefined ? null : routingRefusal(args.routing, routingTables(args))
   return routingProblem || badEntry('fixFirst', args.fixFirst, FINDING) || badEntry('foldIn', args.foldIn, FOLLOWUP)
 }

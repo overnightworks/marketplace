@@ -37,8 +37,8 @@ function argumentProblem(args) {
 
 // Whether the head carries a batch in, so the run starts at the fixer.
 const carriesEntries = (args) => args.fixFirst?.length || args.foldIn?.length
-// pr, tip and deltaFrom = tip without a batch is the pull run: the head's word that the lane is approved at tip and needs main. It is read before the refusal is returned, so a sha that is no string must not reach sameCommit.
-const isPullRun = (args) => Boolean(args.pr) && typeof args.tip === 'string' && sameCommit(args.deltaFrom, args.tip) && !carriesEntries(args)
+// pr, tip and deltaFrom = tip without a batch is the pull run: the head's word that the lane is approved at tip and needs main. It is read before the refusal is returned, so it compares the two shas as strings and throws for neither a number nor a list.
+const isPullRun = (args) => Boolean(args.pr) && sameCommit(String(args.deltaFrom), String(args.tip)) && !carriesEntries(args)
 
 // Why deltaFrom cannot name the run's delta, or null.
 function deltaFromProblem(args) {

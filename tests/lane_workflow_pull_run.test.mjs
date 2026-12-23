@@ -46,3 +46,9 @@ test('pull run: a stop before the merge is reviewed resumes the pull run', async
   assert.deepEqual([run.result.status, run.result.stage], ['awaiting-head', 'scope'], run.result.reason)
   assert.deepEqual(run.result.resume, { pr: resumedLane.pr, tip: resumeTip, deltaFrom: resumeTip })
 })
+
+test('pull run: a numeric tip naming the string deltaFrom is not refused as an empty delta', async () => {
+  const run = await runLane({ ...pullRun, tip: 1234567, deltaFrom: '1234567' }, { sync: null })
+  assert.notEqual(run.result.stage, 'input', run.result.reason)
+  assert.equal(run.launchedAgents[0], 'sync')
+})

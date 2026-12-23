@@ -48,6 +48,12 @@ const refusedInputs = [
   ...['Haiku', 'a b', '', 'x'.repeat(41), 'a;b'].map(experiment => [`the experiment ${JSON.stringify(experiment)}`, { ...resumeArgs, experiment }, /experiment must be 1 to 40 lowercase letters, digits or hyphens/]),
   ...['not a sha', 'ABCDEF0', 'abcdef', `${resumeTip}0`, 1234567, [resumeTip]].map(deltaFrom => [`the deltaFrom ${JSON.stringify(deltaFrom)}, no lowercase 7 to 40 hex sha,`, { ...resumeArgs, deltaFrom }, /^deltaFrom is not a sha$/]),
   ...[
+    ['a number without a deltaFrom', 1234567, {}],
+    ['a number beside a string deltaFrom', 1234567, { deltaFrom: 'abcdef1' }],
+    ['a number beside the equal string deltaFrom', 1234567, { deltaFrom: '1234567' }],
+    ['a list', [resumeTip], {}],
+  ].map(([what, tip, more]) => [`a tip that is ${what}, no string,`, { ...resumeArgs, ...more, tip }, /^tip is not a sha$/]),
+  ...[
     ['the full sha', resumeTip, {}],
     ['a short sha', resumeTip.slice(0, 12), {}],
     ['the full sha with empty fixFirst and foldIn', resumeTip, { fixFirst: [], foldIn: [] }],

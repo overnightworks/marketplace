@@ -32,7 +32,10 @@ function argumentProblem(args) {
   // Every gh call names the repository explicitly: agents start in the head's own checkout, which may be another repository.
   if (args.repo && !/^[\w.-]+\/[\w.-]+$/.test(args.repo)) return 'repo must be owner/name'
   const routingProblem = args.routing === undefined ? null : routingRefusal(args.routing, routingTables(args))
-  return routingProblem || badEntry('fixFirst', args.fixFirst, FINDING) || badEntry('foldIn', args.foldIn, FOLLOWUP)
+  const entryProblem = routingProblem || badEntry('fixFirst', args.fixFirst, FINDING) || badEntry('foldIn', args.foldIn, FOLLOWUP)
+  if (entryProblem) return entryProblem
+  // A number or a list passes a sha's pattern test and then throws where two commits are compared. It is judged last, so it hides no other refusal.
+  return args.tip && typeof args.tip !== 'string' ? 'tip is not a sha' : null
 }
 
 // Whether the head carries a batch in, so the run starts at the fixer.

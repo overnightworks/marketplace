@@ -2,7 +2,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { runLane, resumedLane, APPROVE, PASS, greenCi, finding, agentProvidersReplay, tidy, satisfied, unchangedFix, webauthReplay, answersWith, resumeTip, olderTip, resumeFixedTip, defectWithoutDraft, resumeFix, resumeArgs, built, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, reachesTheEnd, builtLane, briefStates, webauthTips, failedCourier, contradictoryCourier } from './lane_workflow_harness.mjs'
+import { runLane, resumedLane, APPROVE, PASS, greenCi, finding, agentProvidersReplay, tidy, satisfied, unchangedFix, webauthReplay, answersWith, resumeTip, olderTip, resumeFixedTip, defectWithoutDraft, resumeFix, resumeArgs, built, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, reachesTheEnd, builtLane, briefStates, webauthTips, failedCourier, contradictoryCourier, bodyLane, courierBriefOf } from './lane_workflow_harness.mjs'
+import { scratchFacts } from '../plugins/atelier/lane/scratch.js'
 
 const reviseOnce = { verdict: 'REVISE', blocking: [{ ...defectWithoutDraft, kind: 'docs' }], followups: [] }
 const redCi = { head: resumeFixedTip, green: false, failing: [{ ...finding('ci', 'quality / verdict is red'), kind: 'defect' }], checks: [{ name: 'quality / verdict', bucket: 'fail' }], requiredChecks: ['quality / verdict'] }
@@ -88,12 +89,29 @@ test('the sync prompt separates the no-op sentence from the merge sentence', asy
   assert.ok(agentCalls.sync.prompt.includes('change nothing. Otherwise'), agentCalls.sync.prompt)
 })
 
-test('the builder and fixer know the scratch path and the tester prepares first, wraps only the drive in probe-run and drives only what CI does not prove', async () => {
+test('the builder and fixer keep a drive in their own directory and the tester prepares first, wraps only the drive in probe-run and drives only what CI does not prove', async () => {
   const replay = webauthReplay
   const args = { ...replay.args, scratch: '/drive-scratch', repo: 'owner/name' }
   const { agentCalls } = await runLane(args, answersWith(replay, { kind: 'test-gap', mutation: true }))
-  for (const label of ['build', 'fix-1']) assert.match(agentCalls[label].prompt, /pidfiles and evidence under \/drive-scratch/)
+  for (const label of ['build', 'fix-1']) assert.match(agentCalls[label].prompt, /pidfiles and evidence in that directory/)
   await briefStates(agentCalls['e2e-0'].prompt, 'TESTER_CI_PROOF_RULE', 'TESTER_PREPARE_RULE', 'TESTER_PROBE_BUSY_RULE')
+})
+
+const writingAgents = [
+  ['the builder, the fixer, the reviewer and the tester', () => runLane({ ...webauthReplay.args, scratch: '/drive-scratch' }, answersWith(webauthReplay, { kind: 'test-gap', mutation: true })), ['build', 'fix-1', 'r0-review', 'e2e-0']],
+  ['the gate courier and its re-read', () => runLane({ ...bodyLane, risk: 'material', scratch: '/drive-scratch' }, { 'r0-review': APPROVE, 'r0-gate': contradictoryCourier }), ['r0-gate', 'r0-gate-reread']],
+]
+
+for (const [name, run, labels] of writingAgents) {
+  test(`an agent that can write a temporary file works and cleans up only in a directory of its own: ${name}`, async () => {
+    const { agentCalls } = await run()
+    for (const label of labels) assert.ok(agentCalls[label].prompt.includes(scratchFacts('/drive-scratch')), label)
+  })
+}
+
+test('a reviewer in a read-only sandbox, which can write nothing, gets no order about a directory of its own', async () => {
+  const { agentCalls } = await runLane({ ...bodyLane, risk: 'material', scratch: '/drive-scratch' }, { 'r0-review': APPROVE })
+  assert.ok(!courierBriefOf(agentCalls['r0-gate'].prompt).brief.includes(scratchFacts('/drive-scratch')))
 })
 
 test('the tester brief reads a CI test only from the check runs of the tested tip', async () => {

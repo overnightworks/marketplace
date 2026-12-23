@@ -30,14 +30,15 @@ function takeOwedGateRange() {
 }
 
 // The one look at the whole lane on the tip the review approved, in the round of that approval so the existing miss rule counts no miss for it.
-async function sampledLook() {
-  if (MODEL_PROVIDER[ROUTING.build.model] === GATE.provider) {
+// Returns the point of the run that round belongs to, or null when the gate would give no independent look.
+function takeSample(gateProvider) {
+  if (MODEL_PROVIDER[ROUTING.build.model] === gateProvider) {
     sampledSkip = `the gate (${ROUTING.gate.model}) runs on the builder's provider, so it gives no independent look`
     return null
   }
   const approval = run.history.findLast(approvesRange)
   sampled = true
-  return await reviewUntilClean([GATE], WHOLE_LANE, undefined, { after: approval.after })
+  return { after: approval.after }
 }
 
 // A look that ended without a verdict is skipped and leaves nothing in the record.

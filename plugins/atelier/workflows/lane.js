@@ -16,7 +16,7 @@ export const meta = {
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"exhausted":[],"quotas":[],"slept":0,"until":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"begin":{"start":{"code":0,"err":""},"begin":{"code":0,"err":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":""},"add":{"code":0,"err":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}}}
 const PRINTER_BLOB = '3f3bc3dd22aac2456c66aa18904c73597413958c'
 const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
-const LANE_BUILD = 'ebe938d4e5ecd7b7'
+const LANE_BUILD = 'd47f2a2e07ee7d93'
 const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
 
 const BUILD_REUSE_FIELD = 'the owner you extended (module and function), or the search you ran and why nothing found fits'
@@ -453,21 +453,6 @@ const foldInsInRange = (foldIn, declinedBy = {}, lead = 'The fixer was also give
   const declinedText = refused.map(f => `- ${f.where} — ${f.text} (declined: ${declinedBy[f.where]})`).join('\n')
   return [done.length && [lead, listFoldIns(done)].filter(Boolean).join('\n'), refused.length && `The fixer declined these follow-ups; check each reason holds:\n${declinedText}`]
     .filter(Boolean).map(text => `\n${text}`).join('')
-}
-
-// A review that passes with in-place follow-ups open runs one batch per run, when the review and total budgets allow it. The batch's re-check
-// always runs the ordinary review, and the gate too when a fold-in came from the gate or the fix touched production on a material lane.
-// A follow-up the re-check raises, one the fixer declined and one left by a spent budget stay open for the head.
-let followUpBatchRun = false
-async function followUpBatch() {
-  if (followUpBatchRun || !inPlaceFollowups().length || run.spent.review >= B.review || run.spent.total >= B.total) return null
-  followUpBatchRun = true
-  const fixed = await fixRound([], "the passing review's follow-ups", ROUND.review, 'review', false)
-  if (fixed.stop) return fixed.stop
-  if (!fixed.range) return null
-  const withGate = MATERIAL && (fixed.gateAgain || fixed.foldIn.some(f => f.stage === 'gate'))
-  phase('Review')
-  return await settleReview(await reviewRound(withGate ? [REVIEW, GATE] : [REVIEW], fixed.range, fixed.deltaFrom)) ?? await storeProvenPoint()
 }
 
 function openFollowups() {
@@ -2323,6 +2308,164 @@ function firstReviewRange({ deltaFrom, answers, tip, item, repoFlag, bodyReading
   return { from: fix.deltaFrom, range: `${scope}. The head's answers:\n${answers || '(none)'}\n${fix.range}\n${READ_BODIES_LIVE_RULE} (gh issue view ${item}${repoFlag} --json body --jq .body); ${bodyReading} for each finding say whether it still holds, and whether ${what} does more or less than the changed body asks.` }
 }
 
+// The review rounds of the lane, beside fixround.js: their reviewers and what follows each verdict.
+
+// The provider is the lane's reviewer, which a refused Codex review seat changes to the stand-in for the rest of the run.
+const REVIEW = { key: 'review', get provider() { return run.reviewRefused ? 'claude' : REVIEWER_PROVIDER }, role: 'independent reviewer' }
+// The provider follows the routed gate, which a refused Codex gate changes to the stand-in for the rest of the run.
+const GATE = { key: 'gate', get provider() { return MODEL_PROVIDER[ROUTING.gate.model] }, role: 'final gate (architecture, data safety, public contract)' }
+const STANDIN = { key: 'standin', provider: 'claude', role: "stand-in reviewer (the final gate's provider is at its usage limit)" }
+// The reviewers of a round of the lane: the independent reviewer, and the final gate when the round takes it.
+const reviewersOf = (withGate) => withGate ? [REVIEW, GATE] : [REVIEW]
+const gateRounds = []  // the rounds of this run that judged the tip as the final gate
+
+// The range a material lane's tip holds past the last tip a gate judged, when no stand-in already names it: commits no gate saw, which only a mechanical or test-only delta may be.
+const lastGateTip = () => gateRounds.at(-1)?.tip
+const gateMissedRange = () => MATERIAL && !run.gateUnseen && lastGateTip() && !sameCommit(lastGateTip(), run.tip) ? `${lastGateTip()}..${run.tip}` : null
+
+// A reviewer's row for the round; the gate carries the range a lost run owes it, which no other reviewer reads.
+const reviewerRow = (r, owedRange) => ({ key: r.key, provider: r.provider, role: r.role, isGate: r === GATE, routing: claudeRole(REVIEWER_ROUTING_ROWS[r.key]), ...(r === GATE && owedRange && { range: owedRange }) })
+// from is the tip where the round's delta starts (none for a whole-lane round); a limited round hands it back for the resume.
+async function reviewRound(which, range, from, sampledLook) {
+  const beginStop = await beginRun()
+  if (beginStop) return { which, results: [], verdict: { state: 'stopped', stop: beginStop }, range, from }
+  // The review stage is the independent review alone: a round of only the gate or its stand-in, the sampled look included, never marks it as started.
+  if (which.includes(REVIEW)) startedStages.review = true
+  const after = sampledLook?.after ?? run.spent.total
+  const owedRange = takeOwedGateRange()
+  const reviewers = which.map(r => reviewerRow(r, owedRange))
+  const answer = await runPart('lane-review', laneReview, { item: A.item, pr: run.pr, repo: A.repo, repoFlag: R, after, tip: run.tip, delegatedLine: DELEGATED_LINE, noCheckout: NO_CHECKOUT, worktree: A.worktree, roots: run.checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, bodyReading: pullBodyReading({ pr: run.pr, repoFlag: R, pullBody: pullRequestBody() }), appendedBody: appendedPullBody(run.pr, R), reuse: run.buildReuse, e2e: A.e2e, e2eNone: A.e2eNone, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
+  // A Codex seat (gate or review) that refused its model was replaced in its round by the stand-in; the run keeps it, so a re-check has the seat's row and the record names the one reviewer that ran.
+  // A skipped sampled look gave no verdict, so no gate ran and the stand-in is neither held nor named.
+  const skippedLook = sampledLook && LOOK_WITHOUT_VERDICT.has(answer.verdict?.state)
+  const refusedSeats = skippedLook ? [] : [answer.results, answer.finished?.results].flat().filter(Boolean).map(result => result.seatRefusal?.seat)
+  if (refusedSeats.includes('gate')) { run.gateRefused = true; ROUTING.gate = { ...GATE_STAND_IN } }
+  if (refusedSeats.includes('review')) { run.reviewRefused = true; ROUTING.review = { ...GATE_STAND_IN } }
+  if (answer.problem) {
+    // The reviewers that finished before a usage limit keep their records, so the resume carries their findings.
+    const finished = answer.finished ?? { history: [], followups: [], gateRounds: [], results: [] }
+    run.history.push(...finished.history); run.followups.push(...finished.followups); gateRounds.push(...finished.gateRounds)
+    return { which, results: finished.results, verdict: { state: 'failed', reason: `the review round ${answer.problem}` }, range, from }
+  }
+  const { results, verdict } = answer
+  if (sampledLook && LOOK_WITHOUT_VERDICT.has(verdict.state)) return { which, results, verdict, range, from, unrecorded: true }
+  run.history.push(...answer.history)
+  run.followups.push(...answer.followups)
+  if (answer.gateRounds.length) run.productionSinceGate = false
+  gateRounds.push(...answer.gateRounds)
+  return { which, results, verdict, range, from, history: answer.history }
+}
+
+// Review until clean. After every fix the delta goes back to whoever raised a finding, and the gate returns on a
+// material lane when the fix touched production or resolved lane conflicts. REVISE is handled one way everywhere.
+// A sampled look passes its own round settings and is skipped when the round gave no verdict.
+async function reviewUntilClean(which, range, from, sampledLook) {
+  phase('Review')
+  const round = await reviewRound(which, range, from, sampledLook)
+  if (round.unrecorded) return skipSampledLook(round)
+  return await settleReview(round) ?? await storeProvenPoint() ?? await followUpBatch()
+}
+
+// A round the head resumes (a Codex reviewer out of usage, a courier whose brief never matched) repeats its range, so the review never moves to another provider.
+const blockingOf = rr => rr.results.filter(Boolean).flatMap(v => v.blocking)
+// The round's own start with its range as answers, and its blocking findings as the batch.
+const reviewRoundNext = (rr, lastBlocking) => ({ fixFirst: lastBlocking, ...(rr.from ? { deltaFrom: rr.from, answers: rr.range } : { answers: A.answers }) })
+async function awaitHead(rr, reason, extra = {}) {
+  const lastBlocking = blockingOf(rr)
+  const next = reviewRoundNext(rr, lastBlocking)
+  const carried = ['deltaFrom', 'answers'].filter(key => next[key])
+  const carriedText = carried.length ? `, ${carried.join(' and ')} as in resume` : ''
+  const fixFirstText = lastBlocking.length ? ' and fixFirst carrying lastBlocking' : ''
+  const resume = `start a new run with ${runFormKeys()}${carriedText}${fixFirstText}.`
+  return openResult('awaiting-head', 'review', { ...extra, lastBlocking, next, reason: `${reason} ${resume}` })
+}
+async function awaitLimit(rr) {
+  const limits = rr.results.filter(v => v?.limit).map(v => v.limit)
+  const named = limits.filter(l => l.resetsAt).map(l => `${l.role} (${l.model}) at ${l.resetsAt}`).join('; ')
+  const resetText = named ? `Codex named the reset time: ${named}.` : 'Codex named no reset time.'
+  return awaitHead(rr, `a Codex reviewer hit its usage limit; the review never moves to another provider. ${resetText} After the reset`, { limits })
+}
+
+// A courier twice found no brief in its transcript: a defect of the plugin on this host that a run meets again until the head routes the gate to the stand-in, which the first action says.
+const reportNoBriefRecord = rr => openResult('awaiting-head', 'review', {
+  lastBlocking: blockingOf(rr), next: reviewRoundNext(rr, blockingOf(rr)), reason: `a Codex courier found no brief in its own transcript, twice, and started no Codex: ${rr.verdict.reason}.`,
+  requiredHeadActions: ['report the defect to the marketplace repository: the courier of lane-review cannot read its brief from the workflow agent transcript', 'until it is repaired, run the gate through routing.gate (the Opus stand-in)'],
+})
+const awaitBrief = rr => awaitHead(rr, `a Codex courier wrote a different brief than the script composed, twice, and started no Codex: ${rr.verdict.reason}. Then`)
+
+const awaitHung = rr => awaitHead(rr, `a gate hung twice, its run log silent past the threshold and the run killed each time; the gate never falls back to another model: ${rr.verdict.reason}. Then`)
+
+// A fresh Claude reviewer stands in for a gate at its usage limit only on a delta that touched no production path,
+// and only when every other result of the round is clean; anything else waits for the gate.
+function standInAllowed(rr) {
+  const gateResult = rr.results[rr.which.indexOf(GATE)]
+  const othersClean = rr.results.every(v => v === gateResult || (v && !v.limit && !v.blocking.length))
+  return MATERIAL && REVIEWER_PROVIDER === 'claude' && gateRounds.at(-1)?.verdict === 'REVISE' && !run.productionSinceGate && Boolean(gateResult?.limit) && othersClean
+}
+
+async function standIn(rr) {
+  const last = gateRounds.at(-1)
+  run.gateUnseen ||= { seenTip: last.tip, findings: last.blocking, limit: rr.results[rr.which.indexOf(GATE)].limit }
+  const range = `only this delta: git diff ${last.tip}..HEAD — commits the final gate has not seen. They answer the gate's findings:\n${listFindings(last.blocking)}` +
+    `\nThe limited round the gate would have re-checked was given this range, with the fixer's proof notes and fold-ins to judge:\n${rr.range}`
+  phase('Review')
+  return settleReview(await reviewRound([STANDIN], range, last.tip))
+}
+const settleLimit = rr => standInAllowed(rr) ? standIn(rr) : awaitLimit(rr)
+
+// Each round judges the previous fix, so rounds run one after another; the fix budgets bound the recursion.
+async function reviseAfter(rr) {
+  const blocking = blockingOf(rr)
+  const raised = rr.which.filter((r, i) => rr.results[i] && rr.results[i].blocking.length > 0)
+  const gateStreak = gateRounds.slice(-3)
+  if (gateStreak.filter(round => round.verdict === 'REVISE').length === 3) {
+    return openResult('awaiting-head', 'review', { gateRevisions: gateStreak, lastBlocking: blocking, reason:
+      'The final gate returned REVISE three times in a row; no fixer was started. Re-ask the pull question against gateRevisions first, ' +
+      `then start a new run with ${runFormKeys()} and fixFirst, or re-cut the item.`, noResume: 'the head re-asks the pull question against gateRevisions first, then starts a run with fixFirst or re-cuts the item' })
+  }
+  // A reviewer that approved the tip has proven it, whichever other reviewer revises it; its verdict goes to the claim before the fixer can die.
+  // Not when the approval follows a revision of the same tip: aco lands the last stored verdict, so that segment stays unstored until the fixer's commits are judged.
+  if (rr.history.some(entry => entry.verdict === 'APPROVE') && !approvesRevisedTip(run.history)) {
+    const stored = await storeProvenPoint()
+    if (stored) return stored
+  }
+  const f = await fixRound(blocking, 'the review', ROUND.review, 'review', false, raised.some(r => VERDICT_STAGES[r.key] === 'gate') ? 'gate' : 'review')
+  if (f.stop) return f.stop
+  if (!f.range) return openResult('failed', 'review', { reason: 'a review finding was answered by a merge alone', lastBlocking: blocking })
+  const next = f.gateAgain && !raised.includes(GATE) ? raised.concat([GATE]) : raised
+  phase('Review')
+  return settleReview(await reviewRound(next, f.range, f.deltaFrom))
+}
+
+async function settleReview(rr) {
+  const settleSlip = { stopped: (stoppedRound) => stoppedRound.verdict.stop, limited: settleLimit, 'brief-mismatch': awaitBrief, 'no-brief-record': reportNoBriefRecord, hung: awaitHung, revise: reviseAfter }[rr.verdict.state]
+  if (settleSlip) return settleSlip(rr)
+  if (rr.verdict.state === 'failed') return run.claudeLimit ? awaitHead(rr, claudeLimitReason('review'), { claudeLimit: run.claudeLimit }) : openResult('failed', 'review', { reason: rr.verdict.reason })
+  if (rr.verdict.state === 'architectural') return openResult('escalated', 'review', { reason: 'architectural verdict' })
+  return null
+}
+
+// A review that passes with in-place follow-ups open runs one batch per run, when the review and total budgets allow it. The batch's re-check
+// always runs the ordinary review, and the gate too when a fold-in came from the gate or the fix touched production on a material lane.
+// A follow-up the re-check raises, one the fixer declined and one left by a spent budget stay open for the head.
+let followUpBatchRun = false
+async function followUpBatch() {
+  if (followUpBatchRun || !inPlaceFollowups().length || run.spent.review >= B.review || run.spent.total >= B.total) return null
+  followUpBatchRun = true
+  const fixed = await fixRound([], "the passing review's follow-ups", ROUND.review, 'review', false)
+  if (fixed.stop) return fixed.stop
+  if (!fixed.range) return null
+  const withGate = MATERIAL && (fixed.gateAgain || fixed.foldIn.some(f => f.stage === 'gate'))
+  phase('Review')
+  return await settleReview(await reviewRound(reviewersOf(withGate), fixed.range, fixed.deltaFrom)) ?? await storeProvenPoint()
+}
+
+// The sampled look runs as a round of the gate alone; one that gives no independent look is not run.
+async function sampledLook() {
+  const look = takeSample(GATE.provider)
+  return look && await reviewUntilClean([GATE], WHOLE_LANE, undefined, look)
+}
+
 // The run's arguments and every setting derived from them; no other part reads args. It is evaluated before the input refusal is returned, so no value of a wrong plain type may make it throw.
 const A = args || {}
 const OPERATOR_WORD = A.operatorWord
@@ -2402,14 +2545,15 @@ function takeOwedGateRange() {
 }
 
 // The one look at the whole lane on the tip the review approved, in the round of that approval so the existing miss rule counts no miss for it.
-async function sampledLook() {
-  if (MODEL_PROVIDER[ROUTING.build.model] === GATE.provider) {
+// Returns the point of the run that round belongs to, or null when the gate would give no independent look.
+function takeSample(gateProvider) {
+  if (MODEL_PROVIDER[ROUTING.build.model] === gateProvider) {
     sampledSkip = `the gate (${ROUTING.gate.model}) runs on the builder's provider, so it gives no independent look`
     return null
   }
   const approval = run.history.findLast(approvesRange)
   sampled = true
-  return await reviewUntilClean([GATE], WHOLE_LANE, undefined, { after: approval.after })
+  return { after: approval.after }
 }
 
 // A look that ended without a verdict is skipped and leaves nothing in the record.
@@ -2990,15 +3134,6 @@ if (refusal && !refusal.inRunView) return { status: 'failed', stage: 'input', re
 
 // ------------------------------------------------------------ state
 let syncedTip = null  // the head the sync read: the start tip of a pr/tip run's begin
-// The provider is the lane's reviewer, which a refused Codex review seat changes to the stand-in for the rest of the run.
-const REVIEW = { key: 'review', get provider() { return run.reviewRefused ? 'claude' : REVIEWER_PROVIDER }, role: 'independent reviewer' }
-// The provider follows the routed gate, which a refused Codex gate changes to the stand-in for the rest of the run.
-const GATE = { key: 'gate', get provider() { return MODEL_PROVIDER[ROUTING.gate.model] }, role: 'final gate (architecture, data safety, public contract)' }
-const STANDIN = { key: 'standin', provider: 'claude', role: "stand-in reviewer (the final gate's provider is at its usage limit)" }
-const ALL = MATERIAL ? [REVIEW, GATE] : [REVIEW]
-// The range a material lane's tip holds past the last tip a gate judged, when no stand-in already names it: commits no gate saw, which only a mechanical or test-only delta may be.
-const lastGateTip = () => gateRounds.at(-1)?.tip
-const gateMissedRange = () => MATERIAL && !run.gateUnseen && lastGateTip() && !sameCommit(lastGateTip(), run.tip) ? `${lastGateTip()}..${run.tip}` : null
 
 // The batch a head carries in may come from a run that printed absolute paths.
 const carriedBatchRelative = () => ([A.fixFirst, A.foldIn, run.carriedOver] = [A.fixFirst, A.foldIn, run.carriedOver].map(entries => relativeEntries(entries, run.checkoutRoots)))
@@ -3104,130 +3239,6 @@ if (A.build) {
   }
 }
 
-// ------------------------------------------------------- review / fix
-const gateRounds = []
-// A reviewer's row for the round; the gate carries the range a lost run owes it, which no other reviewer reads.
-const reviewerRow = (r, owedRange) => ({ key: r.key, provider: r.provider, role: r.role, isGate: r === GATE, routing: claudeRole(REVIEWER_ROUTING_ROWS[r.key]), ...(r === GATE && owedRange && { range: owedRange }) })
-// from is the tip where the round's delta starts (none for a whole-lane round); a limited round hands it back for the resume.
-async function reviewRound(which, range, from, sampledLook) {
-  const beginStop = await beginRun()
-  if (beginStop) return { which, results: [], verdict: { state: 'stopped', stop: beginStop }, range, from }
-  // The review stage is the independent review alone: a round of only the gate or its stand-in, the sampled look included, never marks it as started.
-  if (which.includes(REVIEW)) startedStages.review = true
-  const after = sampledLook?.after ?? run.spent.total
-  const owedRange = takeOwedGateRange()
-  const reviewers = which.map(r => reviewerRow(r, owedRange))
-  const answer = await runPart('lane-review', laneReview, { item: A.item, pr: run.pr, repo: A.repo, repoFlag: R, after, tip: run.tip, delegatedLine: DELEGATED_LINE, noCheckout: NO_CHECKOUT, worktree: A.worktree, roots: run.checkoutRoots, branch: A.branch, scratch: A.scratch, tag: TAG, label: `r${after}`, range, bodyReading: pullBodyReading({ pr: run.pr, repoFlag: R, pullBody: pullRequestBody() }), appendedBody: appendedPullBody(run.pr, R), reuse: run.buildReuse, e2e: A.e2e, e2eNone: A.e2eNone, contract: A.contract, blockingLine: BLOCKING_LINE, reviewers, findingKinds: FINDING_KINDS, finding: FINDING, followup: REPORTED_FOLLOWUP, mechanical: MECHANICAL, gateStandIn: GATE_STAND_IN })
-  // A Codex seat (gate or review) that refused its model was replaced in its round by the stand-in; the run keeps it, so a re-check has the seat's row and the record names the one reviewer that ran.
-  // A skipped sampled look gave no verdict, so no gate ran and the stand-in is neither held nor named.
-  const skippedLook = sampledLook && LOOK_WITHOUT_VERDICT.has(answer.verdict?.state)
-  const refusedSeats = skippedLook ? [] : [answer.results, answer.finished?.results].flat().filter(Boolean).map(result => result.seatRefusal?.seat)
-  if (refusedSeats.includes('gate')) { run.gateRefused = true; ROUTING.gate = { ...GATE_STAND_IN } }
-  if (refusedSeats.includes('review')) { run.reviewRefused = true; ROUTING.review = { ...GATE_STAND_IN } }
-  if (answer.problem) {
-    // The reviewers that finished before a usage limit keep their records, so the resume carries their findings.
-    const finished = answer.finished ?? { history: [], followups: [], gateRounds: [], results: [] }
-    run.history.push(...finished.history); run.followups.push(...finished.followups); gateRounds.push(...finished.gateRounds)
-    return { which, results: finished.results, verdict: { state: 'failed', reason: `the review round ${answer.problem}` }, range, from }
-  }
-  const { results, verdict } = answer
-  if (sampledLook && LOOK_WITHOUT_VERDICT.has(verdict.state)) return { which, results, verdict, range, from, unrecorded: true }
-  run.history.push(...answer.history)
-  run.followups.push(...answer.followups)
-  if (answer.gateRounds.length) run.productionSinceGate = false
-  gateRounds.push(...answer.gateRounds)
-  return { which, results, verdict, range, from, history: answer.history }
-}
-
-// Review until clean. After every fix the delta goes back to whoever raised a finding, and the gate returns on a
-// material lane when the fix touched production or resolved lane conflicts. REVISE is handled one way everywhere.
-// A sampled look passes its own round settings and is skipped when the round gave no verdict.
-async function reviewUntilClean(which, range, from, sampledLook) {
-  phase('Review')
-  const round = await reviewRound(which, range, from, sampledLook)
-  if (round.unrecorded) return skipSampledLook(round)
-  return await settleReview(round) ?? await storeProvenPoint() ?? await followUpBatch()
-}
-
-// A round the head resumes (a Codex reviewer out of usage, a courier whose brief never matched) repeats its range, so the review never moves to another provider.
-const blockingOf = rr => rr.results.filter(Boolean).flatMap(v => v.blocking)
-// The round's own start with its range as answers, and its blocking findings as the batch.
-const reviewRoundNext = (rr, lastBlocking) => ({ fixFirst: lastBlocking, ...(rr.from ? { deltaFrom: rr.from, answers: rr.range } : { answers: A.answers }) })
-async function awaitHead(rr, reason, extra = {}) {
-  const lastBlocking = blockingOf(rr)
-  const next = reviewRoundNext(rr, lastBlocking)
-  const carried = ['deltaFrom', 'answers'].filter(key => next[key])
-  const carriedText = carried.length ? `, ${carried.join(' and ')} as in resume` : ''
-  const fixFirstText = lastBlocking.length ? ' and fixFirst carrying lastBlocking' : ''
-  const resume = `start a new run with ${runFormKeys()}${carriedText}${fixFirstText}.`
-  return openResult('awaiting-head', 'review', { ...extra, lastBlocking, next, reason: `${reason} ${resume}` })
-}
-async function awaitLimit(rr) {
-  const limits = rr.results.filter(v => v?.limit).map(v => v.limit)
-  const named = limits.filter(l => l.resetsAt).map(l => `${l.role} (${l.model}) at ${l.resetsAt}`).join('; ')
-  const resetText = named ? `Codex named the reset time: ${named}.` : 'Codex named no reset time.'
-  return awaitHead(rr, `a Codex reviewer hit its usage limit; the review never moves to another provider. ${resetText} After the reset`, { limits })
-}
-
-// A courier twice found no brief in its transcript: a defect of the plugin on this host that a run meets again until the head routes the gate to the stand-in, which the first action says.
-const reportNoBriefRecord = rr => openResult('awaiting-head', 'review', {
-  lastBlocking: blockingOf(rr), next: reviewRoundNext(rr, blockingOf(rr)), reason: `a Codex courier found no brief in its own transcript, twice, and started no Codex: ${rr.verdict.reason}.`,
-  requiredHeadActions: ['report the defect to the marketplace repository: the courier of lane-review cannot read its brief from the workflow agent transcript', 'until it is repaired, run the gate through routing.gate (the Opus stand-in)'],
-})
-const awaitBrief = rr => awaitHead(rr, `a Codex courier wrote a different brief than the script composed, twice, and started no Codex: ${rr.verdict.reason}. Then`)
-
-const awaitHung = rr => awaitHead(rr, `a gate hung twice, its run log silent past the threshold and the run killed each time; the gate never falls back to another model: ${rr.verdict.reason}. Then`)
-
-// A fresh Claude reviewer stands in for a gate at its usage limit only on a delta that touched no production path,
-// and only when every other result of the round is clean; anything else waits for the gate.
-function standInAllowed(rr) {
-  const gateResult = rr.results[rr.which.indexOf(GATE)]
-  const othersClean = rr.results.every(v => v === gateResult || (v && !v.limit && !v.blocking.length))
-  return MATERIAL && REVIEWER_PROVIDER === 'claude' && gateRounds.at(-1)?.verdict === 'REVISE' && !run.productionSinceGate && Boolean(gateResult?.limit) && othersClean
-}
-
-async function standIn(rr) {
-  const last = gateRounds.at(-1)
-  run.gateUnseen ||= { seenTip: last.tip, findings: last.blocking, limit: rr.results[rr.which.indexOf(GATE)].limit }
-  const range = `only this delta: git diff ${last.tip}..HEAD — commits the final gate has not seen. They answer the gate's findings:\n${listFindings(last.blocking)}` +
-    `\nThe limited round the gate would have re-checked was given this range, with the fixer's proof notes and fold-ins to judge:\n${rr.range}`
-  phase('Review')
-  return settleReview(await reviewRound([STANDIN], range, last.tip))
-}
-const settleLimit = rr => standInAllowed(rr) ? standIn(rr) : awaitLimit(rr)
-
-// Each round judges the previous fix, so rounds run one after another; the fix budgets bound the recursion.
-async function reviseAfter(rr) {
-  const blocking = blockingOf(rr)
-  const raised = rr.which.filter((r, i) => rr.results[i] && rr.results[i].blocking.length > 0)
-  const gateStreak = gateRounds.slice(-3)
-  if (gateStreak.filter(round => round.verdict === 'REVISE').length === 3) {
-    return openResult('awaiting-head', 'review', { gateRevisions: gateStreak, lastBlocking: blocking, reason:
-      'The final gate returned REVISE three times in a row; no fixer was started. Re-ask the pull question against gateRevisions first, ' +
-      `then start a new run with ${runFormKeys()} and fixFirst, or re-cut the item.`, noResume: 'the head re-asks the pull question against gateRevisions first, then starts a run with fixFirst or re-cuts the item' })
-  }
-  // A reviewer that approved the tip has proven it, whichever other reviewer revises it; its verdict goes to the claim before the fixer can die.
-  // Not when the approval follows a revision of the same tip: aco lands the last stored verdict, so that segment stays unstored until the fixer's commits are judged.
-  if (rr.history.some(entry => entry.verdict === 'APPROVE') && !approvesRevisedTip(run.history)) {
-    const stored = await storeProvenPoint()
-    if (stored) return stored
-  }
-  const f = await fixRound(blocking, 'the review', ROUND.review, 'review', false, raised.some(r => VERDICT_STAGES[r.key] === 'gate') ? 'gate' : 'review')
-  if (f.stop) return f.stop
-  if (!f.range) return openResult('failed', 'review', { reason: 'a review finding was answered by a merge alone', lastBlocking: blocking })
-  const next = f.gateAgain && !raised.includes(GATE) ? raised.concat([GATE]) : raised
-  phase('Review')
-  return settleReview(await reviewRound(next, f.range, f.deltaFrom))
-}
-
-async function settleReview(rr) {
-  const settleSlip = { stopped: (stoppedRound) => stoppedRound.verdict.stop, limited: settleLimit, 'brief-mismatch': awaitBrief, 'no-brief-record': reportNoBriefRecord, hung: awaitHung, revise: reviseAfter }[rr.verdict.state]
-  if (settleSlip) return settleSlip(rr)
-  if (rr.verdict.state === 'failed') return run.claudeLimit ? awaitHead(rr, claudeLimitReason('review'), { claudeLimit: run.claudeLimit }) : openResult('failed', 'review', { reason: rr.verdict.reason })
-  if (rr.verdict.state === 'architectural') return openResult('escalated', 'review', { reason: 'architectural verdict' })
-  return null
-}
-
 // A builder's work, and the commits a resumed run inherits, are checked against the claim before the first review, like every fixer's.
 // A carried batch is checked after it instead: that check is branch-wide, and a fixer must be able to revert what the head names.
 let firstScopeCheck = null
@@ -3257,7 +3268,7 @@ if (run.carriesBatch) {
 } else {
   firstReview = firstReviewRange({ deltaFrom: A.deltaFrom, answers: A.answers, pullRun: PULL_RUN })
 }
-const firstStages = dutyOfGate.owed ? [REVIEW, GATE] : ALL
+const firstStages = reviewersOf(dutyOfGate.owed || MATERIAL)
 const firstStop = await reviewUntilClean(firstStages, firstReview.range, firstReview.from)
 if (firstStop) return firstStop
 const lookStop = dutyOfGate.take ? await sampledLook() : null
@@ -3423,7 +3434,7 @@ while (true) {
     rerunRed = { red: ownJobs, fixed: f.fixed, blocking: ciBlocking }
     continue
   }
-  const stop = f.range && await reviewUntilClean(f.gateAgain ? ALL : [REVIEW], f.range, f.deltaFrom)
+  const stop = f.range && await reviewUntilClean(reviewersOf(f.gateAgain), f.range, f.deltaFrom)
   if (stop) return stop
   // The tester runs again when it had failed or when any fix since its last run (a review fix included) touched production.
   // A clean merge of main alone does not re-run it: the integrated tree is then proven by CI, not by the tester. CI always runs again.

@@ -3,8 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { spawn, spawnSync } from 'node:child_process'
 import vm from 'node:vm'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
@@ -155,10 +154,12 @@ export const withoutEmpty = copiedWith(withoutEmptyEntries)
 // A relay command line whose arguments a harness rewrites on purpose (the scratch directory of the record courier, the nonce a scenario prints), signed again with the CRC32 of the new arguments: only a scenario's typedCommand leaves its line unsigned.
 const SHELL_WORD = /'(?:[^']|'\\'')*'|[^\s']+/g
 const LAUNCHER_CALL = /atelier_relay\.py [0-9a-f]{40}/g
+// The values the shell hands the program for these words: single-quoted ones and bare ones.
+const shellValues = (words) => words.map(word => word.startsWith("'") ? word.slice(1, -1).replaceAll("'\\''", "'") : word)
 const resignedCall = (call) => {
   const [, command, tail] = /^(.*atelier_relay\.py [0-9a-f]{40} )(.*)$/s.exec(call)
   const words = tail.match(SHELL_WORD)
-  const values = words.slice(0, -1).map(word => word.startsWith("'") ? word.slice(1, -1).replaceAll("'\\''", "'") : word)
+  const values = shellValues(words.slice(0, -1))
   return `${command}${words.slice(0, -1).join(' ')} ${zlib.crc32(values.join('\0')).toString(16).padStart(8, '0')}`
 }
 // A line may chain launcher calls (the record courier's brief cut, then the record step), each under a CRC of its own.
@@ -200,42 +201,79 @@ export const relayCommandOf = (line, printerTransform = (text) => text) => {
   return line.replace(LAUNCHER_CALL, `python3 ${directory}/bin/atelier_relay.py ${blob}`)
 }
 
-// A CI run that measures coverage (COVERAGE_RCFILE) runs the launcher of the temporary root under coverage.py, which writes one data file per call, for the first call of each scenario in a test process only: a call that gives the same
-// printer, command line, fake answers and fake state as one already measured in this process (the ids, tips and temporary paths of a test aside) takes the same path through the printer and runs plain. The scenario holds
-// every input that steers the printer, so the measured paths do not depend on which of equal calls comes first; the set lives in the process that runs the tests and is read by nothing else, so no test sees another's measure.
-const TEMPORARY_LAUNCHER = /python3 (?=\S*\/lane-printer-[^/\s]+\/bin\/atelier_relay\.py [0-9a-f]{40} )/
-const TEMPORARY_PATH = new RegExp(`${os.tmpdir()}/[^\\s'",\\\\]*`, 'g')
-const FAKE_STATE_FILE = /\.(attached|calls|rate-calls)$/
-const readIfPresent = (file) => file && fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
-// What the fakes keep between calls and answer from: their counters and attached branch, how many lane-record adds the fake aco logged, and the verdict log the fake gh prints.
-const fakeStateOf = (env) => {
-  const fakeBin = env.PATH.split(path.delimiter)[0]
-  const kept = fs.existsSync(fakeBin) ? fs.readdirSync(fakeBin).filter(name => FAKE_STATE_FILE.test(name)).sort().map(name => `${name}=${readIfPresent(path.join(fakeBin, name))}`) : []
-  const adds = readIfPresent(path.join(fakeBin, 'aco.lane-record')).split('\n').filter(logged => logged.startsWith('lane-record add ')).length
-  return [...kept, `adds=${adds}`, readIfPresent(env.FAKE_RUN_LOG)].join('\n')
+// A CI run that measures coverage (COVERAGE_RCFILE) measures every launcher call of the temporary root: the printer server's children in the server, and a line that runs as a process of its own under `coverage run`, which writes one data file per call.
+const TEMPORARY_LAUNCHER = /python3 (?=\S*\/lane-printer-[^/\s]+\/bin\/atelier_relay\.py [0-9a-f]{40} )/g
+// Every launcher call of the line: a chained line's later step is measured too.
+export const underCoverage = (line) => process.env.COVERAGE_RCFILE ? line.replace(TEMPORARY_LAUNCHER, 'python3 -m coverage run --parallel-mode ') : line
+
+// A line of launcher calls on the temporary roots, each with only quoted and bare words up to its CRC and chained by `&&`, means the same to the shell and to the printer server. Every other line (a pipe, a redirection, an expansion, the real launcher) runs as a process of its own.
+const PLAIN_ARGUMENTS = /^(?:(?:'(?:[^']|'\\'')*'|[\w.-]+) )+[0-9a-f]{8}$/
+const servedCall = (call) => {
+  for (const { directory, blob } of printerRoots.values()) {
+    const launched = `python3 ${directory}/bin/atelier_relay.py ${blob} `
+    const words = call.slice(launched.length)
+    if (call.startsWith(launched) && PLAIN_ARGUMENTS.test(words)) return [`${directory}/lane/printer.py`, shellValues(words.match(SHELL_WORD))]
+  }
+  return null
 }
-const scenarioOf = (line, env) => {
-  const [, blob] = /atelier_relay\.py ([0-9a-f]{40}) /.exec(line)
-  const answers = Object.entries(env).filter(([name]) => name.startsWith('FAKE_')).sort().join('\n')
-  const stable = `${line}\n${answers}\n${fakeStateOf(env)}`.replace(TEMPORARY_PATH, '/tmp').replace(/[0-9a-f]{7,}/g, (hex) => 'h'.repeat(hex.length))
-  return createHash('sha256').update(`${blob}\n${stable}`).digest('hex')
+// Python and coverage.py read their settings when they start, so a forked child has the server's: a call that sets others runs as a process of its own.
+const startSettings = (env) => JSON.stringify(Object.entries(env).filter(([name]) => /^(PYTHON|COVERAGE_)/.test(name)).sort())
+const servedCalls = (line, env) => {
+  const calls = line.split(' && ').map(servedCall)
+  return calls.includes(null) || startSettings(env) !== startSettings(process.env) ? null : calls
 }
-const measuredScenarios = new Set()
-const isFirstOfItsScenario = (line, env) => {
-  const scenario = scenarioOf(line, env)
-  if (measuredScenarios.has(scenario)) return false
-  measuredScenarios.add(scenario)
-  return true
+
+// The printer server of this test process (lane_printer_server.py), started at the first call it serves. Its answers are read synchronously through two named pipes, so a run's agents keep their order, and it ends with this process, whose exit closes its input.
+const PRINTER_SERVER = fileURLToPath(new URL('./lane_printer_server.py', import.meta.url))
+let printerServer
+const startPrinterServer = () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-server-'))
+  try {
+    const [requests, answers] = ['requests', 'answers'].map(name => path.join(directory, name))
+    assert.equal(spawnSync('mkfifo', [requests, answers]).status, 0, 'mkfifo made no pipes for the printer server')
+    // The shell opens both pipes before it runs the server, so a server that fails to start ends the first read instead of leaving it waiting.
+    const shell = spawn('sh', ['-c', 'exec python3 "$0" <"$1" >"$2"', PRINTER_SERVER, requests, answers], { stdio: ['ignore', 'ignore', 'inherit'] })
+    assert.ok(shell.pid, 'the printer server did not start')
+    shell.unref()
+    return { requests: fs.openSync(requests, 'w'), answers: fs.openSync(answers, 'r') }
+  } finally {
+    fs.rmSync(directory, { recursive: true })
+  }
 }
-// Every launcher call of the line: a chained line's later step is measured too. The global copy leaves `.test` on the shared pattern without a lastIndex.
-// A test whose printer reads what the scenario does not hold, a transcript under its own home, runs its line through this directly.
-export const underCoverage = (line) => process.env.COVERAGE_RCFILE ? line.replace(new RegExp(TEMPORARY_LAUNCHER, 'g'), 'python3 -m coverage run --parallel-mode ') : line
-const measured = (line, env) => process.env.COVERAGE_RCFILE && TEMPORARY_LAUNCHER.test(line) && isFirstOfItsScenario(line, env) ? underCoverage(line) : line
+const askPrinterServer = (calls, cwd, env) => {
+  printerServer ??= startPrinterServer()
+  const given = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined).map(([name, value]) => [name, String(value)]))
+  try {
+    fs.writeFileSync(printerServer.requests, `${JSON.stringify({ calls, cwd, env: given })}\n`)
+  } catch (error) {
+    // A server that is gone takes no request; the read below ends at once and says so.
+    if (error.code !== 'EPIPE') throw error
+  }
+  const chunks = []
+  const buffer = Buffer.alloc(65536)
+  do {
+    const length = fs.readSync(printerServer.answers, buffer)
+    if (!length) throw new Error('the printer server ended')
+    chunks.push(Buffer.from(buffer.subarray(0, length)))
+  } while (!chunks.at(-1).includes('\n'))
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+}
+// A lane catches what its agents throw, so the server's failure is kept for runLane to reject with.
+let printerServerFailure
+const answeredByServer = (calls, cwd, env) => {
+  try {
+    return askPrinterServer(calls, cwd, env)
+  } catch (error) {
+    printerServerFailure = error
+    throw error
+  }
+}
 const editedBy = (scenario, printed) => scenario.edit ? scenario.edit(printed) : printed
 
 // Runs a command line the way the agent does and returns what it printed (its error output when it printed nothing).
 export const runCommandLine = (line, { cwd, env, shell = 'sh' }) => {
-  const ran = spawnSync(shell, ['-c', measured(line, env)], { cwd, env, encoding: 'utf8' })
+  const calls = servedCalls(line, env)
+  const ran = calls ? answeredByServer(calls, cwd, env) : spawnSync(shell, ['-c', underCoverage(line)], { cwd, env, encoding: 'utf8' })
   return (ran.stdout || ran.stderr).trim()
 }
 
@@ -355,6 +393,8 @@ const ghEnv = (scenario, tip) => ({
   ...baseLogEnv(scenario.base_log),
 })
 
+const readIfPresent = (file) => file && fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+
 // answers holds each agent's result by its label; an agent without one ends without a result. Without answers only
 // the sync step answers (an up-to-date lane), so a run gets as far as starting its first review round.
 // options.transform rewrites the bundle source, so a test can break one part of it (partReplaced) or change one constant, and options.printerTransform rewrites the printer's source the same way (withConstants returns both).
@@ -386,7 +426,7 @@ export async function runLane(args, answers = {}, options = {}) {
     }
     return fakeBin
   }
-  // The plugin list Claude Code keeps, with the installed plugin's lane.js holding the build mark of the script under test; a branch or checkout answer's installed_build sets another mark, and installed_build: null lists no installed plugin, and installed_build: 'none' lists one whose lane.js holds no build mark, and installed_build: 'outside' lists one installed beyond the plugin directory; FAKE_INSTALLED_BUILD makes each such scenario its own for the coverage measure.
+  // The plugin list Claude Code keeps, with the installed plugin's lane.js holding the build mark of the script under test; a branch or checkout answer's installed_build sets another mark, and installed_build: null lists no installed plugin, and installed_build: 'none' lists one whose lane.js holds no build mark, and installed_build: 'outside' lists one installed beyond the plugin directory.
   const installedPluginEnvironment = (scenario) => {
     const configuration = path.join(fakeCommands(), 'config')
     const installed = path.join(...(scenario.installed_build === 'outside' ? [fakeCommands()] : [configuration, 'plugins', 'cache']), 'installed')
@@ -395,7 +435,7 @@ export async function runLane(args, answers = {}, options = {}) {
     const mark = 'installed_build' in scenario ? scenario.installed_build : /^const LANE_BUILD = '([0-9a-f]+)'$/m.exec(source)[1]
     fs.writeFileSync(path.join(installed, 'workflows/lane.js'), ['none', 'outside'].includes(mark) ? 'const NOTHING = 1\n' : `const LANE_BUILD = '${mark}'\n`)
     fs.writeFileSync(path.join(configuration, 'plugins/installed_plugins.json'), JSON.stringify({ plugins: mark === null ? {} : { 'atelier@atelier': [{ installPath: installed }] } }))
-    return { CLAUDE_CONFIG_DIR: configuration, FAKE_INSTALLED_BUILD: String(mark) }
+    return { CLAUDE_CONFIG_DIR: configuration }
   }
   // A ci-read answer defaults to the world the same round's watcher answer describes with its head, checks, requiredChecks and baseChecks, which the lane must not read from the watcher.
   const ciWorldOf = (label) => {
@@ -465,7 +505,7 @@ export async function runLane(args, answers = {}, options = {}) {
   const parallel = async thunks => Promise.all(thunks.map(thunk => thunk().catch(() => null)))
   const ignore = () => {}
   try {
-    const result = await Promise.race([compileLane(source)(args, agent, parallel, async () => [], ignore, ignore), runEnded]).then(async ended => { await assertNamesHowToGoOn(source, args, ended, newestTip); return ended })
+    const result = await Promise.race([compileLane(source)(args, agent, parallel, async () => [], ignore, ignore), runEnded]).then(async ended => { if (printerServerFailure) throw printerServerFailure; await assertNamesHowToGoOn(source, args, ended, newestTip); return ended })
     return { killed, result: structuredClone(result), createdPulls: loggedLines(fakeBin, 'gh.created'), checkedPulls: loggedLines(fakeBin, 'aco.checked'), pullBody: fakeBin && fs.existsSync(path.join(fakeBin, 'gh.body')) ? fs.readFileSync(path.join(fakeBin, 'gh.body'), 'utf8') : null, patchedPulls: loggedLines(fakeBin, 'gh.patched'), patchedBody: fakeBin && fs.existsSync(path.join(fakeBin, 'gh.patched-body')) ? fs.readFileSync(path.join(fakeBin, 'gh.patched-body'), 'utf8') : null, laneRecordCalls: loggedLines(fakeBin, 'aco.lane-record').map(line => line.split(' ')), recordingCalls: loggedLines(fakeBin, 'aco.recording'), landCalls: loggedLines(fakeBin, 'aco.land'), nowAppended: loggedLines(fakeBin, 'aco.now'), pushed: Boolean(fakeBin) && fs.existsSync(path.join(fakeBin, 'git.pushed')), calls: callsOf(fakeBin), launchedAgents, launchedPrompts, agentCalls, writtenRecords, rateLimitSleeps, rateProbeRounds: Number(readIfPresent(fakeBin && path.join(fakeBin, 'gh.rate-calls'))) }
   } finally {
     if (fakeBin) fs.rmSync(fakeBin, { recursive: true })

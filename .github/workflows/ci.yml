@@ -92,9 +92,9 @@ jobs:
         run: uv sync --locked --no-build
       # The lcov report carries the JavaScript coverage the quality gate's Sonar scan reads.
       # The lane bundle is measured with the scripts; its record is then mapped to the lane sources.
-      # The lane's relay calls run the Python printer through its launcher; the harness runs the first call of each
-      # scenario under coverage.py when COVERAGE_RCFILE is set, and the data files it writes beside .coverage are
-      # combined into the pytest run's report below, which measures printer.py.
+      # The lane's relay calls run the Python printer; the workflow tests measure each of them with coverage.py when
+      # COVERAGE_RCFILE is set, and the data files written beside .coverage are combined into the pytest run's report
+      # below, which measures printer.py.
       - name: Run workflow tests
         env:
           COVERAGE_RCFILE: ${{ github.workspace }}/tests/printer_coverage.toml

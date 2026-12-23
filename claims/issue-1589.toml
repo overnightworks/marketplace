@@ -1,8 +1,0 @@
-claim_id = "3955b7616fa143ac8490d299528c67ea"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "d4544c32a5d32dcda22bac5265f6e6d100f14bbd"
-branch = "claude/issue-1589-proven-point-one-relay"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows", "tests"]
-opened_commit = "7da410cb86ac1acd594fd7c962ccffc1df626dce"
-whole_reason = "The record step, its relay, the generated lane.js, lane.md and the harness tests change together."

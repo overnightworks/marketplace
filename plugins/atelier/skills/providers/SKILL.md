@@ -140,16 +140,18 @@ Proven with agy 1.6.2 except where an older version is named; on any other
 version rerun the smoke check: the command below must make a shell write to a
 tracked file and to `<gitdir>/config` fail, return a schema-valid verdict and
 leave the scratch repository clean. Model from the head contract's "Model
-routing" section (the Antigravity column; today `gemini-4-neon-high`, where the
-effort is part of the model id, `agy models` lists them). `$WT` is the tree
-under review: agy has no working-directory flag, so the command runs from it.
-`$SCHEMA` is a JSON schema file for the verdict. `$AGY_DIR` is the `.gemini`
-directory in the home directory; it holds agy's home (`antigravity-cli/brain/`
-and `conversations/`). `$SETTINGS` is a session settings file.
+routing" section (the Antigravity column; today `gemini-4-neon-high`, the effort
+part of the id; `agy models` lists them). `$WT` is the tree under review: agy has
+no working-directory flag. `$SCHEMA` is the verdict's JSON schema, `$AGY_DIR`
+`~/.gemini`, `$SETTINGS` a session settings file.
 
 ```bash
 printf '%s\n' '{"permissions":{"allow":["command(*)"],"deny":["read_url(*)","mcp(*)"]}}' > "$SETTINGS"
+BUS="$XDG_RUNTIME_DIR/agy-bus-$$"  # keyring only, for sign-in
+exec {PROXY}< <(xdg-dbus-proxy --fd=1 "$DBUS_SESSION_BUS_ADDRESS" "$BUS" --filter --talk=org.freedesktop.secrets)
+head -c1 <&"$PROXY" >/dev/null
 cd "$WT" && bwrap --ro-bind / / --dev-bind /dev /dev --bind "$AGY_DIR" "$AGY_DIR" \
+  --tmpfs /run/user --bind "$BUS" "$XDG_RUNTIME_DIR/bus" --ro-bind /dev/null /run/docker.sock \
   agy -p "$(cat "$BRIEF")" --model "$MODEL" --mode plan --sandbox \
   --settings "$SETTINGS" --output-format json --json-schema "$SCHEMA" \
   > "$OUT" 2> "$OUT.err"
@@ -157,18 +159,16 @@ cd "$WT" && bwrap --ro-bind / / --dev-bind /dev /dev --bind "$AGY_DIR" "$AGY_DIR
 
 - `--sandbox` and `--mode plan` do not stop a shell write (1.5.31):
   `: >> <tracked file>`, `: >> <gitdir>/config` and `echo x > newfile` succeed.
-  The `bwrap` bind is the control: under it the same three commands fail with a
-  read-only filesystem error and agy still reaches its model. Only `$AGY_DIR`
-  is writable; `--tmpfs /tmp` hides the schema and scratch files, so do not add
-  it.
-- The prompt is an argument (`-p "$(cat "$BRIEF")"`, at most 128 KiB, the
-  kernel's limit for one argument); stdin is ignored when `-p` has a value, and
-  `-p` before another flag swallows the flag (1.5.30). There is no `--agent
-  code-reviewer` (`agy agents` lists none), so `$BRIEF` carries
-  the delegated line and the body of `plugins/atelier/agents/code-reviewer.md`
-  inline, and the diff.
-- The settings file adds the shell and a deny. An MCP call it denies returns a
-  tool error and the run continues. A tool the headless mode would have to
+  `bwrap` is the control: they fail read-only, only `$AGY_DIR` is writable on
+  disk, and the masks hide the user's systemd and Docker, which would write for
+  the shell. `--tmpfs /tmp` would hide the schema.
+- The prompt is an argument (at most 128 KiB, the kernel's limit);
+  stdin is ignored when `-p` has a value, and `-p` before another flag swallows
+  the flag (1.5.30). There is no `--agent code-reviewer` (`agy agents` lists
+  none), so `$BRIEF` carries the delegated line, the body of
+  `plugins/atelier/agents/code-reviewer.md` and the diff inline.
+- The settings file allows the shell. An MCP call it denies returns a tool error
+  and the run continues. A tool the headless mode would have to
   prompt for and no rule covers (the shell without that allow, `read_file` on a
   file outside `$WT` and `$AGY_DIR`) is auto-denied and ends the run: exit 0,
   status `SUCCESS`, no `structured_output`, the tool in `denied_actions`, one
@@ -194,17 +194,17 @@ clean only when it is a non-empty UUID; an `ERROR` envelope from an early failur
 carries `""`, and with it the removal below would delete every transcript, so
 skip the cleanup then. Then `agy conversations clean --yes <id>` and
 `rm -rf "$AGY_DIR/antigravity-cli/brain/<id>"`. `clean` removes the conversation
-database but leaves its `brain/<id>` directory (transcripts); the removal by id
-finishes it. Run `agy conversations clean --dry-run <id>` first.
+database, not its `brain/<id>` transcripts. Run `agy conversations clean
+--dry-run <id>` first.
 
 **Named risks**
 
-- Egress stays open: the shell reads what the operator's account reads, and
-  nothing blocks the network. `$BRIEF` carries no secrets.
-- The bind makes all of `$AGY_DIR` writable, not only `antigravity-cli/`, so the
-  seat can write any other agy state kept there. That includes agy's own
-  `settings.json` in `antigravity-cli/` (the operator's permission allow rules),
-  so a prompt-injected seat could widen its permissions for later runs.
+- Egress stays open: the shell reads all the operator's account reads, so
+  `$BRIEF` carries no secrets. Other sockets (system D-Bus, snapd) stay
+  reachable, and the proxy lets it change the keyring.
+- The seat can write all of `$AGY_DIR`, agy's own `antigravity-cli/settings.json`
+  (the operator's allow rules) included, so a prompt-injected seat could widen
+  its permissions for later runs.
 - Each run adds a conversation to the agy home (197 conversations and 467.8 MB
   at 1.5.30, the operator's own included) until cleaned.
 - A run costs about 30,000 tokens and moved the Gemini weekly quota by under one
@@ -244,7 +244,7 @@ finishes it. Run `agy conversations clean --dry-run <id>` first.
 - `--effort high` on grok-4.6 (the default this skill gives).
 - `~/.grok/sandbox.toml` as the profile home.
 - `aco` commands from inside either sandbox.
-- agy: usage-limit and auth-failure shapes of the envelope.
+- agy: the usage-limit shape of the envelope.
 - agy: whether the seat follows the inlined `code-reviewer` rules as a named
   agent would.
 - agy: whether `brain/<id>` removal covers every file a run leaves; on 1.6.2 no

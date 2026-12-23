@@ -344,14 +344,15 @@ such as `hand-1`, and `<file>` JSON you write:
 ```
 
 `verdicts` holds the independent review's verdict, `approve` or `revise`, `risk`
-is `material` or `normal`, `land` always names the landing model. A stage is
-`none` only when no agent did it, and otherwise names its `<model>/<effort>`.
+is `material` or `normal`. `land` always names the landing choice; an abandoned
+release of stored runs leaves it out. Any other stage is `none` only when no agent
+did it, and otherwise names its `<model>/<effort>`.
 A hand-written record names each stage's model by the lane's routing name (a key
 of `MODEL_PROVIDER` in `plugins/atelier/lane/main.js`), never by a model id;
 aco's check accepts either, so the slip shows only in its stats.
 `--ran` names every stage the file does not call `none`, except `land` (`review`
 alone for a dependency update); a stage
-it leaves out is stored as `none`, `review` as unknown. A further run, as a new
+it leaves out is stored as `none`. A further run, as a new
 tip needs, adds `--start-tip <last sha>` to `begin`, else its counts read as
 unknown; its file states only its own fix rounds, blocking findings, misses and
 verdicts, and `--ran` only its own stages, since aco adds the runs together

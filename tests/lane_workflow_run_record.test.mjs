@@ -7,6 +7,7 @@ const worktreeHead = 'ab'.repeat(20)
 const FULL_SHA = /^[0-9a-f]{40}$/
 const RUN_ID = /^[0-9a-f]{32}$/
 const readyAnswers = { ...reachesTheEnd, 'r0-review': APPROVE }
+const materialArgs = { ...resumeArgs, risk: 'material', productionPaths: ['src/'], routing: { gate: { model: 'opus', effort: 'high' } } }
 const withFixer = { 'fix-1': { ...unchangedFix, resolved: [satisfied(tidy)] }, ...reachesTheEnd }
 
 // The value of an option in the arguments of one aco lane-record call, or the values up to the next option.
@@ -93,7 +94,7 @@ for (const [name, answers] of [
 for (const [name, args, answers, expected] of [
   ['a review and the e2e test', resumeArgs, readyAnswers, ['review', 'test']],
   ['a fixer', { ...resumeArgs, foldIn: [tidy] }, withFixer, ['review', 'fix', 'test']],
-  ['a gate review', { ...resumeArgs, risk: 'material', productionPaths: ['src/'], routing: { gate: { model: 'opus', effort: 'high' } } }, { ...readyAnswers, 'r0-gate': APPROVE }, ['review', 'test', 'gate']],
+  ['a gate review', materialArgs, { ...readyAnswers, 'r0-gate': APPROVE }, ['review', 'test', 'gate']],
   ['a builder', builtLane, { build: built, 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }, ['build', 'review', 'test']],
 ]) {
   test(`run-record: a begun run with ${name} names the stages it started and no stage whose slot in the record is none`, async () => {
@@ -103,7 +104,23 @@ for (const [name, args, answers, expected] of [
     assert.deepEqual([...ran].sort(), [...expected].sort())
     const records = run.writtenRecords.slice(0, callsOf(run.laneRecordCalls, 'add').length).map(record => JSON.parse(record))
     records.forEach((record, index) => assert.deepEqual(optionValues(callsOf(run.laneRecordCalls, 'add')[index], '--ran').filter(stage => record.stages[stage] === 'none'), []))
-    assert.deepEqual(['fix', 'test', 'gate'].filter(stage => records.some(record => record.stages[stage] !== 'none')), expected.filter(stage => ['fix', 'test', 'gate'].includes(stage)))
+    assert.deepEqual(['build', 'review', 'fix', 'test', 'gate'].filter(stage => records.some(record => record.stages[stage] !== 'none')), expected)
+  })
+}
+
+// The role whose model each stage of one stored segment names, or none; land always names the landing choice.
+for (const [name, args, answers, segment, roles] of [
+  ['a build that stops before its review stores review none', builtLane, { build: { blocked: true }, add: { head: worktreeHead } }, 0, { build: 'build', review: 'none' }],
+  ['a run that starts at a tip and has no builder stores build none', resumeArgs, readyAnswers, 0, { build: 'none' }],
+  ['a segment that ran only the tester and CI stores none for build, fix, review and gate', resumeArgs, readyAnswers, 1, { build: 'none', fix: 'none', review: 'none', test: 'test', gate: 'none', land: 'mechanical' }],
+  ['a segment that ran the review keeps its model', resumeArgs, readyAnswers, 0, { review: 'review' }],
+  ['a re-check that only the gate runs stores review none', materialArgs, { ...reachesTheEnd, 'r0-review': APPROVE, 'r0-gate': gateRaises, 'fix-1': resumeFix, 'r1-gate': APPROVE }, 1, { review: 'none', gate: 'gate' }],
+]) {
+  test(`run-record: ${name}`, async () => {
+    const run = await runLane(args, answers)
+    const { stages } = JSON.parse(run.writtenRecords[segment])
+    const choice = (role) => role === 'none' ? role : `${run.result.routing[role].model}/${run.result.routing[role].effort}`
+    assert.deepEqual(Object.fromEntries(Object.keys(roles).map(stage => [stage, stages[stage]])), Object.fromEntries(Object.entries(roles).map(([stage, role]) => [stage, choice(role)])))
   })
 }
 
@@ -367,7 +384,6 @@ test('run-record: the minted run id is the one of the branch relay line in the f
 })
 
 // A run killed at the launch of an agent leaves the segments stored before it: each proven point added its segment with the verdict it proved at that tip.
-const materialArgs = { ...resumeArgs, risk: 'material', productionPaths: ['src/'], routing: { gate: { model: 'opus', effort: 'high' } } }
 const recordAdded = (run, index) => JSON.parse(run.writtenRecords[index])
 const approvalAt = (stage, sha) => ({ stage, verdict: 'approve', sha })
 

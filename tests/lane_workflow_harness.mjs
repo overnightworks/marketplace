@@ -20,9 +20,15 @@ const insertedAfter = (source, declaration, statements, missing) => {
 }
 // Makes the named part of the bundle (laneBuild, laneCi, laneRelay, laneReview, laneTest) run the given statements first, so a test can break one part.
 export const partReplaced = (part, statements) => (source) => insertedAfter(source, `async function ${part}(A) {`, statements, `the bundle has no part ${part}`)
-// Adds to every lane result a `probe` field holding what the expression yields over the lane's state, so a test can read one of the lane's own functions.
-export const resultProbed = (expression) => ({
-  transform: (source) => insertedAfter(source, 'const resultInOrder = (result) => {', `  result.probe = ${expression}`, 'the bundle has no resultInOrder'),
+// Adds to every lane result a `probe` field holding the named values of one part, which the part's scope hides from the rest of the script.
+export const resultProbed = (part, names) => ({
+  transform: (source) => {
+    const scope = source.indexOf(`\nconst ${part}_js = (() => {\n`)
+    const exports = source.indexOf('\nreturn { ', scope)
+    if (scope < 0 || exports < 0) throw new Error(`the bundle has no scope of ${part}.js`)
+    const probed = `${source.slice(0, exports)}\nreturn { probed: { ${names.join(', ')} }, ${source.slice(exports + '\nreturn { '.length)}`
+    return insertedAfter(probed, 'const resultInOrder = (result) => {', `  result.probe = ${part}_js.probed`, 'the bundle has no resultInOrder')
+  },
 })
 
 // Stand-ins for the programs the printer runs, steered by environment variables the harness sets for the child only.

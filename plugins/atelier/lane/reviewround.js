@@ -1,5 +1,19 @@
 // The review rounds of the lane, beside fixround.js: their reviewers and what follows each verdict.
 
+import { GATE_STAND_IN } from './choice.js'
+import { fixRound } from './fixround.js'
+import { inPlaceFollowups } from './followup.js'
+import { appendedPullBody, pullBodyReading, pullRequestBody } from './pullrequest.js'
+import { REVIEWER_ROUTING_ROWS, VERDICT_STAGES, approvesRevisedTip } from './record.js'
+import { ROUND, sameCommit } from './relay.js'
+import { beginRun, claudeLimitReason, openResult, runFormKeys, storeProvenPoint } from './result.js'
+import { WHOLE_LANE, laneReview } from './review.js'
+import { A, B, MATERIAL, MECHANICAL, MODEL_PROVIDER, R, REVIEWER_PROVIDER, ROUTING, TAG, claudeRole, run } from './run.js'
+import { LOOK_WITHOUT_VERDICT, skipSampledLook, takeOwedGateRange, takeSample } from './sampled.js'
+import { BLOCKING_LINE, FINDING, FINDING_KINDS, REPORTED_FOLLOWUP, listFindings } from './schemas.js'
+import { startedStages } from './segment.js'
+import { DELEGATED_LINE, NO_CHECKOUT, runPart } from './step.js'
+
 // The ordinary review may come from the builder's own provider (the contract asks only for a fresh, independent agent); a fresh Claude reviewer is the
 // default, Sonnet at high effort and Opus at medium on material risk. The final gate on a material lane runs on Codex through a courier, because the
 // Claude builder needs another provider; routing.gate may name Antigravity, which runs through the same courier, or the Opus stand-in, which runs as a fresh Claude reviewer, and a gate Codex refuses for its model is replaced by it in the lane's own round. laneReview runs one round and classifies it.
@@ -9,12 +23,12 @@ const REVIEW = { key: 'review', get provider() { return run.reviewRefused ? 'cla
 const GATE = { key: 'gate', get provider() { return MODEL_PROVIDER[ROUTING.gate.model] }, role: 'final gate (architecture, data safety, public contract)' }
 const STANDIN = { key: 'standin', provider: 'claude', role: "stand-in reviewer (the final gate's provider is at its usage limit)" }
 // The reviewers of a round of the lane: the independent reviewer, and the final gate when the round takes it.
-const reviewersOf = (withGate) => withGate ? [REVIEW, GATE] : [REVIEW]
+export const reviewersOf = (withGate) => withGate ? [REVIEW, GATE] : [REVIEW]
 const gateRounds = []  // the rounds of this run that judged the tip as the final gate
 
 // The range a material lane's tip holds past the last tip a gate judged, when no stand-in already names it: commits no gate saw, which only a mechanical or test-only delta may be.
 const lastGateTip = () => gateRounds.at(-1)?.tip
-const gateMissedRange = () => MATERIAL && !run.gateUnseen && lastGateTip() && !sameCommit(lastGateTip(), run.tip) ? `${lastGateTip()}..${run.tip}` : null
+export const gateMissedRange = () => MATERIAL && !run.gateUnseen && lastGateTip() && !sameCommit(lastGateTip(), run.tip) ? `${lastGateTip()}..${run.tip}` : null
 
 // A reviewer's row for the round; the gate carries the range a lost run owes it, which no other reviewer reads.
 const reviewerRow = (r, owedRange) => ({ key: r.key, provider: r.provider, role: r.role, isGate: r === GATE, routing: claudeRole(REVIEWER_ROUTING_ROWS[r.key]), ...(r === GATE && owedRange && { range: owedRange }) })
@@ -52,7 +66,7 @@ async function reviewRound(which, range, from, look) {
 // Review until clean. After every fix the delta goes back to whoever raised a finding, and the gate returns on a
 // material lane when the fix touched production or resolved lane conflicts. REVISE is handled one way everywhere.
 // A sampled look passes its own round settings and is skipped when the round gave no verdict.
-async function reviewUntilClean(which, range, from, look) {
+export async function reviewUntilClean(which, range, from, look) {
   phase('Review')
   const round = await reviewRound(which, range, from, look)
   if (round.unrecorded) return skipSampledLook(round)
@@ -154,7 +168,7 @@ async function followUpBatch() {
 }
 
 // The sampled look runs as a round of the gate alone; one that gives no independent look is not run.
-async function sampledLook() {
+export async function sampledLook() {
   const look = takeSample(GATE.provider)
   return look && await reviewUntilClean([GATE], WHOLE_LANE, undefined, look)
 }

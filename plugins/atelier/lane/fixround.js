@@ -1,5 +1,21 @@
-const FIX_DELTA_LEAD = `only this delta, the fixer's own commits: git log -p --first-parent --remerge-diff`
-const RESUME_AT_FIXER_RULE = `a new run with the arguments in resume starts at the fixer and reviews only its commits`
+import { scopeFacts } from './build.js'
+import { MERGEABLE_WHERE, isCiCheckFinding } from './ci.js'
+import { foldInsInRange, inPlaceFollowups, numberFoldIns, recordFoldIns } from './followup.js'
+import { adoptAmendedBody, fixerBodyDuty, pullBodyReading, pullRequestBody, restCheckActions } from './pullrequest.js'
+import { fixProofEntries, foldInStage } from './record.js'
+import { TEST_STATES, isCiFinding, pathsArgument, sameCommit } from './relay.js'
+import { beginRun, blockedReasonOf, openResult, runForm, runFormKeys } from './result.js'
+import { A, B, GENERATED, MATERIAL, R, claudeRole, run } from './run.js'
+import { findingKey, findingPath, kindOf, listFindings } from './schemas.js'
+import { checkBranchState, checkpointOrFail, pushAndCheckScope, scopeRelay } from './scope.js'
+import { countFixRound } from './segment.js'
+import { driveFacts, laneFacts, localCheckFacts, printedLine, relay, turnFacts } from './step.js'
+import { surfaceFacts } from './surface.js'
+import { conflictedPathsOf, mergeReading } from './sync.js'
+import { provenOnTip } from './test.js'
+
+export const FIX_DELTA_LEAD = `only this delta, the fixer's own commits: git log -p --first-parent --remerge-diff`
+export const RESUME_AT_FIXER_RULE = `a new run with the arguments in resume starts at the fixer and reviews only its commits`
 // One fix round: the budget and no-progress stops, the fixer's relay, the stop and hand-over answers it can return, the acceptance of its tip and the scope check that follows.
 
 const seen = new Map()  // finding key -> how often it came back after a fix
@@ -46,7 +62,7 @@ async function fixRoundStop(batch, budgetKey) {
 }
 
 // The fixer's returned tip becomes the lane tip; it is unreviewed when the fixer committed anything. Returns whether it did.
-function adoptFixerTip(fixed) {
+export function adoptFixerTip(fixed) {
   run.tip = fixed.tip
   const committed = !fixed.unchanged
   run.history.push({ after: run.spent.total, by: 'fix', tip: fixed.tip, reviewed: !committed })
@@ -109,7 +125,7 @@ const BODY_SETTLED_ACTION = 'a finding you settle in the item body or the pull r
 // With commits, a run continues at the fixer's tip from the delta the round started at, answering the batch's findings; its finding is not carried, since the same fixer would dispute it again.
 // With none, the head rules on the dispute first; a batch of CI findings alone at a tip that review approved and the tester passed lands through the REST check read, with no new run. Only a round that committed passes its batch;
 // a flake dispute leaves the tip unchanged (relay.js isFlakeDispute), so its callers pass none.
-async function awaitHeadOnDispute(fixed, blocking, batch) {
+export async function awaitHeadOnDispute(fixed, blocking, batch) {
   run.disputed.push(...fixed.disputed)
   if (!adoptFixerTip(fixed)) {
     const landsOnTip = blocking.every(isCiFinding) && provenOnTip()
@@ -160,7 +176,7 @@ async function fixAnswerStop(answered, batch) {
   return null
 }
 
-async function fixRound(blocking, source, round, budgetKey, carried, stage = budgetKey) {
+export async function fixRound(blocking, source, round, budgetKey, carried, stage = budgetKey) {
   const tipBeforeFix = run.tip
   const foldIn = inPlaceFollowups()
   const batch = { blocking, foldIn, origin: scopeOrigin(carried, tipBeforeFix) }

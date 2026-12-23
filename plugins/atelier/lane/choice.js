@@ -6,8 +6,8 @@ const LANE_PROVIDER_EFFORTS = { claude: ['low', 'medium', 'high'], codex: ['low'
 const OPERATOR_WORD_PROVIDER_EFFORTS = { claude: ['low', 'medium', 'high', 'xhigh', 'max'] }
 const EFFORT_CAP = { opus: 'medium' }
 // The one Claude gate: opus at high stands in while Codex is at its usage limit or refuses the gate model (docs/contract/HEAD.md, Reviews and gates); it is the one effort above medium opus may have.
-const GATE_STAND_IN = { model: 'opus', effort: 'high' }
-const isGateStandIn = (role, model, effort) => role === 'gate' && model === GATE_STAND_IN.model && effort === GATE_STAND_IN.effort
+export const GATE_STAND_IN = { model: 'opus', effort: 'high' }
+export const isGateStandIn = (role, model, effort) => role === 'gate' && model === GATE_STAND_IN.model && effort === GATE_STAND_IN.effort
 const HARD_ROW = { model: 'sonnet', effort: 'high' }
 const defaultRouting = (material, reviewer) => {
   const writer = material ? HARD_ROW : { model: 'sonnet', effort: 'medium' }
@@ -24,7 +24,7 @@ const defaultRouting = (material, reviewer) => {
   }
 }
 // What one run's routing starts from and is judged by.
-const routingTables = ({ risk, reviewer, operatorWord }) => {
+export const routingTables = ({ risk, reviewer, operatorWord }) => {
   const reviewerProvider = reviewer || 'claude'
   const material = risk === 'material'
   return {
@@ -73,7 +73,7 @@ function roleChoiceRefusal(role, choice, tables) {
 }
 
 // Why a routing override is refused, or null. An override never bypasses reviewer independence or gate provider separation beyond the Opus stand-in, and bypasses the per-model effort caps only with the operator's word.
-function routingRefusal(overrides, tables) {
+export function routingRefusal(overrides, tables) {
   if (typeof overrides !== 'object' || overrides === null || Array.isArray(overrides)) return 'routing must be an object of roles'
   return Object.entries(overrides).map(([role, choice]) => roleChoiceRefusal(role, choice, tables)).find(Boolean) ?? null
 }

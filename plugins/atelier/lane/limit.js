@@ -8,7 +8,7 @@ const CLAUDE_USAGE_LIMITS = [
 const CLAUDE_LIMIT_RESET = /\bresets?\s+(?:at\s+)?([^\n·.]+)/i
 
 // The limit an agent error names, with the reset text when it has one, or null for any other error.
-function claudeUsageLimitOf(error) {
+export function claudeUsageLimitOf(error) {
   const text = String(error?.message ?? error)
   if (!CLAUDE_USAGE_LIMITS.some(pattern => pattern.test(text))) return null
   const resetsAt = CLAUDE_LIMIT_RESET.exec(text)?.[1].trim() ?? null
@@ -31,7 +31,7 @@ async function rethrowWhenAccountLimited(opts) {
 
 // agent() with a schema throws when the subagent ends without a result, and returns null when the runtime gives up on it. The answer is null when the call failed, with the error it threw when it threw one;
 // the caller keeps its own verdict for a failed call. A usage limit is rethrown.
-async function settledAgent(prompt, opts) {
+export async function settledAgent(prompt, opts) {
   try {
     const answer = await agent(prompt, opts)
     if (answer === null) await rethrowWhenAccountLimited(opts)
@@ -44,4 +44,4 @@ async function settledAgent(prompt, opts) {
 }
 
 // The answer of a settled agent call, null when it failed: the caller keeps its own verdict for an end without a result.
-const agentAnswer = async (prompt, opts) => (await settledAgent(prompt, opts)).answer
+export const agentAnswer = async (prompt, opts) => (await settledAgent(prompt, opts)).answer

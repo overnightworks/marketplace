@@ -1,13 +1,13 @@
 // The criterion the briefs and the schemas state for a follow-up the fixer resolves in place; the contract's section "Reviews" owns it.
-const IN_PLACE_RULE = 'it sits in a file the lane already changed, its fix cannot change behaviour outside the reviewed diff and it takes about ten lines'
-const FINDING_STAGE_NAMES = ['review', 'gate', 'ci', 'test']
+export const IN_PLACE_RULE = 'it sits in a file the lane already changed, its fix cannot change behaviour outside the reviewed diff and it takes about ten lines'
+export const FINDING_STAGE_NAMES = ['review', 'gate', 'ci', 'test']
 // The finding and follow-up schemas every reviewer, tester and fixer answers in.
 // A finding carries the rule it breaks and the evidence for it, so a fixer never acts on a bare assertion. Its kind
 // decides what proves the fix: a defect's test fails before it, a test-gap's test fails under a named mutation.
-const FINDING_KINDS = ['defect', 'test-gap', 'docs', 'claim']
-const TEST_GAP_ENTRY_POINT_RULE = `a test beside its real entry point (a private reader or helper instead of the surface the contract names) included, because that behaviour has no test at its boundary; its proof is a mutation, as for any test-gap.`
-const TEST_HYGIENE_RULE = `Hygiene in test code (a needless monkeypatch, a new test whose name does not state the behaviour it pins) is a **defect** whose proof is the diff, not a mutation; it carries no test draft.`
-const FINDING = {
+export const FINDING_KINDS = ['defect', 'test-gap', 'docs', 'claim']
+export const TEST_GAP_ENTRY_POINT_RULE = `a test beside its real entry point (a private reader or helper instead of the surface the contract names) included, because that behaviour has no test at its boundary; its proof is a mutation, as for any test-gap.`
+export const TEST_HYGIENE_RULE = `Hygiene in test code (a needless monkeypatch, a new test whose name does not state the behaviour it pins) is a **defect** whose proof is the diff, not a mutation; it carries no test draft.`
+export const FINDING = {
   type: 'object',
   required: ['where', 'kind', 'text', 'rule', 'evidence'],
   properties: {
@@ -20,7 +20,7 @@ const FINDING = {
     testDraft: { type: 'string', description: 'path of a drafted failing test, when the finding can be automated stably' },
   },
 }
-const FOLLOWUP = {
+export const FOLLOWUP = {
   type: 'object',
   required: ['where', 'text', 'owner'],
   properties: {
@@ -30,9 +30,9 @@ const FOLLOWUP = {
   },
 }
 // A reviewer or tester must classify every follow-up it reports; the head's foldIn input check reads FOLLOWUP, which leaves inPlace out of its string fields.
-const REPORTED_FOLLOWUP = { ...FOLLOWUP, required: [...FOLLOWUP.required, 'inPlace'] }
+export const REPORTED_FOLLOWUP = { ...FOLLOWUP, required: [...FOLLOWUP.required, 'inPlace'] }
 
-const BLOCKING_LINE =
+export const BLOCKING_LINE =
   `Mark every finding **blocking** or **follow-up** as the contract's section "Reviews" defines them, the tripwire exception included. ` +
   `Reproduce a behaviour on origin/main before calling it pre-existing; each follow-up names its owning item (#n) or "distributor" and sets inPlace true only when ${IN_PLACE_RULE}. ` +
   `Every blocking finding names the rule it breaks and the evidence you observed; a finding you cannot back with evidence is not blocking. ` +
@@ -42,14 +42,14 @@ const BLOCKING_LINE =
   `and a behaviour has no test that pins it, ${TEST_GAP_ENTRY_POINT_RULE} ${TEST_HYGIENE_RULE} ` +
   `Kind **claim** is for any remark about the claim, which aco's scope check decides: a review's or gate's claim finding is dropped, so a real problem in a file is a defect, test-gap or docs finding instead.`
 
-const findingKey = (f) => `${f.where}::${f.text}`
+export const findingKey = (f) => `${f.where}::${f.text}`
 // A finding from a run that predates kinds (a resumed run) keeps the rule it was raised under.
-const kindOf = (f) => f.kind || 'defect'
-const listFindings = (list) => list.map((f, i) =>
+export const kindOf = (f) => f.kind || 'defect'
+export const listFindings = (list) => list.map((f, i) =>
   `${i + 1}. ${f.where} — ${f.text}\n   kind: ${kindOf(f)}\n   rule: ${f.rule}\n   evidence: ${f.evidence}` +
   (f.repro ? `\n   repro: ${f.repro}` : '') + (f.testDraft ? `\n   test draft: ${f.testDraft}` : '')).join('\n')
 // The path of a finding is the first word of its `where` when that word is a path (it holds a slash or an extension), cut at a comma, a parenthetical label or its first colon (a line number or a symbol follows); a `where` that starts with free text, such as a CI check name, has none and gives ''. The one rule the printer's match, the lane's own-finding match and the printer's input digest share.
-const findingPath = (where) => {
+export const findingPath = (where) => {
   const text = String(where).trim()
   const word = /^[^\s,(]*/.exec(text)[0]
   const isPath = word.includes('/') || /\.\w+(?=:|$)/.test(word)

@@ -1,3 +1,10 @@
+import { RELAY_SHARED, REVIEWER_RULES } from './baked.js'
+import { claudeUsageLimitOf, settledAgent } from './limit.js'
+import { VERDICT_STAGES } from './record.js'
+import { betweenMarkerLines, foldedChecksum, printerCall, sameCommit, shellQuoted } from './relay.js'
+import { scratchFacts } from './scratch.js'
+import { relativeAnswer } from './where.js'
+
 // The phrase Codex prints when the account is out of usage (typographic apostrophe in "You’ve", so the match starts after it).
 const USAGE_LIMIT = 'hit your usage limit'
 // The line Codex prints, as its last line, when the account does not serve the routed model.
@@ -16,13 +23,13 @@ function guardCourierStop(answer, reviewer, gateStandIn) {
   return refused ? { ...rest, refusal: { seat: reviewer.key, model: reviewer.routing.model, line: refusal.line } } : rest
 }
 
-const TEST_LAYER_RULE_D1 = `D1 (one behaviour, one test, at the lowest layer that can prove it; a flow test proves a path once, its variants are parametrized unit or integration tests; a branch a flow test reaches gets no mirror unit test)`
-const TEST_SHAPE_RULE_D3 = `D3 (cases that differ only in data are one parametrized test whose case ids state the behaviour; shared arrangement lives in fixtures and builders)`
-const REUSE_JUDGMENT_RULE = `Judge it: new code that repeats existing code the search should have found is a blocking finding.`
-const COURIER_REVISE_IS_VALID_RULE = `APPROVE, REVISE and architectural are all valid review results, and a REVISE with blocking findings is never failed — the lane sends those findings to a fixer. Copy them verbatim from the out.json into the StructuredOutput call.`
-const READ_BODIES_LIVE_RULE = `Read the item body and the pull request body live`
-const STRUCTURED_OUTPUT_ONLY_LINE = `Your only final action is the StructuredOutput call; never write a text answer first.`
-const SPEC_ID_LINE = `For each spec ID whose rule sentence or citing test the range adds, changes or deletes (\`git grep -w <ID>\` finds both): ` +
+export const TEST_LAYER_RULE_D1 = `D1 (one behaviour, one test, at the lowest layer that can prove it; a flow test proves a path once, its variants are parametrized unit or integration tests; a branch a flow test reaches gets no mirror unit test)`
+export const TEST_SHAPE_RULE_D3 = `D3 (cases that differ only in data are one parametrized test whose case ids state the behaviour; shared arrangement lives in fixtures and builders)`
+export const REUSE_JUDGMENT_RULE = `Judge it: new code that repeats existing code the search should have found is a blocking finding.`
+export const COURIER_REVISE_IS_VALID_RULE = `APPROVE, REVISE and architectural are all valid review results, and a REVISE with blocking findings is never failed — the lane sends those findings to a fixer. Copy them verbatim from the out.json into the StructuredOutput call.`
+export const READ_BODIES_LIVE_RULE = `Read the item body and the pull request body live`
+export const STRUCTURED_OUTPUT_ONLY_LINE = `Your only final action is the StructuredOutput call; never write a text answer first.`
+export const SPEC_ID_LINE = `For each spec ID whose rule sentence or citing test the range adds, changes or deletes (\`git grep -w <ID>\` finds both): ` +
   `a change to the sentence that no line of the Contract states is a blocking finding; ` +
   `so is a citing test that does not prove its sentence, reported only with one behaviour change that breaks the sentence while its citing tests pass.`
 
@@ -363,7 +370,7 @@ const BRIEF_MISMATCH = RELAY_SHARED.BRIEF_MISMATCH
 // What the courier's extraction command prints when no transcript record of the courier holds both marker lines of the brief.
 const NO_BRIEF_RECORD = RELAY_SHARED.NO_BRIEF_RECORD
 
-const WHOLE_LANE = 'the whole lane: git diff origin/main...HEAD'
+export const WHOLE_LANE = 'the whole lane: git diff origin/main...HEAD'
 
 // The whole lane, with the head's answers when no delta carries them: they say what the lane's commits answer, which a review without a delta would otherwise not know.
 const wholeLaneRange = (answers, deltaFrom) => answers && !deltaFrom ? `${WHOLE_LANE}. The head's answers to findings of earlier runs, which commits of the lane may answer:\n${answers}` : WHOLE_LANE
@@ -381,7 +388,7 @@ function deltaReading({ deltaFrom, answers, pullRun }) {
 // The range the first review round reads, and the commit it reviews from (none: the whole lane). Without a fixer's batch the head's
 // deltaFrom bounds it; with one the fixer's own range joins it. A fixer that changed nothing but answered in a body leaves no commit to
 // diff, so the re-check judges the whole tip against the bodies as they stand now.
-function firstReviewRange({ deltaFrom, answers, tip, item, repoFlag, bodyReading, fix, pullRun }) {
+export function firstReviewRange({ deltaFrom, answers, tip, item, repoFlag, bodyReading, fix, pullRun }) {
   const whole = wholeLaneRange(answers, deltaFrom)
   const delta = deltaFrom && deltaReading({ deltaFrom, answers, pullRun })
   if (!fix) return { range: delta || whole, from: deltaFrom }

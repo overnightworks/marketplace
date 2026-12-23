@@ -1,26 +1,32 @@
+import { routingTables } from './choice.js'
+import { carriesEntries, isPullRun } from './inputs.js'
+
 // The run's arguments and every setting derived from them; no other part reads args. It is evaluated before the input refusal is returned, so no value of a wrong plain type may make it throw.
-const A = args || {}
-const OPERATOR_WORD = A.operatorWord
-const PULL_RUN = isPullRun(A)
-const E2E_AFTER_CI = A.e2eAfterCi === true
-const E2E_NONE = A.e2eNone
-const R = A.repo ? ` -R ${A.repo}` : ''
-const IN_REPO = A.repo ? ` in ${A.repo}` : ''
-const REPO_API = `repos/${A.repo || '{owner}/{repo}'}`  // the REST path of the repository; the printer derives its own
-const TAG = `wf-${A.item}`
+export const A = args || {}
+export const OPERATOR_WORD = A.operatorWord
+export const PULL_RUN = isPullRun(A)
+export const E2E_AFTER_CI = A.e2eAfterCi === true
+export const E2E_NONE = A.e2eNone
+export const R = A.repo ? ` -R ${A.repo}` : ''
+export const IN_REPO = A.repo ? ` in ${A.repo}` : ''
+export const REPO_API = `repos/${A.repo || '{owner}/{repo}'}`  // the REST path of the repository; the printer derives its own
+export const TAG = `wf-${A.item}`
 // Separate budgets per phase plus one total: review usually needs 2-4 rounds, a tester or CI rarely more than 2.
-const B = { review: 5, test: 2, ci: 3, total: 8, ...A.budgets }
-const LEDGERS = A.ledgers || []
-const GENERATED = Object.entries(A.generated || {})
-const { material: MATERIAL, modelProvider: MODEL_PROVIDER, reviewer: REVIEWER_PROVIDER, defaults: DEFAULT_ROUTING } = routingTables(A)
-const ROUTING = Object.fromEntries(Object.entries(DEFAULT_ROUTING).map(([role, chosen]) => [role, { ...chosen, ...A.routing?.[role] }]))
-const MECHANICAL = { agentType: 'atelier:relay', ...ROUTING.mechanical }
+export const B = { review: 5, test: 2, ci: 3, total: 8, ...A.budgets }
+export const LEDGERS = A.ledgers || []
+export const GENERATED = Object.entries(A.generated || {})
+const TABLES = routingTables(A)
+export const MATERIAL = TABLES.material
+export const MODEL_PROVIDER = TABLES.modelProvider
+export const REVIEWER_PROVIDER = TABLES.reviewer
+export const ROUTING = Object.fromEntries(Object.entries(TABLES.defaults).map(([role, chosen]) => [role, { ...chosen, ...A.routing?.[role] }]))
+export const MECHANICAL = { agentType: 'atelier:relay', ...ROUTING.mechanical }
 // The relay re-read copies a line of about 500 characters, which the mechanical tier garbles.
-const COPY = { agentType: 'atelier:relay', ...ROUTING.copy }
-const claudeRole = (role) => ({ model: ROUTING[role].model, effort: ROUTING[role].effort })
+export const COPY = { agentType: 'atelier:relay', ...ROUTING.copy }
+export const claudeRole = (role) => ({ model: ROUTING[role].model, effort: ROUTING[role].effort })
 
 // The state several parts share, written field by field: the object itself is never reassigned, so a part handed `run` reads the current values.
-const run = {
+export const run = {
   // Every path the lane stores or prints is repo-relative against these roots: the worktree, and once the lane has read them its symlink-resolved path and the main checkout.
   checkoutRoots: [A.worktree],
   pr: A.pr || null,

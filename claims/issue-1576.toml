@@ -1,8 +1,0 @@
-claim_id = "14592299245b4019a3175b9df01d7c6d"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "98135b3ce38d735fd9352d7749c7cf273d8cedb4"
-branch = "claude/issue-1576-printer-server-in-tests"
-scope = [".github/workflows/ci.yml", "tests/lane_printer_server.py", "tests/lane_workflow_harness.mjs", "tests/lane_workflow_relay.test.mjs", "tests/printer_coverage.toml"]
-opened_commit = "cb16e529c3e96fecc629bb6b053dae98e7e76a9b"
-whole_reason = "one test helper and the files that use or describe it"

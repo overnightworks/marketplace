@@ -108,9 +108,13 @@ for (const [refusal, parts, message] of [
   ['an indented export', [part('a.js', '  export const a = 1')], /^a\.js:1 holds an import or export form/],
   ['a dynamic import inside a line', [part('a.js', "const late = async () => (await import('./b.js')).b")], /^a\.js:1 holds an import or export form/],
   ['a dynamic import in an exported declaration', [part('a.js', "export const b = () => import('./c.js')")], /^a\.js:1 holds an import or export form/],
+  ['a function in the main body', [returning('1', 'function hidden() { return 1 }')], /^main\.js:1 declares a function or var/],
+  ['a var in the main body', [returning('1', '', 'var hidden = () => 1')], /^main\.js:2 declares a function or var/],
+  ['an async generator in a nested block of the main body', [returning('1', 'if (true) {', '  async function* hidden() {}', '}')], /^main\.js:2 declares a function or var/],
+  ['a var in a loop head of the main body', [returning('1', 'for (var index = 0; index < 1; index++) {}')], /^main\.js:1 declares a function or var/],
 ]) {
   test(`the join refuses ${refusal}, naming the part`, () => {
-    assert.throws(() => scopedBlocks([...parts, returning('1')]), { message })
+    assert.throws(() => scopedBlocks([returning('1'), ...parts]), { message })
   })
 }
 

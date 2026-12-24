@@ -33,6 +33,8 @@ const MODULE_LINE = /^\s*(import|export)\b/
 const DYNAMIC_IMPORT = /\bimport\s*\(/
 const NAMED_IMPORT = /^import \{ ([\w$]+(?:, [\w$]+)*) \} from '\.\/(\w+)\.js'$/
 const NAMED_EXPORT = /^export (?:const|(?:async )?function) ([\w$]+)/
+// A `function` or `var` declaration is hoisted out of the main body's block into the script's scope, where every part reaches it.
+const HOISTED_DECLARATION = /(?:^|[;{}()]|\belse)\s*(?:var\b|(?:async\s+)?function\b\s*\*?\s*[\w$])/
 const SHARED_BLOCK = /^# relay-shared: begin\n.*"""\n([\s\S]*?)\n"""\)\n# relay-shared: end$/m
 
 const read = (name) => fs.readFileSync(new URL(name, SOURCES), 'utf8')
@@ -78,6 +80,7 @@ function partOf({ name, source, text }) {
   const imports = []
   const exported = []
   const body = text.split('\n').map((line, index) => {
+    if (name === MAIN_MODULE && HOISTED_DECLARATION.test(line)) throw new Error(`${name}:${index + 1} declares a function or var, which is hoisted out of the main body's block into every part's reach; declare it with const`)
     const dynamic = DYNAMIC_IMPORT.test(line)
     if (!dynamic && !MODULE_LINE.test(line)) return line
     const imported = NAMED_IMPORT.exec(line)

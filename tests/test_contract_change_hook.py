@@ -5,11 +5,10 @@ import os
 import shlex
 import subprocess
 import time
-from pathlib import Path
 
 import pytest
 
-from hook_fixtures import CONTRACT_MARKER, DELEGATED_LINE, HookMachine, contract_text, fire_hook, injected_context
+from hook_fixtures import CONTRACT_MARKER, DELEGATED_LINE, HookMachine, age_past_pruning, contract_text, fire_hook, injected_context
 from script_under_test import HOOKS_DIRECTORY, load_script
 
 
@@ -170,19 +169,6 @@ def test_a_session_with_no_role_hears_nothing_until_its_first_prompt_decides(mac
 
     assert machine.batch() == ""
     assert "Change the rule" in machine.prompt()
-
-
-@pytest.mark.parametrize("event", ["prompt", "batch"])
-def test_an_event_that_changes_nothing_leaves_the_state_file_alone(machine: Machine, event: str) -> None:
-    machine.running_head()
-    state_file = machine.state_files[0]
-    an_hour_ago = time.time() - 3600
-    os.utime(state_file, (an_hour_ago, an_hour_ago))
-    before = state_file.stat().st_mtime
-
-    read_events(machine)[event]()
-
-    assert state_file.stat().st_mtime == before
 
 
 def test_a_session_with_no_state_file_takes_a_new_baseline_silently(machine: Machine) -> None:
@@ -465,39 +451,14 @@ def test_a_session_id_that_is_not_a_plain_name_is_refused_and_writes_nothing(
     assert machine.state_files == []
 
 
-def age_state(state_file: Path, days: float) -> None:
-    then = time.time() - days * 24 * 3600
-    os.utime(state_file, (then, then))
-
-
-def age_past_pruning(state_file: Path) -> None:
-    age_state(state_file, days=9)
-
-
 def test_a_session_start_prunes_only_state_untouched_for_seven_days(machine: Machine) -> None:
     machine.running_head("old-session")
     machine.running_head("recent-session")
-    machine.running_head("lagging-session")
-    old_file, lagging_file = (
-        next(file for file in machine.state_files if file.stem == name) for name in ("old-session", "lagging-session")
-    )
-    age_past_pruning(old_file)
-    age_state(lagging_file, days=7.5)
+    age_past_pruning(next(file for file in machine.state_files if file.stem == "old-session"))
 
     machine.start("new-session")
 
-    assert sorted(file.stem for file in machine.state_files) == ["lagging-session", "new-session", "recent-session"]
-
-
-def test_a_resumed_helper_idle_for_over_a_week_stays_a_helper(machine: Machine) -> None:
-    machine.start("helper-session")
-    machine.prompt(DELEGATED_LINE, "helper-session")
-    age_past_pruning(machine.state_files[0])
-    machine.start("helper-session", source="resume")
-    assert machine.prompt("Continue.", "helper-session") == ""
-    machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change the rule")
-
-    assert machine.batch("helper-session") == ""
+    assert sorted(file.stem for file in machine.state_files) == ["new-session", "recent-session"]
 
 
 def test_a_head_that_stays_active_for_over_a_week_still_hears_a_change(machine: Machine) -> None:

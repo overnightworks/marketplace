@@ -31,7 +31,6 @@ HEAD_FILE_NAME = "HEAD.md"
 DELEGATED_SECTION_HEADING = "## Head or helper"
 HINT_CHARACTER_LIMIT = 10_000
 STATE_SECONDS_BEFORE_PRUNING = 7 * 24 * 3600
-STATE_SECONDS_BEFORE_REFRESHING = 24 * 3600
 SESSION_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
 BLOCKQUOTE_MARKER_PATTERN = re.compile(r"^[ \t]*(?:>[ \t]?)+", re.MULTILINE)
 
@@ -225,16 +224,8 @@ def write_state(state_file: Path, state: Mapping[str, object]) -> None:
         raise
 
 
-def keep_state_from_pruning(state_file: Path) -> None:
-    """Keep a session's state young while it runs; pruning reads the modification time, which no unchanged state moves."""
-    with suppress(FileNotFoundError):  # a session without state yet, or one another session has just pruned
-        if state_file.stat().st_mtime < time.time() - STATE_SECONDS_BEFORE_REFRESHING:
-            os.utime(state_file)
-
-
-def prune_stale_states(state_directory: Path, refresh_lag_seconds: int = 0) -> None:
-    """`refresh_lag_seconds` is how far the modification time of a running session's state may trail its last event."""
-    cutoff = time.time() - STATE_SECONDS_BEFORE_PRUNING - refresh_lag_seconds
+def prune_stale_states(state_directory: Path) -> None:
+    cutoff = time.time() - STATE_SECONDS_BEFORE_PRUNING
     for state_file in state_directory.glob("*.json"):
         with suppress(FileNotFoundError):  # another session may have pruned this file since the listing
             if state_file.stat().st_mtime < cutoff:
@@ -253,24 +244,16 @@ def session_state_file(state_directory: Path, session_id: str) -> Path:
     return state_directory / f"{session_id}.json"
 
 
-def is_ignored_event(payload: Mapping[str, object], event: str, source: object) -> bool:
-    """Tell a delegated agent's event, or a SessionStart that neither follows a compaction nor opens a baseline."""
-    if "agent_id" in payload:
-        return True
-    return event == "SessionStart" and source != COMPACTION_SOURCE and source not in BASELINE_SOURCES
-
-
 def main() -> None:
     payload = json.load(sys.stdin)
     event = payload["hook_event_name"]
     source = payload["source"] if event == "SessionStart" else None
-    if is_ignored_event(payload, event, source):
-        return
     compacted = source == COMPACTION_SOURCE
+    if "agent_id" in payload or (event == "SessionStart" and not compacted and source not in BASELINE_SOURCES):
+        return
     state_directory = Path(os.environ["CLAUDE_PLUGIN_DATA"]) / "contract-change"
     state_file = session_state_file(state_directory, payload["session_id"])
     previous = read_state(state_file)
-    keep_state_from_pruning(state_file)
     if (compacted or event != "SessionStart") and previous and previous.role is Role.HELPER:
         return
     try:
@@ -282,7 +265,7 @@ def main() -> None:
             print_hint(event, order_head_file_read(contract_file))
             return
         if event == "SessionStart":
-            prune_stale_states(state_directory, STATE_SECONDS_BEFORE_REFRESHING)
+            prune_stale_states(state_directory)
             hint, state = None, start_session(contract_file.parent, payload["source"], previous)
         else:
             hint, state = follow_session(payload, contract_file, previous)
@@ -290,8 +273,8 @@ def main() -> None:
         hint, state = report_failure(str(failure), previous)
     if hint:
         print_hint(event, hint)
-    if state != previous:
-        write_state(state_file, asdict(state))
+    # Written even when unchanged: it keeps the state file of a session in use younger than the pruning's cutoff.
+    write_state(state_file, asdict(state))
 
 
 if __name__ == "__main__":

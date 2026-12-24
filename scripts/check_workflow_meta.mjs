@@ -134,6 +134,8 @@ function main(files) {
     const problems = [metaLiteralProblem(source), metaNameProblem(source, path.basename(file, '.js'))]
     for (const problem of problems.filter(Boolean)) { console.error(`${file}: ${problem}`); failed = true }
   }
+  if (!files.length) { console.error('workflow meta check was given no workflow file: 0 files'); return 1 }
+  if (!failed) console.log(`workflow meta check passed: ${files.length} files`)
   return failed ? 1 : 0
 }
 

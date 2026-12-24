@@ -180,11 +180,10 @@ export function laneLines() {
 export function main(argv) {
   const rendered = [[BAKED_PATH, bakedModule()], [BUNDLE_PATH, renderLane()]]
   if (!argv.includes('--check')) return rendered.forEach(([file, text]) => fs.writeFileSync(file, text))
-  for (const [file, text] of rendered) {
-    if (fs.readFileSync(file, 'utf8') === text) continue
-    console.error(`${file} differs from its sources; run \`${COMMAND}\` and commit the result`)
-    process.exitCode = 1
-  }
+  const stale = rendered.filter(([file, text]) => fs.readFileSync(file, 'utf8') !== text)
+  for (const [file] of stale) console.error(`${file} differs from its sources; run \`${COMMAND}\` and commit the result`)
+  if (stale.length) process.exitCode = 1
+  else console.log(`lane build check passed: ${rendered.length} generated files match their sources`)
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2))

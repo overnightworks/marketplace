@@ -111,4 +111,12 @@ test('the guard passes a run whose workflows all carry a pure literal meta', () 
   const run = spawnSync(process.execPath, [guard, ...files], { encoding: 'utf8' })
   assert.equal(run.status, 0)
   assert.equal(run.stderr, '')
+  assert.equal(run.stdout, `workflow meta check passed: ${files.length} files\n`)
+})
+
+test('the guard refuses a run that was given no workflow file', () => {
+  const guard = fileURLToPath(new URL('../scripts/check_workflow_meta.mjs', import.meta.url))
+  const run = spawnSync(process.execPath, [guard], { encoding: 'utf8' })
+  assert.equal(run.status, 1)
+  assert.match(run.stderr, /0 files/)
 })

@@ -382,7 +382,19 @@ def test_check_mode_reports_in_sync_when_generated_files_current(
     output = capsys.readouterr().out
 
     assert exit_code == 0
-    assert output.strip() == "Generated Codex agents are in sync."
+    assert output.strip() == "Generated Codex agents are in sync: 1 checked."
+
+
+def test_check_mode_refuses_a_run_that_checked_no_codex_agent(
+    agent_tree: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source_dir, _ = agent_tree
+    write_source_agent(source_dir, agent_markdown(metadata={"codex": False}))
+
+    exit_code = run_main(monkeypatch, "--check")
+
+    assert exit_code == 1
+    assert "0 checked" in capsys.readouterr().err
 
 
 def test_claude_only_agent_has_no_codex_mirror_and_check_stays_green(
@@ -542,7 +554,7 @@ def test_stale_detection_ignores_hand_authored_toml_without_marker(
     output = capsys.readouterr().out
 
     assert exit_code == 0
-    assert output.strip() == "Generated Codex agents are in sync."
+    assert output.strip() == "Generated Codex agents are in sync: 1 checked."
     assert hand_authored.exists()
 
 
@@ -560,7 +572,7 @@ def test_stale_detection_skips_unreadable_entries(
     output = capsys.readouterr().out
 
     assert exit_code == 0
-    assert output.strip() == "Generated Codex agents are in sync."
+    assert output.strip() == "Generated Codex agents are in sync: 1 checked."
     assert dangling_symlink.is_symlink()
 
 

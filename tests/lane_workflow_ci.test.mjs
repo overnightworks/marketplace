@@ -147,7 +147,7 @@ const unreadableChanged = { edit: signedWith(values => ({ ...values, changed_ind
 
 for (const [what, answers, options, reason] of [
   ['the CI watcher', {}, { transform: partReplaced('laneCi', "throw new Error('the child exploded')") }, /the child exploded/],
-  ['the reading of the CI values', { 'ci-read-0': unreadableChanged }, {}, /TypeError: .*changed_index/],
+  ['the reading of the CI values', { 'ci-read-0': unreadableChanged }, {}, /relay line ended in lane-relay with TypeError: .*changed_index/],
 ]) {
   test(`a CI part that throws in ${what} fails the lane at ci naming the error and no printed line`, async () => {
     const { result } = await drivePassingCi(answers, options)

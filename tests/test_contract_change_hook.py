@@ -465,21 +465,20 @@ def test_a_session_id_that_is_not_a_plain_name_is_refused_and_writes_nothing(
     assert machine.state_files == []
 
 
+def age_past_pruning(state_file: Path) -> None:
+    eight_days_ago = time.time() - 8 * 24 * 3600
+    os.utime(state_file, (eight_days_ago, eight_days_ago))
+
+
 def test_a_session_start_prunes_only_state_untouched_for_seven_days(machine: Machine) -> None:
     machine.running_head("old-session")
     machine.running_head("recent-session")
-    stale = time.time() - 8 * 24 * 3600
     old_file = next(file for file in machine.state_files if file.stem == "old-session")
-    os.utime(old_file, (stale, stale))
+    age_past_pruning(old_file)
 
     machine.start("new-session")
 
     assert sorted(file.stem for file in machine.state_files) == ["new-session", "recent-session"]
-
-
-def age_past_pruning(state_file: Path) -> None:
-    eight_days_ago = time.time() - 8 * 24 * 3600
-    os.utime(state_file, (eight_days_ago, eight_days_ago))
 
 
 def test_a_resumed_helper_idle_for_over_a_week_stays_a_helper(machine: Machine) -> None:

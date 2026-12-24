@@ -31,7 +31,7 @@ def contract() -> dict:
 
 
 def problems_in(text: str, contract: dict) -> list[str]:
-    return check_references.check_text("doc.md", text, contract, contract)
+    return check_references.check_text("doc.md", text, contract, contract).problems
 
 
 @pytest.mark.parametrize(
@@ -72,7 +72,7 @@ def test_broken_references_name_their_line_and_reason(reference: str, reason: st
 
 def test_bare_contract_file_missing_from_the_checkout_is_reported(contract: dict) -> None:
     local = {"CONTRACT.md": contract["CONTRACT.md"]}
-    assert check_references.check_text("doc.md", "(" + "HEAD.md, Lanes)", contract, local) == [
+    assert check_references.check_text("doc.md", "(" + "HEAD.md, Lanes)", contract, local).problems == [
         "doc.md:1: HEAD.md is not in the checkout's root"
     ]
 
@@ -80,7 +80,7 @@ def test_bare_contract_file_missing_from_the_checkout_is_reported(contract: dict
 def test_bare_reference_in_another_checkout_resolves_against_its_own_file(contract: dict) -> None:
     local = {"AGENTS.md": check_references.parse_section("## Rules\n")}
     text = "(" + "AGENTS.md, Rules) and (" + "docs/contract/CONTRACT.md, Rules)"
-    assert check_references.check_text("doc.md", text, contract, local) == [
+    assert check_references.check_text("doc.md", text, contract, local).problems == [
         "doc.md:1: CONTRACT.md has no section 'Rules'"
     ]
 
@@ -101,7 +101,7 @@ def test_a_markdown_file_added_to_the_contract_directory_is_checked_against(tmp_
     )
     checkout = git_checkout(tmp_path / "checkout", {"README.md": f"(docs/contract/{file_name}, Missing)\n"})
 
-    assert check_references.check_checkout(checkout, contract_root) == [
+    assert check_references.check_checkout(checkout, contract_root).problems == [
         f"README.md:1: {file_name} has no section 'Missing'"
     ]
 
@@ -111,7 +111,7 @@ def test_checkout_scan_ignores_root_markdown_that_is_no_contract_file_and_not_te
     checkout = git_checkout(tmp_path / "checkout", {"README.md": "ok\n"})
     (checkout / "NOTES.md").write_bytes(b"\xff\xfe")
 
-    assert check_references.check_checkout(checkout, contract_root) == []
+    assert check_references.check_checkout(checkout, contract_root).problems == []
 
 
 def test_a_contract_directory_without_the_contract_file_fails_loud(tmp_path: Path) -> None:
@@ -128,7 +128,7 @@ def test_the_contract_checkout_checks_its_bare_contract_references_against_its_c
         {"docs/contract/CONTRACT.md": CONTRACT, "README.md": "(" + "CONTRACT.md, Code) and (" + "CONTRACT.md, Gone)\n"},
     )
 
-    assert check_references.check_checkout(checkout, checkout) == ["README.md:1: CONTRACT.md has no section 'Gone'"]
+    assert check_references.check_checkout(checkout, checkout).problems == ["README.md:1: CONTRACT.md has no section 'Gone'"]
 
 
 def test_a_bare_agents_reference_means_the_scanned_checkouts_root_file_in_the_contract_checkout_too(tmp_path: Path) -> None:
@@ -141,7 +141,7 @@ def test_a_bare_agents_reference_means_the_scanned_checkouts_root_file_in_the_co
         },
     )
 
-    assert check_references.check_checkout(checkout, checkout) == ["README.md:1: AGENTS.md has no section 'Code'"]
+    assert check_references.check_checkout(checkout, checkout).problems == ["README.md:1: AGENTS.md has no section 'Code'"]
 
 
 def test_checkout_with_broken_heading_reference_fails_and_a_sound_one_passes(tmp_path: Path) -> None:
@@ -149,8 +149,8 @@ def test_checkout_with_broken_heading_reference_fails_and_a_sound_one_passes(tmp
     sound = git_checkout(tmp_path / "sound", {"README.md": "(" + "docs/contract/CONTRACT.md, Code)\n"})
     broken = git_checkout(tmp_path / "broken", {"README.md": "ok\n(" + "docs/contract/CONTRACT.md, Gone)\n"})
 
-    assert check_references.check_checkout(sound, contract_root) == []
-    assert check_references.check_checkout(broken, contract_root) == [
+    assert check_references.check_checkout(sound, contract_root).problems == []
+    assert check_references.check_checkout(broken, contract_root).problems == [
         "README.md:2: CONTRACT.md has no section 'Gone'"
     ]
 
@@ -162,16 +162,33 @@ def test_checkout_scan_skips_tracked_files_it_cannot_read_as_text(tmp_path: Path
     subprocess.run(["git", "-C", str(checkout), "add", "image.bin"], check=True)
     (checkout / "gone.md").unlink()
 
-    assert check_references.check_checkout(checkout, contract_root) == []
+    assert check_references.check_checkout(checkout, contract_root).problems == []
 
 
 def test_main_exits_one_on_a_problem_and_zero_on_a_clean_checkout(tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
     broken = git_checkout(tmp_path / "broken", {"README.md": "(" + "docs/contract/CONTRACT.md, Gone)\n"})
-    clean = git_checkout(tmp_path / "clean", {"README.md": "nothing\n"})
+    clean = git_checkout(tmp_path / "clean", {"README.md": "(" + "docs/contract/CONTRACT.md, Code)\n"})
 
     assert check_references.main([str(broken)]) == 1
     assert "README.md:1" in capsys.readouterr().err
     assert check_references.main([str(clean)]) == 0
+    assert capsys.readouterr().out == f"reference check passed: 1 references in {clean}\n"
+
+
+def test_main_refuses_a_checkout_that_holds_no_reference(tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
+    empty = git_checkout(tmp_path / "empty", {"README.md": "nothing\n"})
+
+    assert check_references.main([str(empty)]) == 1
+    assert "0 references" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("flag", ["-h", "--help"])
+def test_main_prints_its_usage_for_help(flag: str, capsys: pytest.CaptureFixture) -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        check_references.main([flag])
+
+    assert excinfo.value.code == 0
+    assert "usage:" in capsys.readouterr().out
 
 
 def test_main_scans_the_whole_checkout_from_a_directory_inside_it(tmp_path: Path) -> None:

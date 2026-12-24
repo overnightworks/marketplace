@@ -20,7 +20,9 @@ test('the lane script carries the build mark derived from its sources', () => {
 })
 
 test('the generator check passes on the committed tree', () => {
-  assert.equal(spawnSync(process.execPath, [generator, '--check'], { encoding: 'utf8' }).status, 0)
+  const run = spawnSync(process.execPath, [generator, '--check'], { encoding: 'utf8' })
+  assert.equal(run.status, 0)
+  assert.equal(run.stdout, 'lane build check passed: 2 generated files match their sources\n')
 })
 
 // The red path runs in this process: a copy of the generator in a temporary tree would escape the coverage gate on scripts/.

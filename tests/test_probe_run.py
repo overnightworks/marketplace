@@ -205,7 +205,7 @@ def test_fails_loud_without_starting_when_a_network_tool_is_missing(
 def test_ends_without_starting_when_the_load_stays_at_the_limit(machine):
     set_load(machine, LOAD_LIMIT)
 
-    result = probe_run(machine, "my-stack")
+    result = probe_run(machine, "-w", "1", "my-stack")
 
     assert result.returncode == LOAD_TIMEOUT_STATUS
     assert "no probe stack was started" in result.stderr
@@ -246,7 +246,7 @@ def test_decides_the_load_without_calling_awk(machine):
 def test_starts_only_when_the_exact_load_is_below_the_limit(machine, load, starts):
     Path(machine["PROBE_RUN_LOADAVG_FILE"]).write_text(f"{load} 0.50 0.50 1/100 1\n")
 
-    result = probe_run(machine, "my-stack")
+    result = probe_run(machine, "-w", "1", "my-stack")
 
     assert (result.returncode == 0) is starts
 
@@ -254,7 +254,7 @@ def test_starts_only_when_the_exact_load_is_below_the_limit(machine, load, start
 def test_reads_a_load_with_a_leading_zero_as_decimal(machine):
     Path(machine["PROBE_RUN_LOADAVG_FILE"]).write_text("012345678 0.50 0.50 1/100 1\n")
 
-    result = probe_run(machine, "my-stack")
+    result = probe_run(machine, "-w", "1", "my-stack")
 
     assert result.returncode == LOAD_TIMEOUT_STATUS
 
@@ -271,7 +271,7 @@ def test_wait_only_returns_at_once_for_a_load_below_the_limit(machine):
 def test_wait_only_ends_with_the_load_timeout_status_when_the_load_stays_at_the_limit(machine):
     set_load(machine, LOAD_LIMIT)
 
-    result = probe_run(machine, "--wait-only")
+    result = probe_run(machine, "-w", "1", "--wait-only")
 
     assert result.returncode == LOAD_TIMEOUT_STATUS
     assert "no probe stack was started" not in result.stderr
@@ -426,7 +426,6 @@ def test_reports_pastas_own_status_when_it_ends_without_the_commands_status(real
     assert "pasta ended without the command's status" in result.stderr
 
 
-@pytest.mark.parametrize("name", ["PROBE_RUN_POLL_SECONDS", "PROBE_RUN_WAIT_SECONDS"])
 @pytest.mark.parametrize(
     "value",
     [
@@ -438,13 +437,13 @@ def test_reports_pastas_own_status_when_it_ends_without_the_commands_status(real
         pytest.param("12345", id="too-large"),
     ],
 )
-def test_fails_loud_on_a_malformed_poll_or_wait_value(machine, name, value):
+def test_fails_loud_on_a_malformed_poll_value(machine, value):
     set_load(machine, 0.0)
 
-    result = probe_run({**machine, name: value}, "my-stack")
+    result = probe_run({**machine, "PROBE_RUN_POLL_SECONDS": value}, "my-stack")
 
     assert result.returncode == BAD_INPUT_STATUS
-    assert name in result.stderr
+    assert "PROBE_RUN_POLL_SECONDS" in result.stderr
     assert result.stdout == ""
 
 
@@ -509,6 +508,7 @@ def test_the_wait_bound_is_at_most_an_hour(machine):
         pytest.param("x", id="not-a-number"),
         pytest.param("", id="empty"),
         pytest.param("1.5", id="fraction"),
+        pytest.param("12345", id="too-large"),
     ],
 )
 def test_fails_loud_on_a_malformed_wait_bound(machine, value):
@@ -525,15 +525,6 @@ def test_fails_loud_on_a_wait_bound_without_a_value(machine):
 
     assert result.returncode == BAD_INPUT_STATUS
     assert "-w needs WAIT" in result.stderr
-
-
-def test_the_injected_wait_never_exceeds_an_hour(machine):
-    set_load(machine, 0.0)
-
-    result = probe_run({**machine, "PROBE_RUN_WAIT_SECONDS": "3601"}, "my-stack")
-
-    assert result.returncode == BAD_INPUT_STATUS
-    assert "PROBE_RUN_WAIT_SECONDS" in result.stderr
 
 
 @pytest.mark.parametrize("flag", ["-h", "--help"])
@@ -559,11 +550,10 @@ def test_hands_help_after_the_command_on_to_the_command(machine):
 def test_ends_a_wait_without_starting_once_the_process_that_started_it_is_gone(machine, tmp_path):
     set_load(machine, LOAD_LIMIT + 5)
     install_fake(Path(machine["PATH"].split(":")[0]), "sleep", "#!/bin/sh\n/bin/sleep 0.05\n")
-    environment = {**machine, "PROBE_RUN_WAIT_SECONDS": "3600"}
     output = tmp_path / "orphan.out"
     starter = subprocess.run(
         ["sh", "-c", f'{PROBE_RUN} my-stack > {output} 2>&1 & echo $!; /bin/sleep 1'],
-        env=environment, capture_output=True, text=True, timeout=30, check=True,
+        env=machine, capture_output=True, text=True, timeout=30, check=True,
     )
     orphan = int(starter.stdout)
 
@@ -616,9 +606,8 @@ def test_ends_a_wait_at_once_on_sigint_without_starting_the_command(machine, tmp
     (bin_directory / "timeout").unlink()
     announcement, marker = tmp_path / "waiting", tmp_path / "command-ran"
     install_fake(bin_directory, "sleep", SLEEPS_AFTER_ANNOUNCING.format(announcement=announcement))
-    environment = {**machine, "PROBE_RUN_WAIT_SECONDS": "3600"}
     probe = subprocess.Popen(
-        [str(PROBE_RUN), "sh", "-c", f"touch {marker}"], env=environment, stderr=subprocess.PIPE, text=True
+        [str(PROBE_RUN), "sh", "-c", f"touch {marker}"], env=machine, stderr=subprocess.PIPE, text=True
     )
     wait_for(announcement.exists)
 

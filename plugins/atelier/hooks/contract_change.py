@@ -273,6 +273,7 @@ def main() -> None:
         hint, state = report_failure(str(failure), previous)
     if hint:
         print_hint(event, hint)
+    # Written even when unchanged: it keeps the state file of a session in use younger than the pruning's cutoff.
     write_state(state_file, asdict(state))
 
 

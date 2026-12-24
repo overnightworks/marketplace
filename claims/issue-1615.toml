@@ -1,0 +1,8 @@
+claim_id = "398061ccbb47446f932796e0c0c51948"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "e8959eec627548b5084860a405668cc70311dbbf"
+branch = "claude/issue-1615-gates-say-what-they-checked"
+scope = [".github/workflows/ci.yml", "plugins/atelier/hooks/contract_change.py", "pyproject.toml", "scripts", "tests"]
+opened_commit = "632147caff580b0bf388a0b11e644f74d8a0309f"
+whole_reason = "Four small findings of one audit, bundled; each is a few lines."

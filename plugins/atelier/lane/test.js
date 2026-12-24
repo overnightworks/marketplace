@@ -62,7 +62,7 @@ export async function laneTest(A) {
       ...answer,
       recordingPlan: recordingPlan(answer, { onSurface: A.surfaced, names, tip, facts: A.laneFacts }),
       emptyVerdictReason: emptyVerdictReason(answer),
-      historyEntry: { by: `e2e-${A.n}`, verdict: blocking.length ? 'FAIL' : 'PASS', blocking: blocking.map(f => f.where), cells: answer.cells, reportPath: answer.evidencePath || '', ...design.entry },
+      historyEntry: { by: `e2e-${A.n}`, tip, verdict: blocking.length ? 'FAIL' : 'PASS', blocking: blocking.map(f => f.where), cells: answer.cells, reportPath: answer.evidencePath || '', ...design.entry },
       followups: [...answer.followups.map(f => ({ ...f, stage: 'test', tip })), ...design.followups],
     }
   }

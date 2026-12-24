@@ -23,7 +23,7 @@ test('lane-record: a lane that is ready to land writes the stages it ran, no fin
     fix_rounds: { review: 0, gate: 0, ci: 0, test: 0 },
     blocking: { review: 0, gate: 0, ci: 0, test: 0 },
     misses: { review: 0, gate: 0, ci: 0, test: 0 },
-    verdicts: [{ stage: 'review', verdict: 'approve', sha: resumeTip }],
+    verdicts: [{ stage: 'review', verdict: 'approve', sha: resumeTip }, { stage: 'test', verdict: 'approve', sha: resumeTip }],
     risk: 'normal',
     sample: 'none',
     recut: false,
@@ -33,9 +33,9 @@ test('lane-record: a lane that is ready to land writes the stages it ran, no fin
 
 // The tag makes the record's CRC32 end in "cd", which the harness once cut out of the courier command together with the file argument after it.
 test('lane-record: a record whose CRC32 ends in cd still reaches the file through the courier command', async () => {
-  const run = await runLane({ ...resumeArgs, experiment: 'trial-281' }, { ...reachesTheEnd, 'r0-review': APPROVE })
+  const run = await runLane({ ...resumeArgs, experiment: 'trial-206' }, { ...reachesTheEnd, 'r0-review': APPROVE })
   assert.equal(run.result.status, 'ready-to-land', run.result.reason)
-  assert.equal(writtenRecord(run).experiment, 'trial-281')
+  assert.equal(writtenRecord(run).experiment, 'trial-206')
   const [, checksum] = run.agentCalls.add.prompt.match(/^BRIEF-START \S+-([0-9a-f]{8})$/m)
   assert.ok(checksum.endsWith('cd'), `the add courier carries no checksum ending in cd: ${checksum}`)
 })
@@ -84,7 +84,7 @@ test('lane-record: a material lane with fix rounds counts them and the findings 
   assert.ok(record.blocking.gate > 0)
   assert.equal(record.blocking.test, 1)
   assert.equal(record.risk, 'material')
-  assert.equal(record.verdicts.at(-1).verdict, 'approve')
+  assert.equal(record.verdicts.filter(verdict => verdict.stage !== 'test').at(-1).verdict, 'approve')
   assert.ok(record.verdicts.some(verdict => verdict.verdict === 'revise'))
   assert.ok(record.verdicts.every(verdict => /^[0-9a-f]{40}$/.test(verdict.sha)))
   run.writtenRecords.forEach(written => assert.doesNotMatch(written.trim(), /\s/))
@@ -116,7 +116,7 @@ for (const [name, rounds, counted] of [
 test('lane-record: a stand-in review counts as the gate in the record', async () => {
   const run = await runLane({ ...resumeArgs, risk: 'material', productionPaths: ['src/'], routing: { gate: { model: 'opus', effort: 'high' } } }, { ...reachesTheEnd, 'r0-review': APPROVE, 'r0-gate': APPROVE })
   const record = writtenRecord(run)
-  assert.deepEqual(record.verdicts.map(verdict => verdict.stage), ['review', 'gate'])
+  assert.deepEqual(record.verdicts.map(verdict => verdict.stage), ['review', 'gate', 'test'])
   assert.notEqual(record.stages.gate, 'none')
 })
 

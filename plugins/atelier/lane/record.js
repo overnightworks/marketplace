@@ -93,23 +93,30 @@ function stageChoices({ routing, ...segment }) {
   return Object.fromEntries(RECORD_STAGES.map(stage => [stage, stage === 'land' || ran.includes(stage) ? choiceOf(roles[stage]) : 'none']))
 }
 
-// Each review and gate verdict with the commit it judged, oldest first; a verdict that is neither approve nor revise, or whose commit is not a full sha, states nothing aco reads.
-const isRecordedVerdict = (entry) => Object.hasOwn(VERDICT_STAGES, entry.by) && ['APPROVE', 'REVISE'].includes(entry.verdict) && FULL_SHA.test(entry.tip ?? '')
+// Each review, gate and test verdict with the commit it judged, oldest first; a review or gate verdict that is neither approve nor revise, or whose commit is not a full sha, states nothing aco reads.
+const isReviewVerdict = (entry) => Object.hasOwn(VERDICT_STAGES, entry.by) && ['APPROVE', 'REVISE'].includes(entry.verdict) && FULL_SHA.test(entry.tip ?? '')
+// A tester's history entry states PASS or FAIL about the commit it measured.
+const isTestVerdict = (entry) => stageOf(entry.by) === 'test' && FULL_SHA.test(entry.tip ?? '')
+const reviewVerdictOf = (entry) => ({ stage: VERDICT_STAGES[entry.by], verdict: entry.verdict.toLowerCase(), sha: entry.tip })
+const testVerdictOf = (entry) => ({ stage: 'test', verdict: entry.verdict === 'PASS' ? 'approve' : 'revise', sha: entry.tip })
 function recordedVerdicts(history) {
-  return history
-    .filter(isRecordedVerdict)
-    .map(entry => ({ stage: VERDICT_STAGES[entry.by], verdict: entry.verdict.toLowerCase(), sha: entry.tip }))
+  return history.flatMap(entry => {
+    if (isReviewVerdict(entry)) return [reviewVerdictOf(entry)]
+    return isTestVerdict(entry) ? [testVerdictOf(entry)] : []
+  })
 }
+// The verdicts aco lands by and the lane's own landing checks read: review and gate alone.
+const reviewVerdicts = (history) => history.filter(isReviewVerdict).map(reviewVerdictOf)
 
 // The commit the newest review or gate verdict judged, or none; aco lands only the head that verdict judged.
-export const lastVerdictSha = (history) => recordedVerdicts(history).at(-1)?.sha ?? null
+export const lastVerdictSha = (history) => reviewVerdicts(history).at(-1)?.sha ?? null
 
 // Whether the newest review or gate verdict approved exactly this commit.
-export const approvedOn = (history, sha) => { const last = recordedVerdicts(history).at(-1); return last?.verdict === 'approve' && last.sha === sha }
+export const approvedOn = (history, sha) => { const last = reviewVerdicts(history).at(-1); return last?.verdict === 'approve' && last.sha === sha }
 
-// Whether the newest verdict approves a commit that an earlier verdict revised with no fix between them: the revision still stands, and aco lands the last stored verdict, so storing the approval last would let a run that stops here land the revised commit.
+// Whether the newest review or gate verdict approves a commit that an earlier one revised with no fix between them: the revision still stands, and aco lands the last stored one, so storing the approval last would let a run that stops here land the revised commit.
 export function approvesRevisedTip(history) {
-  const verdicts = history.filter(entry => isRecordedVerdict(entry) || entry.by === 'fix')
+  const verdicts = history.filter(entry => isReviewVerdict(entry) || entry.by === 'fix')
   const last = verdicts.at(-1)
   if (!last || last.by === 'fix' || last.verdict !== 'APPROVE') return false
   const sinceFix = verdicts.slice(verdicts.findLastIndex(entry => entry.by === 'fix') + 1)

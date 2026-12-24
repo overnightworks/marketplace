@@ -343,8 +343,10 @@ such as `hand-1`, and `<file>` JSON you write:
  "risk": "normal", "sample": "none", "recut": false}
 ```
 
-`verdicts` holds the independent review's verdict, `approve` or `revise`, `risk`
-is `material` or `normal`. `land` always names the landing choice; an abandoned
+`verdicts` holds the verdicts of the independent review, the gate and the tester
+(stage `test`), each `approve` or `revise` with the sha it judged; a `test`
+verdict needs `test` in `--ran`, and aco lands from the last review or gate
+verdict. `risk` is `material` or `normal`. `land` always names the landing choice; an abandoned
 release of stored runs leaves it out. Any other stage is `none` only when no agent
 did it, and otherwise names its `<model>/<effort>`.
 A hand-written record names each stage's model by the lane's routing name (a key
@@ -400,8 +402,8 @@ and the re-run command; re-run it, which resumes and never merges twice.
 Abandoned: `aco release <n> --abandoned REASON`, the item stays open. A claim
 with no stored run records only outcome and wall time, so reviewed work not yet
 stored is stored first with the form above (`--start-tip` for a further run
-included): the end tip is the last reviewed tip, `verdicts` lists every review
-and gate verdict, oldest first, and `land` names the lane's landing choice,
+included): the end tip is the last reviewed tip, `verdicts` lists every review,
+gate and `test` verdict, oldest first, and `land` names the lane's landing choice,
 `haiku/low` unless set otherwise.
 
 ## Rename a repository

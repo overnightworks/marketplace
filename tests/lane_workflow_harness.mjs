@@ -526,7 +526,10 @@ export async function runLane(args, answers = {}, options = {}) {
 // The lane's record as aco computes it from the runs a lane run stored (aco's docs/specs/lane-record.spec.md, LANREC-77 to LANREC-83): the counts summed, the verdicts joined in order, each stage the choice of the last run that ran it, the sample taken if any run took it, else skipped if any skipped it, and a re-cut if any run states one.
 // A record cut again after the last add belongs to no stored run.
 export const storedLane = (run) => {
-  const stored = run.writtenRecords.slice(0, run.laneRecordCalls.filter(call => call[1] === 'add').length).map(text => JSON.parse(text))
+  const adds = run.laneRecordCalls.filter(call => call[1] === 'add')
+  const stored = run.writtenRecords.slice(0, adds.length).map(text => JSON.parse(text))
+  // aco refuses a record that holds a test verdict when the add's --ran leaves test out.
+  stored.forEach((record, index) => assert.ok(!record.verdicts.some(verdict => verdict.stage === 'test') || adds[index].slice(adds[index].indexOf('--ran') + 1).includes('test'), `aco refuses the record of add ${index}: a test verdict needs test in --ran (${adds[index].join(' ')})`))
   const summed = (kind) => Object.fromEntries(['review', 'gate', 'ci', 'test'].map(stage => [stage, stored.reduce((total, record) => total + (record[kind]?.[stage] ?? 0), 0)]))
   const stageChoice = (stage) => stored.map(record => record.stages[stage]).filter(choice => choice !== 'none').at(-1) ?? 'none'
   const { version, risk, experiment } = stored.at(-1)

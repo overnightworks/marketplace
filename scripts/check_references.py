@@ -25,6 +25,7 @@ tracked text files to scan.
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from collections.abc import Iterable
@@ -188,8 +189,21 @@ def check_checkout(checkout: Path, contract_root: Path = REPOSITORY_ROOT) -> Che
     )
 
 
+def parse_args(arguments: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Fail on a reference to the contract that no longer resolves.")
+    parser.add_argument(
+        "checkout",
+        nargs="?",
+        type=Path,
+        metavar="CHECKOUT",
+        help="A directory of the checkout to scan; this repository when left out.",
+    )
+    return parser.parse_args(arguments)
+
+
 def main(arguments: list[str]) -> int:
-    checkout = repository_root(Path(arguments[0])) if arguments else REPOSITORY_ROOT
+    named = parse_args(arguments).checkout
+    checkout = REPOSITORY_ROOT if named is None else repository_root(named)
     check = check_checkout(checkout)
     if check.problems:
         print("\n".join(check.problems), file=sys.stderr)

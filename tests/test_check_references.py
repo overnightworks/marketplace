@@ -182,6 +182,15 @@ def test_main_refuses_a_checkout_that_holds_no_reference(tmp_path: Path, capsys:
     assert "0 references" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("flag", ["-h", "--help"])
+def test_main_prints_its_usage_for_help(flag: str, capsys: pytest.CaptureFixture) -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        check_references.main([flag])
+
+    assert excinfo.value.code == 0
+    assert "usage:" in capsys.readouterr().out
+
+
 def test_main_scans_the_whole_checkout_from_a_directory_inside_it(tmp_path: Path) -> None:
     checkout = git_checkout(tmp_path / "broken", {"README.md": "(" + "docs/contract/CONTRACT.md, Gone)\n", "docs/note.md": "ok\n"})
 

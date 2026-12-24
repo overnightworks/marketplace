@@ -24,7 +24,7 @@ import { surfaceFacts } from './surface.js'
 import { SYNC_ANSWER, SYNC_TRIES, syncBrief, syncConflictFinding, syncConflictOf, trunkMovedDuringSync } from './sync.js'
 import { carryHeldFindingsToStop, heldTestFindings, provenOnTip, takeTestBlocking, testAnswered, testPending } from './test.js'
 import { doorRefusalReason, pendingStop, redOnMainReason, settleTest, startTest, watchCi } from './testandci.js'
-import { relativeEntries } from './where.js'
+import { relativeEntries, withoutRoots } from './where.js'
 
 // ---------------------------------------------------------------- inputs
 const refusal = inputRefusal(A)
@@ -34,8 +34,9 @@ if (refusal && !refusal.inRunView) return { status: 'failed', stage: 'input', re
 let syncedTip = null  // the head the sync read: the start tip of a pr/tip run's begin
 
 // The batch a head carries in may come from a run that printed absolute paths.
-const carriedBatchRelative = () => ([A.fixFirst, A.foldIn, run.carriedOver] = [A.fixFirst, A.foldIn, run.carriedOver].map(entries => relativeEntries(entries, run.checkoutRoots)))
-carriedBatchRelative()
+const carriedBatchRelative = (relative) => ([A.fixFirst, A.foldIn, run.carriedOver] = [A.fixFirst, A.foldIn, run.carriedOver].map(entries => relativeEntries(entries, run.checkoutRoots, relative)))
+// Until the branch step names every root, a home stays: written as `~`, a path below a root still unknown could no longer be stripped.
+carriedBatchRelative(withoutRoots)
 let syncRaisedConflict = false  // the sync's conflict is the first finding of the carried batch
 if (refusal) return await openResult('failed', 'input', { reason: refusal.reason })
 

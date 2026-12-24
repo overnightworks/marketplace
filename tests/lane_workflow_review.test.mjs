@@ -240,6 +240,16 @@ for (const [name, extraArgs, fixAnswers] of carriedInputs) {
   })
 }
 
+for (const [name, extraArgs, fixAnswers, storedWhere] of [
+  ['a fixFirst entry', { fixFirst: [{ ...carriedFinding, where: `${mainCheckout}/src/leak.py:9` }] }, { 'fix-1': resumeFix }, (result, agentCalls) => agentCalls['fix-1'].prompt.match(/1\. (\S+) — carried over/)[1]],
+  ['a foldIn entry', { foldIn: [carriedFollowup] }, { 'fix-1': unchangedFix }, (result) => [...result.followups, ...(result.folded ?? [])][0].where],
+]) {
+  test(`relative-where: ${name} under the main checkout below a home is stored as src/leak.py:9`, async () => {
+    const { result, agentCalls } = await runLane({ ...resumeArgs, ...extraArgs }, { ...otherRoots, ...fixAnswers, ...reachesTheEnd })
+    assert.equal(storedWhere(result, agentCalls), 'src/leak.py:9')
+  })
+}
+
 test('relative-where: a where under a worktree given with a trailing slash is stored repo-relative', async () => {
   const slashed = `${resumedLane.worktree}/`
   const { result } = await runLane({ ...resumedLane, worktree: slashed }, { ...reviewerFinding(`${slashed}src/leak.py:9`), 'ci-0': greenCi(resumedLane.tip) })

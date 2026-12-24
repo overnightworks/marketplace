@@ -1,8 +1,0 @@
-claim_id = "d44715ea8b0b419bb54c8d6e703790b2"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "141447fc0b65e81cf2c574db97576fd580fa89c0"
-branch = "claude/issue-1613-split-lane-harness"
-scope = ["quality/baseline.toml", "tests"]
-opened_commit = "4045e86e5908b06c2f2df74984c0912ce0215c0d"
-whole_reason = "runLane and its helpers are one harness every flow test imports."

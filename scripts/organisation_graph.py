@@ -37,6 +37,7 @@ CONTRACT_DIRECTORY = CONTRACT.parent.relative_to(REPO_ROOT)
 WORKFLOW_TOOL = "Workflow"
 OMIT_CLAUDE_MD = "omitClaudeMd"
 HOST_TOOL_NAME_UNSAFE = re.compile(r"[^A-Za-z0-9_-]")
+AGENT_TYPE = re.compile(r"""\bagentType\b(?:\s*:\s*(['"])(?P<literal>[^'"\n]*)\1(?=\s*[,}]))?""")
 
 
 class ReferenceKind(StrEnum):
@@ -93,6 +94,8 @@ class Role(Member):
 
 @dataclass(frozen=True)
 class Workflow(Member):
+    agent_types: tuple[str, ...]
+
     def as_json(self) -> dict[str, object]:
         return {"name": self.name, "starter": [reference.as_json() for reference in self.starter]}
 
@@ -110,6 +113,7 @@ def main(argv: list[str]) -> int:
     }
     refusals.extend(dangling_references([*roles, *workflows], names))
     refusals.extend(workflow_refusals(roles, workflows))
+    refusals.extend(workflow_start_refusals(root, roles, workflows, names[ReferenceKind.ROLE]))
     refusals.extend(settings_refusals(root, roles))
     refusals.extend(server_tool_refusals(root, roles))
 
@@ -216,13 +220,26 @@ def read_loads(agent: AgentFile, session: bool, root: Path, source: str) -> None
 
 def read_workflow(path: Path, root: Path) -> Workflow:
     source = path.relative_to(root).as_posix()
-    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.startswith(WORKFLOW_LINE_PREFIX)]
+    script = path.read_text(encoding="utf-8")
+    lines = [line for line in script.splitlines() if line.startswith(WORKFLOW_LINE_PREFIX)]
     if not lines:
         raise Refusal(f"{source} must include an `{WORKFLOW_LINE_NAME}` comment line.")
     if len(lines) > 1:
         raise Refusal(f"{source} has more than one `{WORKFLOW_LINE_NAME}` line.")
     line = read_line_object(lines[0][len(WORKFLOW_LINE_PREFIX) :], source, WORKFLOW_LINE_KEYS)
-    return Workflow(path.stem, source, read_references(line, "starter", source))
+    starter = read_references(line, "starter", source)
+    return Workflow(path.stem, source, starter, read_agent_types(script, source))
+
+
+def read_agent_types(script: str, source: str) -> tuple[str, ...]:
+    """Every `agentType` of a workflow script; each must be a string literal, or the check could not see it."""
+    agent_types = []
+    for match in AGENT_TYPE.finditer(script):
+        literal = match["literal"]
+        if literal is None:
+            raise Refusal(f"{source} has an `agentType` that is no string literal.")
+        agent_types.append(literal)
+    return tuple(agent_types)
 
 
 def read_references(
@@ -272,6 +289,41 @@ def workflow_refusals(roles: list[Role], workflows: list[Workflow]) -> list[str]
         if starting and not (role.tools is None or WORKFLOW_TOOL in role.tools):
             started = ", ".join(map(str, starting))
             refusals.append(f"{role.source} lists no `{WORKFLOW_TOOL}` tool but starts {started}.")
+    return refusals
+
+
+def workflow_start_refusals(
+    root: Path, roles: list[Role], workflows: list[Workflow], role_names: set[str]
+) -> list[str]:
+    """Refuse a started role without a file, and a `starter` that differs from the workflows starting the role."""
+    try:
+        plugin = read_plugin_name(root, "the `agentType` of a workflow cannot resolve")
+    except Refusal as refusal:
+        return [str(refusal)]
+    prefix = f"{plugin}:"
+    started = {
+        workflow.name: {text.removeprefix(prefix) for text in workflow.agent_types if text.startswith(prefix)}
+        for workflow in workflows
+    }
+    refusals = [
+        f"{workflow.source} starts {prefix}{name}, which has no file."
+        for workflow in workflows
+        for name in sorted(started[workflow.name] - role_names)
+    ]
+    for role in roles:
+        named = tuple(
+            reference
+            for reference in role.starter
+            if reference.kind == ReferenceKind.WORKFLOW and reference.name in started
+        )
+        starting = tuple(
+            sorted(Reference(ReferenceKind.WORKFLOW, name) for name, names in started.items() if role.name in names)
+        )
+        if named != starting:
+            refusals.append(
+                f"{role.source} `starter` differs from the workflows that start it: "
+                f"it names {list(map(str, named))}, they are {list(map(str, starting))}."
+            )
     return refusals
 
 

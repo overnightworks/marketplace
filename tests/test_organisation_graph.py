@@ -66,8 +66,15 @@ def without(line: dict[str, object], *keys: str) -> dict[str, object]:
     return {key: value for key, value in line.items() if key not in keys}
 
 
-def workflow_file(*lines: str) -> str:
-    return "\n".join([*lines, "export const meta = { name: 'flow' }", ""])
+def start(agent_type: str) -> str:
+    return f"agent('work', {{ agentType: '{agent_type}' }})"
+
+
+HELPER_START = start(f"{PLUGIN}:helper")
+
+
+def workflow_file(*lines: str, starts: str = HELPER_START) -> str:
+    return "\n".join([*lines, "export const meta = { name: 'flow' }", starts, ""])
 
 
 def helper_file(line: object = None, *, name: str = "helper", body: str = BODY, frontmatter: str = "") -> str:
@@ -297,6 +304,38 @@ REFUSALS = [
     ("settings_agent_is_a_bare_role_name", SETTINGS, settings_file(agent="boss"), "`agent` 'boss'"),
     ("settings_are_not_json", SETTINGS, "{not json", "cannot be read as JSON"),
     ("settings_are_json_but_no_object", SETTINGS, "[]", "is not a JSON object"),
+    (
+        "workflow_starts_a_role_without_a_file",
+        f"{WORKFLOWS}/flow.js",
+        workflow_file(FLOW_LINE, starts="\n".join([HELPER_START, start(f"{PLUGIN}:ghost")])),
+        f"{PLUGIN}:ghost",
+    ),
+    (
+        "role_names_a_workflow_that_never_starts_it",
+        f"{AGENTS}/boss.md",
+        boss_file(boss_line(starter=["customer", "workflow:flow"])),
+        "`starter` differs",
+    ),
+    (
+        "workflow_starts_a_role_whose_starter_does_not_name_it",
+        f"{AGENTS}/helper.md",
+        helper_file(helper_line(starter=["role:boss"])),
+        "`starter` differs",
+    ),
+    *(
+        (
+            f"workflow_agent_type_is_{case}",
+            f"{WORKFLOWS}/flow.js",
+            workflow_file(FLOW_LINE, starts="\n".join([HELPER_START, code])),
+            "`agentType`",
+        )
+        for case, code in (
+            ("a_variable", "agent('work', { agentType: role })"),
+            ("a_shorthand", "agent('work', { agentType })"),
+            ("a_concatenation", f"agent('work', {{ agentType: '{PLUGIN}:' + role }})"),
+            ("a_template", f"agent('work', {{ agentType: `{PLUGIN}:${{role}}` }})"),
+        )
+    ),
 ]
 
 HELPER = f"{AGENTS}/helper.md"
@@ -514,6 +553,17 @@ def test_reader_accepts_a_helper_that_omits_the_default_file_and_loads_nothing(
     tree: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     write(tree, f"{AGENTS}/helper.md", helper_file(helper_line(loads=[]), frontmatter=OMIT_CLAUDE_MD))
+
+    exit_code, _, stderr = run_reader(tree, capsys)
+
+    assert (exit_code, stderr) == (0, "")
+
+
+def test_reader_passes_over_a_host_agent_that_a_workflow_starts(
+    tree: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    starts = "\n".join([HELPER_START, start("general-purpose")])
+    write(tree, f"{WORKFLOWS}/flow.js", workflow_file(FLOW_LINE, starts=starts))
 
     exit_code, _, stderr = run_reader(tree, capsys)
 

@@ -1,0 +1,8 @@
+claim_id = "b7daa5940fbf44ce83ffabaf0667b0ae"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "e02344e72989d352727bdcc4a68413299d173b66"
+branch = "claude/issue-1625-pc-scan-leaves-no-process"
+scope = ["README.md", "docs/ARCHITECTURE.md", "plugins/atelier/hooks/child_process.py", "plugins/atelier/skills/pc-security", "plugins/atelier/skills/pc-tidy", "tests"]
+opened_commit = "a9edc75f48c027bd7598b17eb538414a74cc7225"
+whole_reason = "One process start, the script that uses it and the documents that name it."

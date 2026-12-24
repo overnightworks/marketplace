@@ -559,6 +559,18 @@ def test_reader_accepts_a_helper_that_omits_the_default_file_and_loads_nothing(
     assert (exit_code, stderr) == (0, "")
 
 
+def test_reader_refuses_a_workflow_agent_type_that_no_manifest_name_resolves_and_prints_no_graph(
+    tree: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(tree, MANIFEST, "{}")
+    (tree / MCP_SERVERS).unlink()
+
+    exit_code, stdout, stderr = run_reader(tree, capsys)
+
+    assert (exit_code, stdout) == (1, "")
+    assert "names no plugin" in stderr
+
+
 def test_reader_passes_over_a_host_agent_that_a_workflow_starts(
     tree: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

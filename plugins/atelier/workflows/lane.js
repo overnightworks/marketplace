@@ -18,7 +18,7 @@ const baked_js = (() => {
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"exhausted":[],"quotas":[],"slept":0,"until":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"begin":{"start":{"code":0,"err":""},"begin":{"code":0,"err":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":""},"add":{"code":0,"err":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}}}
 const PRINTER_BLOB = '3f3bc3dd22aac2456c66aa18904c73597413958c'
 const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
-const LANE_BUILD = '252a1daa911ef550'
+const LANE_BUILD = '62d4c40a49f7b044'
 
 return { RELAY_SHARED, PRINTER_BLOB, REVIEWER_RULES, LANE_BUILD }
 })()
@@ -1105,6 +1105,82 @@ const scratchFacts = (scratch) =>
 
 return { scratchFacts }
 })()
+const seats_js = (() => {
+const { REVIEWER_RULES } = baked_js
+const { printerCall } = relay_js
+
+// The phrase Codex prints when the account is out of usage (typographic apostrophe in "You’ve", so the match starts after it).
+const USAGE_LIMIT = 'hit your usage limit'
+// The line Codex prints, as its last line, when the account does not serve the routed model.
+const refusalStart = model => `ERROR: The '${model}' model is not supported`
+
+// A limit or a refusal counts only as the reason of a failed Codex run that exited above 0; a refusal only for a lane that names a stand-in for it (the gate and the review seat alike);
+// anywhere else it is a courier's mistake and dropped. Only the refusal line's start is checked: the courier read the last line, as it did for the limit.
+function guardCourierStop(answer, reviewer, gateStandIn) {
+  if (!answer?.limit && !answer?.refusal) return answer
+  const { limit, refusal, ...rest } = answer
+  const failedCodexRun = reviewer.provider === 'codex' && answer.verdict === 'failed' && answer.codexExit > 0
+  if (failedCodexRun && typeof limit?.line === 'string' && limit.line.includes(USAGE_LIMIT)) {
+    return { ...rest, limit: { role: reviewer.key, model: reviewer.routing.model, line: limit.line, resetsAt: limit.resetsAt ?? null } }
+  }
+  const refused = failedCodexRun && gateStandIn && typeof refusal?.line === 'string' && refusal.line.startsWith(refusalStart(reviewer.routing.model))
+  return refused ? { ...rest, refusal: { seat: reviewer.key, model: reviewer.routing.model, line: refusal.line } } : rest
+}
+
+// The Antigravity run's session settings (the providers skill's read-only reviewer): no MCP tool and no URL read.
+const AGY_SETTINGS = JSON.stringify({ permissions: { allow: [], deny: ['read_url(*)', 'mcp(*)'] } })
+// agy takes the brief as one argument, which the kernel limits to 128 KiB (one byte for the terminator).
+const AGY_ARGUMENT_LIMIT = 131072
+// The diff of the whole lane and its numstat as text for a seat that runs no git: a delta round gets it too, its range text names what to look at closely.
+// The commands run in the worktree outside the seat's sandbox and fail the start line when the brief would pass the argument limit.
+const diffAfterBodies = base => [
+  String.raw`{ printf '\n\n-----\nThe diff of the whole lane, as git prints it, since you run no command: git diff --numstat origin/main...HEAD, then git diff origin/main...HEAD:\n' && git diff --numstat origin/main...HEAD && git diff origin/main...HEAD; } >> ${base}-brief.md`,
+  `{ [ "$(wc -c < ${base}-brief.md)" -lt ${AGY_ARGUMENT_LIMIT} ] || { echo 'the brief with the diff passes the 128 KiB argument limit of agy' >&2; false; }; }`,
+]
+
+// The CLI detail of each provider's review seat, one row each, that the shared courier fills in: its name, what the brief says of its sandbox, the files it leaves, the command lines of the courier's start, what the courier does when it fails.
+// A seat's run ends by writing its exit status to the marker, and a clean run leaves its verdict as valid JSON in ${base}-out.json.
+const SEATS = {
+  codex: {
+    name: 'Codex',
+    sandboxIntro: 'Read-only sandbox: read files and run read-only commands freely; do not run tests.',
+    sandboxLimits: 'The sandbox has no network and cannot write, /tmp included; report a command you cannot run as not verified, never as a blocking finding.',
+    rules: '',
+    leftovers: () => '',
+    prepare: () => [],
+    afterBodies: () => [],
+    run: (base, routing, worktree) => `codex exec -s read-only -C ${worktree} -m ${routing.model} -c model_reasoning_effort=${routing.effort} --output-schema ${base}-schema.json -o ${base}-out.json - < ${base}-brief.md`,
+    afterFailure: base =>
+      `4. If ${base}-run.log says the model is at capacity, wait 5 minutes and start again from step 1, once, with the same model. Never switch models: a gate stays on its model. Never retry a usage limit (step 5).\n`,
+    stopLines: (base, routing) =>
+      `   When the exit status is above 0, also run: grep -v '^[[:space:]]*$' ${base}-run.log | tail -n 1\n` +
+      `   Only that last non-empty line counts, because the log echoes the brief. If it contains "${USAGE_LIMIT}", Codex is out of usage: add limit to the answer, with line that line verbatim and resetsAt the text after "try again at" (any case) to the end of the line without a final period, or null when the line has none. Never wait for the reset and never retry a limit.\n` +
+      `   If that last non-empty line instead starts with "${refusalStart(routing.model)}", Codex refuses the model: add refusal to the answer, with line that line verbatim. Never retry a refusal.\n`,
+  },
+  // The command of the providers skill's Antigravity reviewer (read-only): a write is stopped by the bind, a seat's usage limit and refusal shapes are unobserved, so a failed run is only failed.
+  antigravity: {
+    name: 'Antigravity',
+    sandboxIntro: 'Read-only sandbox: read the files of the worktree with your file tools and do not run tests; a tool call that needs a permission no rule grants is denied and ends your run, so run no shell command, git included: the whole lane\'s diff follows this brief as the output of the git commands its header names, and the range below names the part to judge closely.',
+    sandboxLimits: 'The filesystem is read-only and you must use no network; report a check you cannot make as not verified, never as a blocking finding.',
+    rules: `The rules you apply, from the code-reviewer agent:\n${REVIEWER_RULES}\n\n`,
+    leftovers: base => ` ${base}-envelope.json ${base}-settings.json`,
+    prepare: base => [`printf %s '${AGY_SETTINGS}' > ${base}-settings.json`],
+    afterBodies: diffAfterBodies,
+    run: (base, routing, worktree) => {
+      const envelope = `${base}-envelope.json`
+      const judge = printerCall(worktree, 'judge', envelope, `${base}-out.json`, `${base}-schema.json`, 'judge')
+      return `bwrap --ro-bind / / --dev-bind /dev /dev --bind "$HOME/.gemini" "$HOME/.gemini" agy -p "$(cat ${base}-brief.md)" --model ${routing.model}-${routing.effort} --mode plan --sandbox --settings ${base}-settings.json --output-format json --json-schema ${base}-schema.json > ${envelope} && ${judge}`
+    },
+    afterFailure: () => `4. Never start the seat again yourself after a failed run and never switch models: a gate stays on its model.\n`,
+    stopLines: () => '',
+  },
+}
+
+// What the courier reports when it killed a run whose run log stayed silent; each seat's note names its provider.
+const hungNote = seat => `${seat.name} run silent past the threshold and killed`
+
+return { guardCourierStop, SEATS, hungNote }
+})()
 const stopped_js = (() => {
 // The one paragraph that tells a build or fix step what a stopped step of the same lane left in git.
 const stoppedStepCommand = (startRef) => `git log --oneline ${startRef}..HEAD; git status --short`
@@ -1784,30 +1860,13 @@ function judgeFix(A) {
 return { judgeFix }
 })()
 const review_js = (() => {
-const { RELAY_SHARED, REVIEWER_RULES } = baked_js
+const { RELAY_SHARED } = baked_js
 const { claudeUsageLimitOf, settledAgent } = limit_js
 const { VERDICT_STAGES } = record_js
 const { betweenMarkerLines, foldedChecksum, printerCall, shellQuoted } = relay_js
 const { scratchFacts } = scratch_js
+const { SEATS, guardCourierStop, hungNote } = seats_js
 const { relativeAnswer } = where_js
-
-// The phrase Codex prints when the account is out of usage (typographic apostrophe in "You’ve", so the match starts after it).
-const USAGE_LIMIT = 'hit your usage limit'
-// The line Codex prints, as its last line, when the account does not serve the routed model.
-const refusalStart = model => `ERROR: The '${model}' model is not supported`
-
-// A limit or a refusal counts only as the reason of a failed Codex run that exited above 0; a refusal only for a lane that names a stand-in for it (the gate and the review seat alike);
-// anywhere else it is a courier's mistake and dropped. Only the refusal line's start is checked: the courier read the last line, as it did for the limit.
-function guardCourierStop(answer, reviewer, gateStandIn) {
-  if (!answer?.limit && !answer?.refusal) return answer
-  const { limit, refusal, ...rest } = answer
-  const failedCodexRun = reviewer.provider === 'codex' && answer.verdict === 'failed' && answer.codexExit > 0
-  if (failedCodexRun && typeof limit?.line === 'string' && limit.line.includes(USAGE_LIMIT)) {
-    return { ...rest, limit: { role: reviewer.key, model: reviewer.routing.model, line: limit.line, resetsAt: limit.resetsAt ?? null } }
-  }
-  const refused = failedCodexRun && gateStandIn && typeof refusal?.line === 'string' && refusal.line.startsWith(refusalStart(reviewer.routing.model))
-  return refused ? { ...rest, refusal: { seat: reviewer.key, model: reviewer.routing.model, line: refusal.line } } : rest
-}
 
 const TEST_LAYER_RULE_D1 = `D1 (one behaviour, one test, at the lowest layer that can prove it; a flow test proves a path once, its variants are parametrized unit or integration tests; a branch a flow test reaches gets no mirror unit test)`
 const TEST_SHAPE_RULE_D3 = `D3 (cases that differ only in data are one parametrized test whose case ids state the behaviour; shared arrangement lives in fixtures and builders)`
@@ -1817,55 +1876,6 @@ const STRUCTURED_OUTPUT_ONLY_LINE = `Your only final action is the StructuredOut
 const SPEC_ID_LINE = `For each spec ID whose rule sentence or citing test the range adds, changes or deletes (\`git grep -w <ID>\` finds both): ` +
   `a change to the sentence that no line of the Contract states is a blocking finding; ` +
   `so is a citing test that does not prove its sentence, reported only with one behaviour change that breaks the sentence while its citing tests pass.`
-
-// The Antigravity run's session settings (the providers skill's read-only reviewer): no MCP tool and no URL read.
-const AGY_SETTINGS = JSON.stringify({ permissions: { allow: [], deny: ['read_url(*)', 'mcp(*)'] } })
-// agy takes the brief as one argument, which the kernel limits to 128 KiB (one byte for the terminator).
-const AGY_ARGUMENT_LIMIT = 131072
-// The diff of the whole lane and its numstat as text for a seat that runs no git: a delta round gets it too, its range text names what to look at closely.
-// The commands run in the worktree outside the seat's sandbox and fail the start line when the brief would pass the argument limit.
-const diffAfterBodies = base => [
-  String.raw`{ printf '\n\n-----\nThe diff of the whole lane, as git prints it, since you run no command: git diff --numstat origin/main...HEAD, then git diff origin/main...HEAD:\n' && git diff --numstat origin/main...HEAD && git diff origin/main...HEAD; } >> ${base}-brief.md`,
-  `{ [ "$(wc -c < ${base}-brief.md)" -lt ${AGY_ARGUMENT_LIMIT} ] || { echo 'the brief with the diff passes the 128 KiB argument limit of agy' >&2; false; }; }`,
-]
-
-// The CLI detail of each provider's review seat, one row each, that the shared courier fills in: its name, what the brief says of its sandbox, the files it leaves, the command lines of the courier's start, what the courier does when it fails.
-// A seat's run ends by writing its exit status to the marker, and a clean run leaves its verdict as valid JSON in ${base}-out.json.
-const SEATS = {
-  codex: {
-    name: 'Codex',
-    sandboxIntro: 'Read-only sandbox: read files and run read-only commands freely; do not run tests.',
-    sandboxLimits: 'The sandbox has no network and cannot write, /tmp included; report a command you cannot run as not verified, never as a blocking finding.',
-    rules: '',
-    leftovers: () => '',
-    prepare: () => [],
-    afterBodies: () => [],
-    run: (base, routing, worktree) => `codex exec -s read-only -C ${worktree} -m ${routing.model} -c model_reasoning_effort=${routing.effort} --output-schema ${base}-schema.json -o ${base}-out.json - < ${base}-brief.md`,
-    afterFailure: base =>
-      `4. If ${base}-run.log says the model is at capacity, wait 5 minutes and start again from step 1, once, with the same model. Never switch models: a gate stays on its model. Never retry a usage limit (step 5).\n`,
-    stopLines: (base, routing) =>
-      `   When the exit status is above 0, also run: grep -v '^[[:space:]]*$' ${base}-run.log | tail -n 1\n` +
-      `   Only that last non-empty line counts, because the log echoes the brief. If it contains "${USAGE_LIMIT}", Codex is out of usage: add limit to the answer, with line that line verbatim and resetsAt the text after "try again at" (any case) to the end of the line without a final period, or null when the line has none. Never wait for the reset and never retry a limit.\n` +
-      `   If that last non-empty line instead starts with "${refusalStart(routing.model)}", Codex refuses the model: add refusal to the answer, with line that line verbatim. Never retry a refusal.\n`,
-  },
-  // The command of the providers skill's Antigravity reviewer (read-only): a write is stopped by the bind, a seat's usage limit and refusal shapes are unobserved, so a failed run is only failed.
-  antigravity: {
-    name: 'Antigravity',
-    sandboxIntro: 'Read-only sandbox: read the files of the worktree with your file tools and do not run tests; a tool call that needs a permission no rule grants is denied and ends your run, so run no shell command, git included: the whole lane\'s diff follows this brief as the output of the git commands its header names, and the range below names the part to judge closely.',
-    sandboxLimits: 'The filesystem is read-only and you must use no network; report a check you cannot make as not verified, never as a blocking finding.',
-    rules: `The rules you apply, from the code-reviewer agent:\n${REVIEWER_RULES}\n\n`,
-    leftovers: base => ` ${base}-envelope.json ${base}-settings.json`,
-    prepare: base => [`printf %s '${AGY_SETTINGS}' > ${base}-settings.json`],
-    afterBodies: diffAfterBodies,
-    run: (base, routing, worktree) => {
-      const envelope = `${base}-envelope.json`
-      const judge = printerCall(worktree, 'judge', envelope, `${base}-out.json`, `${base}-schema.json`, 'judge')
-      return `bwrap --ro-bind / / --dev-bind /dev /dev --bind "$HOME/.gemini" "$HOME/.gemini" agy -p "$(cat ${base}-brief.md)" --model ${routing.model}-${routing.effort} --mode plan --sandbox --settings ${base}-settings.json --output-format json --json-schema ${base}-schema.json > ${envelope} && ${judge}`
-    },
-    afterFailure: () => `4. Never start the seat again yourself after a failed run and never switch models: a gate stays on its model.\n`,
-    stopLines: () => '',
-  },
-}
 
 // The error Codex prints when the courier started it without writing the output schema first.
 const SCHEMA_READ_ERROR = 'Failed to read output schema file'
@@ -1906,8 +1916,6 @@ async function laneReview(A) {
   // A courier whose seat never produced a verdict: it started none (its brief file is not the brief the script wrote, or no brief could be cut out of its transcript), or its run was killed.
   const startedNoRun = (answer, reason) => answer?.verdict === 'failed' && answer.codexExit === -1 && String(answer.note ?? '').includes(reason)
   const isBriefMismatch = answer => startedNoRun(answer, BRIEF_MISMATCH)
-  // What the courier reports when it killed a run whose run log stayed silent; each seat's note names its provider.
-  const hungNote = seat => `${seat.name} run silent past the threshold and killed`
   // Healthy gate runs on this machine (29 clean exits) never left their run log silent longer than 39 s (median 11 s, p95 26 s); 600 s keeps a margin of more than 15 times.
   const SILENCE_LIMIT_SECONDS = 600
   const isHung = answer => Object.values(SEATS).some(seat => startedNoRun(answer, hungNote(seat)))

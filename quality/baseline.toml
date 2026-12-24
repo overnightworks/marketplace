@@ -3,18 +3,11 @@
 [ccn."plugins/atelier/lane/review.js"]
 "firstReviewRange" = 20
 
-[ccn."tests/lane_workflow_harness.mjs"]
-"answerFor" = 16
-"ghEnv" = 16
-
 [function_lines."plugins/atelier/lane/ci.js"]
 "laneCi" = 93
 
 [function_lines."plugins/atelier/lane/review.js"]
 "laneReview" = 240
-
-[function_lines."tests/lane_workflow_harness.mjs"]
-"runLane" = 113
 
 [clones]
 

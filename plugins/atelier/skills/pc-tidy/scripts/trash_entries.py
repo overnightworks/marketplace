@@ -11,6 +11,7 @@ profile; holds a git repository with a commit no remote-tracking ref reaches or 
 read; holds a directory it cannot read; lies on another filesystem than the home Trash or is or
 holds a mount point. It also refuses the batch when the host paths cannot be read. Then it moves
 one path at a time with `gio trash`, never deletes, and stops at the first failure.
+It does not check a bare repository's commits or a key directory nested below an entry (`backup/.ssh/`).
 
 It runs only under Claude Code, whose tool permission (the plugin's `trash_ask.py` hook) asks the
 operator once per batch and shows every path.

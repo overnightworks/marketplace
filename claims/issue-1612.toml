@@ -1,8 +1,0 @@
-claim_id = "cacc030ea6ec4699be024c499d1b06bc"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "141447fc0b65e81cf2c574db97576fd580fa89c0"
-branch = "claude/issue-1612-split-relay-step"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "quality/baseline.toml", "tests"]
-opened_commit = "e3665db8b70f95258caf88be43e9f08cb1066937"
-whole_reason = "The jobs share one closure; moving one alone leaves the relay importing the others."

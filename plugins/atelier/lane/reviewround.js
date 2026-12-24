@@ -1,11 +1,12 @@
 // The review rounds of the lane, beside fixround.js: their reviewers and what follows each verdict.
 
 import { GATE_STAND_IN } from './choice.js'
+import { sameCommit } from './commit.js'
 import { fixRound } from './fixround.js'
 import { inPlaceFollowups } from './followup.js'
 import { appendedPullBody, pullBodyReading, pullRequestBody } from './pullrequest.js'
 import { REVIEWER_ROUTING_ROWS, VERDICT_STAGES, approvesRevisedTip } from './record.js'
-import { ROUND, sameCommit } from './relay.js'
+import { ROUND } from './relay.js'
 import { beginRun, claudeLimitReason, openResult, runFormKeys, storeProvenPoint } from './result.js'
 import { WHOLE_LANE, laneReview } from './review.js'
 import { A, B, MATERIAL, MECHANICAL, MODEL_PROVIDER, R, REVIEWER_PROVIDER, ROUTING, TAG, claudeRole, run } from './run.js'

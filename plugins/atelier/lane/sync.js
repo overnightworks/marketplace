@@ -1,6 +1,6 @@
 import { MERGEABLE_WHERE } from './ci.js'
 import { FULL_SHA } from './record.js'
-import { PRINTED_PATH_LIMIT } from './relay.js'
+import { PRINTED_PATH_LIMIT } from './relayline.js'
 
 export const SYNC_TRIES = 3  // merges of origin/main the sync makes while each one is clean and trunk has moved on again
 

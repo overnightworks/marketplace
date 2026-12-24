@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { runLane, built, builtLane, resumeArgs, resumeTip, reachesTheEnd, greenCi, unchangedFix, satisfied, tidy, copiedWith, noWait } from './lane_workflow_harness.mjs'
 import { RELAY_SHARED } from '../plugins/atelier/lane/baked.js'
-import { ERROR_CUT_MARKER as marker } from '../plugins/atelier/lane/relay.js'
+import { ERROR_CUT_MARKER as marker } from '../plugins/atelier/lane/relayline.js'
 
 // Quoted from lane journals (the repository names and the user id replaced): the refusal aco prints when the forge is down, and the rate-limit text GitHub answers a run listing with.
 const ACO_REFUSAL = "ERROR: cannot reach origin refs/aco/state: auth or transport failure (ls-remote exited 128): fatal: konnte nicht auf 'https://github.com/overnightworks/platform.git/' zugreifen: Could not resolve host: github.com"

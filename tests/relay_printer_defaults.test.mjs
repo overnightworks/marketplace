@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { RELAY_SHARED as shared } from '../plugins/atelier/lane/baked.js'
-import { relayDefaults, withoutDefaults } from '../plugins/atelier/lane/relay.js'
+import { relayDefaults, withoutDefaults } from '../plugins/atelier/lane/relayline.js'
 
 const PRINTER = fileURLToPath(new URL('../plugins/atelier/lane/printer.py', import.meta.url))
 const plain = (value) => JSON.parse(JSON.stringify(value))

@@ -18,7 +18,7 @@ const baked_js = (() => {
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"exhausted":[],"quotas":[],"slept":0,"until":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"begin":{"start":{"code":0,"err":""},"begin":{"code":0,"err":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":""},"add":{"code":0,"err":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}}}
 const PRINTER_BLOB = '3f3bc3dd22aac2456c66aa18904c73597413958c'
 const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
-const LANE_BUILD = 'a0581ec8fad0044a'
+const LANE_BUILD = 'ee96e1f93a38b743'
 
 return { RELAY_SHARED, PRINTER_BLOB, REVIEWER_RULES, LANE_BUILD }
 })()
@@ -105,6 +105,20 @@ function routingRefusal(overrides, tables) {
 
 return { GATE_STAND_IN, isGateStandIn, routingTables, routingRefusal }
 })()
+const commit_js = (() => {
+// Language models copy a 40-character hash unreliably (a sync step once dropped one character). A commit is
+// accepted as 7 to 40 hex characters — git resolves an unambiguous prefix, and fixers often answer with the short form.
+const SHA = /^[0-9a-f]{7,40}$/
+// Two spellings name the same commit when the shorter is a prefix of the longer (git's own abbreviation rule).
+const sameCommit = (a, b) => SHA.test(a || '') && SHA.test(b || '') && (a.startsWith(b) || b.startsWith(a))
+// Whether the relayed HEAD is a merge whose first parent is base.
+function mergedOnto(values, base) {
+  const [firstParent, mergedIn] = values.parents.out.split('\n')
+  return Boolean(mergedIn) && sameCommit(firstParent, base)
+}
+
+return { SHA, sameCommit, mergedOnto }
+})()
 const limit_js = (() => {
 // The one decision whether an agent call failed, and whether a failed Claude agent hit its account usage limit. Every agent call of the lane
 // goes through settledAgent, so a limit reaches the lane's runPart instead of being retried or counted as an ordinary failure.
@@ -155,6 +169,121 @@ async function settledAgent(prompt, opts) {
 const agentAnswer = async (prompt, opts) => (await settledAgent(prompt, opts)).answer
 
 return { claudeUsageLimitOf, settledAgent, agentAnswer }
+})()
+const relayline_js = (() => {
+// The line a relay call prints (printer.py): its CRC32, the printer's JSON form, the defaults it leaves off, and the reading of a line into values or a problem.
+
+const { RELAY_SHARED } = baked_js
+
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let crc = n
+  for (let bit = 0; bit < 8; bit++) crc = crc & 1 ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1
+  return crc >>> 0
+})
+// CRC32 over the UTF-8 bytes, as Python's zlib.crc32 computes it for the file the courier wrote.
+function crc32(text) {
+  let crc = 0xffffffff
+  for (const byte of utf8BytesOf(text)) crc = CRC_TABLE[(crc ^ byte) & 255] ^ (crc >>> 8)
+  return ((crc ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0')
+}
+function utf8BytesOf(text) {
+  const bytes = []
+  for (const character of text) {
+    const codePoint = character.codePointAt(0)
+    if (codePoint < 0x80) bytes.push(codePoint)
+    else if (codePoint < 0x800) bytes.push(0xc0 | (codePoint >> 6), 0x80 | (codePoint & 63))
+    else if (codePoint < 0x10000) bytes.push(0xe0 | (codePoint >> 12), 0x80 | ((codePoint >> 6) & 63), 0x80 | (codePoint & 63))
+    else bytes.push(0xf0 | (codePoint >> 18), 0x80 | ((codePoint >> 12) & 63), 0x80 | ((codePoint >> 6) & 63), 0x80 | (codePoint & 63))
+  }
+  return bytes
+}
+// The most paths the printer lists of one git answer; the lane's briefs name the cut.
+const PRINTED_PATH_LIMIT = RELAY_SHARED.PRINTED_PATH_LIMIT
+// The marker the printer ends a cut error text with.
+const ERROR_CUT_MARKER = RELAY_SHARED.ERROR_CUT_MARKER
+// The error front the head is told of a line that failed its CRC twice: aco's own cap on a refusal line.
+const HEAD_ERROR_FRONT = 200
+// The text cut to the length with the cut marker as its last characters, or whole when it fits.
+const cutTo = (text, length) => text.length > length ? text.slice(0, length - ERROR_CUT_MARKER.length) + ERROR_CUT_MARKER : text
+
+// The first failed command that carries an error text in a relay line that cannot be trusted, read from the printed text itself: its exit and the front of its error.
+function failureSeen(printed) {
+  const seen = /"code":([1-9]\d*),"err":"((?:[^"\\]|\\.)+)/.exec(String(printed))
+  if (!seen) return ''
+  let text = seen[2]
+  try { text = JSON.parse(`"${seen[2]}"`) } catch { /* the raw text stays when the escapes do not parse */ }
+  return `; its first failed command exited ${seen[1]} with the error ${cutTo(text, HEAD_ERROR_FRONT)}`
+}
+
+// What a relay line leaves off: the value a key holds when it reports nothing (printer.py declares them per step). Copying agents tidy such values away,
+// so the printer never prints them and the reader puts them back once the CRC passed.
+const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+// The workflow runtime's context may lack structuredClone, so a value of JSON is copied by hand.
+const copiedJson = (value) => {
+  if (Array.isArray(value)) return value.map(copiedJson)
+  if (isPlainObject(value)) return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, copiedJson(entry)]))
+  return value
+}
+const relayDefaults = (step) => copiedJson(RELAY_SHARED.defaults[step])
+const sameValue = (a, b) => isPlainObject(a) && isPlainObject(b) ? Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => key in b && sameValue(a[key], b[key])) : JSON.stringify(a) === JSON.stringify(b)
+// The values as the printer prints them: every entry equal to its declared default is left off, an entry that has defaults of its own key by key; a copier writes such entries back.
+const withoutDefaults = (defaults, values) => Object.fromEntries(Object.entries(values)
+  .filter(([key, value]) => !sameValue(defaults[key], value))
+  .map(([key, value]) => [key, isPlainObject(value) && isPlainObject(defaults[key]) ? withoutDefaults(defaults[key], value) : value]))
+// The values of a line whose CRC passed with the declared defaults under them; an entry that has defaults of its own is completed key by key.
+const withDefaults = (defaults, printed) => ({ ...defaults, ...Object.fromEntries(Object.entries(printed).map(([key, value]) => [key, isPlainObject(value) && isPlainObject(defaults[key]) ? withDefaults(defaults[key], value) : value])) })
+
+const RELAY_LINE = /^\{"crc":"([0-9a-f]{8})","v":(.*)\}$/
+// The printer sorts checks.open by name and bucket, because the order of the listing decides nothing and a model that
+// tidies it must not fail the check: a mismatching line is read again with the list in the printer's order, in the printer's JSON form.
+const compareText = (a, b) => Number(a > b) - Number(a < b)
+const sortedListing = (values) => {
+  const list = values?.checks?.open
+  if (!Array.isArray(list)) return values
+  const byNameThenBucket = (a, b) => compareText(a?.name, b?.name) || compareText(a?.bucket, b?.bucket)
+  return { ...values, checks: { ...values.checks, open: [...list].sort(byNameThenBucket) } }
+}
+const printerPair = (value, key) => printerText(key) + ':' + printerText(value[key])
+const printerText = (value) => {
+  if (Array.isArray(value)) return `[${value.map(printerText).join(',')}]`
+  if (value && typeof value === 'object') return `{${Object.keys(value).sort(compareText).map(key => printerPair(value, key)).join(',')}}`
+  return JSON.stringify(value).replace(/[^\x00-\x7f]/g, ch => String.raw`\u` + ch.codePointAt(0).toString(16).padStart(4, '0'))
+}
+// A model that copies a long line often miscounts the run of closing braces at its end; the CRC accepts only the count the printer wrote.
+const withAnyClosingBraces = (text) => {
+  let bareLength = text.length
+  while (bareLength > 0 && text[bareLength - 1] === '}') bareLength--
+  const bare = text.slice(0, bareLength)
+  return Array.from({ length: text.length - bare.length + 2 }, (_, count) => bare + '}'.repeat(count))
+}
+
+// The head and main commands of the sync and fix steps: head must exit 0, and main (merge-base --is-ancestor) exits 0 or 1.
+const gitCommandFailed = (values) => values.head && values.main ? values.head.code !== 0 || ![0, 1].includes(values.main.code) : undefined
+
+// The values of a relay line, or why the line cannot be trusted: checked as text first (shape, CRC32), parsed after.
+// A caller stops at the stage of the step that ran the printer, so an unreadable scope line stops at scope, because it
+// proves nothing about the push; push is only for a readable line that shows the push failed or the remote lacks the tip.
+function readLine(printed, { step, nonce }) {
+  const match = RELAY_LINE.exec((printed || '').trim())
+  if (!match) return { problem: 'is not a relay line' }
+  const printedPayload = withAnyClosingBraces(match[2]).find(text => crc32(text) === match[1])
+  let values
+  try { values = JSON.parse(printedPayload ?? match[2]) } catch { return printedPayload === undefined ? { problem: 'fails its CRC check' } : { problem: 'does not hold JSON' } }
+  if (printedPayload === undefined && crc32(printerText(sortedListing(withoutDefaults(relayDefaults(step), values)))) !== match[1]) return { problem: 'fails its CRC check' }
+  if (values?.nonce !== nonce) return { problem: `carries the nonce ${values?.nonce}, not ${nonce}` }
+  values = withDefaults(relayDefaults(step), values)
+  if (values.step !== step) return { problem: `carries the step ${values.step}, not ${step}` }
+  return { values, commandFailed: gitCommandFailed(values), unreachable: unreachableReason(values) }
+}
+
+// Why the ci step could not read GitHub, or '' when it could: a network error or timeout, and the commands the rate limit refused on every try.
+function unreachableReason(complete) {
+  if (!complete.unreachable?.length) return ''
+  const limitedNote = complete.limited?.length ? ` GitHub's rate limit refused ${complete.limited.join(', ')} on every try.` : ''
+  return `GitHub is unreachable: ${complete.unreachable.join(', ')} failed with a network error, or timed out, after the retries a network error gets (a timeout is not retried).${limitedNote}`
+}
+
+return { crc32, PRINTED_PATH_LIMIT, ERROR_CUT_MARKER, cutTo, failureSeen, relayDefaults, withoutDefaults, readLine }
 })()
 const schemas_js = (() => {
 // The criterion the briefs and the schemas state for a follow-up the fixer resolves in place; the contract's section "Reviews" owns it.
@@ -233,6 +362,32 @@ const stoppedStepFacts = (startRef) =>
   `Judge what you find and keep what is right; run the targeted tests before you keep a file the stopped step may have left half-written, and continue from there.`
 
 return { stoppedStepFacts }
+})()
+const build_js = (() => {
+const { SHA } = commit_js
+const { settledAgent } = limit_js
+const { stoppedStepFacts } = stopped_js
+
+const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
+
+const BUILD_REUSE_FIELD = 'the owner you extended (module and function), or the search you ran and why nothing found fits'
+// Runs the builder of one lane and returns its answer, or null when the builder ended without a result; the lane judges the answer itself.
+async function laneBuild(A) {
+  const BUILD = {
+    type: 'object',
+    required: ['tip', 'body', 'reuse', 'blocked'],
+    properties: { tip: { type: 'string', pattern: SHA.source, description: 'a commit sha from git rev-parse, nothing else' }, body: { type: 'string', description: "the pull request body's proof text: what you verified and how" }, summary: { type: 'string' }, reuse: { type: 'string', description: BUILD_REUSE_FIELD }, blocked: { type: 'boolean' }, blockedReason: { type: 'string' } },
+  }
+
+  // An end without a result is a null the lane reports; so is an unblocked answer without a tip, which the schema requires but a runtime need not enforce.
+  const { answer } = await settledAgent(
+    `${A.delegatedLine}\n${A.laneFacts} ${A.driveFacts} ${A.scopeFacts} ${A.localCheckFacts}\nYou are the builder. ${A.build}\n${stoppedStepFacts('origin/main')}\nCommit each goal as soon as its targeted tests pass — never hold more than one goal uncommitted. Merge origin/main into the lane before pushing (a merge commit). ` +
+    `Never run \`gh pr create\` and open no pull request, though the build RULES say to: the lane opens it once the review approves. Push the branch, and return tip, body, summary and reuse: body is the pull request body's proof text (what you verified and how). ${A.proofPublic} Also return reuse: ${BUILD_REUSE_FIELD}.`,
+    { label: 'build', phase: 'Build', schema: BUILD, agentType: 'atelier:code-worker', ...A.routing })
+  return answer?.blocked || answer?.tip ? answer : null
+}
+
+return { scopeFacts, BUILD_REUSE_FIELD, laneBuild }
 })()
 const where_js = (() => {
 // A finding's `where` leaves the lane (history, follow-ups, pull request body) as a path relative to the repository root:
@@ -386,7 +541,9 @@ return { QUALITY_LOG_AREA_RULE, STALE_BASELINE_ENTRY_RULE, PENDING_REWATCH_RULE,
 const relay_js = (() => {
 const { PRINTER_BLOB, RELAY_SHARED } = baked_js
 const { CI_CHECK_RULE_PREFIX, CI_CONFLICT_RULE, MERGEABLE_WHERE, isCiCheckFinding } = ci_js
+const { mergedOnto, sameCommit } = commit_js
 const { agentAnswer } = limit_js
+const { crc32, failureSeen, readLine } = relayline_js
 const { IN_PLACE_RULE } = schemas_js
 const { stoppedStepFacts } = stopped_js
 const { relativeEntries, repoRelative } = where_js
@@ -434,30 +591,8 @@ const MAX_RATE_LIMIT_PAUSES = 4
 const MAX_RATE_LIMIT_WAIT_CALLS = 16 + MAX_RATE_LIMIT_PAUSES
 // The command a relay call runs: the plugin's launcher, which resolves the printer by its blob id.
 const RELAY_LAUNCHER = 'atelier_relay.py'
-const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
-  let crc = n
-  for (let bit = 0; bit < 8; bit++) crc = crc & 1 ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1
-  return crc >>> 0
-})
-// CRC32 over the UTF-8 bytes, as Python's zlib.crc32 computes it for the file the courier wrote.
-function crc32(text) {
-  let crc = 0xffffffff
-  for (const byte of utf8BytesOf(text)) crc = CRC_TABLE[(crc ^ byte) & 255] ^ (crc >>> 8)
-  return ((crc ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0')
-}
 // Both sides compare the words of the brief: the Workflow runtime indents every line of a computed prompt and a model retyping the text adds blank lines, and neither changes what Codex reads.
 const foldedChecksum = (text) => crc32(text.split(/[ \t\n\r\f\v]+/).filter(Boolean).join(' '))
-function utf8BytesOf(text) {
-  const bytes = []
-  for (const character of text) {
-    const codePoint = character.codePointAt(0)
-    if (codePoint < 0x80) bytes.push(codePoint)
-    else if (codePoint < 0x800) bytes.push(0xc0 | (codePoint >> 6), 0x80 | (codePoint & 63))
-    else if (codePoint < 0x10000) bytes.push(0xe0 | (codePoint >> 12), 0x80 | ((codePoint >> 6) & 63), 0x80 | (codePoint & 63))
-    else bytes.push(0xf0 | (codePoint >> 18), 0x80 | ((codePoint >> 12) & 63), 0x80 | ((codePoint >> 6) & 63), 0x80 | (codePoint & 63))
-  }
-  return bytes
-}
 const shellQuoted = path => "'" + path.replaceAll("'", String.raw`'\''`) + "'"
 // One launcher call, the one form of every command a lane step or courier runs: the worktree and the printer's arguments each quoted, the CRC32 of them all last.
 const printerCall = (worktree, ...printerArguments) => {
@@ -477,24 +612,6 @@ function textCourier({ text, subject, file, worktree, label }) {
   const before = printerCall(worktree, 'cut', token, file, checksum, 'cut')
   return { brief, before }
 }
-// The most paths the printer lists of one git answer; the lane's briefs name the cut.
-const PRINTED_PATH_LIMIT = RELAY_SHARED.PRINTED_PATH_LIMIT
-// The marker the printer ends a cut error text with.
-const ERROR_CUT_MARKER = RELAY_SHARED.ERROR_CUT_MARKER
-// The error front the head is told of a line that failed its CRC twice: aco's own cap on a refusal line.
-const HEAD_ERROR_FRONT = 200
-// The text cut to the length with the cut marker as its last characters, or whole when it fits.
-const cutTo = (text, length) => text.length > length ? text.slice(0, length - ERROR_CUT_MARKER.length) + ERROR_CUT_MARKER : text
-
-// The first failed command that carries an error text in a relay line that cannot be trusted, read from the printed text itself: its exit and the front of its error.
-function failureSeen(printed) {
-  const seen = /"code":([1-9]\d*),"err":"((?:[^"\\]|\\.)+)/.exec(String(printed))
-  if (!seen) return ''
-  let text = seen[2]
-  try { text = JSON.parse(`"${seen[2]}"`) } catch { /* the raw text stays when the escapes do not parse */ }
-  return `; its first failed command exited ${seen[1]} with the error ${cutTo(text, HEAD_ERROR_FRONT)}`
-}
-
 // Why the lane does not wait for the time the first wait call names, or '' when it does.
 const unwaitableReason = ({ until, now, exhausted }) => {
   if (!until) return `GitHub names no reset and the refusal held after ${MAX_RATE_LIMIT_PAUSES} pauses.`
@@ -526,24 +643,6 @@ async function waitForRateLimitReset(A, before) {
   }
   return stop('The refusal held after the most waits the lane makes for the reset.')
 }
-
-// What a relay line leaves off: the value a key holds when it reports nothing (printer.py declares them per step). Copying agents tidy such values away,
-// so the printer never prints them and the reader puts them back once the CRC passed.
-const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
-// The workflow runtime's context may lack structuredClone, so a value of JSON is copied by hand.
-const copiedJson = (value) => {
-  if (Array.isArray(value)) return value.map(copiedJson)
-  if (isPlainObject(value)) return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, copiedJson(entry)]))
-  return value
-}
-const relayDefaults = (step) => copiedJson(RELAY_SHARED.defaults[step])
-const sameValue = (a, b) => isPlainObject(a) && isPlainObject(b) ? Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => key in b && sameValue(a[key], b[key])) : JSON.stringify(a) === JSON.stringify(b)
-// The values as the printer prints them: every entry equal to its declared default is left off, an entry that has defaults of its own key by key; a copier writes such entries back.
-const withoutDefaults = (defaults, values) => Object.fromEntries(Object.entries(values)
-  .filter(([key, value]) => !sameValue(defaults[key], value))
-  .map(([key, value]) => [key, isPlainObject(value) && isPlainObject(defaults[key]) ? withoutDefaults(defaults[key], value) : value]))
-// The values of a line whose CRC passed with the declared defaults under them; an entry that has defaults of its own is completed key by key.
-const withDefaults = (defaults, printed) => ({ ...defaults, ...Object.fromEntries(Object.entries(printed).map(([key, value]) => [key, isPlainObject(value) && isPlainObject(defaults[key]) ? withDefaults(defaults[key], value) : value])) })
 
 // What the fixer reports of a regression test on either side of its fix: it ran and passed, ran and failed, or was not run on this machine.
 const TEST_STATES = { passed: 'passed', failed: 'failed', notRun: 'not run' }
@@ -609,29 +708,6 @@ async function relayStep(A) {
   // A step may bring a command that must succeed first (a courier's brief cut, itself a printer call under the CRC).
   const relayCommand = (...relayArgs) => `${before ? before + ' && ' : ''}${printerCall(A.worktree, ...relayArgs)}`
   const RELAY_ASK = relayAsk(step)
-  const RELAY_LINE = /^\{"crc":"([0-9a-f]{8})","v":(.*)\}$/
-  // The printer sorts checks.open by name and bucket, because the order of the listing decides nothing and a model that
-  // tidies it must not fail the check: a mismatching line is read again with the list in the printer's order, in the printer's JSON form.
-  const compareText = (a, b) => Number(a > b) - Number(a < b)
-  const sortedListing = (values) => {
-    const list = values?.checks?.open
-    if (!Array.isArray(list)) return values
-    const byNameThenBucket = (a, b) => compareText(a?.name, b?.name) || compareText(a?.bucket, b?.bucket)
-    return { ...values, checks: { ...values.checks, open: [...list].sort(byNameThenBucket) } }
-  }
-  const printerPair = (value, key) => printerText(key) + ':' + printerText(value[key])
-  const printerText = (value) => {
-    if (Array.isArray(value)) return `[${value.map(printerText).join(',')}]`
-    if (value && typeof value === 'object') return `{${Object.keys(value).sort(compareText).map(key => printerPair(value, key)).join(',')}}`
-    return JSON.stringify(value).replace(/[^\x00-\x7f]/g, ch => String.raw`\u` + ch.codePointAt(0).toString(16).padStart(4, '0'))
-  }
-  // A model that copies a long line often miscounts the run of closing braces at its end; the CRC accepts only the count the printer wrote.
-  const withAnyClosingBraces = (text) => {
-    let bareLength = text.length
-    while (bareLength > 0 && text[bareLength - 1] === '}') bareLength--
-    const bare = text.slice(0, bareLength)
-    return Array.from({ length: text.length - bare.length + 2 }, (_, count) => bare + '}'.repeat(count))
-  }
   const PRINTED = { type: 'string', description: 'the one line the command printed, character for character as printed; when it printed no line, its error output' }
   const FIX = {
     type: 'object',
@@ -929,24 +1005,12 @@ async function relayStep(A) {
     }, { door, open, jobLog })
   }
 
-  // The head and main commands of the sync and fix steps: head must exit 0, and main (merge-base --is-ancestor) exits 0 or 1.
-  const gitCommandFailed = (values) => values.head && values.main ? values.head.code !== 0 || ![0, 1].includes(values.main.code) : undefined
-
-  // The values of a relay line, or why the line cannot be trusted: checked as text first (shape, CRC32), parsed after.
-  // A caller stops at the stage of the step that ran the printer, so an unreadable scope line stops at scope, because it
-  // proves nothing about the push; push is only for a readable line that shows the push failed or the remote lacks the tip.
+    // The read of a printed line, with what the ci step's values say.
   function readRelay(printed, nonce) {
-    const match = RELAY_LINE.exec((printed || '').trim())
-    if (!match) return { problem: 'is not a relay line' }
-    const printedPayload = withAnyClosingBraces(match[2]).find(text => crc32(text) === match[1])
-    let values
-    try { values = JSON.parse(printedPayload ?? match[2]) } catch { return printedPayload === undefined ? { problem: 'fails its CRC check' } : { problem: 'does not hold JSON' } }
-    if (printedPayload === undefined && crc32(printerText(sortedListing(withoutDefaults(relayDefaults(step), values)))) !== match[1]) return { problem: 'fails its CRC check' }
-    if (values?.nonce !== nonce) return { problem: `carries the nonce ${values?.nonce}, not ${nonce}` }
-    values = withDefaults(relayDefaults(step), values)
-    if (values.step !== step) return { problem: `carries the step ${values.step}, not ${step}` }
-    const complete = step === 'ci' ? { files: values.changed_index.map(position => A.sentPaths?.[position]).filter(Boolean), ...values } : values
-    return { values: complete, commandFailed: gitCommandFailed(complete), unreachable: unreachableReason(complete), ...(step === 'ci' && complete.view.code === 0 && { ci: readCi(complete) }) }
+    const read = readLine(printed, { step, nonce })
+    if (read.problem) return read
+    const complete = step === 'ci' ? { files: read.values.changed_index.map(position => A.sentPaths?.[position]).filter(Boolean), ...read.values } : read.values
+    return { ...read, values: complete, ...(step === 'ci' && complete.view.code === 0 && { ci: readCi(complete) }) }
   }
 
   const answer = await agentAnswer(`${A.delegatedLine}\n${brief} ${RELAY_ASK}\n${relayCommand(step, ...relayArgs)}`, {
@@ -987,13 +1051,6 @@ function testGapProofGap(proof, finding) {
 
 // A passing test-gap proof with neither a mutation nor a failing-before run: the raiser judges from the test text whether it names the mutation.
 const namesNoMutationField = (proof, finding) => finding.kind === 'test-gap' && proof.after === TEST_STATES.passed && proof.before !== TEST_STATES.failed && !(proof.mutation || '').trim()
-
-// Why the ci step could not read GitHub, or '' when it could: a network error or timeout, and the commands the rate limit refused on every try.
-function unreachableReason(complete) {
-  if (!complete.unreachable?.length) return ''
-  const limitedNote = complete.limited?.length ? ` GitHub's rate limit refused ${complete.limited.join(', ')} on every try.` : ''
-  return `GitHub is unreachable: ${complete.unreachable.join(', ')} failed with a network error, or timed out, after the retries a network error gets (a timeout is not retried).${limitedNote}`
-}
 
 const watcherDecides = ({ watched, sharedRerun, open, stillRunning }) => {
   const unbackedFinding = stillRunning && !open.some(c => c.bucket === 'fail') && !watched.failing?.some(f => f.where === MERGEABLE_WHERE)
@@ -1076,16 +1133,6 @@ function failedCheckFindings(openChecks = []) {
   }))
 }
 
-// Language models copy a 40-character hash unreliably (a sync step once dropped one character). A commit is
-// accepted as 7 to 40 hex characters — git resolves an unambiguous prefix, and fixers often answer with the short form.
-const SHA = /^[0-9a-f]{7,40}$/
-// Two spellings name the same commit when the shorter is a prefix of the longer (git's own abbreviation rule).
-const sameCommit = (a, b) => SHA.test(a || '') && SHA.test(b || '') && (a.startsWith(b) || b.startsWith(a))
-// Whether the relayed HEAD is a merge whose first parent is base.
-function mergedOnto(values, base) {
-  const [firstParent, mergedIn] = values.parents.out.split('\n')
-  return Boolean(mergedIn) && sameCommit(firstParent, base)
-}
 const percentEncoded = (text) => encodeURIComponent(text).replace(/[!'()*]/g, char => '%' + char.codePointAt(0).toString(16).toUpperCase())
 // The paths as one argument of unreserved characters only, so no quoting a copier applies to the command can change it: each path percent-encoded, joined by commas, with the slash kept.
 // A leading dash is encoded too, so the argument never starts with one; the printer decodes it.
@@ -1093,33 +1140,7 @@ const pathsArgument = (paths) => paths.map(path => percentEncoded(path).replaceA
 // The operator's word as one argument of unreserved characters, so the prompt's indentation and a copier's quoting cannot change it.
 const wordArgument = percentEncoded
 
-return { CHECKPOINT_FINDING_WHERE, commandRequest, RELAY_TIMEOUT_EXIT_CODE, laneRelay, RATE_LIMIT_WAIT_BOUND_SECONDS, RATE_LIMIT_RESET_SKEW_SECONDS, RATE_LIMIT_PAUSE_SECONDS, MAX_RATE_LIMIT_PAUSES, MAX_RATE_LIMIT_WAIT_CALLS, foldedChecksum, shellQuoted, printerCall, betweenMarkerLines, textCourier, PRINTED_PATH_LIMIT, ERROR_CUT_MARKER, cutTo, relayDefaults, withoutDefaults, TEST_STATES, ROUND, isCiFinding, WHOLE_FILE_FINDING_RULE, PROBE_REPORT_RULE, FOLLOWUPS_ONLY_TASK, RESOLVE_CONFLICTS, MERGE_RULES, SHA, sameCommit, mergedOnto, pathsArgument, wordArgument }
-})()
-const build_js = (() => {
-const { settledAgent } = limit_js
-const { SHA } = relay_js
-const { stoppedStepFacts } = stopped_js
-
-const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`
-
-const BUILD_REUSE_FIELD = 'the owner you extended (module and function), or the search you ran and why nothing found fits'
-// Runs the builder of one lane and returns its answer, or null when the builder ended without a result; the lane judges the answer itself.
-async function laneBuild(A) {
-  const BUILD = {
-    type: 'object',
-    required: ['tip', 'body', 'reuse', 'blocked'],
-    properties: { tip: { type: 'string', pattern: SHA.source, description: 'a commit sha from git rev-parse, nothing else' }, body: { type: 'string', description: "the pull request body's proof text: what you verified and how" }, summary: { type: 'string' }, reuse: { type: 'string', description: BUILD_REUSE_FIELD }, blocked: { type: 'boolean' }, blockedReason: { type: 'string' } },
-  }
-
-  // An end without a result is a null the lane reports; so is an unblocked answer without a tip, which the schema requires but a runtime need not enforce.
-  const { answer } = await settledAgent(
-    `${A.delegatedLine}\n${A.laneFacts} ${A.driveFacts} ${A.scopeFacts} ${A.localCheckFacts}\nYou are the builder. ${A.build}\n${stoppedStepFacts('origin/main')}\nCommit each goal as soon as its targeted tests pass — never hold more than one goal uncommitted. Merge origin/main into the lane before pushing (a merge commit). ` +
-    `Never run \`gh pr create\` and open no pull request, though the build RULES say to: the lane opens it once the review approves. Push the branch, and return tip, body, summary and reuse: body is the pull request body's proof text (what you verified and how). ${A.proofPublic} Also return reuse: ${BUILD_REUSE_FIELD}.`,
-    { label: 'build', phase: 'Build', schema: BUILD, agentType: 'atelier:code-worker', ...A.routing })
-  return answer?.blocked || answer?.tip ? answer : null
-}
-
-return { scopeFacts, BUILD_REUSE_FIELD, laneBuild }
+return { CHECKPOINT_FINDING_WHERE, commandRequest, RELAY_TIMEOUT_EXIT_CODE, laneRelay, RATE_LIMIT_WAIT_BOUND_SECONDS, RATE_LIMIT_RESET_SKEW_SECONDS, RATE_LIMIT_PAUSE_SECONDS, MAX_RATE_LIMIT_PAUSES, MAX_RATE_LIMIT_WAIT_CALLS, foldedChecksum, shellQuoted, printerCall, betweenMarkerLines, textCourier, TEST_STATES, ROUND, isCiFinding, WHOLE_FILE_FINDING_RULE, PROBE_REPORT_RULE, FOLLOWUPS_ONLY_TASK, RESOLVE_CONFLICTS, MERGE_RULES, pathsArgument, wordArgument }
 })()
 const record_js = (() => {
 const { RELAY_TIMEOUT_EXIT_CODE, commandRequest, textCourier } = relay_js
@@ -1389,8 +1410,8 @@ return { VERDICT_STAGES, REVIEWER_ROUTING_ROWS, FULL_SHA, foldInStage, fixProofE
 })()
 const inputs_js = (() => {
 const { routingRefusal, routingTables } = choice_js
+const { SHA, sameCommit } = commit_js
 const { FULL_SHA, badEntry } = record_js
-const { SHA, sameCommit } = relay_js
 const { FINDING, FOLLOWUP } = schemas_js
 
 const isCommandMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) && Object.entries(value).every(([path, command]) => path.length > 0 && typeof command === 'string' && command.length > 0)
@@ -1534,9 +1555,10 @@ return { recordingTesterFacts, RECORDING_RESULT, recordingPlan, storedRecording 
 })()
 const review_js = (() => {
 const { RELAY_SHARED, REVIEWER_RULES } = baked_js
+const { sameCommit } = commit_js
 const { claudeUsageLimitOf, settledAgent } = limit_js
 const { VERDICT_STAGES } = record_js
-const { betweenMarkerLines, foldedChecksum, printerCall, sameCommit, shellQuoted } = relay_js
+const { betweenMarkerLines, foldedChecksum, printerCall, shellQuoted } = relay_js
 const { scratchFacts } = scratch_js
 const { relativeAnswer } = where_js
 
@@ -2002,7 +2024,7 @@ const run = {
 return { A, OPERATOR_WORD, PULL_RUN, E2E_AFTER_CI, E2E_NONE, R, IN_REPO, REPO_API, TAG, B, LEDGERS, GENERATED, MATERIAL, MODEL_PROVIDER, REVIEWER_PROVIDER, ROUTING, MECHANICAL, COPY, claudeRole, run }
 })()
 const followup_js = (() => {
-const { sameCommit } = relay_js
+const { sameCommit } = commit_js
 const { A, run } = run_js
 const { findingKey } = schemas_js
 
@@ -2199,7 +2221,7 @@ return { noteSurfaces, surfaced, surfaceFacts, surfaceTesterFacts, DESIGN_RESULT
 const sync_js = (() => {
 const { MERGEABLE_WHERE } = ci_js
 const { FULL_SHA } = record_js
-const { PRINTED_PATH_LIMIT } = relay_js
+const { PRINTED_PATH_LIMIT } = relayline_js
 
 const SYNC_TRIES = 3  // merges of origin/main the sync makes while each one is clean and trunk has moved on again
 
@@ -2234,10 +2256,10 @@ function mergeReading({ conflicted, merged, mergedCut, generatedPaths }) {
 return { SYNC_TRIES, trunkMovedDuringSync, conflictedPathsOf, syncConflictOf, syncConflictFinding, mergeReading }
 })()
 const test_js = (() => {
+const { sameCommit } = commit_js
 const { agentAnswer } = limit_js
 const { approvedOn } = record_js
 const { RECORDING_RESULT, recordingPlan, recordingTesterFacts } = recording_js
-const { sameCommit } = relay_js
 const { E2E_NONE, run } = run_js
 const { listFindings } = schemas_js
 const { scratchFacts } = scratch_js
@@ -2519,8 +2541,8 @@ return { startedStages, countFixRound, beginSegment, firstRead, addRecord, close
 const result_js = (() => {
 // How a run ends and the next run it hands the head: the stops, the run forms they name and the result they return.
 
+const { sameCommit } = commit_js
 const { foldedFollowups, openFollowups, raisedBeforeTip } = followup_js
-const { sameCommit } = relay_js
 const { A, OPERATOR_WORD, PULL_RUN, ROUTING, run } = run_js
 const { sampledView } = sampled_js
 const { addRecord, beginSegment, closeSegment, recordView } = segment_js
@@ -2629,7 +2651,9 @@ async function storeProvenPoint() {
 return { refusedAddReason, blockedReasonOf, runForm, runFormKeys, landingRunText, goOnAction, resumeOf, headsRunForm, claudeLimitReason, resultInOrder, runResult, openResult, newRunOf, beginRun, storeProvenPoint }
 })()
 const land_js = (() => {
-const { commandRequest, cutTo, sameCommit, shellQuoted } = relay_js
+const { sameCommit } = commit_js
+const { commandRequest, shellQuoted } = relay_js
+const { cutTo } = relayline_js
 const { claudeLimitReason, goOnAction, resultInOrder, resumeOf } = result_js
 const { A, run } = run_js
 const { printedLine, relay } = step_js
@@ -2854,7 +2878,8 @@ return { pullRequestBody, setProofBody, pullBodyReading, appendedPullBody, PROOF
 const scope_js = (() => {
 // What the lane branch carries when a builder or fixer ends: the push and claim-scope check, and the checkpoint of work that ended without a result.
 
-const { CHECKPOINT_FINDING_WHERE, SHA, commandRequest, mergedOnto, sameCommit } = relay_js
+const { SHA, mergedOnto, sameCommit } = commit_js
+const { CHECKPOINT_FINDING_WHERE, commandRequest } = relay_js
 const { newRunOf, openResult, runForm } = result_js
 const { A, COPY, E2E_NONE, run } = run_js
 const { laneFacts, printedLine, relay } = step_js
@@ -2955,10 +2980,11 @@ return { scopeRelay, checkBranchState, pushAndCheckScope, checkpointOrFail }
 const fixround_js = (() => {
 const { scopeFacts } = build_js
 const { MERGEABLE_WHERE, isCiCheckFinding } = ci_js
+const { sameCommit } = commit_js
 const { foldInsInRange, inPlaceFollowups, numberFoldIns, recordFoldIns } = followup_js
 const { adoptAmendedBody, fixerBodyDuty, pullBodyReading, pullRequestBody, restCheckActions } = pullrequest_js
 const { fixProofEntries, foldInStage } = record_js
-const { TEST_STATES, isCiFinding, pathsArgument, sameCommit } = relay_js
+const { TEST_STATES, isCiFinding, pathsArgument } = relay_js
 const { beginRun, blockedReasonOf, openResult, runForm, runFormKeys } = result_js
 const { A, B, GENERATED, MATERIAL, R, claudeRole, run } = run_js
 const { findingKey, findingPath, kindOf, listFindings } = schemas_js
@@ -3171,11 +3197,12 @@ const reviewround_js = (() => {
 // The review rounds of the lane, beside fixround.js: their reviewers and what follows each verdict.
 
 const { GATE_STAND_IN } = choice_js
+const { sameCommit } = commit_js
 const { fixRound } = fixround_js
 const { inPlaceFollowups } = followup_js
 const { appendedPullBody, pullBodyReading, pullRequestBody } = pullrequest_js
 const { REVIEWER_ROUTING_ROWS, VERDICT_STAGES, approvesRevisedTip } = record_js
-const { ROUND, sameCommit } = relay_js
+const { ROUND } = relay_js
 const { beginRun, claudeLimitReason, openResult, runFormKeys, storeProvenPoint } = result_js
 const { WHOLE_LANE, laneReview } = review_js
 const { A, B, MATERIAL, MECHANICAL, MODEL_PROVIDER, R, REVIEWER_PROVIDER, ROUTING, TAG, claudeRole, run } = run_js
@@ -3436,13 +3463,14 @@ const { LANE_BUILD } = baked_js
 const { laneBuild, scopeFacts } = build_js
 const { isGateStandIn } = choice_js
 const { MERGEABLE_WHERE } = ci_js
+const { SHA, mergedOnto, sameCommit } = commit_js
 const { adoptFixerTip, awaitHeadOnDispute, fixRound } = fixround_js
 const { foldInsInRange, openFollowups, raisedBeforeTip } = followup_js
 const { inputRefusal } = inputs_js
 const { handToHead, keptCheckout, landRun } = land_js
 const { PROOF_PUBLIC, noteUnclosedParent, openPullRequest, pullBodyReading, pullRequestBody, restCheckActions, setProofBody, unclosedParentActions } = pullrequest_js
 const { lastVerdictSha } = record_js
-const { ROUND, SHA, commandRequest, isCiFinding, mergedOnto, sameCommit, wordArgument } = relay_js
+const { ROUND, commandRequest, isCiFinding, wordArgument } = relay_js
 const { beginRun, blockedReasonOf, headsRunForm, landingRunText, openResult, refusedAddReason, resultInOrder, runForm, runResult } = result_js
 const { firstReviewRange } = review_js
 const { gateMissedRange, reviewUntilClean, reviewersOf, sampledLook } = reviewround_js

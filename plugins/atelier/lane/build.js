@@ -1,5 +1,5 @@
+import { SHA } from './commit.js'
 import { settledAgent } from './limit.js'
-import { SHA } from './relay.js'
 import { stoppedStepFacts } from './stopped.js'
 
 export const scopeFacts = `When the work needs a path outside the claim scope, edit it and list it with the reason in your summary: a review still judges whether the change belongs in the lane. A file that \`aco brief\` lists as lane-shared counts as inside the scope: \`aco brief <item>\` prints it on its \`lane-shared:\` line (a stale \`quality/baseline.toml\` entry is lowered in place). Never touch a value another lane holds exclusively.`

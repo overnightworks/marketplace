@@ -297,7 +297,9 @@ installer's `claude plugin` calls.
 pytest with branch coverage, and by the shared quality gate, which judges the
 whole. `.github/workflows/ci.yml` is the owner of the checks and floors;
 README, Verify, has the commands to run locally. No coverage measures
-`scripts/probe_run.sh`; its tests drive it. Documentation is proven by review.
+`scripts/probe_run.sh`; its tests drive it. The quality repository owns this
+exception, which ends when quality's gate measures shell coverage. Documentation is proven
+by review.
 
 ## 6. Constraints and reasons
 

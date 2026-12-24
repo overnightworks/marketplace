@@ -316,8 +316,9 @@ standing rulings, which every review of a Sonar finding inherits:
 ## Cadence and closing
 
 Re-run with the scheduled agent audit (weekly), and after any onboarding of a
-new repository. Each run updates the existing distributor's metrics line and
-class table rather than opening a second one. The distributor closes when every
+new repository. A run outside a standing entry updates the existing
+distributor's metrics line and class table rather than opening a second one; a
+standing run follows step 3 of the Procedure. The distributor closes when every
 finding is landed, folded into an owning item, or retired. If a run finds
 no group outside classes (b) and (c) and both scanners were read (Sonar scope
 proven, CodeQL configured), output `SCANNERS QUIET` and update only the metrics

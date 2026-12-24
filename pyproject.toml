@@ -30,8 +30,11 @@ markers = [
     "scanner: runs the installed quality, which CI installs at the gate's release; fails, never skips, when it is missing",
 ]
 
+# The skills' script folders have no `__init__.py`; without the namespace packages a script no test
+# loads is missing from the report instead of counting as uncovered.
 [tool.coverage.report]
 fail_under = 100
+include_namespace_packages = true
 
 # The workflow tests run the lane printer from a temporary copy of the plugin root
 # (tests/lane_workflow_harness.mjs) and write their coverage data beside pytest's;

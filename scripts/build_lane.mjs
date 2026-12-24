@@ -120,7 +120,7 @@ function cycleAmong(waiting, placed) {
 // The parts before the main body, each after every part it imports; among those ready, the first by name.
 function inImportOrder(parts) {
   refuseUnknownImports(parts)
-  const waiting = [...parts.keys()].filter(name => name !== MAIN_MODULE).sort().map(name => parts.get(name))
+  const waiting = [...parts.values()].filter(({ name }) => name !== MAIN_MODULE).sort((first, second) => first.name.localeCompare(second.name, 'en'))
   const ordered = []
   const placed = new Set()
   while (waiting.length) {

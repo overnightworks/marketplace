@@ -2,12 +2,11 @@ from __future__ import annotations
 
 import os
 import sys
-import time
 from pathlib import Path
 
 import pytest
 
-from hook_fixtures import install_fake, is_running
+from hook_fixtures import hanging_tool_with_a_child, install_fake, process_is_gone
 from script_under_test import REPOSITORY_ROOT, load_script
 
 scripts = REPOSITORY_ROOT / "plugins" / "atelier" / "skills" / "pc-security" / "scripts"
@@ -50,13 +49,6 @@ def machine(tmp_path, monkeypatch) -> Path:
 
 def ss_checks_timing_out_after(timeout: float) -> tuple:
     return tuple(system_facts.Check(check.heading, check.argv, timeout, check.summarise) for check in system_facts.CHECKS if check.argv[0] == "ss")
-
-
-def process_is_gone(pid: int, deadline: float = 10.0) -> bool:
-    end = time.monotonic() + deadline
-    while is_running(pid) and time.monotonic() < end:
-        time.sleep(0.05)
-    return not is_running(pid)
 
 
 def facts_by_heading(home: Path, checks=system_facts.CHECKS) -> dict[str, tuple[str, ...]]:
@@ -112,13 +104,7 @@ def test_a_failing_or_hanging_tool_reads_not_checked_with_its_reason_and_shows_n
 
 def test_a_hanging_tool_leaves_no_process_of_its_own_behind(machine, tmp_path):
     marker = tmp_path / "grandchild.pid"
-    install_fake(
-        tmp_path / "bin", "ss",
-        f"#!{sys.executable}\nimport subprocess, sys, time\n"
-        f"child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(300)'])\n"
-        f"open({str(marker)!r}, 'w').write(str(child.pid))\n"
-        "time.sleep(300)\n",
-    )
+    install_fake(tmp_path / "bin", "ss", hanging_tool_with_a_child(marker))
     facts_by_heading(machine, ss_checks_timing_out_after(5.0))
     assert process_is_gone(int(marker.read_text()))
 

@@ -18,7 +18,7 @@ const baked_js = (() => {
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"exhausted":[],"quotas":[],"slept":0,"until":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"begin":{"start":{"code":0,"err":""},"begin":{"code":0,"err":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":""},"add":{"code":0,"err":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}}}
 const PRINTER_BLOB = '3f3bc3dd22aac2456c66aa18904c73597413958c'
 const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
-const LANE_BUILD = '0653bc9ec1c00c37'
+const LANE_BUILD = '8984d3c6c4625fd3'
 
 return { RELAY_SHARED, PRINTER_BLOB, REVIEWER_RULES, LANE_BUILD }
 })()
@@ -632,14 +632,216 @@ function fixerBrief({ facts, branch, pr, bodyDuty, tip, source, round, blocking,
 
 return { CHECKPOINT_FINDING_WHERE, TEST_STATES, ROUND, WHOLE_FILE_FINDING_RULE, PROBE_REPORT_RULE, FOLLOWUPS_ONLY_TASK, RESOLVE_CONFLICTS, MERGE_RULES, FIX, fixerBrief }
 })()
+const fixjudge_js = (() => {
+// What a fixer's answer proves against the findings and fold-ins it answered: proof gaps, notes, the rejection, flakes, removals and settled fold-ins.
+
+const { MERGEABLE_WHERE } = ci_js
+const { mergedOnto, sameCommit } = commit_js
+const { CHECKPOINT_FINDING_WHERE, ROUND, TEST_STATES } = fixbrief_js
+const { findingPath } = schemas_js
+const { relativeEntries, repoRelative } = where_js
+
+// A fixer's unchanged tip answers the checkpoint finding when it is the only finding and the fixer reports the brief met.
+const checkpointMet = (fixed, blocking) => Boolean(fixed.briefMet) && blocking.length === 1 && blocking[0].where === CHECKPOINT_FINDING_WHERE
+// The fixer's entries that name a fold-in by its number (its position in the list, from 1).
+const answerFor = (list, index) => (list || []).filter(a => a.foldIn === index + 1)
+
+// Without the head's productionPaths every path counts as production but the repository's tests and its documentation (a file in a docs/ directory, or named README or CHANGELOG, with a documentation extension: .md, .rst, .txt or none), so a layout without src/ still re-opens the gate and a script under docs/ does too; prompts and skills in Markdown, spec files (*.spec.md) and the contract files under docs/contract/ are production.
+const TEST_DIRECTORY = /(^|\/)tests?\//
+const DOCUMENTATION_DIRECTORY = /(^|\/)docs\//
+const TEST_NAMES = [/^test_/, /_test\./, /\.test\./]
+const DOCUMENTATION_NAME = /^(README|CHANGELOG)(\.|$)/
+const PRODUCTION_DOCUMENTATION = [/\.spec\.md$/, /(^|\/)docs\/contract\//]
+const DOCUMENTATION_EXTENSION = /^([^.]+|.*\.(md|rst|txt))$/
+const isTestOrDocumentation = (path) => {
+  const name = path.split('/').pop()
+  const documentation = !PRODUCTION_DOCUMENTATION.some(production => production.test(path)) && (DOCUMENTATION_DIRECTORY.test(path) || DOCUMENTATION_NAME.test(name)) && DOCUMENTATION_EXTENSION.test(name)
+  return TEST_DIRECTORY.test(path) || TEST_NAMES.some(test => test.test(name)) || documentation
+}
+const isProduction = (path, productionPaths) => productionPaths ? productionPaths.some(prefix => path.startsWith(prefix)) : !isTestOrDocumentation(path)
+
+// A test-gap's proof is its mutation and a passing test after the fix, so an unrun before beside a named mutation proves nothing less.
+const provenByMutation = (proof, finding) => finding.kind === 'test-gap' && proof.after === TEST_STATES.passed && Boolean((proof.mutation || '').trim())
+
+const isNotRun = (proof) => proof.before === TEST_STATES.notRun || proof.after === TEST_STATES.notRun
+
+// A test that failed after the fix stops it. Beside a named mutation the reason leads with the likelier misreport: the mutated run reported as after.
+function failedAfterGap(proof, finding) {
+  const gap = finding.kind === 'test-gap' ? testGapProofGap(proof, finding) : 'a regression test did not pass after its fix'
+  return (proof.mutation || '').trim() ? `the proof names a mutation, so the mutated run was probably reported as after, which is a run of the committed tree and never a mutated one; ${gap}` : gap
+}
+
+function testGapProofGap(proof, finding) {
+  if (proof.after !== TEST_STATES.passed) return `a test-gap test for ${finding.where} did not pass after the fix`
+  if (!(proof.test || '').trim()) return `a test-gap test for ${finding.where} has no text and named no mutation`
+  return null
+}
+
+// A passing test-gap proof with neither a mutation nor a failing-before run: the raiser judges from the test text whether it names the mutation.
+const namesNoMutationField = (proof, finding) => finding.kind === 'test-gap' && proof.after === TEST_STATES.passed && proof.before !== TEST_STATES.failed && !(proof.mutation || '').trim()
+
+// What a proof still has to show for the finding it names, or null when it shows it. A test-gap's code was already
+// right, so its test passes after the fix and pins the behaviour when a mutation, or the pre-fix code, makes it fail. Dead code or a test that pins nothing may be removed instead, for a finding of any kind, with the size of the diff of its path (of the whole range when the finding names no path or its path carries no diff) in the fixer's commits as the proof.
+function proofGap(proof, finding, answeredElsewhere) {
+  const kind = finding.kind
+  if (proof.resolution === 'removed') return answeredElsewhere || proof.removal?.size > 0 ? null : `the removal for ${finding.where} carried no diff; an answer written into the item body or the pull request body belongs in outside, never in removed`
+  if (kind === 'docs') return null
+  if (proof.after === TEST_STATES.failed) return failedAfterGap(proof, finding)  // a test that ran and failed stops the fix, whatever else is not run
+  if (!needsProof(finding) && proof.after === TEST_STATES.passed) return null  // its diff is the proof: no failing test before the fix exists to report, so an unexplained not-run before is no gap
+  if (isNotRun(proof) && !provenByMutation(proof, finding)) return proof.notRun?.trim() ? null : `a test for ${finding.where} was not run and names no reason in notRun`  // with a reason it reaches the delta re-check as a note, see notRunNote
+  if (kind === 'test-gap') return testGapProofGap(proof, finding)
+  return proof.before !== TEST_STATES.failed ? 'a regression test did not fail before its fix' : null  // a defect with a test draft, after is passed here: a failed or not-run test returned above
+}
+
+// Whether a fix must prove the finding with a test: a test-gap is nothing but a missing test, a defect's test draft
+// asks for one, and a docs finding needs none even when a draft came with it.
+const needsProof = (finding) => finding.kind === 'test-gap' || (finding.kind === 'defect' && Boolean(finding.testDraft))
+
+// A proof counts only for the blocking finding whose list number it names; any other number (a fold-in's, say) is not checked.
+const proves = (proof, index) => Number.isInteger(proof.finding) && proof.finding === index + 1
+
+// Each proof paired with the blocking finding it names and what it still lacks. A finding another proof covers
+// without a gap counts as proven, so a proof with a gap beside it is only supporting evidence.
+function judgedProofs(fixed, blocking, carried) {
+  const judged = fixed.regression.flatMap(proof => blocking.map((finding, index) => ({ proof, finding, index })).filter(({ index }) => proves(proof, index)).map(({ finding, index }) => ({ proof, finding, index, gap: proofGap(proof, finding, answeredOutsideFinding(fixed, index) || metAtCarriedTip(carried, fixed, index)) })))
+  const provenIndexes = new Set(judged.filter(({ gap }) => !gap).map(({ index }) => index))
+  return judged.map((entry, position) => ({ ...entry, proven: provenIndexes.has(entry.index), actedOn: judged.slice(position + 1).some(later => later.index === entry.index && !later.gap) }))
+}
+
+// A removal answers a finding only if the reviewer agrees what was removed was dead or pinned nothing.
+// A proof with a gap beside a valid proof for its finding reaches the raiser as a note, so it can judge whether the proof misleads.
+const removalNote = ({ proof, finding }) => {
+  const { range, path, untouchedPath, size } = proof.removal
+  const pathArgument = path ? ` -- ${path}` : ''
+  const wholeRangeReason = untouchedPath ? `${untouchedPath} carries no diff` : 'the finding names no path'
+  const scope = path ? '' : `, the whole range, because ${wholeRangeReason}`
+  return `\nThe fixer answered ${finding.where} by removing code or a test instead of changing behaviour; judge whether what was removed was dead or pinned no behaviour. Read the removal yourself: git log -p --first-parent --remerge-diff ${range}${pathArgument} (${size} characters${scope}).`
+}
+const supportingNote = ({ proof, finding, gap }) => `\nThe fixer also offered the test ${proof.test} for ${finding.where}, though it shows less than the bar: ${gap}; judge whether it misleads.`
+// The half of a proof the fixer did not run, for the raiser to judge from the test's text; CI on the tip runs the test.
+const notRunNote = ({ proof, finding }) => {
+  const mutation = (proof.mutation || '').trim()
+  const namedMutation = mutation ? `"${mutation}"` : 'it names'
+  const unrunHalf = finding.kind === 'test-gap' ? `fails under the mutation ${namedMutation}` : 'fails on the pre-fix code'
+  const unrunHalves = [proof.before === TEST_STATES.notRun && unrunHalf, proof.after === TEST_STATES.notRun && 'passes after the fix'].filter(Boolean).join(' and ')
+  return `\nThe fixer did not run the test ${proof.test} for ${finding.where} (${proof.notRun.trim()}); read its text and judge the half that was not run: it ${unrunHalves}.`
+}
+const misplacedMutationNote = ({ proof, finding }) => `\nThe fixer offered the test ${proof.test} for ${finding.where} and named no mutation in the mutation field; read its text and judge whether it names a mutation, made and reverted, under which the test fails.`
+const proofNotes = (fixed, blocking, carried) => judgedProofs(fixed, blocking, carried).map(entry => {
+  if (!entry.gap && !isNotRun(entry.proof) && entry.proof.resolution !== 'removed' && namesNoMutationField(entry.proof, entry.finding)) return misplacedMutationNote(entry)
+  if (isNotRun(entry.proof) && needsProof(entry.finding) && entry.proof.notRun?.trim()) return notRunNote(entry)  // without its reason the proof is already refused in proofGap
+  if (entry.proof.resolution === 'removed' && !entry.gap && entry.proof.removal?.size > 0) return removalNote(entry)
+  return entry.gap && entry.proven ? supportingNote(entry) : ''
+}).join('')
+
+// The fixer's proofs judged against the blocking findings it was given, each with its kind: the rejection that stops the fix (the finding numbers it
+// names count from 1) or null, and the notes the raiser reads next to the delta.
+function judgeProofs(fixed, blocking, carried) {
+  // A proof red after the fix is evidence against the fix, even beside a valid proof, unless a later entry for the same finding is a valid proof: the fixer acted on that probe, and its last entry is the proof.
+  const gaps = judgedProofs(fixed, blocking, carried).filter(checked => checked.gap && (!checked.proven || (checked.proof.after !== TEST_STATES.passed && !checked.actedOn)))
+  const unproven = blocking.map((finding, index) => ({ finding, index })).filter(({ finding, index }) => needsProof(finding) && !fixed.regression.some(r => proves(r, index)))
+  let proofRejection = null
+  if (gaps.length) proofRejection = { reason: [...new Set(gaps.map(checked => checked.gap))].join('; '), regression: gaps.map(checked => checked.proof), findingNumbers: gaps.map(checked => checked.index + 1) }
+  else if (unproven.length) proofRejection = { reason: 'a test-gap finding or a defect with a test draft got no regression test: ' + unproven.map(({ finding, index }) => (index + 1) + '. ' + finding.where).join(', '), findingNumbers: unproven.map(({ index }) => index + 1) }
+  return { proofRejection, proofNotes: proofNotes(fixed, blocking, carried) }
+}
+
+// A batch of CI findings only, every one disputed with counter-evidence and nothing committed, is a flake the lane re-runs once before the head sees it.
+function isFlakeDispute({ flakeRerunUsed, round }, fixed, blocking) {
+  if (flakeRerunUsed || round !== ROUND.ci || !fixed.unchanged) return false
+  return blocking.every((_, index) => fixed.disputed.some(d => proves(d, index) && d.counterEvidence.trim()))
+}
+const disputeFlakes = (fixed, blocking) => fixed.disputed.filter(d => blocking.some((_, index) => proves(d, index))).map(d => ({ where: blocking[d.finding - 1].where, text: `${d.text} (a flake; the fixer's counter-evidence: ${d.counterEvidence})`, owner: 'distributor', stage: 'ci' }))
+// The evidence the fixer gave for a fold-in it found already done, or undefined without any.
+const satisfiedEvidence = (fixed, foldIn, index) => answerFor(fixed.resolved, index).find(r => (r.evidence || '').trim())?.evidence
+// The reason the fixer gave for leaving a fold-in undone, or undefined without one.
+const declinedReason = (fixed, foldIn, index) => answerFor(fixed.declined, index).find(d => d.reason.trim())?.reason
+// An unchanged tip is a fix only when there are no blocking findings and every fold-in is proven already satisfied or declined with its reason.
+const everyFoldInSettled = (fixed, blocking, foldIn) => !blocking.length && foldIn.length > 0 && foldIn.every((f, index) => satisfiedEvidence(fixed, f, index) || declinedReason(fixed, f, index))
+// An unchanged tip is a fix too when every blocking finding is answered in the pull request body or an item comment and every fold-in
+// is answered there or proven already satisfied; at least one answer outside the tree is what the re-check then reads.
+const outsideAnswers = (fixed) => (fixed.outside || []).filter(o => o.where.trim())
+// A removal the same answer also lists in outside, on an unchanged tip, is that outside answer.
+const answeredOutsideFinding = (fixed, index) => fixed.unchanged && outsideAnswers(fixed).some(o => o.finding === index + 1)
+// A carried round's blocking finding the lane tip already meets (an earlier fixer's commits): the fixer's resolved entry with its evidence, which also answers a removal of that finding that carried no diff. An unchanged tip is a fix too when every blocking finding is so met; only that round's answer reaches a review.
+const metAtCarriedTip = (carried, fixed, index) => Boolean(carried) && Boolean(fixed.unchanged) && (fixed.resolved || []).some(r => proves(r, index) && (r.evidence || '').trim())
+const answeredOutside = (fixed, blocking, foldIn, carried) => {
+  const answers = outsideAnswers(fixed)
+  const blockingAnswered = blocking.every((_, index) => answers.some(o => o.finding === index + 1) || metAtCarriedTip(carried, fixed, index))
+  const foldInAnswered = foldIn.every((f, index) => answerFor(answers, index).length > 0 || satisfiedEvidence(fixed, f, index) || declinedReason(fixed, f, index))
+  const anyAnswer = answers.length > 0
+  return anyAnswer && blockingAnswered && foldInAnswered
+}
+// Why a fixer's answer does not count as a fix, or null when it does.
+function fixRejection(fixed, blocking, foldIn, carried) {
+  const { findingNumbers, ...rejection } = fixed.proofRejection ?? {}
+  if (findingNumbers) return { ...rejection, lastBlocking: findingNumbers.map(number => blocking[number - 1]) }
+  // Settled fold-ins leave the lane at the held tip; a round without blocking findings asks for no merge of main, so a merge there is unasked work.
+  if (fixed.unchanged) return everyFoldInSettled(fixed, blocking, foldIn) || answeredOutside(fixed, blocking, foldIn, carried) || (blocking.length > 0 && blocking.every((_, index) => metAtCarriedTip(carried, fixed, index))) || checkpointMet(fixed, blocking) ? null : { reason: 'the fixer changed nothing', lastBlocking: blocking }
+  const mergeWasTheFinding = blocking.length === 1 && blocking[0].where === MERGEABLE_WHERE
+  if (fixed.mergeOnly && !mergeWasTheFinding) return { reason: 'the fixer only merged main and fixed nothing', lastBlocking: blocking }
+  return null
+}
+// A fixer may report absolute paths; an absolute path once hid a production change and skipped the gate.
+const worktreeRelative = (files, worktree) => files.map(f => repoRelative(f, [worktree]))
+
+// A removal is judged by the size of the diff the printer measured in the fixer's commits, for the path of the finding its proof names, or for the whole range when that finding names no path or its path carries no diff (a check may report where a rule is declared, not where it broke); the raiser reads the diff itself.
+function withReadRemovals(regression, blocking, values, range, sentPaths) {
+  const removalOf = (proof) => {
+    const finding = blocking[proof.finding - 1]
+    const path = finding ? findingPath(finding.where) : ''
+    const ofPath = path ? values[`diff${sentPaths.indexOf(path)}`] : null
+    const untouched = path && !ofPath?.size
+    const measured = path && !untouched ? ofPath : values.diffall
+    return { size: measured.size, path: untouched ? '' : path, untouchedPath: untouched ? path : '', range }
+  }
+  return regression.map(proof => proof.resolution === 'removed' ? { ...proof, removal: removalOf(proof) } : proof)
+}
+
+// A merge of main onto the held tip changes nothing of the lane only when its tree is the one git itself produces for its parents;
+// a merge git cannot merge cleanly (non-zero exit) holds a resolved conflict, and a tree that differs holds an edit inside the merge commit.
+const cleanMerge = (values) => values.mergetree?.code === 0 && values.tree?.code === 0 && Boolean(values.tree.out) && values.mergetree.out.split('\n')[0] === values.tree.out
+// The facts of a fixer's answer against the tip it started from and the outcome they decide: flake, disputed, rejected or accepted.
+// The lane acts on the outcome and keeps its own state; the relay line is read and no git command failed before this runs.
+function judgeFix(A) {
+  const { answer, values, sentPaths, carried } = A
+  const blocking = A.findings
+  const foldIn = A.foldInEntries
+  const heldTip = A.tip
+  const facts = { ...answer, ...Object.fromEntries(['outside', 'disputed', 'resolved', 'declined'].filter(key => answer[key]).map(key => [key, relativeEntries(answer[key], A.roots)])), regression: withReadRemovals(answer.regression || [], blocking, values, `${heldTip}..${values.head.out}`, sentPaths), tip: values.head.out, heldTip, unchanged: sameCommit(values.head.out, heldTip), unpushed: !sameCommit(values.remote.out, values.head.out), mergeOnly: mergedOnto(values, heldTip) && cleanMerge(values), mergedPaths: values.merged.paths ?? [], mergedCut: (values.merged.count ?? 0) > (values.merged.paths ?? []).length }
+  const { proofRejection, proofNotes } = judgeProofs(facts, blocking, carried)
+  const fixed = { ...facts, proofRejection, proofNotes }
+  const relative = worktreeRelative(fixed.files, A.worktree)
+  const disputed = fixed.disputed.length > 0
+  const rejection = disputed ? null : fixRejection(fixed, blocking, foldIn, carried)
+  const flake = disputed && isFlakeDispute(A, fixed, blocking)
+  let outcome = 'accepted'
+  if (flake) outcome = 'flake'
+  else if (disputed) outcome = 'disputed'
+  else if (rejection) outcome = 'rejected'
+  return {
+    ...facts,
+    proofNotes,
+    outcome,
+    flakes: flake ? disputeFlakes(fixed, blocking) : [],
+    rejection,
+    outsidePaths: relative.filter(f => f.startsWith('/')),
+    touchesProduction: Boolean(fixed.mergeResolvedLaneConflict) || relative.some(path => isProduction(path, A.productionPaths)),
+    answeredOutside: fixed.unchanged && answeredOutside(fixed, blocking, foldIn, carried),
+    checkpointMet: fixed.unchanged && checkpointMet(fixed, blocking),
+    settled: everyFoldInSettled(fixed, blocking, foldIn),
+    foldInDeclined: Object.fromEntries(foldIn.map((f, index) => [f.where, declinedReason(fixed, f, index)]).filter(([, reason]) => reason)),
+    foldInEvidence: Object.fromEntries(foldIn.map((f, index) => [f.where, satisfiedEvidence(fixed, f, index)]).filter(([, evidence]) => evidence)),
+  }
+}
+
+return { judgeFix }
+})()
 const relay_js = (() => {
 const { PRINTER_BLOB, RELAY_SHARED } = baked_js
 const { CI_CHECK_RULE_PREFIX, MERGEABLE_WHERE } = ci_js
-const { mergedOnto, sameCommit } = commit_js
-const { CHECKPOINT_FINDING_WHERE, ROUND, TEST_STATES } = fixbrief_js
 const { agentAnswer } = limit_js
 const { crc32, failureSeen, readLine } = relayline_js
-const { relativeEntries, repoRelative } = where_js
 
 // The gate check that collects many causes under one name; a pull request adds causes (undeclared loosenings, unmatched declarations) that its base tip's run never judges.
 const VERDICT_CHECK = RELAY_SHARED.VERDICT_CHECK
@@ -647,8 +849,6 @@ const VERDICT_CHECK = RELAY_SHARED.VERDICT_CHECK
 const SONAR_CHECK = RELAY_SHARED.SONAR_CHECK
 // The word the history keeps for a CI read whose red the merge door's dry run accepted.
 const DOOR_VERDICT = 'DOOR'
-// A fixer's unchanged tip answers the checkpoint finding when it is the only finding and the fixer reports the brief met.
-const checkpointMet = (fixed, blocking) => Boolean(fixed.briefMet) && blocking.length === 1 && blocking[0].where === CHECKPOINT_FINDING_WHERE
 // The relay request of a step that only runs commands: the facts of the lane when it has any, then the sentence that keeps the relaying agent from editing files.
 const commandRequest = ({ facts, ...request }) => {
   const factsLine = facts ? `${facts}\n` : ''
@@ -735,26 +935,6 @@ async function waitForRateLimitReset(A, before) {
   return stop('The refusal held after the most waits the lane makes for the reset.')
 }
 
-// The fixer's entries that name a fold-in by its number (its position in the list, from 1).
-const answerFor = (list, index) => (list || []).filter(a => a.foldIn === index + 1)
-
-// Without the head's productionPaths every path counts as production but the repository's tests and its documentation (a file in a docs/ directory, or named README or CHANGELOG, with a documentation extension: .md, .rst, .txt or none), so a layout without src/ still re-opens the gate and a script under docs/ does too; prompts and skills in Markdown, spec files (*.spec.md) and the contract files under docs/contract/ are production.
-const TEST_DIRECTORY = /(^|\/)tests?\//
-const DOCUMENTATION_DIRECTORY = /(^|\/)docs\//
-const TEST_NAMES = [/^test_/, /_test\./, /\.test\./]
-const DOCUMENTATION_NAME = /^(README|CHANGELOG)(\.|$)/
-const PRODUCTION_DOCUMENTATION = [/\.spec\.md$/, /(^|\/)docs\/contract\//]
-const DOCUMENTATION_EXTENSION = /^([^.]+|.*\.(md|rst|txt))$/
-const isTestOrDocumentation = (path) => {
-  const name = path.split('/').pop()
-  const documentation = !PRODUCTION_DOCUMENTATION.some(production => production.test(path)) && (DOCUMENTATION_DIRECTORY.test(path) || DOCUMENTATION_NAME.test(name)) && DOCUMENTATION_EXTENSION.test(name)
-  return TEST_DIRECTORY.test(path) || TEST_NAMES.some(test => test.test(name)) || documentation
-}
-const isProduction = (path, productionPaths) => productionPaths ? productionPaths.some(prefix => path.startsWith(prefix)) : !isTestOrDocumentation(path)
-
-// A test-gap's proof is its mutation and a passing test after the fix, so an unrun before beside a named mutation proves nothing less.
-const provenByMutation = (proof, finding) => finding.kind === 'test-gap' && proof.after === TEST_STATES.passed && Boolean((proof.mutation || '').trim())
-
 // The sync step's brief: merge main into the lane and hand every conflict that is no ledger or generated file back.
 function syncBrief({ facts, branch, hasLedgers, hasGenerated, git }) {
   const either = hasLedgers || hasGenerated
@@ -810,160 +990,6 @@ async function relayStep(A) {
       `Otherwise set work to true, run \`${git} add -A\` (never a path outside the worktree, never \`-f\`), and when \`${git} diff --cached --quiet\` exits 1 run ` +
       `\`${git} commit -m 'Unfinished checkpoint of the ${who} of #${item}'\`. Run \`${git} push origin '${branch}'\`. Open no pull request. ` +
       `A command that fails: stop, and put the command and its output in note. Last, whatever happened,`
-  }
-
-  // What a proof still has to show for the finding it names, or null when it shows it. A test-gap's code was already
-  // right, so its test passes after the fix and pins the behaviour when a mutation, or the pre-fix code, makes it fail. Dead code or a test that pins nothing may be removed instead, for a finding of any kind, with the size of the diff of its path (of the whole range when the finding names no path or its path carries no diff) in the fixer's commits as the proof.
-  function proofGap(proof, finding, answeredElsewhere) {
-    const kind = finding.kind
-    if (proof.resolution === 'removed') return answeredElsewhere || proof.removal?.size > 0 ? null : `the removal for ${finding.where} carried no diff; an answer written into the item body or the pull request body belongs in outside, never in removed`
-    if (kind === 'docs') return null
-    if (proof.after === TEST_STATES.failed) return failedAfterGap(proof, finding)  // a test that ran and failed stops the fix, whatever else is not run
-    if (!needsProof(finding) && proof.after === TEST_STATES.passed) return null  // its diff is the proof: no failing test before the fix exists to report, so an unexplained not-run before is no gap
-    if (isNotRun(proof) && !provenByMutation(proof, finding)) return proof.notRun?.trim() ? null : `a test for ${finding.where} was not run and names no reason in notRun`  // with a reason it reaches the delta re-check as a note, see notRunNote
-    if (kind === 'test-gap') return testGapProofGap(proof, finding)
-    return proof.before !== TEST_STATES.failed ? 'a regression test did not fail before its fix' : null  // a defect with a test draft, after is passed here: a failed or not-run test returned above
-  }
-
-  // Whether a fix must prove the finding with a test: a test-gap is nothing but a missing test, a defect's test draft
-  // asks for one, and a docs finding needs none even when a draft came with it.
-  const needsProof = (finding) => finding.kind === 'test-gap' || (finding.kind === 'defect' && Boolean(finding.testDraft))
-
-  // A proof counts only for the blocking finding whose list number it names; any other number (a fold-in's, say) is not checked.
-  const proves = (proof, index) => Number.isInteger(proof.finding) && proof.finding === index + 1
-
-  // Each proof paired with the blocking finding it names and what it still lacks. A finding another proof covers
-  // without a gap counts as proven, so a proof with a gap beside it is only supporting evidence.
-  function judgedProofs(fixed, blocking) {
-    const judged = fixed.regression.flatMap(proof => blocking.map((finding, index) => ({ proof, finding, index })).filter(({ index }) => proves(proof, index)).map(({ finding, index }) => ({ proof, finding, index, gap: proofGap(proof, finding, answeredOutsideFinding(fixed, index) || metAtCarriedTip(fixed, index)) })))
-    const provenIndexes = new Set(judged.filter(({ gap }) => !gap).map(({ index }) => index))
-    return judged.map((entry, position) => ({ ...entry, proven: provenIndexes.has(entry.index), actedOn: judged.slice(position + 1).some(later => later.index === entry.index && !later.gap) }))
-  }
-
-  // A removal answers a finding only if the reviewer agrees what was removed was dead or pinned nothing.
-  // A proof with a gap beside a valid proof for its finding reaches the raiser as a note, so it can judge whether the proof misleads.
-  const removalNote = ({ proof, finding }) => {
-    const { range, path, untouchedPath, size } = proof.removal
-    const pathArgument = path ? ` -- ${path}` : ''
-    const wholeRangeReason = untouchedPath ? `${untouchedPath} carries no diff` : 'the finding names no path'
-    const scope = path ? '' : `, the whole range, because ${wholeRangeReason}`
-    return `\nThe fixer answered ${finding.where} by removing code or a test instead of changing behaviour; judge whether what was removed was dead or pinned no behaviour. Read the removal yourself: git log -p --first-parent --remerge-diff ${range}${pathArgument} (${size} characters${scope}).`
-  }
-  const supportingNote = ({ proof, finding, gap }) => `\nThe fixer also offered the test ${proof.test} for ${finding.where}, though it shows less than the bar: ${gap}; judge whether it misleads.`
-  // The half of a proof the fixer did not run, for the raiser to judge from the test's text; CI on the tip runs the test.
-  const notRunNote = ({ proof, finding }) => {
-    const mutation = (proof.mutation || '').trim()
-    const namedMutation = mutation ? `"${mutation}"` : 'it names'
-    const unrunHalf = finding.kind === 'test-gap' ? `fails under the mutation ${namedMutation}` : 'fails on the pre-fix code'
-    const unrunHalves = [proof.before === TEST_STATES.notRun && unrunHalf, proof.after === TEST_STATES.notRun && 'passes after the fix'].filter(Boolean).join(' and ')
-    return `\nThe fixer did not run the test ${proof.test} for ${finding.where} (${proof.notRun.trim()}); read its text and judge the half that was not run: it ${unrunHalves}.`
-  }
-  const misplacedMutationNote = ({ proof, finding }) => `\nThe fixer offered the test ${proof.test} for ${finding.where} and named no mutation in the mutation field; read its text and judge whether it names a mutation, made and reverted, under which the test fails.`
-  const proofNotes = (fixed, blocking) => judgedProofs(fixed, blocking).map(entry => {
-    if (!entry.gap && !isNotRun(entry.proof) && entry.proof.resolution !== 'removed' && namesNoMutationField(entry.proof, entry.finding)) return misplacedMutationNote(entry)
-    if (isNotRun(entry.proof) && needsProof(entry.finding) && entry.proof.notRun?.trim()) return notRunNote(entry)  // without its reason the proof is already refused in proofGap
-    if (entry.proof.resolution === 'removed' && !entry.gap && entry.proof.removal?.size > 0) return removalNote(entry)
-    return entry.gap && entry.proven ? supportingNote(entry) : ''
-  }).join('')
-
-  // The fixer's proofs judged against the blocking findings it was given, each with its kind: the rejection that stops the fix (the finding numbers it
-  // names count from 1) or null, and the notes the raiser reads next to the delta.
-  function judgeProofs(fixed, blocking) {
-    // A proof red after the fix is evidence against the fix, even beside a valid proof, unless a later entry for the same finding is a valid proof: the fixer acted on that probe, and its last entry is the proof.
-    const gaps = judgedProofs(fixed, blocking).filter(checked => checked.gap && (!checked.proven || (checked.proof.after !== TEST_STATES.passed && !checked.actedOn)))
-    const unproven = blocking.map((finding, index) => ({ finding, index })).filter(({ finding, index }) => needsProof(finding) && !fixed.regression.some(r => proves(r, index)))
-    let proofRejection = null
-    if (gaps.length) proofRejection = { reason: [...new Set(gaps.map(checked => checked.gap))].join('; '), regression: gaps.map(checked => checked.proof), findingNumbers: gaps.map(checked => checked.index + 1) }
-    else if (unproven.length) proofRejection = { reason: 'a test-gap finding or a defect with a test draft got no regression test: ' + unproven.map(({ finding, index }) => (index + 1) + '. ' + finding.where).join(', '), findingNumbers: unproven.map(({ index }) => index + 1) }
-    return { proofRejection, proofNotes: proofNotes(fixed, blocking) }
-  }
-
-  // A batch of CI findings only, every one disputed with counter-evidence and nothing committed, is a flake the lane re-runs once before the head sees it.
-  function isFlakeDispute(fixed, blocking) {
-    if (A.flakeRerunUsed || A.round !== ROUND.ci || !fixed.unchanged) return false
-    return blocking.every((_, index) => fixed.disputed.some(d => proves(d, index) && d.counterEvidence.trim()))
-  }
-  const disputeFlakes = (fixed, blocking) => fixed.disputed.filter(d => blocking.some((_, index) => proves(d, index))).map(d => ({ where: blocking[d.finding - 1].where, text: `${d.text} (a flake; the fixer's counter-evidence: ${d.counterEvidence})`, owner: 'distributor', stage: 'ci' }))
-  // The evidence the fixer gave for a fold-in it found already done, or undefined without any.
-  const satisfiedEvidence = (fixed, foldIn, index) => answerFor(fixed.resolved, index).find(r => (r.evidence || '').trim())?.evidence
-  // The reason the fixer gave for leaving a fold-in undone, or undefined without one.
-  const declinedReason = (fixed, foldIn, index) => answerFor(fixed.declined, index).find(d => d.reason.trim())?.reason
-  // An unchanged tip is a fix only when there are no blocking findings and every fold-in is proven already satisfied or declined with its reason.
-  const everyFoldInSettled = (fixed, blocking, foldIn) => !blocking.length && foldIn.length > 0 && foldIn.every((f, index) => satisfiedEvidence(fixed, f, index) || declinedReason(fixed, f, index))
-  // An unchanged tip is a fix too when every blocking finding is answered in the pull request body or an item comment and every fold-in
-  // is answered there or proven already satisfied; at least one answer outside the tree is what the re-check then reads.
-  const outsideAnswers = (fixed) => (fixed.outside || []).filter(o => o.where.trim())
-  // A removal the same answer also lists in outside, on an unchanged tip, is that outside answer.
-  const answeredOutsideFinding = (fixed, index) => fixed.unchanged && outsideAnswers(fixed).some(o => o.finding === index + 1)
-  // A carried round's blocking finding the lane tip already meets (an earlier fixer's commits): the fixer's resolved entry with its evidence, which also answers a removal of that finding that carried no diff. An unchanged tip is a fix too when every blocking finding is so met; only that round's answer reaches a review.
-  const metAtCarriedTip = (fixed, index) => Boolean(A.carried) && Boolean(fixed.unchanged) && (fixed.resolved || []).some(r => proves(r, index) && (r.evidence || '').trim())
-  const answeredOutside = (fixed, blocking, foldIn) => {
-    const answers = outsideAnswers(fixed)
-    const blockingAnswered = blocking.every((_, index) => answers.some(o => o.finding === index + 1) || metAtCarriedTip(fixed, index))
-    const foldInAnswered = foldIn.every((f, index) => answerFor(answers, index).length > 0 || satisfiedEvidence(fixed, f, index) || declinedReason(fixed, f, index))
-    const anyAnswer = answers.length > 0
-    return anyAnswer && blockingAnswered && foldInAnswered
-  }
-  // Why a fixer's answer does not count as a fix, or null when it does.
-  function fixRejection(fixed, blocking, foldIn) {
-    const { findingNumbers, ...rejection } = fixed.proofRejection ?? {}
-    if (findingNumbers) return { ...rejection, lastBlocking: findingNumbers.map(number => blocking[number - 1]) }
-    // Settled fold-ins leave the lane at the held tip; a round without blocking findings asks for no merge of main, so a merge there is unasked work.
-    if (fixed.unchanged) return everyFoldInSettled(fixed, blocking, foldIn) || answeredOutside(fixed, blocking, foldIn) || (blocking.length > 0 && blocking.every((_, index) => metAtCarriedTip(fixed, index))) || checkpointMet(fixed, blocking) ? null : { reason: 'the fixer changed nothing', lastBlocking: blocking }
-    const mergeWasTheFinding = blocking.length === 1 && blocking[0].where === MERGEABLE_WHERE
-    if (fixed.mergeOnly && !mergeWasTheFinding) return { reason: 'the fixer only merged main and fixed nothing', lastBlocking: blocking }
-    return null
-  }
-  // A fixer may report absolute paths; an absolute path once hid a production change and skipped the gate.
-  const worktreeRelative = (files) => files.map(f => repoRelative(f, [A.worktree]))
-
-  // A removal is judged by the size of the diff the printer measured in the fixer's commits, for the path of the finding its proof names, or for the whole range when that finding names no path or its path carries no diff (a check may report where a rule is declared, not where it broke); the raiser reads the diff itself.
-  function withReadRemovals(regression, blocking, values, range) {
-    const removalOf = (proof) => {
-      const finding = blocking[proof.finding - 1]
-      const path = finding ? A.findingPath(finding.where) : ''
-      const ofPath = path ? values[`diff${A.sentPaths.indexOf(path)}`] : null
-      const untouched = path && !ofPath?.size
-      const measured = path && !untouched ? ofPath : values.diffall
-      return { size: measured.size, path: untouched ? '' : path, untouchedPath: untouched ? path : '', range }
-    }
-    return regression.map(proof => proof.resolution === 'removed' ? { ...proof, removal: removalOf(proof) } : proof)
-  }
-
-  // A merge of main onto the held tip changes nothing of the lane only when its tree is the one git itself produces for its parents;
-  // a merge git cannot merge cleanly (non-zero exit) holds a resolved conflict, and a tree that differs holds an edit inside the merge commit.
-  const cleanMerge = (values) => values.mergetree?.code === 0 && values.tree?.code === 0 && Boolean(values.tree.out) && values.mergetree.out.split('\n')[0] === values.tree.out
-  // The facts of a fixer's answer against the tip it started from and the outcome they decide: flake, disputed, rejected or accepted.
-  // The lane acts on the outcome and keeps its own state; the relay line is read and no git command failed before this runs.
-  function judgeFix(answer, values) {
-    const blocking = A.findings
-    const foldIn = A.foldInEntries
-    const heldTip = A.tip
-    const facts = { ...answer, ...Object.fromEntries(['outside', 'disputed', 'resolved', 'declined'].filter(key => answer[key]).map(key => [key, relativeEntries(answer[key], A.roots)])), regression: withReadRemovals(answer.regression || [], blocking, values, `${heldTip}..${values.head.out}`), tip: values.head.out, heldTip, unchanged: sameCommit(values.head.out, heldTip), unpushed: !sameCommit(values.remote.out, values.head.out), mergeOnly: mergedOnto(values, heldTip) && cleanMerge(values), mergedPaths: values.merged.paths ?? [], mergedCut: (values.merged.count ?? 0) > (values.merged.paths ?? []).length }
-    const { proofRejection, proofNotes } = judgeProofs(facts, blocking)
-    const fixed = { ...facts, proofRejection, proofNotes }
-    const relative = worktreeRelative(fixed.files)
-    const disputed = fixed.disputed.length > 0
-    const rejection = disputed ? null : fixRejection(fixed, blocking, foldIn)
-    const flake = disputed && isFlakeDispute(fixed, blocking)
-    let outcome = 'accepted'
-    if (flake) outcome = 'flake'
-    else if (disputed) outcome = 'disputed'
-    else if (rejection) outcome = 'rejected'
-    return {
-      ...facts,
-      proofNotes,
-      outcome,
-      flakes: flake ? disputeFlakes(fixed, blocking) : [],
-      rejection,
-      outsidePaths: relative.filter(f => f.startsWith('/')),
-      touchesProduction: Boolean(fixed.mergeResolvedLaneConflict) || relative.some(path => isProduction(path, A.productionPaths)),
-      answeredOutside: fixed.unchanged && answeredOutside(fixed, blocking, foldIn),
-      checkpointMet: fixed.unchanged && checkpointMet(fixed, blocking),
-      settled: everyFoldInSettled(fixed, blocking, foldIn),
-      foldInDeclined: Object.fromEntries(foldIn.map((f, index) => [f.where, declinedReason(fixed, f, index)]).filter(([, reason]) => reason)),
-      foldInEvidence: Object.fromEntries(foldIn.map((f, index) => [f.where, satisfiedEvidence(fixed, f, index)]).filter(([, evidence]) => evidence)),
-    }
   }
 
   // The sync step and the fix step have an agent that works before the printer runs: each brings its own brief and the schema of the report that brief asks for.
@@ -1050,10 +1076,8 @@ async function relayStep(A) {
     ...agentOptions,
   })
   if (!answer) return null
-  // Only a readable line of a fixer that was not blocked and ran no failed git command is judged.
-  const fixJudgement = (fixerAnswer, readLine) => A.answerKind === 'fix' && !fixerAnswer.blocked && !readLine.problem && !readLine.commandFailed ? judgeFix(fixerAnswer, readLine.values) : {}
   const read = readRelay(answer.printed, nonce)
-  if (!read.problem) return { ...answer, ...read, ...fixJudgement(answer, read) }
+  if (!read.problem) return { ...answer, ...read }
 
   // An agent that copied the line badly is asked once more, by an agent that only runs the printer: the printer reads the state that is there now, and the CRC and the nonce still guard the second line.
   log(`${label} relayed an unreadable line (${read.problem}); reading it once more: ${String(answer.printed).slice(0, 300)}`)
@@ -1063,25 +1087,8 @@ async function relayStep(A) {
     ...reread,
   })
   const secondRead = second ? readRelay(second.printed, nonce) : read
-  return secondRead.problem ? { ...answer, ...read, problem: `${read.problem}${failureSeen(answer.printed)}` } : { ...answer, printed: second.printed, ...secondRead, ...fixJudgement(answer, secondRead) }
+  return secondRead.problem ? { ...answer, ...read, problem: `${read.problem}${failureSeen(answer.printed)}` } : { ...answer, printed: second.printed, ...secondRead }
 }
-
-const isNotRun = (proof) => proof.before === TEST_STATES.notRun || proof.after === TEST_STATES.notRun
-
-// A test that failed after the fix stops it. Beside a named mutation the reason leads with the likelier misreport: the mutated run reported as after.
-function failedAfterGap(proof, finding) {
-  const gap = finding.kind === 'test-gap' ? testGapProofGap(proof, finding) : 'a regression test did not pass after its fix'
-  return (proof.mutation || '').trim() ? `the proof names a mutation, so the mutated run was probably reported as after, which is a run of the committed tree and never a mutated one; ${gap}` : gap
-}
-
-function testGapProofGap(proof, finding) {
-  if (proof.after !== TEST_STATES.passed) return `a test-gap test for ${finding.where} did not pass after the fix`
-  if (!(proof.test || '').trim()) return `a test-gap test for ${finding.where} has no text and named no mutation`
-  return null
-}
-
-// A passing test-gap proof with neither a mutation nor a failing-before run: the raiser judges from the test text whether it names the mutation.
-const namesNoMutationField = (proof, finding) => finding.kind === 'test-gap' && proof.after === TEST_STATES.passed && proof.before !== TEST_STATES.failed && !(proof.mutation || '').trim()
 
 const watcherDecides = ({ watched, sharedRerun, open, stillRunning }) => {
   const unbackedFinding = stillRunning && !open.some(c => c.bucket === 'fail') && !watched.failing?.some(f => f.where === MERGEABLE_WHERE)
@@ -2992,6 +2999,7 @@ const { scopeFacts } = build_js
 const { MERGEABLE_WHERE, isCiCheckFinding, isCiFinding } = ci_js
 const { sameCommit } = commit_js
 const { FIX, TEST_STATES, fixerBrief } = fixbrief_js
+const { judgeFix } = fixjudge_js
 const { foldInsInRange, inPlaceFollowups, numberFoldIns, recordFoldIns } = followup_js
 const { adoptAmendedBody, fixerBodyDuty, pullBodyReading, pullRequestBody, restCheckActions } = pullrequest_js
 const { fixProofEntries, foldInStage } = record_js
@@ -3001,7 +3009,7 @@ const { A, B, GENERATED, MATERIAL, R, claudeRole, run } = run_js
 const { findingKey, findingPath, kindOf, listFindings } = schemas_js
 const { checkBranchState, checkpointOrFail, pushAndCheckScope, scopeRelay } = scope_js
 const { countFixRound } = segment_js
-const { driveFacts, laneFacts, localCheckFacts, printedLine, relay, turnFacts } = step_js
+const { driveFacts, laneFacts, localCheckFacts, printedLine, relay, runPart, turnFacts } = step_js
 const { surfaceFacts } = surface_js
 const { conflictedPathsOf, mergeReading } = sync_js
 const { provenOnTip } = test_js
@@ -3116,7 +3124,7 @@ const BODY_SETTLED_ACTION = 'a finding you settle in the item body or the pull r
 // A disputed finding is a disagreement between two fresh agents about evidence: the head decides it.
 // With commits, a run continues at the fixer's tip from the delta the round started at, answering the batch's findings; its finding is not carried, since the same fixer would dispute it again.
 // With none, the head rules on the dispute first; a batch of CI findings alone at a tip that review approved and the tester passed lands through the REST check read, with no new run. Only a round that committed passes its batch;
-// a flake dispute leaves the tip unchanged (relay.js isFlakeDispute), so its callers pass none.
+// a flake dispute leaves the tip unchanged (fixjudge.js isFlakeDispute), so its callers pass none.
 async function awaitHeadOnDispute(fixed, blocking, batch) {
   run.disputed.push(...fixed.disputed)
   if (!adoptFixerTip(fixed)) {
@@ -3168,6 +3176,17 @@ async function fixAnswerStop(answered, batch) {
   return null
 }
 
+// Asks the fixer to answer the batch and judges its answer. Only a readable line of a fixer that was not blocked and ran no failed git command is judged; an error in the judging is the bare problem in place of the answer.
+async function askFixer({ blocking, foldIn }, { source, round, carried, role, tipBeforeFix }) {
+  const nonce = `fix-${run.spent.total}-${tipBeforeFix}`
+  const answeredPaths = [...new Set(blocking.map(f => findingPath(f.where)).filter(Boolean))]
+  const brief = fixerBrief({ facts: `${laneFacts()} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr: run.pr, bodyDuty: fixerBodyDuty({ pr: run.pr, repoFlag: R, pullBody: pullRequestBody() }), tip: run.tip, source, round, branch: A.branch, blocking: listFindings(blocking), foldIns: numberFoldIns(foldIn), answers: A.answers, worktree: A.worktree })
+  const answered = await relay({ label: `fix-${run.spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [tipBeforeFix, pathsArgument(answeredPaths), A.branch, nonce], nonce, brief, answerSchema: FIX, agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) } })
+  if (!answered || answered.blocked || answered.problem || answered.commandFailed) return answered
+  const judgement = await runPart('lane-relay', judgeFix, { answer: answered, values: answered.values, findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldInEntries: foldIn, tip: run.tip, roots: run.checkoutRoots, worktree: A.worktree, sentPaths: answeredPaths, productionPaths: A.productionPaths, flakeRerunUsed: run.flakeRerunUsed, round, carried: Boolean(carried) })
+  return judgement.problem ? judgement : { ...answered, ...judgement }
+}
+
 async function fixRound(blocking, source, round, budgetKey, carried, stage = budgetKey) {
   const tipBeforeFix = run.tip
   const foldIn = inPlaceFollowups()
@@ -3181,11 +3200,7 @@ async function fixRound(blocking, source, round, budgetKey, carried, stage = bud
   const role = fixerRole(blocking, foldIn)
   countFixRound(blocking.length ? stage : foldInStage(foldIn) ?? stage, role)
   phase('Fix')
-  const nonce = `fix-${run.spent.total}-${tipBeforeFix}`
-  const answeredPaths = [...new Set(blocking.map(f => findingPath(f.where)).filter(Boolean))]
-  const brief = fixerBrief({ facts: `${laneFacts()} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr: run.pr, bodyDuty: fixerBodyDuty({ pr: run.pr, repoFlag: R, pullBody: pullRequestBody() }), tip: run.tip, source, round, branch: A.branch, blocking: listFindings(blocking), foldIns: numberFoldIns(foldIn), answers: A.answers, worktree: A.worktree })
-  const answered = await relay({ label: `fix-${run.spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [tipBeforeFix, pathsArgument(answeredPaths), A.branch, nonce], sentPaths: answeredPaths, nonce, answerKind: 'fix', brief, answerSchema: FIX, agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) },
-    tip: run.tip, round, findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldInEntries: foldIn, productionPaths: A.productionPaths, flakeRerunUsed: run.flakeRerunUsed, carried: Boolean(carried), answers: A.answers })
+  const answered = await askFixer(batch, { source, round, carried, role, tipBeforeFix })
   if (!answered || (run.claudeLimit && answered.problem)) return { stop: await checkpointOrFail('fix', tipBeforeFix, { reason: `the fixer returned no result; inspect ${A.worktree} for commits past ${run.tip} and uncommitted work, then start a new run with ${runFormKeys()} (and fixFirst for what is left)`, lastBlocking: blocking }, batch) }
   const early = await fixAnswerStop(answered, batch)
   if (early) return early

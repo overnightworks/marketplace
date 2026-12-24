@@ -2,6 +2,7 @@ import { scopeFacts } from './build.js'
 import { MERGEABLE_WHERE, isCiCheckFinding, isCiFinding } from './ci.js'
 import { sameCommit } from './commit.js'
 import { FIX, TEST_STATES, fixerBrief } from './fixbrief.js'
+import { judgeFix } from './fixjudge.js'
 import { foldInsInRange, inPlaceFollowups, numberFoldIns, recordFoldIns } from './followup.js'
 import { adoptAmendedBody, fixerBodyDuty, pullBodyReading, pullRequestBody, restCheckActions } from './pullrequest.js'
 import { fixProofEntries, foldInStage } from './record.js'
@@ -11,7 +12,7 @@ import { A, B, GENERATED, MATERIAL, R, claudeRole, run } from './run.js'
 import { findingKey, findingPath, kindOf, listFindings } from './schemas.js'
 import { checkBranchState, checkpointOrFail, pushAndCheckScope, scopeRelay } from './scope.js'
 import { countFixRound } from './segment.js'
-import { driveFacts, laneFacts, localCheckFacts, printedLine, relay, turnFacts } from './step.js'
+import { driveFacts, laneFacts, localCheckFacts, printedLine, relay, runPart, turnFacts } from './step.js'
 import { surfaceFacts } from './surface.js'
 import { conflictedPathsOf, mergeReading } from './sync.js'
 import { provenOnTip } from './test.js'
@@ -126,7 +127,7 @@ const BODY_SETTLED_ACTION = 'a finding you settle in the item body or the pull r
 // A disputed finding is a disagreement between two fresh agents about evidence: the head decides it.
 // With commits, a run continues at the fixer's tip from the delta the round started at, answering the batch's findings; its finding is not carried, since the same fixer would dispute it again.
 // With none, the head rules on the dispute first; a batch of CI findings alone at a tip that review approved and the tester passed lands through the REST check read, with no new run. Only a round that committed passes its batch;
-// a flake dispute leaves the tip unchanged (relay.js isFlakeDispute), so its callers pass none.
+// a flake dispute leaves the tip unchanged (fixjudge.js isFlakeDispute), so its callers pass none.
 export async function awaitHeadOnDispute(fixed, blocking, batch) {
   run.disputed.push(...fixed.disputed)
   if (!adoptFixerTip(fixed)) {
@@ -178,6 +179,17 @@ async function fixAnswerStop(answered, batch) {
   return null
 }
 
+// Asks the fixer to answer the batch and judges its answer. Only a readable line of a fixer that was not blocked and ran no failed git command is judged; an error in the judging is the bare problem in place of the answer.
+async function askFixer({ blocking, foldIn }, { source, round, carried, role, tipBeforeFix }) {
+  const nonce = `fix-${run.spent.total}-${tipBeforeFix}`
+  const answeredPaths = [...new Set(blocking.map(f => findingPath(f.where)).filter(Boolean))]
+  const brief = fixerBrief({ facts: `${laneFacts()} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr: run.pr, bodyDuty: fixerBodyDuty({ pr: run.pr, repoFlag: R, pullBody: pullRequestBody() }), tip: run.tip, source, round, branch: A.branch, blocking: listFindings(blocking), foldIns: numberFoldIns(foldIn), answers: A.answers, worktree: A.worktree })
+  const answered = await relay({ label: `fix-${run.spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [tipBeforeFix, pathsArgument(answeredPaths), A.branch, nonce], nonce, brief, answerSchema: FIX, agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) } })
+  if (!answered || answered.blocked || answered.problem || answered.commandFailed) return answered
+  const judgement = await runPart('lane-relay', judgeFix, { answer: answered, values: answered.values, findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldInEntries: foldIn, tip: run.tip, roots: run.checkoutRoots, worktree: A.worktree, sentPaths: answeredPaths, productionPaths: A.productionPaths, flakeRerunUsed: run.flakeRerunUsed, round, carried: Boolean(carried) })
+  return judgement.problem ? judgement : { ...answered, ...judgement }
+}
+
 export async function fixRound(blocking, source, round, budgetKey, carried, stage = budgetKey) {
   const tipBeforeFix = run.tip
   const foldIn = inPlaceFollowups()
@@ -191,11 +203,7 @@ export async function fixRound(blocking, source, round, budgetKey, carried, stag
   const role = fixerRole(blocking, foldIn)
   countFixRound(blocking.length ? stage : foldInStage(foldIn) ?? stage, role)
   phase('Fix')
-  const nonce = `fix-${run.spent.total}-${tipBeforeFix}`
-  const answeredPaths = [...new Set(blocking.map(f => findingPath(f.where)).filter(Boolean))]
-  const brief = fixerBrief({ facts: `${laneFacts()} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr: run.pr, bodyDuty: fixerBodyDuty({ pr: run.pr, repoFlag: R, pullBody: pullRequestBody() }), tip: run.tip, source, round, branch: A.branch, blocking: listFindings(blocking), foldIns: numberFoldIns(foldIn), answers: A.answers, worktree: A.worktree })
-  const answered = await relay({ label: `fix-${run.spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [tipBeforeFix, pathsArgument(answeredPaths), A.branch, nonce], sentPaths: answeredPaths, nonce, answerKind: 'fix', brief, answerSchema: FIX, agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) },
-    tip: run.tip, round, findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldInEntries: foldIn, productionPaths: A.productionPaths, flakeRerunUsed: run.flakeRerunUsed, carried: Boolean(carried), answers: A.answers })
+  const answered = await askFixer(batch, { source, round, carried, role, tipBeforeFix })
   if (!answered || (run.claudeLimit && answered.problem)) return { stop: await checkpointOrFail('fix', tipBeforeFix, { reason: `the fixer returned no result; inspect ${A.worktree} for commits past ${run.tip} and uncommitted work, then start a new run with ${runFormKeys()} (and fixFirst for what is left)`, lastBlocking: blocking }, batch) }
   const early = await fixAnswerStop(answered, batch)
   if (early) return early

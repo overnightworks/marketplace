@@ -5,18 +5,23 @@ import os
 import pwd
 import re
 import shutil
+import signal
 import stat
+import subprocess
 import time
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
+from hook_fixtures import hanging_tool_with_a_child, install_fake, is_running, process_is_gone
 from quality_fixtures import FAKE_KEY, HomeScene
 from script_under_test import REPOSITORY_ROOT, load_script
 
 
-scan_home = load_script("scan_home", REPOSITORY_ROOT / "plugins" / "atelier" / "skills" / "pc-security" / "scripts")
+SKILLS = REPOSITORY_ROOT / "plugins" / "atelier" / "skills"
+scan_home = load_script("scan_home", SKILLS / "pc-security" / "scripts")
+tidy_home = load_script("tidy_home", SKILLS / "pc-tidy" / "scripts")
 
 PEM_BODY_LINE = "MIIEowIBAAKCAQEA7bq3" + "x" * 44
 HOSTILE_NAME = "k\x1b\u202e.txt"
@@ -117,12 +122,15 @@ def test_a_run_on_a_github_runner_is_judged_like_any_other(scene, monkeypatch):
     assert "~/notes/config.txt  aws-access-token ×1 (line 1)" in scene.page
 
 
-def test_an_interrupted_scan_says_so_in_one_line_keeps_the_earlier_state_and_empties_the_scratch(scene):
+@pytest.mark.parametrize(
+    "mode", ["interrupt", "interrupt-as-it-finishes"], ids=["while-quality-runs", "as-quality-finishes"]
+)
+def test_an_interrupted_scan_says_so_in_one_line_keeps_the_earlier_state_and_empties_the_scratch(scene, mode):
     scene.plant("notes/config.txt", f"token = {FAKE_KEY}\n")
     scene.run()
     kept = (scene.page, (scene.state / scan_home.STATE_FILE).read_text())
 
-    scene.monkeypatch.setenv("FAKE_MODE", "interrupt")
+    scene.monkeypatch.setenv("FAKE_MODE", mode)
     assert scene.run("--full") == 130
     streams = scene.streams()
     assert "interrupted" in streams
@@ -157,12 +165,59 @@ def test_a_hostile_scanner_leaves_the_earlier_page_and_state_as_they_were(scene,
     assert kept == (scene.page, (scene.state / scan_home.STATE_FILE).read_text())
 
 
-def test_a_scanner_that_does_not_finish_a_batch_in_time_fails_the_run(scene, monkeypatch):
-    scene.plant("notes/a.txt")
+@pytest.mark.parametrize(
+    ("main", "scanner"),
+    [(scan_home.main, scan_home), (tidy_home.main, tidy_home.scan_home)],
+    ids=["pc-security scan", "pc-tidy list"],
+)
+def test_a_scanner_that_does_not_finish_a_batch_in_time_fails_the_run(scene, monkeypatch, main, scanner):
+    scene.plant("README.md", "| Ordner | Inhalt |\n|---|---|\n| `notes` | writing |\n")
+    scene.plant("stray.txt")
     monkeypatch.setenv("FAKE_MODE", "hang")
-    monkeypatch.setattr(scan_home, "BATCH_TIMEOUT_SECONDS", 0.5)
-    assert scene.run() == 2
+    monkeypatch.setattr(scanner, "BATCH_TIMEOUT_SECONDS", 0.5)
+    assert main(["--home", str(scene.home), "--state", str(scene.state)]) == 2
     assert "in time" in scene.streams()
+    assert not (scene.state / scan_home.SCRATCH_DIRECTORY).exists()
+
+
+def start_returns_once_recorded(monkeypatch: pytest.MonkeyPatch, marker: Path) -> None:
+    """A process counts as started only once it has ended or a pid stands in `marker`, so a time limit that begins
+    with the start cannot run out before the program has recorded its child."""
+
+    class StartedOnceRecorded(subprocess.Popen):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            end = time.monotonic() + 30
+            while self.poll() is None and not (marker.exists() and marker.read_text().endswith("\n")):
+                if time.monotonic() > end:
+                    with self:
+                        self.kill()
+                    raise AssertionError("the program recorded no child")
+                time.sleep(0.01)
+
+    monkeypatch.setattr(subprocess, "Popen", StartedOnceRecorded)
+
+
+@pytest.fixture
+def child_marker(tmp_path):
+    """Where a fake records its child's pid; a child still running after the test is killed."""
+    marker = tmp_path / "child.pid"
+    yield marker
+    if marker.exists() and is_running(pid := int(marker.read_text())):
+        os.kill(pid, signal.SIGKILL)
+
+
+def test_quality_out_of_time_leaves_no_process_it_started_behind(tmp_path, monkeypatch, child_marker):
+    bin_directory, scratch = tmp_path / "bin", tmp_path / "scratch"
+    bin_directory.mkdir()
+    scratch.mkdir()
+    install_fake(bin_directory, scan_home.QUALITY, hanging_tool_with_a_child(child_marker))
+    monkeypatch.setenv("PATH", f"{bin_directory}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setattr(scan_home, "BATCH_TIMEOUT_SECONDS", 0.5)
+    start_returns_once_recorded(monkeypatch, child_marker)
+    with pytest.raises(scan_home.ScanFailed, match="did not finish a batch in time"):
+        scan_home.ask_quality(scan_home.HANDED_FILES, b"a.txt\0", scratch)
+    assert process_is_gone(int(child_marker.read_text()))
 
 
 @pytest.mark.parametrize("problem", ["missing", "not startable", "old"])

@@ -6,6 +6,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import time
 from pathlib import Path
 from types import ModuleType
@@ -132,3 +133,20 @@ def is_running(pid: int) -> bool:
         return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
     except (FileNotFoundError, ProcessLookupError):
         return False
+
+
+def process_is_gone(pid: int, deadline: float = 10.0) -> bool:
+    end = time.monotonic() + deadline
+    while is_running(pid) and time.monotonic() < end:
+        time.sleep(0.05)
+    return not is_running(pid)
+
+
+def hanging_tool_with_a_child(marker: Path) -> str:
+    """A fake tool that starts a child, records the child's pid in `marker` before it reads any input, and hangs."""
+    return (
+        f"#!{sys.executable}\nimport subprocess, sys, time\n"
+        "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(300)'])\n"
+        f"open({str(marker)!r}, 'w').write(f'{{child.pid}}\\n')\n"
+        "time.sleep(300)\n"
+    )

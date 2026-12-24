@@ -34,7 +34,9 @@ Licensed under the [MIT License](LICENSE).
   `/pc-tidy`'s trash script would move, showing every path (it refuses a call
   over 4,000 characters, a limit that keeps a margin below where the prompt stops showing a command whole); both parse the
   command with `command_words.py`.
-  `child_process.py` is the shared starter of child processes that the hooks, session restart and the scripts import.
+  `child_process.py` is the one starter of processes for every Python program of
+  the plugin and of `scripts/`, except the launcher and the printer, which run
+  standalone.
 - `plugins/atelier/.mcp.json` registers aco's MCP server (`aco mcp`) for Claude
   Code, Codex and Antigravity (the installer writes it as `mcp_config.json` in
   the staged Antigravity plugin with stdio `"type"` stripped).

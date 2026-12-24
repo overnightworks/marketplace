@@ -45,6 +45,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "hooks"))
+import child_process
 from system_facts import Fact, collect
 
 QUALITY = "quality"
@@ -328,9 +330,8 @@ def ask_quality(arguments: Sequence[str], names: bytes = b"", scratch: Path | No
     if scratch is not None:
         environment["TMPDIR"] = str(scratch)
     try:
-        return subprocess.run(  # noqa: S603 - quality with fixed words; the operator's PATH decides which quality runs
-            [QUALITY, *arguments], input=names, capture_output=True, env=environment, cwd=scratch,  # noqa: S607 - found on PATH like every tool here
-            timeout=BATCH_TIMEOUT_SECONDS, check=False,
+        return child_process.run_bytes(
+            [QUALITY, *arguments], names, env=environment, cwd=scratch, timeout=BATCH_TIMEOUT_SECONDS
         )
     except OSError:
         raise ScanFailed(UPGRADE) from None
@@ -635,6 +636,12 @@ def keep(state_directory: Path, scratch: Path, files: dict[str, str]) -> None:
         raise ScanFailed(f"the self-check refused {', '.join(refused.values())}; {KEEP_OUTCOMES[kept]}")
 
 
+def default_state_directory() -> Path:
+    """Where pc-security and pc-tidy keep their state and pages unless --state names another directory."""
+    state_home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
+    return state_home / "pc-security"
+
+
 def prepare(state_directory: Path) -> Path:
     """Makes the state directory private and its scratch empty; refuses a directory that holds anything not this script's."""
     if state_directory.exists() and any(entry.name not in OWN_NAMES for entry in state_directory.iterdir()):
@@ -677,10 +684,9 @@ def scan(home: Path, state_directory: Path, requested_full: bool, clock: Callabl
 
 def main(argv: Sequence[str] | None = None, clock: Callable[[], float] = time.time,
          collect_facts: Callable[[Path], Sequence[Fact]] = collect) -> int:
-    state_home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
     parser = argparse.ArgumentParser(description="Find secrets lying in a home directory and print no value.")
     parser.add_argument("--home", type=Path, default=Path.home(), help="the home directory to scan")
-    parser.add_argument("--state", type=Path, default=state_home / "pc-security", help="where the state and the page are kept")
+    parser.add_argument("--state", type=Path, default=default_state_directory(), help="where the state and the page are kept")
     parser.add_argument("--full", action="store_true", help="scan every file, not only the changed ones")
     arguments = parser.parse_args(argv)
     try:

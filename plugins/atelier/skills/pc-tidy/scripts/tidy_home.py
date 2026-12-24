@@ -295,10 +295,9 @@ def tidy(home: Path, state_directory: Path, clock: Callable[[], float]) -> int:
 
 
 def main(argv: Sequence[str] | None = None, clock: Callable[[], float] = time.time) -> int:
-    state_home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
     parser = argparse.ArgumentParser(description="List what the README of the home does not place and propose; change nothing.")
     parser.add_argument("--home", type=Path, default=Path.home(), help="the home directory to tidy")
-    parser.add_argument("--state", type=Path, default=state_home / "pc-security", help="where the page is kept")
+    parser.add_argument("--state", type=Path, default=scan_home.default_state_directory(), help="where the page is kept")
     arguments = parser.parse_args(argv)
     try:
         return tidy(arguments.home.absolute(), arguments.state.absolute(), clock)

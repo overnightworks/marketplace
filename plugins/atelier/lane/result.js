@@ -1,7 +1,7 @@
 // How a run ends and the next run it hands the head: the stops, the run forms they name and the result they return.
 
+import { sameCommit } from './commit.js'
 import { foldedFollowups, openFollowups, raisedBeforeTip } from './followup.js'
-import { sameCommit } from './relay.js'
 import { A, OPERATOR_WORD, PULL_RUN, ROUTING, run } from './run.js'
 import { sampledView } from './sampled.js'
 import { addRecord, beginSegment, closeSegment, recordView } from './segment.js'

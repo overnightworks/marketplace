@@ -12,6 +12,8 @@ export const CI_CHECK_RULE_PREFIX = 'CI check '
 export const MERGEABLE_WHERE = 'mergeable'
 export const isCiCheckFinding = (f) => f.rule.startsWith(CI_CHECK_RULE_PREFIX)
 export const CI_CONFLICT_RULE = 'GitHub runs no CI on a conflicting pull request'
+// The rules the CI reader writes itself and the watcher's "CI check <name>"; a carried batch holding one is a CI round.
+export const isCiFinding = (f) => isCiCheckFinding(f) || f.rule === CI_CONFLICT_RULE
 export async function laneCi(A) {
   const { pr, repoFlag: R } = A
   const { inRepo: IN_REPO, repoApi: REPO_API } = A

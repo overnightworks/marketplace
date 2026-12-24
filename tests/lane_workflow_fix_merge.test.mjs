@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { runLane, APPROVE, PASS, greenCi, conflictsWithMain, mergedOnlyTip, resumeArgs, mergeOnlyFix, defectWithoutDraft, resumeTip, reachesTheEnd, finding, mainMovedTip, resumeFixedTip, resumeFix, built, briefStates } from './lane_workflow_harness.mjs'
-import { MERGE_RULES as mergeRules, RESOLVE_CONFLICTS as resolveConflicts } from '../plugins/atelier/lane/relay.js'
+import { MERGE_RULES as mergeRules, RESOLVE_CONFLICTS as resolveConflicts } from '../plugins/atelier/lane/fixbrief.js'
 
 // The relay reads the merge commit's tree and the tree git itself produces for its parents; only equal trees are a clean merge.
 const mergeShapes = [

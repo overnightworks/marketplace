@@ -1,7 +1,7 @@
+import { sameCommit } from './commit.js'
 import { agentAnswer } from './limit.js'
 import { approvedOn } from './record.js'
 import { RECORDING_RESULT, recordingPlan, recordingTesterFacts } from './recording.js'
-import { sameCommit } from './relay.js'
 import { E2E_NONE, run } from './run.js'
 import { listFindings } from './schemas.js'
 import { scratchFacts } from './scratch.js'

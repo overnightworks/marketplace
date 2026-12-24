@@ -1,4 +1,6 @@
-import { commandRequest, cutTo, sameCommit, shellQuoted } from './relay.js'
+import { sameCommit } from './commit.js'
+import { commandRequest, shellQuoted } from './relay.js'
+import { cutTo } from './relayline.js'
 import { claudeLimitReason, goOnAction, resultInOrder, resumeOf } from './result.js'
 import { A, run } from './run.js'
 import { printedLine, relay } from './step.js'

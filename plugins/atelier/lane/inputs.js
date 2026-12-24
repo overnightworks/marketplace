@@ -1,6 +1,6 @@
 import { routingRefusal, routingTables } from './choice.js'
+import { SHA, sameCommit } from './commit.js'
 import { FULL_SHA, badEntry } from './record.js'
-import { SHA, sameCommit } from './relay.js'
 import { FINDING, FOLLOWUP } from './schemas.js'
 
 const isCommandMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) && Object.entries(value).every(([path, command]) => path.length > 0 && typeof command === 'string' && command.length > 0)

@@ -1,7 +1,8 @@
 import { RELAY_SHARED, REVIEWER_RULES } from './baked.js'
+import { sameCommit } from './commit.js'
 import { claudeUsageLimitOf, settledAgent } from './limit.js'
 import { VERDICT_STAGES } from './record.js'
-import { betweenMarkerLines, foldedChecksum, printerCall, sameCommit, shellQuoted } from './relay.js'
+import { betweenMarkerLines, foldedChecksum, printerCall, shellQuoted } from './relay.js'
 import { scratchFacts } from './scratch.js'
 import { relativeAnswer } from './where.js'
 

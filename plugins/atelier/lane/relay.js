@@ -13,8 +13,7 @@ export const RELAY_TIMEOUT_EXIT_CODE = RELAY_SHARED.RELAY_TIMEOUT_EXIT_CODE
 const relayAsk = (step) => `run this one command line exactly as written with a Bash timeout of ${(step === 'land' ? RELAY_SHARED.LAND_ASK_TIMEOUT_SECONDS : RELAY_SHARED.RELAY_ASK_TIMEOUT_SECONDS) * 1000} ms, without changing it or its directory, and return the line it prints unchanged as printed; when it prints no line, return its error output as printed:`
 // Runs one relay step and, when GitHub's rate limit refused a call of a step that changes nothing the lane could not repeat, waits for the time GitHub's answer headers name (else in growing pauses) and runs the step again, repeating until the RATE_LIMIT_WAIT_BOUND_SECONDS total wait, the pauses or the MAX_RATE_LIMIT_WAIT_CALLS wait calls end it; the callers see only the final read.
 export async function laneRelay(A) {
-  const relayed = await relayStep(A)
-  return A.answerKind ? relayed : relayAfterReset(A, relayed, { spent: 0, waitCalls: 0, pauses: 0 })
+  return relayAfterReset(A, await relayStep(A), { spent: 0, waitCalls: 0, pauses: 0 })
 }
 
 // Waits and runs the step again for as long as the rate limit refuses it; each round adds wait calls, so the MAX_RATE_LIMIT_WAIT_CALLS bound ends it.
@@ -56,6 +55,7 @@ export function textCourier({ text, subject, file, worktree, label }) {
   const before = printerCall(worktree, 'cut', token, file, checksum, 'cut')
   return { brief, before }
 }
+
 // Why the lane does not wait for the time the first wait call names, or '' when it does.
 const unwaitableReason = ({ until, now, exhausted }) => {
   if (!until) return `GitHub names no reset and the refusal held after ${MAX_RATE_LIMIT_PAUSES} pauses.`
@@ -88,7 +88,7 @@ async function waitForRateLimitReset(A, before) {
   return stop('The refusal held after the most waits the lane makes for the reset.')
 }
 
-// Builds the briefs of the sync and fix steps and owns the schemas of their reports, runs one printer command through an agent and returns the answer of the agent together with the CRC-checked values of the line it relays; for the fix step it judges the fixer's answer against the findings and fold-ins it answered, and for the ci step it reads those values and splits the failing checks into own and shared.
+// Runs one printer command through an agent, with the request's brief and, when its agent answers more than the printed line, the request's answerSchema, and returns that answer with the CRC-checked values of the line it relays.
 async function relayStep(A) {
   const { label, phase: phaseName, step, relayArgs, nonce, agentOptions, reread, before, answerSchema = {} } = A
 

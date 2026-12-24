@@ -5,6 +5,7 @@ import os
 import shlex
 import subprocess
 import time
+from pathlib import Path
 
 import pytest
 
@@ -175,11 +176,13 @@ def test_a_session_with_no_role_hears_nothing_until_its_first_prompt_decides(mac
 def test_an_event_that_changes_nothing_leaves_the_state_file_alone(machine: Machine, event: str) -> None:
     machine.running_head()
     state_file = machine.state_files[0]
-    os.utime(state_file, (0, 0))
+    an_hour_ago = time.time() - 3600
+    os.utime(state_file, (an_hour_ago, an_hour_ago))
+    before = state_file.stat().st_mtime
 
     read_events(machine)[event]()
 
-    assert state_file.stat().st_mtime == 0
+    assert state_file.stat().st_mtime == before
 
 
 def test_a_session_with_no_state_file_takes_a_new_baseline_silently(machine: Machine) -> None:
@@ -472,3 +475,29 @@ def test_a_session_start_prunes_only_state_untouched_for_seven_days(machine: Mac
     machine.start("new-session")
 
     assert sorted(file.stem for file in machine.state_files) == ["new-session", "recent-session"]
+
+
+def age_past_pruning(state_file: Path) -> None:
+    eight_days_ago = time.time() - 8 * 24 * 3600
+    os.utime(state_file, (eight_days_ago, eight_days_ago))
+
+
+def test_a_resumed_helper_idle_for_over_a_week_stays_a_helper(machine: Machine) -> None:
+    machine.start("helper-session")
+    machine.prompt(DELEGATED_LINE, "helper-session")
+    age_past_pruning(machine.state_files[0])
+    machine.start("helper-session", source="resume")
+    assert machine.prompt("Continue.", "helper-session") == ""
+    machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change the rule")
+
+    assert machine.batch("helper-session") == ""
+
+
+def test_a_head_that_stays_active_for_over_a_week_still_hears_a_change(machine: Machine) -> None:
+    machine.running_head()
+    age_past_pruning(machine.state_files[0])
+    machine.batch()
+    machine.start("another-session")
+    machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change the rule")
+
+    assert "Change the rule" in machine.batch()

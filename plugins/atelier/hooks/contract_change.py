@@ -31,6 +31,7 @@ HEAD_FILE_NAME = "HEAD.md"
 DELEGATED_SECTION_HEADING = "## Head or helper"
 HINT_CHARACTER_LIMIT = 10_000
 STATE_SECONDS_BEFORE_PRUNING = 7 * 24 * 3600
+STATE_SECONDS_BEFORE_REFRESHING = 24 * 3600
 SESSION_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
 BLOCKQUOTE_MARKER_PATTERN = re.compile(r"^[ \t]*(?:>[ \t]?)+", re.MULTILINE)
 
@@ -224,6 +225,13 @@ def write_state(state_file: Path, state: Mapping[str, object]) -> None:
         raise
 
 
+def keep_state_from_pruning(state_file: Path) -> None:
+    """Keep a session's state young while it runs; pruning reads the modification time, which no unchanged state moves."""
+    with suppress(FileNotFoundError):  # a session without state yet, or one another session has just pruned
+        if state_file.stat().st_mtime < time.time() - STATE_SECONDS_BEFORE_REFRESHING:
+            os.utime(state_file)
+
+
 def prune_stale_states(state_directory: Path) -> None:
     cutoff = time.time() - STATE_SECONDS_BEFORE_PRUNING
     for state_file in state_directory.glob("*.json"):
@@ -254,6 +262,7 @@ def main() -> None:
     state_directory = Path(os.environ["CLAUDE_PLUGIN_DATA"]) / "contract-change"
     state_file = session_state_file(state_directory, payload["session_id"])
     previous = read_state(state_file)
+    keep_state_from_pruning(state_file)
     if (compacted or event != "SessionStart") and previous and previous.role is Role.HELPER:
         return
     try:

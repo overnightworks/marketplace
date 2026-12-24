@@ -79,7 +79,9 @@ class HookMachine:
 
 def registered_hooks() -> list[tuple[str, str | None, dict[str, object]]]:
     """Every hook the plugin registers with the host, as its event, its group's matcher and its entry."""
-    events = json.loads((HOOKS_DIRECTORY / "claude-hooks.json").read_text(encoding="utf-8"))["hooks"]
+    plugin = HOOKS_DIRECTORY.parent
+    manifest = json.loads((plugin / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    events = json.loads((plugin / manifest["hooks"]).read_text(encoding="utf-8"))["hooks"]
     return [(event, group.get("matcher"), hook) for event, groups in events.items() for group in groups for hook in group["hooks"]]
 
 

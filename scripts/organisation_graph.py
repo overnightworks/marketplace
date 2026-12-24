@@ -270,16 +270,16 @@ def dangling_references(members: Iterable[Member], names: dict[ReferenceKind, se
     ]
 
 
+def workflow_references(names: Iterable[str]) -> tuple[Reference, ...]:
+    return tuple(sorted(Reference(ReferenceKind.WORKFLOW, name) for name in names))
+
+
 def workflow_refusals(roles: list[Role], workflows: list[Workflow]) -> list[str]:
     """Refuse a role whose `workflows` differ from the workflows naming it, and a starter that cannot start one."""
     refusals = []
     for role in roles:
-        starting = tuple(
-            sorted(
-                Reference(ReferenceKind.WORKFLOW, workflow.name)
-                for workflow in workflows
-                if Reference(ReferenceKind.ROLE, role.name) in workflow.starter
-            )
+        starting = workflow_references(
+            workflow.name for workflow in workflows if Reference(ReferenceKind.ROLE, role.name) in workflow.starter
         )
         if starting != role.workflows:
             refusals.append(
@@ -316,9 +316,7 @@ def workflow_start_refusals(
             for reference in role.starter
             if reference.kind == ReferenceKind.WORKFLOW and reference.name in started
         )
-        starting = tuple(
-            sorted(Reference(ReferenceKind.WORKFLOW, name) for name, names in started.items() if role.name in names)
-        )
+        starting = workflow_references(name for name, names in started.items() if role.name in names)
         if named != starting:
             refusals.append(
                 f"{role.source} `starter` differs from the workflows that start it: "

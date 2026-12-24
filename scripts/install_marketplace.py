@@ -459,7 +459,7 @@ def stage_antigravity_plugin(target_dir: Path) -> None:
         target_dir / "skills",
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
     )
-    # The session-restart skill imports these hook modules from the sibling hooks directory.
+    # Skill scripts import these hook modules from the sibling hooks directory.
     (target_dir / "hooks").mkdir()
     for module in ("contract_change.py", "child_process.py"):
         shutil.copy2(ATELIER_PLUGIN / "hooks" / module, target_dir / "hooks" / module)

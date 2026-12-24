@@ -119,7 +119,7 @@ def test_a_contract_directory_without_the_contract_file_fails_loud(tmp_path: Pat
     checkout = git_checkout(tmp_path / "checkout", {"README.md": "ok\n"})
 
     with pytest.raises(FileNotFoundError, match="CONTRACT.md"):
-        check_references.check_checkout(checkout, contract_root).problems
+        check_references.check_checkout(checkout, contract_root)
 
 
 def test_the_contract_checkout_checks_its_bare_contract_references_against_its_contract_directory(tmp_path: Path) -> None:

@@ -62,13 +62,13 @@ function proofGap(proof, finding, answeredElsewhere) {
 // asks for one, and a docs finding needs none even when a draft came with it.
 const needsProof = (finding) => finding.kind === 'test-gap' || (finding.kind === 'defect' && Boolean(finding.testDraft))
 
-// A proof counts only for the blocking finding whose list number it names; any other number (a fold-in's, say) is not checked.
-const proves = (proof, index) => Number.isInteger(proof.finding) && proof.finding === index + 1
+// A fix entry answers only the blocking finding whose list number it names; any other number (a fold-in's, say) is not checked.
+export const proves = (entry, index) => Number.isInteger(entry.finding) && entry.finding === index + 1
 
 // Each proof paired with the blocking finding it names and what it still lacks. A finding another proof covers
 // without a gap counts as proven, so a proof with a gap beside it is only supporting evidence.
-function judgedProofs(fixed, blocking, carried) {
-  const judged = fixed.regression.flatMap(proof => blocking.map((finding, index) => ({ proof, finding, index })).filter(({ index }) => proves(proof, index)).map(({ finding, index }) => ({ proof, finding, index, gap: proofGap(proof, finding, answeredOutsideFinding(fixed, index) || metAtCarriedTip(carried, fixed, index)) })))
+function judgedProofs(fixed, blocking, raisedAtEarlierTip) {
+  const judged = fixed.regression.flatMap(proof => blocking.map((finding, index) => ({ proof, finding, index })).filter(({ index }) => proves(proof, index)).map(({ finding, index }) => ({ proof, finding, index, gap: proofGap(proof, finding, answeredOutsideFinding(fixed, index) || metAtLaterTip(raisedAtEarlierTip, fixed, index)) })))
   const provenIndexes = new Set(judged.filter(({ gap }) => !gap).map(({ index }) => index))
   return judged.map((entry, position) => ({ ...entry, proven: provenIndexes.has(entry.index), actedOn: judged.slice(position + 1).some(later => later.index === entry.index && !later.gap) }))
 }
@@ -92,7 +92,7 @@ const notRunNote = ({ proof, finding }) => {
   return `\nThe fixer did not run the test ${proof.test} for ${finding.where} (${proof.notRun.trim()}); read its text and judge the half that was not run: it ${unrunHalves}.`
 }
 const misplacedMutationNote = ({ proof, finding }) => `\nThe fixer offered the test ${proof.test} for ${finding.where} and named no mutation in the mutation field; read its text and judge whether it names a mutation, made and reverted, under which the test fails.`
-const proofNotes = (fixed, blocking, carried) => judgedProofs(fixed, blocking, carried).map(entry => {
+const proofNotes = (fixed, blocking, raisedAtEarlierTip) => judgedProofs(fixed, blocking, raisedAtEarlierTip).map(entry => {
   if (!entry.gap && !isNotRun(entry.proof) && entry.proof.resolution !== 'removed' && namesNoMutationField(entry.proof, entry.finding)) return misplacedMutationNote(entry)
   if (isNotRun(entry.proof) && needsProof(entry.finding) && entry.proof.notRun?.trim()) return notRunNote(entry)  // without its reason the proof is already refused in proofGap
   if (entry.proof.resolution === 'removed' && !entry.gap && entry.proof.removal?.size > 0) return removalNote(entry)
@@ -101,14 +101,14 @@ const proofNotes = (fixed, blocking, carried) => judgedProofs(fixed, blocking, c
 
 // The fixer's proofs judged against the blocking findings it was given, each with its kind: the rejection that stops the fix (the finding numbers it
 // names count from 1) or null, and the notes the raiser reads next to the delta.
-function judgeProofs(fixed, blocking, carried) {
+function judgeProofs(fixed, blocking, raisedAtEarlierTip) {
   // A proof red after the fix is evidence against the fix, even beside a valid proof, unless a later entry for the same finding is a valid proof: the fixer acted on that probe, and its last entry is the proof.
-  const gaps = judgedProofs(fixed, blocking, carried).filter(checked => checked.gap && (!checked.proven || (checked.proof.after !== TEST_STATES.passed && !checked.actedOn)))
-  const unproven = blocking.map((finding, index) => ({ finding, index })).filter(({ finding, index }) => needsProof(finding) && !fixed.regression.some(r => proves(r, index)))
+  const gaps = judgedProofs(fixed, blocking, raisedAtEarlierTip).filter(checked => checked.gap && (!checked.proven || (checked.proof.after !== TEST_STATES.passed && !checked.actedOn)))
+  const unproven = blocking.map((finding, index) => ({ finding, index })).filter(({ finding, index }) => needsProof(finding) && !metAtLaterTip(raisedAtEarlierTip, fixed, index) && !fixed.regression.some(r => proves(r, index)))
   let proofRejection = null
   if (gaps.length) proofRejection = { reason: [...new Set(gaps.map(checked => checked.gap))].join('; '), regression: gaps.map(checked => checked.proof), findingNumbers: gaps.map(checked => checked.index + 1) }
   else if (unproven.length) proofRejection = { reason: 'a test-gap finding or a defect with a test draft got no regression test: ' + unproven.map(({ finding, index }) => (index + 1) + '. ' + finding.where).join(', '), findingNumbers: unproven.map(({ index }) => index + 1) }
-  return { proofRejection, proofNotes: proofNotes(fixed, blocking, carried) }
+  return { proofRejection, proofNotes: proofNotes(fixed, blocking, raisedAtEarlierTip) }
 }
 
 // A batch of CI findings only, every one disputed with counter-evidence and nothing committed, is a flake the lane re-runs once before the head sees it.
@@ -127,22 +127,22 @@ const everyFoldInSettled = (fixed, blocking, foldIn) => !blocking.length && fold
 // is answered there or proven already satisfied; at least one answer outside the tree is what the re-check then reads.
 const outsideAnswers = (fixed) => (fixed.outside || []).filter(o => o.where.trim())
 // A removal the same answer also lists in outside, on an unchanged tip, is that outside answer.
-const answeredOutsideFinding = (fixed, index) => fixed.unchanged && outsideAnswers(fixed).some(o => o.finding === index + 1)
-// A carried round's blocking finding the lane tip already meets (an earlier fixer's commits): the fixer's resolved entry with its evidence, which also answers a removal of that finding that carried no diff. An unchanged tip is a fix too when every blocking finding is so met; only that round's answer reaches a review.
-const metAtCarriedTip = (carried, fixed, index) => Boolean(carried) && Boolean(fixed.unchanged) && (fixed.resolved || []).some(r => proves(r, index) && (r.evidence || '').trim())
-const answeredOutside = (fixed, blocking, foldIn, carried) => {
+const answeredOutsideFinding = (fixed, index) => fixed.unchanged && outsideAnswers(fixed).some(o => proves(o, index))
+// A blocking finding raised at an earlier tip than the one the fixer got (a carried round's, or the tester's after a later fix moved the tip) that the tip already meets: the fixer's resolved entry with its evidence, which also stands for that finding's regression test and answers a removal of it that carried no diff. An unchanged tip is a fix too when every blocking finding is so met.
+const metAtLaterTip = (raisedAtEarlierTip, fixed, index) => raisedAtEarlierTip && Boolean(fixed.unchanged) && (fixed.resolved || []).some(r => proves(r, index) && (r.evidence || '').trim())
+const answeredOutside = (fixed, blocking, foldIn, raisedAtEarlierTip) => {
   const answers = outsideAnswers(fixed)
-  const blockingAnswered = blocking.every((_, index) => answers.some(o => o.finding === index + 1) || metAtCarriedTip(carried, fixed, index))
+  const blockingAnswered = blocking.every((_, index) => answers.some(o => proves(o, index)) || metAtLaterTip(raisedAtEarlierTip, fixed, index))
   const foldInAnswered = foldIn.every((f, index) => answerFor(answers, index).length > 0 || satisfiedEvidence(fixed, f, index) || declinedReason(fixed, f, index))
   const anyAnswer = answers.length > 0
   return anyAnswer && blockingAnswered && foldInAnswered
 }
 // Why a fixer's answer does not count as a fix, or null when it does.
-function fixRejection(fixed, blocking, foldIn, carried) {
+function fixRejection(fixed, blocking, foldIn, raisedAtEarlierTip) {
   const { findingNumbers, ...rejection } = fixed.proofRejection ?? {}
   if (findingNumbers) return { ...rejection, lastBlocking: findingNumbers.map(number => blocking[number - 1]) }
   // Settled fold-ins leave the lane at the held tip; a round without blocking findings asks for no merge of main, so a merge there is unasked work.
-  if (fixed.unchanged) return everyFoldInSettled(fixed, blocking, foldIn) || answeredOutside(fixed, blocking, foldIn, carried) || (blocking.length > 0 && blocking.every((_, index) => metAtCarriedTip(carried, fixed, index))) || checkpointMet(fixed, blocking) ? null : { reason: 'the fixer changed nothing', lastBlocking: blocking }
+  if (fixed.unchanged) return everyFoldInSettled(fixed, blocking, foldIn) || answeredOutside(fixed, blocking, foldIn, raisedAtEarlierTip) || (blocking.length > 0 && blocking.every((_, index) => metAtLaterTip(raisedAtEarlierTip, fixed, index))) || checkpointMet(fixed, blocking) ? null : { reason: 'the fixer changed nothing', lastBlocking: blocking }
   const mergeWasTheFinding = blocking.length === 1 && blocking[0].where === MERGEABLE_WHERE
   if (fixed.mergeOnly && !mergeWasTheFinding) return { reason: 'the fixer only merged main and fixed nothing', lastBlocking: blocking }
   return null
@@ -169,16 +169,16 @@ const cleanMerge = (values) => values.mergetree?.code === 0 && values.tree?.code
 // The facts of a fixer's answer against the tip it started from and the outcome they decide: flake, disputed, rejected or accepted.
 // The lane acts on the outcome and keeps its own state; the relay line is read and no git command failed before this runs.
 export function judgeFix(A) {
-  const { answer, values, sentPaths, carried } = A
+  const { answer, values, sentPaths, raisedAtEarlierTip } = A
   const blocking = A.findings
   const foldIn = A.foldInEntries
   const heldTip = A.tip
   const facts = { ...answer, ...Object.fromEntries(['outside', 'disputed', 'resolved', 'declined'].filter(key => answer[key]).map(key => [key, relativeEntries(answer[key], A.roots)])), regression: withReadRemovals(answer.regression || [], blocking, values, `${heldTip}..${values.head.out}`, sentPaths), tip: values.head.out, heldTip, unchanged: sameCommit(values.head.out, heldTip), unpushed: !sameCommit(values.remote.out, values.head.out), mergeOnly: mergedOnto(values, heldTip) && cleanMerge(values), mergedPaths: values.merged.paths ?? [], mergedCut: (values.merged.count ?? 0) > (values.merged.paths ?? []).length }
-  const { proofRejection, proofNotes } = judgeProofs(facts, blocking, carried)
+  const { proofRejection, proofNotes } = judgeProofs(facts, blocking, raisedAtEarlierTip)
   const fixed = { ...facts, proofRejection, proofNotes }
   const relative = worktreeRelative(fixed.files, A.worktree)
   const disputed = fixed.disputed.length > 0
-  const rejection = disputed ? null : fixRejection(fixed, blocking, foldIn, carried)
+  const rejection = disputed ? null : fixRejection(fixed, blocking, foldIn, raisedAtEarlierTip)
   const flake = disputed && isFlakeDispute(A, fixed, blocking)
   let outcome = 'accepted'
   if (flake) outcome = 'flake'
@@ -192,7 +192,7 @@ export function judgeFix(A) {
     rejection,
     outsidePaths: relative.filter(f => /^~?\//.test(f)),
     touchesProduction: Boolean(fixed.mergeResolvedLaneConflict) || relative.some(path => isProduction(path, A.productionPaths)),
-    answeredOutside: fixed.unchanged && answeredOutside(fixed, blocking, foldIn, carried),
+    answeredOutside: fixed.unchanged && answeredOutside(fixed, blocking, foldIn, raisedAtEarlierTip),
     checkpointMet: fixed.unchanged && checkpointMet(fixed, blocking),
     settled: everyFoldInSettled(fixed, blocking, foldIn),
     foldInDeclined: Object.fromEntries(foldIn.map((f, index) => [f.where, declinedReason(fixed, f, index)]).filter(([, reason]) => reason)),

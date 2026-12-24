@@ -40,6 +40,12 @@ test('a design observation stays an in-place-false follow-up outside a CI fixer 
   assert.doesNotMatch(agentCalls['fix-1'].prompt, /badge is only a colour/)
 })
 
+test('a design observation that names a path under a home directory leaves the lane with it as ~', async () => {
+  const design = { capture: 'captured', observations: [{ where: '/home/quillon/shots/settings.png', text: 'the badge is only a colour' }] }
+  const { result } = await runLane(resumeArgs, { 'scope-resume': surfaceLane, 'r0-review': APPROVE, 'e2e-0': passing(design), 'ci-0': greenCi(resumeArgs.tip) })
+  assert.deepEqual(result.followups.map(f => f.where), ['~/shots/settings.png'])
+})
+
 for (const [behaviour, design, capture] of [
   ['a gap capture', { capture: 'gap', note: 'no browser' }, 'gap'],
   ['a test-only capture', { capture: 'test-only' }, 'test-only'],

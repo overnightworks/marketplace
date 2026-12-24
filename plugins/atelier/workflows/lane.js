@@ -18,7 +18,7 @@ const baked_js = (() => {
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"exhausted":[],"quotas":[],"slept":0,"until":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"begin":{"start":{"code":0,"err":""},"begin":{"code":0,"err":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":""},"add":{"code":0,"err":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}}}
 const PRINTER_BLOB = '3f3bc3dd22aac2456c66aa18904c73597413958c'
 const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
-const LANE_BUILD = '952de681d1ffa5e6'
+const LANE_BUILD = '45fea1bcf648f98f'
 
 return { RELAY_SHARED, PRINTER_BLOB, REVIEWER_RULES, LANE_BUILD }
 })()
@@ -1483,44 +1483,6 @@ async function laneBuild(A) {
 
 return { scopeFacts, BUILD_REUSE_FIELD, laneBuild }
 })()
-const surface_js = (() => {
-const { A } = run_js
-
-// Design advice for a lane that changes a surface: nothing here blocks a landing. The count is what the scope check relays from `aco brief --json`
-// (the length of touched_surfaces); it is undefined before the first check and null when the key is absent or malformed, which means unknown.
-const DESIGN_SKILL = 'atelier:design-interface'
-let surfaces
-const noteSurfaces = (relayed) => { surfaces = Number.isInteger(relayed) ? relayed : null }
-const surfaced = () => surfaces > 0
-
-// The sentence the builder and the fixers are briefed with, leading space included, or nothing.
-function surfaceFacts() {
-  if (surfaces === undefined) return ` After each commit, until \`aco brief ${A.item} --json\` lists a path under touched_surfaces, check it; once it does, load the ${DESIGN_SKILL} skill before changing what a person sees there.`
-  return surfaced() ? ` This lane changes a surface: load the ${DESIGN_SKILL} skill before changing what a person sees there.` : ''
-}
-
-// The tester's paragraph, opening with a line break, while the lane changes a surface.
-const surfaceTesterFacts = () => !surfaced() ? '' : `\nThis lane changes a surface. Only after every cell is judged, capture each changed view in a real browser at the two widths the ${DESIGN_SKILL} skill names (the repository's own UI rules may name others) and judge it against that skill. ` +
-  `Bound each capture on its own; a capture never decides a cell or the run's exit. Run it inside your probe-run drive, or in a probe-run of its own when no live drive runs, on an instance you start from $tree, never the operator's live stack. ` +
-  `Report it in design: capture is captured, test-only (every touched surface path is a test or fixture file) or gap (with a note); each observation is advice for a person, never a blocking finding.`
-
-const DESIGN_RESULT = {
-  type: 'object', required: ['capture'], description: 'only when the lane changes a surface',
-  properties: {
-    capture: { type: 'string', enum: ['captured', 'test-only', 'gap'] }, note: { type: 'string', description: 'why a capture is a gap' },
-    observations: { type: 'array', items: { type: 'object', required: ['where', 'text'], properties: { where: { type: 'string', description: 'the view and width' }, text: { type: 'string' } } } },
-  },
-}
-
-// The tester's history entry and follow-ups for its design report; a surface lane that reports none is recorded as not reported, and no observation is ever in place or blocking.
-function designRecord(answer, onSurface, tip) {
-  if (!onSurface) return { entry: {}, followups: [] }
-  const { capture = 'not reported', note, observations = [] } = answer.design || {}
-  return { entry: { design: { capture, ...(note && { note }) } }, followups: observations.map(o => ({ where: o.where, text: o.text, owner: 'distributor', inPlace: false, stage: 'test', tip })) }
-}
-
-return { noteSurfaces, surfaced, surfaceFacts, surfaceTesterFacts, DESIGN_RESULT, designRecord }
-})()
 const where_js = (() => {
 // A finding's `where` leaves the lane (history, follow-ups, pull request body) as a path relative to the repository root, or with a home directory as `~`:
 // an agent may return an absolute path, which would carry the operator's home directory into a public text.
@@ -1994,13 +1956,13 @@ function proofGap(proof, finding, answeredElsewhere) {
 // asks for one, and a docs finding needs none even when a draft came with it.
 const needsProof = (finding) => finding.kind === 'test-gap' || (finding.kind === 'defect' && Boolean(finding.testDraft))
 
-// A proof counts only for the blocking finding whose list number it names; any other number (a fold-in's, say) is not checked.
-const proves = (proof, index) => Number.isInteger(proof.finding) && proof.finding === index + 1
+// A fix entry answers only the blocking finding whose list number it names; any other number (a fold-in's, say) is not checked.
+const proves = (entry, index) => Number.isInteger(entry.finding) && entry.finding === index + 1
 
 // Each proof paired with the blocking finding it names and what it still lacks. A finding another proof covers
 // without a gap counts as proven, so a proof with a gap beside it is only supporting evidence.
-function judgedProofs(fixed, blocking, carried) {
-  const judged = fixed.regression.flatMap(proof => blocking.map((finding, index) => ({ proof, finding, index })).filter(({ index }) => proves(proof, index)).map(({ finding, index }) => ({ proof, finding, index, gap: proofGap(proof, finding, answeredOutsideFinding(fixed, index) || metAtCarriedTip(carried, fixed, index)) })))
+function judgedProofs(fixed, blocking, raisedAtEarlierTip) {
+  const judged = fixed.regression.flatMap(proof => blocking.map((finding, index) => ({ proof, finding, index })).filter(({ index }) => proves(proof, index)).map(({ finding, index }) => ({ proof, finding, index, gap: proofGap(proof, finding, answeredOutsideFinding(fixed, index) || metAtLaterTip(raisedAtEarlierTip, fixed, index)) })))
   const provenIndexes = new Set(judged.filter(({ gap }) => !gap).map(({ index }) => index))
   return judged.map((entry, position) => ({ ...entry, proven: provenIndexes.has(entry.index), actedOn: judged.slice(position + 1).some(later => later.index === entry.index && !later.gap) }))
 }
@@ -2024,7 +1986,7 @@ const notRunNote = ({ proof, finding }) => {
   return `\nThe fixer did not run the test ${proof.test} for ${finding.where} (${proof.notRun.trim()}); read its text and judge the half that was not run: it ${unrunHalves}.`
 }
 const misplacedMutationNote = ({ proof, finding }) => `\nThe fixer offered the test ${proof.test} for ${finding.where} and named no mutation in the mutation field; read its text and judge whether it names a mutation, made and reverted, under which the test fails.`
-const proofNotes = (fixed, blocking, carried) => judgedProofs(fixed, blocking, carried).map(entry => {
+const proofNotes = (fixed, blocking, raisedAtEarlierTip) => judgedProofs(fixed, blocking, raisedAtEarlierTip).map(entry => {
   if (!entry.gap && !isNotRun(entry.proof) && entry.proof.resolution !== 'removed' && namesNoMutationField(entry.proof, entry.finding)) return misplacedMutationNote(entry)
   if (isNotRun(entry.proof) && needsProof(entry.finding) && entry.proof.notRun?.trim()) return notRunNote(entry)  // without its reason the proof is already refused in proofGap
   if (entry.proof.resolution === 'removed' && !entry.gap && entry.proof.removal?.size > 0) return removalNote(entry)
@@ -2033,14 +1995,14 @@ const proofNotes = (fixed, blocking, carried) => judgedProofs(fixed, blocking, c
 
 // The fixer's proofs judged against the blocking findings it was given, each with its kind: the rejection that stops the fix (the finding numbers it
 // names count from 1) or null, and the notes the raiser reads next to the delta.
-function judgeProofs(fixed, blocking, carried) {
+function judgeProofs(fixed, blocking, raisedAtEarlierTip) {
   // A proof red after the fix is evidence against the fix, even beside a valid proof, unless a later entry for the same finding is a valid proof: the fixer acted on that probe, and its last entry is the proof.
-  const gaps = judgedProofs(fixed, blocking, carried).filter(checked => checked.gap && (!checked.proven || (checked.proof.after !== TEST_STATES.passed && !checked.actedOn)))
-  const unproven = blocking.map((finding, index) => ({ finding, index })).filter(({ finding, index }) => needsProof(finding) && !fixed.regression.some(r => proves(r, index)))
+  const gaps = judgedProofs(fixed, blocking, raisedAtEarlierTip).filter(checked => checked.gap && (!checked.proven || (checked.proof.after !== TEST_STATES.passed && !checked.actedOn)))
+  const unproven = blocking.map((finding, index) => ({ finding, index })).filter(({ finding, index }) => needsProof(finding) && !metAtLaterTip(raisedAtEarlierTip, fixed, index) && !fixed.regression.some(r => proves(r, index)))
   let proofRejection = null
   if (gaps.length) proofRejection = { reason: [...new Set(gaps.map(checked => checked.gap))].join('; '), regression: gaps.map(checked => checked.proof), findingNumbers: gaps.map(checked => checked.index + 1) }
   else if (unproven.length) proofRejection = { reason: 'a test-gap finding or a defect with a test draft got no regression test: ' + unproven.map(({ finding, index }) => (index + 1) + '. ' + finding.where).join(', '), findingNumbers: unproven.map(({ index }) => index + 1) }
-  return { proofRejection, proofNotes: proofNotes(fixed, blocking, carried) }
+  return { proofRejection, proofNotes: proofNotes(fixed, blocking, raisedAtEarlierTip) }
 }
 
 // A batch of CI findings only, every one disputed with counter-evidence and nothing committed, is a flake the lane re-runs once before the head sees it.
@@ -2059,22 +2021,22 @@ const everyFoldInSettled = (fixed, blocking, foldIn) => !blocking.length && fold
 // is answered there or proven already satisfied; at least one answer outside the tree is what the re-check then reads.
 const outsideAnswers = (fixed) => (fixed.outside || []).filter(o => o.where.trim())
 // A removal the same answer also lists in outside, on an unchanged tip, is that outside answer.
-const answeredOutsideFinding = (fixed, index) => fixed.unchanged && outsideAnswers(fixed).some(o => o.finding === index + 1)
-// A carried round's blocking finding the lane tip already meets (an earlier fixer's commits): the fixer's resolved entry with its evidence, which also answers a removal of that finding that carried no diff. An unchanged tip is a fix too when every blocking finding is so met; only that round's answer reaches a review.
-const metAtCarriedTip = (carried, fixed, index) => Boolean(carried) && Boolean(fixed.unchanged) && (fixed.resolved || []).some(r => proves(r, index) && (r.evidence || '').trim())
-const answeredOutside = (fixed, blocking, foldIn, carried) => {
+const answeredOutsideFinding = (fixed, index) => fixed.unchanged && outsideAnswers(fixed).some(o => proves(o, index))
+// A blocking finding raised at an earlier tip than the one the fixer got (a carried round's, or the tester's after a later fix moved the tip) that the tip already meets: the fixer's resolved entry with its evidence, which also stands for that finding's regression test and answers a removal of it that carried no diff. An unchanged tip is a fix too when every blocking finding is so met.
+const metAtLaterTip = (raisedAtEarlierTip, fixed, index) => raisedAtEarlierTip && Boolean(fixed.unchanged) && (fixed.resolved || []).some(r => proves(r, index) && (r.evidence || '').trim())
+const answeredOutside = (fixed, blocking, foldIn, raisedAtEarlierTip) => {
   const answers = outsideAnswers(fixed)
-  const blockingAnswered = blocking.every((_, index) => answers.some(o => o.finding === index + 1) || metAtCarriedTip(carried, fixed, index))
+  const blockingAnswered = blocking.every((_, index) => answers.some(o => proves(o, index)) || metAtLaterTip(raisedAtEarlierTip, fixed, index))
   const foldInAnswered = foldIn.every((f, index) => answerFor(answers, index).length > 0 || satisfiedEvidence(fixed, f, index) || declinedReason(fixed, f, index))
   const anyAnswer = answers.length > 0
   return anyAnswer && blockingAnswered && foldInAnswered
 }
 // Why a fixer's answer does not count as a fix, or null when it does.
-function fixRejection(fixed, blocking, foldIn, carried) {
+function fixRejection(fixed, blocking, foldIn, raisedAtEarlierTip) {
   const { findingNumbers, ...rejection } = fixed.proofRejection ?? {}
   if (findingNumbers) return { ...rejection, lastBlocking: findingNumbers.map(number => blocking[number - 1]) }
   // Settled fold-ins leave the lane at the held tip; a round without blocking findings asks for no merge of main, so a merge there is unasked work.
-  if (fixed.unchanged) return everyFoldInSettled(fixed, blocking, foldIn) || answeredOutside(fixed, blocking, foldIn, carried) || (blocking.length > 0 && blocking.every((_, index) => metAtCarriedTip(carried, fixed, index))) || checkpointMet(fixed, blocking) ? null : { reason: 'the fixer changed nothing', lastBlocking: blocking }
+  if (fixed.unchanged) return everyFoldInSettled(fixed, blocking, foldIn) || answeredOutside(fixed, blocking, foldIn, raisedAtEarlierTip) || (blocking.length > 0 && blocking.every((_, index) => metAtLaterTip(raisedAtEarlierTip, fixed, index))) || checkpointMet(fixed, blocking) ? null : { reason: 'the fixer changed nothing', lastBlocking: blocking }
   const mergeWasTheFinding = blocking.length === 1 && blocking[0].where === MERGEABLE_WHERE
   if (fixed.mergeOnly && !mergeWasTheFinding) return { reason: 'the fixer only merged main and fixed nothing', lastBlocking: blocking }
   return null
@@ -2101,16 +2063,16 @@ const cleanMerge = (values) => values.mergetree?.code === 0 && values.tree?.code
 // The facts of a fixer's answer against the tip it started from and the outcome they decide: flake, disputed, rejected or accepted.
 // The lane acts on the outcome and keeps its own state; the relay line is read and no git command failed before this runs.
 function judgeFix(A) {
-  const { answer, values, sentPaths, carried } = A
+  const { answer, values, sentPaths, raisedAtEarlierTip } = A
   const blocking = A.findings
   const foldIn = A.foldInEntries
   const heldTip = A.tip
   const facts = { ...answer, ...Object.fromEntries(['outside', 'disputed', 'resolved', 'declined'].filter(key => answer[key]).map(key => [key, relativeEntries(answer[key], A.roots)])), regression: withReadRemovals(answer.regression || [], blocking, values, `${heldTip}..${values.head.out}`, sentPaths), tip: values.head.out, heldTip, unchanged: sameCommit(values.head.out, heldTip), unpushed: !sameCommit(values.remote.out, values.head.out), mergeOnly: mergedOnto(values, heldTip) && cleanMerge(values), mergedPaths: values.merged.paths ?? [], mergedCut: (values.merged.count ?? 0) > (values.merged.paths ?? []).length }
-  const { proofRejection, proofNotes } = judgeProofs(facts, blocking, carried)
+  const { proofRejection, proofNotes } = judgeProofs(facts, blocking, raisedAtEarlierTip)
   const fixed = { ...facts, proofRejection, proofNotes }
   const relative = worktreeRelative(fixed.files, A.worktree)
   const disputed = fixed.disputed.length > 0
-  const rejection = disputed ? null : fixRejection(fixed, blocking, foldIn, carried)
+  const rejection = disputed ? null : fixRejection(fixed, blocking, foldIn, raisedAtEarlierTip)
   const flake = disputed && isFlakeDispute(A, fixed, blocking)
   let outcome = 'accepted'
   if (flake) outcome = 'flake'
@@ -2124,7 +2086,7 @@ function judgeFix(A) {
     rejection,
     outsidePaths: relative.filter(f => /^~?\//.test(f)),
     touchesProduction: Boolean(fixed.mergeResolvedLaneConflict) || relative.some(path => isProduction(path, A.productionPaths)),
-    answeredOutside: fixed.unchanged && answeredOutside(fixed, blocking, foldIn, carried),
+    answeredOutside: fixed.unchanged && answeredOutside(fixed, blocking, foldIn, raisedAtEarlierTip),
     checkpointMet: fixed.unchanged && checkpointMet(fixed, blocking),
     settled: everyFoldInSettled(fixed, blocking, foldIn),
     foldInDeclined: Object.fromEntries(foldIn.map((f, index) => [f.where, declinedReason(fixed, f, index)]).filter(([, reason]) => reason)),
@@ -2132,7 +2094,7 @@ function judgeFix(A) {
   }
 }
 
-return { judgeFix }
+return { proves, judgeFix }
 })()
 const review_js = (() => {
 const { courierReview } = courier_js
@@ -2257,6 +2219,45 @@ const driveFacts = `${scratchFacts(A.scratch)} Any drive you run keeps its pidfi
 
 return { DELEGATED_LINE, runPart, relay, printedLine, NO_CHECKOUT, laneFacts, localCheckFacts, turnFacts, driveFacts }
 })()
+const surface_js = (() => {
+const { A } = run_js
+const { relativeEntries } = where_js
+
+// Design advice for a lane that changes a surface: nothing here blocks a landing. The count is what the scope check relays from `aco brief --json`
+// (the length of touched_surfaces); it is undefined before the first check and null when the key is absent or malformed, which means unknown.
+const DESIGN_SKILL = 'atelier:design-interface'
+let surfaces
+const noteSurfaces = (relayed) => { surfaces = Number.isInteger(relayed) ? relayed : null }
+const surfaced = () => surfaces > 0
+
+// The sentence the builder and the fixers are briefed with, leading space included, or nothing.
+function surfaceFacts() {
+  if (surfaces === undefined) return ` After each commit, until \`aco brief ${A.item} --json\` lists a path under touched_surfaces, check it; once it does, load the ${DESIGN_SKILL} skill before changing what a person sees there.`
+  return surfaced() ? ` This lane changes a surface: load the ${DESIGN_SKILL} skill before changing what a person sees there.` : ''
+}
+
+// The tester's paragraph, opening with a line break, while the lane changes a surface.
+const surfaceTesterFacts = () => !surfaced() ? '' : `\nThis lane changes a surface. Only after every cell is judged, capture each changed view in a real browser at the two widths the ${DESIGN_SKILL} skill names (the repository's own UI rules may name others) and judge it against that skill. ` +
+  `Bound each capture on its own; a capture never decides a cell or the run's exit. Run it inside your probe-run drive, or in a probe-run of its own when no live drive runs, on an instance you start from $tree, never the operator's live stack. ` +
+  `Report it in design: capture is captured, test-only (every touched surface path is a test or fixture file) or gap (with a note); each observation is advice for a person, never a blocking finding.`
+
+const DESIGN_RESULT = {
+  type: 'object', required: ['capture'], description: 'only when the lane changes a surface',
+  properties: {
+    capture: { type: 'string', enum: ['captured', 'test-only', 'gap'] }, note: { type: 'string', description: 'why a capture is a gap' },
+    observations: { type: 'array', items: { type: 'object', required: ['where', 'text'], properties: { where: { type: 'string', description: 'the view and width' }, text: { type: 'string' } } } },
+  },
+}
+
+// The tester's history entry and follow-ups for its design report; a surface lane that reports none is recorded as not reported, and no observation is ever in place or blocking.
+function designRecord(answer, onSurface, tip, roots) {
+  if (!onSurface) return { entry: {}, followups: [] }
+  const { capture = 'not reported', note, observations = [] } = answer.design || {}
+  return { entry: { design: { capture, ...(note && { note }) } }, followups: relativeEntries(observations, roots).map(o => ({ where: o.where, text: o.text, owner: 'distributor', inPlace: false, stage: 'test', tip })) }
+}
+
+return { noteSurfaces, surfaced, surfaceFacts, surfaceTesterFacts, DESIGN_RESULT, designRecord }
+})()
 const sync_js = (() => {
 const { MERGEABLE_WHERE } = ci_js
 const { FULL_SHA } = record_js
@@ -2375,7 +2376,7 @@ async function laneTest(A) {
     if (!raw) return raw
     const answer = relativeAnswer(raw, A.roots)
     const blocking = answer.blocking
-    const design = designRecord(answer, A.surfaced, tip)
+    const design = designRecord(answer, A.surfaced, tip, A.roots)
     return {
       ...answer,
       recordingPlan: recordingPlan(answer, { onSurface: A.surfaced, names, tip, facts: A.laneFacts }),
@@ -2490,10 +2491,12 @@ const fixRangeOfTest = () => lastTestedTip && !sameCommit(lastTestedTip, run.tip
 const testPending = () => Boolean(pendingTest)
 const testAnswered = () => testSettled
 const heldTestFindings = () => testBlocking
+// Whether every finding of a fix batch is one the last tester round raised, on a tip other than the one the fixer gets.
+const raisedByTesterBefore = (findings, tip) => findings.every(finding => lastTestRaised.includes(finding)) && findings.length > 0 && !sameCommit(lastTestedTip, tip)
 // Review and tester (when the run declares one) both passed on the tip, so a CI read that stays refused leaves only the check runs for the head to read.
 const provenOnTip = () => approvedOn(run.history, run.tip) && (E2E_NONE !== undefined || passedOn(run.history, run.tip))
 
-return { TESTER_CI_PROOF_RULE, TESTER_PREPARE_RULE, TESTER_PROBE_BUSY_RULE, TESTER_FIX_RECHECK_SCOPE_RULE, laneTest, trackTest, takePendingTest, unusableTesterReason, recordUsableTest, carryHeldFindingsToStop, settleTesterAtStop, takeTestBlocking, fixRangeOfTest, testPending, testAnswered, heldTestFindings, provenOnTip }
+return { TESTER_CI_PROOF_RULE, TESTER_PREPARE_RULE, TESTER_PROBE_BUSY_RULE, TESTER_FIX_RECHECK_SCOPE_RULE, laneTest, trackTest, takePendingTest, unusableTesterReason, recordUsableTest, carryHeldFindingsToStop, settleTesterAtStop, takeTestBlocking, fixRangeOfTest, testPending, testAnswered, heldTestFindings, raisedByTesterBefore, provenOnTip }
 })()
 const segment_js = (() => {
 const { ENTRY_CONFLICT, RUNS_CHANGED, addRequest, approvesRevisedTip, beganRun, fixRoundsSince, laneRecord, resumedRunId, segmentRunId, stagesRan, storeProblem, storedEndTip, zeroCounts } = record_js
@@ -3062,7 +3065,7 @@ const { scopeFacts } = build_js
 const { MERGEABLE_WHERE, isCiCheckFinding, isCiFinding } = ci_js
 const { sameCommit } = commit_js
 const { FIX, TEST_STATES, fixerBrief } = fixbrief_js
-const { judgeFix } = fixjudge_js
+const { judgeFix, proves } = fixjudge_js
 const { foldInsInRange, inPlaceFollowups, numberFoldIns, recordFoldIns } = followup_js
 const { adoptAmendedBody, fixerBodyDuty, pullBodyReading, pullRequestBody, restCheckActions } = pullrequest_js
 const { fixProofEntries, foldInStage } = record_js
@@ -3075,7 +3078,7 @@ const { countFixRound } = segment_js
 const { driveFacts, laneFacts, localCheckFacts, printedLine, relay, runPart, turnFacts } = step_js
 const { surfaceFacts } = surface_js
 const { conflictedPathsOf, mergeReading } = sync_js
-const { provenOnTip } = test_js
+const { provenOnTip, raisedByTesterBefore } = test_js
 
 const FIX_DELTA_LEAD = `only this delta, the fixer's own commits: git log -p --first-parent --remerge-diff`
 const RESUME_AT_FIXER_RULE = `a new run with the arguments in resume starts at the fixer and reviews only its commits`
@@ -3105,7 +3108,7 @@ const travelsOn = (batch) => ({ ...batchOf(batch), deltaFrom: batch.origin.delta
 // A proof that ran and failed, or was not run without a reason or a removal, leaves its finding open; a resolved entry counts with its evidence.
 const reportsFixed = (entry) => entry.after !== TEST_STATES.failed && (entry.resolution === 'removed' || entry.after !== TEST_STATES.notRun || Boolean(entry.notRun?.trim()))
 const unfixedBy = (answered, blocking) => blocking.filter((_, index) => {
-  const named = (entry) => entry.finding === index + 1
+  const named = (entry) => proves(entry, index)
   return !((answered.regression || []).some(entry => named(entry) && reportsFixed(entry)) || (answered.resolved || []).some(entry => named(entry) && (entry.evidence || '').trim()))
 })
 
@@ -3246,7 +3249,7 @@ async function askFixer({ blocking, foldIn }, { source, round, carried, role, ti
   const brief = fixerBrief({ facts: `${laneFacts()} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr: run.pr, bodyDuty: fixerBodyDuty({ pr: run.pr, repoFlag: R, pullBody: pullRequestBody() }), tip: run.tip, source, round, branch: A.branch, blocking: listFindings(blocking), foldIns: numberFoldIns(foldIn), answers: A.answers, worktree: A.worktree })
   const answered = await relay({ label: `fix-${run.spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [tipBeforeFix, pathsArgument(answeredPaths), A.branch, nonce], nonce, brief, answerSchema: FIX, agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) } })
   if (!answered || answered.blocked || answered.problem || answered.commandFailed) return answered
-  return await runPart('lane-relay', judgeFix, { answer: answered, values: answered.values, findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldInEntries: foldIn, tip: run.tip, roots: run.checkoutRoots, worktree: A.worktree, sentPaths: answeredPaths, productionPaths: A.productionPaths, flakeRerunUsed: run.flakeRerunUsed, round, carried: Boolean(carried) })
+  return await runPart('lane-relay', judgeFix, { answer: answered, values: answered.values, findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldInEntries: foldIn, tip: run.tip, roots: run.checkoutRoots, worktree: A.worktree, sentPaths: answeredPaths, productionPaths: A.productionPaths, flakeRerunUsed: run.flakeRerunUsed, round, raisedAtEarlierTip: Boolean(carried) || raisedByTesterBefore(blocking, tipBeforeFix) })
 }
 
 async function fixRound(blocking, source, round, budgetKey, carried, stage = budgetKey) {

@@ -188,7 +188,8 @@ The design skill is advice and never blocks a landing:
   the branch's current head as `tip`; its actions name the body-settled run above for a
   finding the head settles instead. A fixer at an unchanged tip whose every carried finding
   is met at the tip (a `resolved` entry with evidence, or a removal that carried no diff)
-  or settled in a body goes on to review, mixed or not. Drop
+  or settled in a body goes on to review, mixed or not (the tester's findings of an
+  earlier tip have their own case under `resolved` below). Drop
   `deltaFrom` for a full review when the first review stopped early (limit,
   failure, architectural) or the body change adds requirements.
 - `answers`: none. What those commits answer, or the head's sentence on a finding
@@ -544,6 +545,12 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   equals the tip and the fixer commits nothing. A finding in
   `resolved` without evidence still fails at `fix` with "the fixer changed
   nothing".
+- The same holds in a run's own fix round when every blocking finding is the
+  tester's and the tip has moved since the tester started on it (a CI fix, say):
+  each finding listed in `resolved` with its evidence, the unchanged tip is
+  accepted without a review and the tester runs again on it with those findings;
+  its verdict decides. A CI or review finding of the current tip in the batch, or
+  a tester that started on the current tip, fails as above.
 - A fixer answers a finding as removed (dead code or a test that pins nothing)
   without copying a diff: the lane measures the diff of the finding's path in
   the fixer's commits (start tip to its tip, first-parent only, so a merge of

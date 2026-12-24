@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { testerLabels, runLane, resumeTip, resumeFixedTip, partReplaced, signedWith, resumeArgs, resumeFix, roundTip, roundRed, roundFix, reviewedRoundFix, roundReviews, heldTester, PASS, APPROVE, greenCi, tidy, redOnHead, run, redJob, tip, lane, reachesCi, required, check, ciAnswer, driveCi, tolerates, briefStates } from './lane_workflow_harness.mjs'
+import { testerLabels, runLane, resumeTip, resumeFixedTip, partReplaced, signedWith, resumeArgs, resumeFix, roundTip, roundRed, roundFix, reviewedRoundFix, roundReviews, heldTester, PASS, APPROVE, greenCi, satisfied, unchangedFix, tidy, redOnHead, run, redJob, tip, lane, reachesCi, required, check, ciAnswer, driveCi, tolerates, briefStates } from './lane_workflow_harness.mjs'
 
 const unproven = [
   ['a pending check', [check(required, 'pass'), check('Python: tests', 'pending')], /Python: tests/],
@@ -411,6 +411,53 @@ test('ci-budget-key: a fix round with green CI that carries only a tester findin
   assert.equal(result.status, 'ready-to-land', result.reason)
   assert.equal(result.spent.test, 1)
   assert.equal(result.spent.ci, 0)
+})
+
+// The tester raises lateFinding on the tip it started on, after a CI fix has moved the lane to roundTip(1); the second fixer finds it met and commits nothing.
+const testerFailed = { verdict: 'FAIL', blocking: [lateFinding], followups: [] }
+const metByTheCiFix = (finding = 1) => satisfied(lateFinding, 'tests/flow.py already passes at the tip', finding)
+const nothingToDo = (resolved) => ({ ...unchangedFix, head: roundTip(1), resolved })
+const testerAnswersAfterTheCiFix = ({ raised = testerFailed, ciAtAnswer = greenCi(roundTip(1)), resolved = [metByTheCiFix()], retest = PASS } = {}) => {
+  const tester = heldTester()
+  return runLane(resumeArgs, {
+    'r0-review': APPROVE, 'e2e-0': tester.answer, 'e2e-1': retest,
+    'ci-0': roundRed(0), 'ci-1': ciAtAnswer, 'ci-2': greenCi(roundTip(1)), 'ci-3': greenCi(roundTip(1)),
+    'fix-1': reviewedRoundFix(1), 'r1-review': () => { tester.resolve(raised); return APPROVE }, 'fix-2': nothingToDo(resolved), 'fix-3': nothingToDo(resolved),
+  })
+}
+
+for (const [what, raised] of [['without a test draft', testerFailed], ['with a test draft', { ...testerFailed, blocking: [{ ...lateFinding, testDraft: '/s/flow_test.py' }] }]]) {
+  test(`a tester finding ${what} that a CI fix already met sends the current tip to a new tester`, tolerates, async () => {
+    const { result, launchedAgents, agentCalls } = await testerAnswersAfterTheCiFix({ raised })
+    assert.equal(result.status, 'ready-to-land', result.reason)
+    assert.deepEqual(testerLabels(launchedAgents), ['e2e-0', 'e2e-1'])
+    assert.ok(!launchedAgents.includes('r2-review'))
+    assert.match(agentCalls['e2e-1'].prompt, /flow\.py:9/)
+    assert.equal(result.tip, roundTip(1))
+  })
+}
+
+test('a fixer claim that a tester finding is met does not land the lane when the new tester raises it again', tolerates, async () => {
+  const { result } = await testerAnswersAfterTheCiFix({ retest: testerFailed })
+  assert.deepEqual([result.status, result.reason], ['unresolved', 'a finding came back unchanged after its fix'])
+})
+
+for (const [what, shape] of [
+  ['the tester finding lacks evidence', { resolved: [satisfied(lateFinding, ' ', 1)] }],
+  ['a CI finding of the current tip is in the batch', { ciAtAnswer: roundRed(1), resolved: [metByTheCiFix(1), metByTheCiFix(2)] }],
+]) {
+  test(`an unchanged tip still fails when ${what}, although the tester started on an earlier tip`, tolerates, async () => {
+    const { result, launchedAgents } = await testerAnswersAfterTheCiFix(shape)
+    assert.deepEqual([result.status, result.stage], ['failed', 'fix'])
+    assert.match(result.reason, /the fixer changed nothing/)
+    assert.deepEqual(testerLabels(launchedAgents), ['e2e-0'])
+  })
+}
+
+test('an unchanged tip still fails when the tester started on the current tip', tolerates, async () => {
+  const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': testerFailed, 'ci-0': greenCi(resumeArgs.tip), 'fix-1': { ...unchangedFix, resolved: [metByTheCiFix()] } })
+  assert.deepEqual([result.status, result.stage], ['failed', 'fix'])
+  assert.match(result.reason, /the fixer changed nothing/)
 })
 
 test('ci-budget-key: a fix round with red CI but no failing entry and no tester finding charges the ci budget', tolerates, async () => {

@@ -2,7 +2,7 @@ import { scopeFacts } from './build.js'
 import { MERGEABLE_WHERE, isCiCheckFinding, isCiFinding } from './ci.js'
 import { sameCommit } from './commit.js'
 import { FIX, TEST_STATES, fixerBrief } from './fixbrief.js'
-import { judgeFix } from './fixjudge.js'
+import { judgeFix, proves } from './fixjudge.js'
 import { foldInsInRange, inPlaceFollowups, numberFoldIns, recordFoldIns } from './followup.js'
 import { adoptAmendedBody, fixerBodyDuty, pullBodyReading, pullRequestBody, restCheckActions } from './pullrequest.js'
 import { fixProofEntries, foldInStage } from './record.js'
@@ -15,7 +15,7 @@ import { countFixRound } from './segment.js'
 import { driveFacts, laneFacts, localCheckFacts, printedLine, relay, runPart, turnFacts } from './step.js'
 import { surfaceFacts } from './surface.js'
 import { conflictedPathsOf, mergeReading } from './sync.js'
-import { provenOnTip } from './test.js'
+import { provenOnTip, raisedByTesterBefore } from './test.js'
 
 export const FIX_DELTA_LEAD = `only this delta, the fixer's own commits: git log -p --first-parent --remerge-diff`
 export const RESUME_AT_FIXER_RULE = `a new run with the arguments in resume starts at the fixer and reviews only its commits`
@@ -45,7 +45,7 @@ const travelsOn = (batch) => ({ ...batchOf(batch), deltaFrom: batch.origin.delta
 // A proof that ran and failed, or was not run without a reason or a removal, leaves its finding open; a resolved entry counts with its evidence.
 const reportsFixed = (entry) => entry.after !== TEST_STATES.failed && (entry.resolution === 'removed' || entry.after !== TEST_STATES.notRun || Boolean(entry.notRun?.trim()))
 const unfixedBy = (answered, blocking) => blocking.filter((_, index) => {
-  const named = (entry) => entry.finding === index + 1
+  const named = (entry) => proves(entry, index)
   return !((answered.regression || []).some(entry => named(entry) && reportsFixed(entry)) || (answered.resolved || []).some(entry => named(entry) && (entry.evidence || '').trim()))
 })
 
@@ -186,7 +186,7 @@ async function askFixer({ blocking, foldIn }, { source, round, carried, role, ti
   const brief = fixerBrief({ facts: `${laneFacts()} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr: run.pr, bodyDuty: fixerBodyDuty({ pr: run.pr, repoFlag: R, pullBody: pullRequestBody() }), tip: run.tip, source, round, branch: A.branch, blocking: listFindings(blocking), foldIns: numberFoldIns(foldIn), answers: A.answers, worktree: A.worktree })
   const answered = await relay({ label: `fix-${run.spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [tipBeforeFix, pathsArgument(answeredPaths), A.branch, nonce], nonce, brief, answerSchema: FIX, agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) } })
   if (!answered || answered.blocked || answered.problem || answered.commandFailed) return answered
-  return await runPart('lane-relay', judgeFix, { answer: answered, values: answered.values, findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldInEntries: foldIn, tip: run.tip, roots: run.checkoutRoots, worktree: A.worktree, sentPaths: answeredPaths, productionPaths: A.productionPaths, flakeRerunUsed: run.flakeRerunUsed, round, carried: Boolean(carried) })
+  return await runPart('lane-relay', judgeFix, { answer: answered, values: answered.values, findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldInEntries: foldIn, tip: run.tip, roots: run.checkoutRoots, worktree: A.worktree, sentPaths: answeredPaths, productionPaths: A.productionPaths, flakeRerunUsed: run.flakeRerunUsed, round, raisedAtEarlierTip: Boolean(carried) || raisedByTesterBefore(blocking, tipBeforeFix) })
 }
 
 export async function fixRound(blocking, source, round, budgetKey, carried, stage = budgetKey) {

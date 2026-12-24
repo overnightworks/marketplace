@@ -11,6 +11,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from script_under_test import HOOKS_DIRECTORY
 
 DELEGATED_LINE = "Fixture brief opener: do only this brief."
 CONTRACT_MARKER = "secret-contract-marker"
@@ -74,6 +75,14 @@ class HookMachine:
         link = self.home / ".claude" / "CLAUDE.md"
         link.unlink(missing_ok=True)
         link.symlink_to(target or self.contract_directory / "CONTRACT.md")
+
+
+def registered_hooks() -> list[tuple[str, str | None, dict[str, object]]]:
+    """Every hook the plugin registers with the host, as its event, its group's matcher and its entry."""
+    plugin = HOOKS_DIRECTORY.parent
+    manifest = json.loads((plugin / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    events = json.loads((plugin / manifest["hooks"]).read_text(encoding="utf-8"))["hooks"]
+    return [(event, group.get("matcher"), hook) for event, groups in events.items() for group in groups for hook in group["hooks"]]
 
 
 def age_past_pruning(state_file: Path) -> None:

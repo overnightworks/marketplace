@@ -63,9 +63,10 @@ claude.ai.
    It runs only under Claude Code. Exit 0: every path moved. Exit 1: refused,
    nothing moved. Exit 2: it cannot run, or a move failed and the rest stayed in
    place. Tell him what moved and what did not, how to restore and the 30-day
-   sentence, as the report says. Uncommitted or untracked files in a clone, an
-   entry in use and a change since the page are not checked: name them to him
-   when you know of one.
+   sentence, as the report says. Uncommitted or untracked files in a clone, a
+   bare repository's commits, a key directory nested below an entry
+   (`backup/.ssh/`), an entry in use and a change since the page are not
+   checked: name them to him when you know of one.
 
 Never open an entry the page lists, never read the state file, never print or
 paste anything from the page into an issue, a pull request or a comment. Until

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from hook_fixtures import DELEGATED_LINE, HookMachine, age_past_pruning, fire_hook, injected_context, install_fake
+from hook_fixtures import DELEGATED_LINE, HookMachine, age_past_pruning, fire_hook, injected_context, install_fake, registered_hooks
 from script_under_test import HOOKS_DIRECTORY, load_script
 
 
@@ -323,8 +323,10 @@ def test_a_read_past_the_hooks_own_time_limit_is_said_and_the_call_is_ended(
 
 
 def test_the_hooks_own_time_limit_lies_under_the_host_timeout() -> None:
-    hooks = json.loads((HOOKS_DIRECTORY / "claude-hooks.json").read_text())["hooks"]["UserPromptSubmit"][0]["hooks"]
-    timeout = next(hook["timeout"] for hook in hooks if hook["command"].endswith("fleet_plans.py\""))
+    timeout = next(
+        hook["timeout"] for event, _, hook in registered_hooks()
+        if event == "UserPromptSubmit" and hook["command"].endswith("fleet_plans.py\"")
+    )
 
     assert fleet_plans.READ_SECONDS < timeout
 

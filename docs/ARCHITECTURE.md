@@ -71,6 +71,10 @@ flowchart LR
   tracked `.claude/settings.json` names its role file (`agent`) and the role aco
   stores on its cards and steps (`env.ACO_ROLE`), and the reader refuses an
   `agent` there that names no session role.
+- The operator's two PC skills, `/pc-security` and `/pc-tidy`, live under
+  `plugins/atelier/skills/` and run only when he types them. Both scan the home's
+  files for secrets through one wrapper, `pc-security/scripts/scan_home.py`,
+  which never shows a value.
 - The lane is one workflow script, `plugins/atelier/workflows/lane.js`, because
   the Workflow runtime loads no module and snapshots only the script a run
   starts with. Its sources under `plugins/atelier/lane/` are ES modules without
@@ -223,7 +227,9 @@ substitution inside it), the script under another name and a forged or inherited
 it. The boundary that stops a
 non-cooperative agent is an OS user of its own for each agent; what the script
 itself refuses (an entry not listed, a platform host path, a key store, a
-browser profile, an unpushed commit, a mount point) holds for every caller.
+browser profile, an unpushed commit, a mount point) holds for every caller, with
+two exceptions it does not check: a bare repository's commits and a key directory
+nested below an entry (`backup/.ssh/`).
 
 Only Claude Code runs the hooks; their file, `hooks/claude-hooks.json`, is named
 in `.claude-plugin/plugin.json` alone, so Codex and Antigravity do not discover

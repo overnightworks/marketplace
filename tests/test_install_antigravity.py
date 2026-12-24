@@ -119,15 +119,28 @@ def test_installs_staged_antigravity_plugin_when_agy_is_on_path(
         assert "model: inherit" in content
 
 
-def test_staged_session_restart_skill_resolves_its_hook_import(machine: Machine, tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "script",
+    sorted(
+        path.relative_to(install.ATELIER_PLUGIN)
+        for path in install.ATELIER_PLUGIN.glob("skills/*/scripts/*.py")
+    ),
+    ids=Path.as_posix,
+)
+def test_staged_skill_script_resolves_its_imports(machine: Machine, tmp_path: Path, script: Path) -> None:
     captured = tmp_path / "captured"
     machine.install_provider("agy", {"capture_to": str(captured)})
 
     assert install.main([]) == 0
 
-    staged_script = captured / "skills" / "session-restart" / "scripts" / "restart_sessions.py"
+    # -I leaves out the script's own directory, which running the script itself puts first.
+    load = (
+        "import os, runpy, sys; "
+        "sys.path.insert(0, os.path.dirname(sys.argv[1])); "
+        "runpy.run_path(sys.argv[1])"
+    )
     loaded = subprocess.run(
-        [sys.executable, "-I", "-c", "import runpy, sys; runpy.run_path(sys.argv[1])", str(staged_script)],
+        [sys.executable, "-I", "-c", load, str(captured / script)],
         capture_output=True,
         text=True,
         check=False,

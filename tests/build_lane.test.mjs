@@ -101,6 +101,7 @@ for (const [refusal, parts, message] of [
   ['an exported list', [part('a.js', 'const a = 1', 'export { a }')], /^a\.js:2 holds an import or export form/],
   ['an exported let', [part('a.js', 'export let a = 1')], /^a\.js:1 holds an import or export form .* no exported let/],
   ['an indented export', [part('a.js', '  export const a = 1')], /^a\.js:1 holds an import or export form/],
+  ['a dynamic import inside a line', [part('a.js', "const late = async () => (await import('./b.js')).b")], /^a\.js:1 holds an import or export form/],
 ]) {
   test(`the join refuses ${refusal}, naming the part`, () => {
     assert.throws(() => scopedBlocks([...parts, returning('1')]), { message })

@@ -28,8 +28,8 @@ const REVIEWER_AGENT = new URL('../plugins/atelier/agents/code-reviewer.md', imp
 const FRONT_MATTER = /^---\n[\s\S]*?\n---\n/
 const BAKED_MODULE = 'baked.js'
 export const BAKED_PATH = fileURLToPath(new URL(BAKED_MODULE, SOURCES))
-// The only import and export forms of a part: every other line that starts with import or export is refused.
-const MODULE_LINE = /^\s*(import|export)\b/
+// The only import and export forms of a part: every other line that starts with import or export, or calls import anywhere, is refused.
+const MODULE_LINE = /^\s*(import|export)\b|\bimport\s*\(/
 const NAMED_IMPORT = /^import \{ ([\w$]+(?:, [\w$]+)*) \} from '\.\/(\w+)\.js'$/
 const NAMED_EXPORT = /^export (?:const|(?:async )?function) ([\w$]+)/
 const SHARED_BLOCK = /^# relay-shared: begin\n.*"""\n([\s\S]*?)\n"""\)\n# relay-shared: end$/m

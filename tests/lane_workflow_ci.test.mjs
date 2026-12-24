@@ -143,11 +143,14 @@ test('without repo the CI brief runs the rules read in the worktree', async () =
 
 const drivePassingCi = (options) => runLane({ ...lane, foldIn: [tidy] }, { ...reachesCi, 'ci-0': ciAnswer([check(required, 'pass')]) }, options)
 
-test('a CI part that throws fails the lane at ci naming the error', async () => {
-  const { result } = await drivePassingCi({ transform: partReplaced('laneCi', "throw new Error('the child exploded')") })
-  assert.deepEqual([result.status, result.stage], ['failed', 'ci'])
-  assert.match(result.reason, /the child exploded/)
-})
+for (const [what, part] of [['the CI watcher', 'laneCi'], ['the reading of the CI values', 'readCi']]) {
+  test(`a CI part that throws in ${what} fails the lane at ci naming the error and no printed line`, async () => {
+    const { result } = await drivePassingCi({ transform: partReplaced(part, "throw new Error('the child exploded')") })
+    assert.deepEqual([result.status, result.stage], ['failed', 'ci'])
+    assert.match(result.reason, /the child exploded/)
+    assert.doesNotMatch(result.reason, /the printed line/)
+  })
+}
 
 const redCi = (names, baseChecks) => ciAnswer([check(required, 'pass'), ...names.map(name => check(name, 'fail'))], { green: false, failing: names.map(redOnHead), ...(baseChecks ? { baseChecks } : {}) })
 

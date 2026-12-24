@@ -19,11 +19,11 @@ const LANE_BUNDLE = new URL('../plugins/atelier/workflows/lane.js', import.meta.
 export const laneSource = () => fs.readFileSync(LANE_BUNDLE, 'utf8').replace(/^export const meta/m, `${' '.repeat('export '.length)}const meta`)
 // Puts the statements right behind the declaration in the bundle source.
 const insertedAfter = (source, declaration, statements, missing) => {
-  if (!source.includes(declaration)) throw new Error(missing)
+  if (!declaration || !source.includes(declaration)) throw new Error(missing)
   return source.replace(declaration, `${declaration}\n${statements}\n`)
 }
-// Makes the named part of the bundle (laneBuild, laneCi, laneRelay, laneReview, laneTest) run the given statements first, so a test can break one part.
-export const partReplaced = (part, statements) => (source) => insertedAfter(source, `async function ${part}(A) {`, statements, `the bundle has no part ${part}`)
+// Makes the named part of the bundle (laneBuild, laneCi, laneRelay, laneReview, laneTest, readCi) run the given statements first, so a test can break one part.
+export const partReplaced = (part, statements) => (source) => insertedAfter(source, new RegExp(`function ${part}\\(.*\\) \\{`).exec(source)?.[0], statements, `the bundle has no part ${part}`)
 // Adds to every lane result a `probe` field holding the named values of one part, which the part's scope hides from the rest of the script.
 export const resultProbed = (part, names) => ({
   transform: (source) => {

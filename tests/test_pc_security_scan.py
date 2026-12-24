@@ -122,12 +122,15 @@ def test_a_run_on_a_github_runner_is_judged_like_any_other(scene, monkeypatch):
     assert "~/notes/config.txt  aws-access-token ×1 (line 1)" in scene.page
 
 
-def test_an_interrupted_scan_says_so_in_one_line_keeps_the_earlier_state_and_empties_the_scratch(scene):
+@pytest.mark.parametrize(
+    "mode", ["interrupt", "interrupt-as-it-finishes"], ids=["while-quality-runs", "as-quality-finishes"]
+)
+def test_an_interrupted_scan_says_so_in_one_line_keeps_the_earlier_state_and_empties_the_scratch(scene, mode):
     scene.plant("notes/config.txt", f"token = {FAKE_KEY}\n")
     scene.run()
     kept = (scene.page, (scene.state / scan_home.STATE_FILE).read_text())
 
-    scene.monkeypatch.setenv("FAKE_MODE", "interrupt")
+    scene.monkeypatch.setenv("FAKE_MODE", mode)
     assert scene.run("--full") == 130
     streams = scene.streams()
     assert "interrupted" in streams

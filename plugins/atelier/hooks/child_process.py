@@ -3,6 +3,7 @@ except the launcher and the printer, which run standalone."""
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import signal
@@ -54,7 +55,8 @@ def _run_in_own_group(argv: Sequence[str], handed: bytes | None, timeout: float 
         try:
             stdout, stderr = process.communicate(handed, timeout=timeout)
         except BaseException:
-            os.killpg(process.pid, signal.SIGKILL)
+            with contextlib.suppress(ProcessLookupError):  # the group is already gone when the program was reaped
+                os.killpg(process.pid, signal.SIGKILL)
             process.communicate()
             raise
     return subprocess.CompletedProcess(resolved, process.returncode, stdout, stderr)

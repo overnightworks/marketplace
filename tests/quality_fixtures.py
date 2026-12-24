@@ -41,6 +41,9 @@ if mode == "hang":
 if mode == "interrupt":
     os.kill(os.getppid(), signal.SIGINT)
     time.sleep(30)
+if mode == "interrupt-as-it-finishes":
+    os.kill(os.getppid(), signal.SIGINT)
+    sys.exit(0)
 hits, gone, contents = [], [], []
 for position, name in enumerate(names, 1):
     if name.endswith("vanishing.txt") or mode == "unchecked:" + os.path.basename(name):

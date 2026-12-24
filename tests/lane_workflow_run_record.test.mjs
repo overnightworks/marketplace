@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { laneRecord } from '../plugins/atelier/lane/record.js'
-import { acoAnswer, runLane, goOnLine, copiedWith, withoutEmpty, resultProbed, resumedLane, built, resumeArgs, resumeTip, tidy, reachesTheEnd, APPROVE, satisfied, unchangedFix, PASS, greenCi, noWait, resumeFix, roundTip, roundRed, reviewedRoundFix, roundReviews, heldTester, defectWithoutDraft, storedLane, builtLane, gateRaises, docsFinding, olderTip, storedOwnRun, resumeFixedTip, driveCi, ciAnswer, check, required, redJob } from './lane_workflow_harness.mjs'
+import { acoAnswer, runLane, goOnLine, copiedWith, withoutEmpty, resultProbed, resumedLane, built, resumeArgs, resumeTip, tidy, reachesTheEnd, APPROVE, satisfied, unchangedFix, PASS, greenCi, noWait, resumeFix, roundTip, roundRed, reviewedRoundFix, roundReviews, heldTester, mergeOnlyFix, mergedOnlyTip, conflictsWithMain, defectWithoutDraft, storedLane, builtLane, gateRaises, docsFinding, olderTip, storedOwnRun, resumeFixedTip, driveCi, ciAnswer, check, required, redJob } from './lane_workflow_harness.mjs'
 
 const worktreeHead = 'ab'.repeat(20)
 const FULL_SHA = /^[0-9a-f]{40}$/
@@ -423,7 +423,7 @@ test('run-record: the stored runs of a segmented lane sum to the totals and the 
   assert.equal(callsOf(run.laneRecordCalls, 'add').length, 3)
   const stored = storedLane(run)
   for (const kind of ['fix_rounds', 'blocking', 'misses', 'verdicts']) assert.deepEqual(stored[kind], unsplitOf(run)[kind])
-  assert.deepEqual(stored.verdicts.map(verdict => verdict.sha), [resumeTip, fixedTip])
+  assert.deepEqual(stored.verdicts.map(verdict => [verdict.stage, verdict.sha]), [['review', resumeTip], ['test', resumeTip], ['review', fixedTip], ['test', fixedTip]])
   assert.deepEqual(stored.misses, { review: 0, gate: 0, ci: 0, test: 1 })
 })
 
@@ -504,7 +504,7 @@ test('run-record: a fixer that answers in the pull request body at an unchanged 
   const run = await runLane(resumeArgs, answers)
   assert.equal(run.result.status, 'ready-to-land', run.result.reason)
   assert.ok(callsOf(run.laneRecordCalls, 'add').length > 0)
-  assert.deepEqual(storedLane(run).verdicts.at(-1), approvalAt('review', resumeTip))
+  assert.deepEqual(storedLane(run).verdicts.filter(verdict => verdict.stage === 'review').at(-1), approvalAt('review', resumeTip))
 })
 
 test('run-record: a review approval beside a gate revision on a material lane is stored before the fixer starts', async () => {
@@ -684,3 +684,46 @@ for (const [name, { answer, reason }] of Object.entries(loudEndings)) {
     assert.match(result.reason, reason)
   })
 }
+
+// The tester's verdict stands beside the review and gate verdicts, with the commit the tester measured.
+const testVerdicts = (run) => storedLane(run).verdicts.filter(verdict => verdict.stage === 'test')
+
+for (const [name, answers, expected] of [
+  ['a tester that passes stores an approval of its tip', { 'e2e-0': PASS }, [approvalAt('test', resumeTip)]],
+  ['a tester that fails stores a revision of the tip it measured, and its re-run on the fix an approval of that one', segmentedAnswers, [{ stage: 'test', verdict: 'revise', sha: resumeTip }, approvalAt('test', fixedTip)]],
+  ['a tester that refuses to measure stores no verdict', { 'e2e-0': { ...PASS, verdict: 'failed', refusal: 'the tree was dirty', testedTip: '' } }, []],
+  ['a tester that measured another tip stores no verdict', { 'e2e-0': { ...PASS, testedTip: olderTip } }, []],
+]) {
+  test(`run-record: ${name}`, async () => {
+    const run = await runLane(resumeArgs, { ...readyAnswers, 'ci-0': greenCi(resumeTip), ...answers })
+    assert.deepEqual(testVerdicts(run), expected)
+  })
+}
+
+test('run-record: a tester that answers in a later segment than it started in stores its verdict there at the tip it measured, with test in ran', async () => {
+  const tester = heldTester()
+  const answers = { 'r0-review': APPROVE, 'e2e-0': tester.answer, 'ci-0': roundRed(0), 'fix-1': reviewedRoundFix(1), 'r1-review': () => { tester.resolve(PASS); return APPROVE }, 'ci-1': greenCi(roundTip(1)) }
+  const run = await runLane(resumeArgs, answers)
+  assert.equal(run.result.status, 'ready-to-land', run.result.reason)
+  assert.deepEqual(testVerdicts(run), [approvalAt('test', resumeTip)])
+  // The segment the tester started in stored no verdict; a later one holds it, and names test in its --ran.
+  const records = run.writtenRecords.map(written => JSON.parse(written))
+  assert.ok(records.findIndex(record => record.verdicts.some(verdict => verdict.stage === 'test')) > 1)
+})
+
+// The tester's findings are answered by a clean merge of main, which no review judges, so the tester's pass on the merged tip is the newest stored verdict.
+const testedUnreviewedTip = { 'r0-review': APPROVE, 'e2e-0': { verdict: 'FAIL', blocking: [conflictsWithMain], followups: [] }, 'ci-0': greenCi(resumeTip), 'fix-1': mergeOnlyFix, 'e2e-1': PASS, 'ci-1': greenCi(mergedOnlyTip) }
+
+test('run-record: a tester pass on a tip no review judged does not make the lane ready to land', async () => {
+  const run = await runLane(resumeArgs, testedUnreviewedTip)
+  assert.deepEqual(storedLane(run).verdicts.at(-1), approvalAt('test', mergedOnlyTip))
+  assert.deepEqual([run.result.status, run.result.stage], ['awaiting-head', 'record'])
+  assert.ok(run.result.reason.includes(`the last verdict judged ${resumeTip}`), run.result.reason)
+})
+
+test('run-record: a tester pass on a tip no review judged offers no landing by the check runs when CI cannot be read', async () => {
+  const unreachable = { network_error: 'gh: API rate limit exceeded for user ID 1. (HTTP 403)', network_fails: 'always' }
+  const { result } = await runLane(resumeArgs, { ...testedUnreviewedTip, 'ci-read-1': unreachable }, noWait)
+  assert.equal(result.status, 'awaiting-head', result.reason)
+  assert.ok(!(result.requiredHeadActions ?? []).some(action => action.includes('check-runs')), JSON.stringify(result.requiredHeadActions))
+})

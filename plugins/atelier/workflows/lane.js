@@ -18,7 +18,7 @@ const baked_js = (() => {
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"exhausted":[],"quotas":[],"slept":0,"until":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"begin":{"start":{"code":0,"err":""},"begin":{"code":0,"err":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":""},"add":{"code":0,"err":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}}}
 const PRINTER_BLOB = '3f3bc3dd22aac2456c66aa18904c73597413958c'
 const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
-const LANE_BUILD = '3eeb986ab4858ee6'
+const LANE_BUILD = '252a1daa911ef550'
 
 return { RELAY_SHARED, PRINTER_BLOB, REVIEWER_RULES, LANE_BUILD }
 })()
@@ -463,6 +463,58 @@ async function storedRecording(e2e, relay) {
 }
 
 return { recordingTesterFacts, RECORDING_RESULT, recordingPlan, storedRecording }
+})()
+const reviewrange_js = (() => {
+const { sameCommit } = commit_js
+
+const READ_BODIES_LIVE_RULE = `Read the item body and the pull request body live`
+
+const WHOLE_LANE = 'the whole lane: git diff origin/main...HEAD'
+
+// The whole lane, with the head's answers when no delta carries them: they say what the lane's commits answer, which a review without a delta would otherwise not know.
+const wholeLaneRange = (answers, deltaFrom) => answers && !deltaFrom ? `${WHOLE_LANE}. The head's answers to findings of earlier runs, which commits of the lane may answer:\n${answers}` : WHOLE_LANE
+
+const headsDeltaLead = deltaFrom => `only this delta: git log -p --first-parent --remerge-diff ${deltaFrom}..HEAD`
+
+// What a review of the head's delta reads, and what those commits answer.
+function deltaReading({ deltaFrom, answers, pullRun }) {
+  const unseen = pullRun ? `the commits since the approved tip, which bring the lane up to date with main (main's clean changes are not shown; a lane edit inside a merge of main is)` : 'fix commits made for earlier blocking findings that no reviewer has seen yet'
+  // A pull run's merge answers no finding, so without the head's answers it names none.
+  const answered = pullRun && !answers ? '' : ` They answer:\n${answers || '(see the commit messages in the range)'}`
+  return `${headsDeltaLead(deltaFrom)} — ${unseen}.${answered}`
+}
+
+// A round with a fixer's batch that no delta bounds reads the whole lane, with the fixer's own range or its fold-ins.
+function wholeLaneWithFix(fix, { whole, delta, nothingNewSinceDelta }) {
+  const wholeLane = fix.checkpointMet || nothingNewSinceDelta ? whole : delta || whole  // a complete checkpoint has no fix commits: review as a first build
+  return { from: undefined, range: fix.range
+    ? `${delta || whole}. It includes the fixer's commits for the head's carried-over findings, described next as a delta to look at closely; review the whole lane, not only that delta:\n${fix.range}`
+    : `${wholeLane}${fix.foldInsText}` }
+}
+
+// The re-check after a fixer answered outside its commits: what is new, the head's answers and the bodies as they stand now.
+function answeredOutsideRange({ deltaFrom, answers, tip, item, repoFlag, bodyReading, fix }) {
+  const unchanged = sameCommit(deltaFrom, tip)
+  const what = unchanged ? 'the unchanged tip' : 'the tip'
+  const scope = unchanged ? 'no commit is new, so judge the whole tip: git diff origin/main...HEAD' : 'only this delta: git diff ' + deltaFrom + '..HEAD'
+  return { from: fix.deltaFrom, range: `${scope}. The head's answers:\n${answers || '(none)'}\n${fix.range}\n${READ_BODIES_LIVE_RULE} (gh issue view ${item}${repoFlag} --json body --jq .body); ${bodyReading} for each finding say whether it still holds, and whether ${what} does more or less than the changed body asks.` }
+}
+
+// The range the first review round reads, and the commit it reviews from (none: the whole lane). Without a fixer's batch the head's
+// deltaFrom bounds it; with one the fixer's own range joins it. A fixer that changed nothing but answered in a body leaves no commit to
+// diff, so the re-check judges the whole tip against the bodies as they stand now.
+function firstReviewRange({ deltaFrom, answers, tip, item, repoFlag, bodyReading, fix, pullRun }) {
+  const whole = wholeLaneRange(answers, deltaFrom)
+  const delta = deltaFrom && deltaReading({ deltaFrom, answers, pullRun })
+  if (!fix) return { range: delta || whole, from: deltaFrom }
+  const nothingNewSinceDelta = !fix.range && !fix.answeredOutside && sameCommit(deltaFrom, tip)  // an unchanged tip at deltaFrom leaves an empty delta
+  const asDelta = deltaFrom && !fix.checkpointMet && !nothingNewSinceDelta  // without deltaFrom the round covers the whole lane
+  if (!asDelta) return wholeLaneWithFix(fix, { whole, delta, nothingNewSinceDelta })
+  if (!fix.answeredOutside) return { from: fix.deltaFrom, range: `${headsDeltaLead(deltaFrom)} — fixes no reviewer has seen yet.${fix.mergeLines || ''} They answer:\n${answers || ''}\n${fix.findingsText}${fix.proofNotes}${fix.foldInsText}` }
+  return answeredOutsideRange({ deltaFrom, answers, tip, item, repoFlag, bodyReading, fix })
+}
+
+return { READ_BODIES_LIVE_RULE, WHOLE_LANE, firstReviewRange }
 })()
 const schemas_js = (() => {
 // The criterion the briefs and the schemas state for a follow-up the fixer resolves in place; the contract's section "Reviews" owns it.
@@ -988,6 +1040,63 @@ function openFollowups() {
 const raisedBeforeTip = (open) => open.filter(f => f.tip && !sameCommit(f.tip, run.tip))
 
 return { inPlaceFollowups, recordFoldIns, foldedFollowups, numberFoldIns, foldInsInRange, openFollowups, raisedBeforeTip }
+})()
+const sampled_js = (() => {
+const { approvesRange } = record_js
+const { WHOLE_LANE } = reviewrange_js
+const { A, MATERIAL, MODEL_PROVIDER, ROUTING, run } = run_js
+
+// One normal lane in ten also gets the final gate (docs/contract/HEAD.md, Re-measurement): the gate reviews the tip the review approved, on its own, so the blocking findings it raises
+// are the ones one review let through. The look is a measurement, so one that ends without a verdict is skipped and leaves nothing in the record; a re-check it owes is never skipped.
+const SAMPLE_EVERY = 10
+// The round states in which the gate gave no verdict.
+const LOOK_WITHOUT_VERDICT = new Set(['limited', 'hung', 'brief-mismatch', 'no-brief-record', 'failed'])
+let sampled = false  // the lane's gate ran as the sample or as the re-check an earlier run owed
+let sampledSkip = null  // why the sampled look was skipped
+let gateOwesWholeLane = false  // a lost run owes the gate on the whole lane in the first review round, whatever range the review reads
+const sampledView = () => ({ sampled: sampledSkip ? 'skipped' : sampled, ...(sampledSkip && { sampledReason: sampledSkip }) })
+// The look as the record states it: the sample taken or the owed re-check run, the look skipped, or no look due.
+const recordedSample = () => ({ true: 'taken', false: 'none', skipped: 'skipped' })[sampledView().sampled]
+
+// What the first begin's read of the stored runs leaves the lane to do: the gap of a read that failed, or whether to take the sample or to re-check the gate: owed after a stored REVISE or a lost run.
+function sampledDuty(read) {
+  const none = { take: false, owed: false }
+  if (MATERIAL || Number(A.item) % SAMPLE_EVERY !== 0) return none
+  if (read.gap) return { gap: read.gap }
+  // A lost run may have run the gate and said anything, so the lane owes the gate on the whole lane like a stored REVISE: its look is never skipped.
+  const owed = read.lastGate === 'revise' || Boolean(read.lost)
+  sampled = owed
+  gateOwesWholeLane = Boolean(read.lost)
+  return { take: !owed && !read.gateRan, owed }
+}
+
+// The range a lost run owes the gate, handed out once: the first review round takes it, whatever range that round reads.
+function takeOwedGateRange() {
+  const owed = gateOwesWholeLane
+  gateOwesWholeLane = false
+  return owed ? WHOLE_LANE : undefined
+}
+
+// The one look at the whole lane on the tip the review approved, in the round of that approval so the existing miss rule counts no miss for it.
+// Returns the point of the run that round belongs to, or null when the gate would give no independent look.
+function takeSample(gateProvider) {
+  if (MODEL_PROVIDER[ROUTING.build.model] === gateProvider) {
+    sampledSkip = `the gate (${ROUTING.gate.model}) runs on the builder's provider, so it gives no independent look`
+    return null
+  }
+  const approval = run.history.findLast(approvesRange)
+  sampled = true
+  return { after: approval.after }
+}
+
+// A look that ended without a verdict is skipped and leaves nothing in the record.
+function skipSampledLook(round) {
+  sampled = false
+  sampledSkip = round.verdict.reason ?? `the gate returned no verdict (${round.verdict.state})`
+  return null
+}
+
+return { LOOK_WITHOUT_VERDICT, sampledView, recordedSample, sampledDuty, takeOwedGateRange, takeSample, skipSampledLook }
 })()
 const scratch_js = (() => {
 // The one sentence that keeps an agent of a lane out of what other lanes keep in the session scratchpad, for every agent that can write a file.
@@ -1676,7 +1785,6 @@ return { judgeFix }
 })()
 const review_js = (() => {
 const { RELAY_SHARED, REVIEWER_RULES } = baked_js
-const { sameCommit } = commit_js
 const { claudeUsageLimitOf, settledAgent } = limit_js
 const { VERDICT_STAGES } = record_js
 const { betweenMarkerLines, foldedChecksum, printerCall, shellQuoted } = relay_js
@@ -1705,7 +1813,6 @@ const TEST_LAYER_RULE_D1 = `D1 (one behaviour, one test, at the lowest layer tha
 const TEST_SHAPE_RULE_D3 = `D3 (cases that differ only in data are one parametrized test whose case ids state the behaviour; shared arrangement lives in fixtures and builders)`
 const REUSE_JUDGMENT_RULE = `Judge it: new code that repeats existing code the search should have found is a blocking finding.`
 const COURIER_REVISE_IS_VALID_RULE = `APPROVE, REVISE and architectural are all valid review results, and a REVISE with blocking findings is never failed — the lane sends those findings to a fixer. Copy them verbatim from the out.json into the StructuredOutput call.`
-const READ_BODIES_LIVE_RULE = `Read the item body and the pull request body live`
 const STRUCTURED_OUTPUT_ONLY_LINE = `Your only final action is the StructuredOutput call; never write a text answer first.`
 const SPEC_ID_LINE = `For each spec ID whose rule sentence or citing test the range adds, changes or deletes (\`git grep -w <ID>\` finds both): ` +
   `a change to the sentence that no line of the Contract states is a blocking finding; ` +
@@ -2048,101 +2155,7 @@ const BRIEF_MISMATCH = RELAY_SHARED.BRIEF_MISMATCH
 // What the courier's extraction command prints when no transcript record of the courier holds both marker lines of the brief.
 const NO_BRIEF_RECORD = RELAY_SHARED.NO_BRIEF_RECORD
 
-const WHOLE_LANE = 'the whole lane: git diff origin/main...HEAD'
-
-// The whole lane, with the head's answers when no delta carries them: they say what the lane's commits answer, which a review without a delta would otherwise not know.
-const wholeLaneRange = (answers, deltaFrom) => answers && !deltaFrom ? `${WHOLE_LANE}. The head's answers to findings of earlier runs, which commits of the lane may answer:\n${answers}` : WHOLE_LANE
-
-const headsDeltaLead = deltaFrom => `only this delta: git log -p --first-parent --remerge-diff ${deltaFrom}..HEAD`
-
-// What a review of the head's delta reads, and what those commits answer.
-function deltaReading({ deltaFrom, answers, pullRun }) {
-  const unseen = pullRun ? `the commits since the approved tip, which bring the lane up to date with main (main's clean changes are not shown; a lane edit inside a merge of main is)` : 'fix commits made for earlier blocking findings that no reviewer has seen yet'
-  // A pull run's merge answers no finding, so without the head's answers it names none.
-  const answered = pullRun && !answers ? '' : ` They answer:\n${answers || '(see the commit messages in the range)'}`
-  return `${headsDeltaLead(deltaFrom)} — ${unseen}.${answered}`
-}
-
-// The range the first review round reads, and the commit it reviews from (none: the whole lane). Without a fixer's batch the head's
-// deltaFrom bounds it; with one the fixer's own range joins it. A fixer that changed nothing but answered in a body leaves no commit to
-// diff, so the re-check judges the whole tip against the bodies as they stand now.
-function firstReviewRange({ deltaFrom, answers, tip, item, repoFlag, bodyReading, fix, pullRun }) {
-  const whole = wholeLaneRange(answers, deltaFrom)
-  const delta = deltaFrom && deltaReading({ deltaFrom, answers, pullRun })
-  if (!fix) return { range: delta || whole, from: deltaFrom }
-  const nothingNewSinceDelta = !fix.range && !fix.answeredOutside && sameCommit(deltaFrom, tip)  // an unchanged tip at deltaFrom leaves an empty delta
-  const asDelta = deltaFrom && !fix.checkpointMet && !nothingNewSinceDelta  // without deltaFrom the round covers the whole lane
-  if (!asDelta) {
-    const wholeLane = fix.checkpointMet || nothingNewSinceDelta ? whole : delta || whole  // a complete checkpoint has no fix commits: review as a first build
-    return { from: undefined, range: fix.range
-      ? `${delta || whole}. It includes the fixer's commits for the head's carried-over findings, described next as a delta to look at closely; review the whole lane, not only that delta:\n${fix.range}`
-      : `${wholeLane}${fix.foldInsText}` }
-  }
-  if (!fix.answeredOutside) return { from: fix.deltaFrom, range: `${headsDeltaLead(deltaFrom)} — fixes no reviewer has seen yet.${fix.mergeLines || ''} They answer:\n${answers || ''}\n${fix.findingsText}${fix.proofNotes}${fix.foldInsText}` }
-  const unchanged = sameCommit(deltaFrom, tip)
-  const what = unchanged ? 'the unchanged tip' : 'the tip'
-  const scope = unchanged ? 'no commit is new, so judge the whole tip: git diff origin/main...HEAD' : 'only this delta: git diff ' + deltaFrom + '..HEAD'
-  return { from: fix.deltaFrom, range: `${scope}. The head's answers:\n${answers || '(none)'}\n${fix.range}\n${READ_BODIES_LIVE_RULE} (gh issue view ${item}${repoFlag} --json body --jq .body); ${bodyReading} for each finding say whether it still holds, and whether ${what} does more or less than the changed body asks.` }
-}
-
-return { TEST_LAYER_RULE_D1, TEST_SHAPE_RULE_D3, REUSE_JUDGMENT_RULE, COURIER_REVISE_IS_VALID_RULE, READ_BODIES_LIVE_RULE, STRUCTURED_OUTPUT_ONLY_LINE, SPEC_ID_LINE, laneReview, WHOLE_LANE, firstReviewRange }
-})()
-const sampled_js = (() => {
-const { approvesRange } = record_js
-const { WHOLE_LANE } = review_js
-const { A, MATERIAL, MODEL_PROVIDER, ROUTING, run } = run_js
-
-// One normal lane in ten also gets the final gate (docs/contract/HEAD.md, Re-measurement): the gate reviews the tip the review approved, on its own, so the blocking findings it raises
-// are the ones one review let through. The look is a measurement, so one that ends without a verdict is skipped and leaves nothing in the record; a re-check it owes is never skipped.
-const SAMPLE_EVERY = 10
-// The round states in which the gate gave no verdict.
-const LOOK_WITHOUT_VERDICT = new Set(['limited', 'hung', 'brief-mismatch', 'no-brief-record', 'failed'])
-let sampled = false  // the lane's gate ran as the sample or as the re-check an earlier run owed
-let sampledSkip = null  // why the sampled look was skipped
-let gateOwesWholeLane = false  // a lost run owes the gate on the whole lane in the first review round, whatever range the review reads
-const sampledView = () => ({ sampled: sampledSkip ? 'skipped' : sampled, ...(sampledSkip && { sampledReason: sampledSkip }) })
-// The look as the record states it: the sample taken or the owed re-check run, the look skipped, or no look due.
-const recordedSample = () => ({ true: 'taken', false: 'none', skipped: 'skipped' })[sampledView().sampled]
-
-// What the first begin's read of the stored runs leaves the lane to do: the gap of a read that failed, or whether to take the sample or to re-check the gate: owed after a stored REVISE or a lost run.
-function sampledDuty(read) {
-  const none = { take: false, owed: false }
-  if (MATERIAL || Number(A.item) % SAMPLE_EVERY !== 0) return none
-  if (read.gap) return { gap: read.gap }
-  // A lost run may have run the gate and said anything, so the lane owes the gate on the whole lane like a stored REVISE: its look is never skipped.
-  const owed = read.lastGate === 'revise' || Boolean(read.lost)
-  sampled = owed
-  gateOwesWholeLane = Boolean(read.lost)
-  return { take: !owed && !read.gateRan, owed }
-}
-
-// The range a lost run owes the gate, handed out once: the first review round takes it, whatever range that round reads.
-function takeOwedGateRange() {
-  const owed = gateOwesWholeLane
-  gateOwesWholeLane = false
-  return owed ? WHOLE_LANE : undefined
-}
-
-// The one look at the whole lane on the tip the review approved, in the round of that approval so the existing miss rule counts no miss for it.
-// Returns the point of the run that round belongs to, or null when the gate would give no independent look.
-function takeSample(gateProvider) {
-  if (MODEL_PROVIDER[ROUTING.build.model] === gateProvider) {
-    sampledSkip = `the gate (${ROUTING.gate.model}) runs on the builder's provider, so it gives no independent look`
-    return null
-  }
-  const approval = run.history.findLast(approvesRange)
-  sampled = true
-  return { after: approval.after }
-}
-
-// A look that ended without a verdict is skipped and leaves nothing in the record.
-function skipSampledLook(round) {
-  sampled = false
-  sampledSkip = round.verdict.reason ?? `the gate returned no verdict (${round.verdict.state})`
-  return null
-}
-
-return { LOOK_WITHOUT_VERDICT, sampledView, recordedSample, sampledDuty, takeOwedGateRange, takeSample, skipSampledLook }
+return { TEST_LAYER_RULE_D1, TEST_SHAPE_RULE_D3, REUSE_JUDGMENT_RULE, COURIER_REVISE_IS_VALID_RULE, STRUCTURED_OUTPUT_ONLY_LINE, SPEC_ID_LINE, laneReview }
 })()
 const step_js = (() => {
 // What every step of this run is given and how one is started: the delegated line, the lane's facts and the runners of a part and of a relay call.
@@ -3235,7 +3248,8 @@ const { appendedPullBody, pullBodyReading, pullRequestBody } = pullrequest_js
 const { REVIEWER_ROUTING_ROWS, VERDICT_STAGES, approvesRevisedTip } = record_js
 const { ROUND } = fixbrief_js
 const { beginRun, claudeLimitReason, openResult, runFormKeys, storeProvenPoint } = result_js
-const { WHOLE_LANE, laneReview } = review_js
+const { laneReview } = review_js
+const { WHOLE_LANE } = reviewrange_js
 const { A, B, MATERIAL, MECHANICAL, MODEL_PROVIDER, R, REVIEWER_PROVIDER, ROUTING, TAG, claudeRole, run } = run_js
 const { LOOK_WITHOUT_VERDICT, skipSampledLook, takeOwedGateRange, takeSample } = sampled_js
 const { BLOCKING_LINE, FINDING, FINDING_KINDS, REPORTED_FOLLOWUP, listFindings } = schemas_js
@@ -3512,7 +3526,7 @@ const { PROOF_PUBLIC, noteUnclosedParent, openPullRequest, pullBodyReading, pull
 const { lastVerdictSha } = record_js
 const { commandRequest, wordArgument } = relay_js
 const { beginRun, blockedReasonOf, headsRunForm, landingRunText, openResult, refusedAddReason, resultInOrder, runForm, runResult } = result_js
-const { firstReviewRange } = review_js
+const { firstReviewRange } = reviewrange_js
 const { gateMissedRange, reviewUntilClean, reviewersOf, sampledLook } = reviewround_js
 const { A, E2E_AFTER_CI, E2E_NONE, GENERATED, LEDGERS, MATERIAL, OPERATOR_WORD, PULL_RUN, R, ROUTING, claudeRole, run } = run_js
 const { sampledDuty } = sampled_js

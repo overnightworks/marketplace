@@ -18,7 +18,7 @@ const baked_js = (() => {
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"exhausted":[],"quotas":[],"slept":0,"until":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"begin":{"start":{"code":0,"err":""},"begin":{"code":0,"err":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":""},"add":{"code":0,"err":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}}}
 const PRINTER_BLOB = '3f3bc3dd22aac2456c66aa18904c73597413958c'
 const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
-const LANE_BUILD = 'cfa286959c6d0673'
+const LANE_BUILD = '58fbccacd6d74503'
 
 return { RELAY_SHARED, PRINTER_BLOB, REVIEWER_RULES, LANE_BUILD }
 })()
@@ -376,27 +376,9 @@ async function waitForRateLimitReset(A, before) {
   return stop('The refusal held after the most waits the lane makes for the reset.')
 }
 
-// The sync step's brief: merge main into the lane and hand every conflict that is no ledger or generated file back.
-function syncBrief({ facts, branch, hasLedgers, hasGenerated, git }) {
-  const either = hasLedgers || hasGenerated
-  const andGeneratedFiles = hasGenerated ? ' and the generated files' : ''
-  const runGenerators = hasGenerated ? `run each generated file's command, then \`${git} add\` its path yourself (the command need not stage it), ` : ''
-  const resolveConflicts = either
-    ? `Conflicts only in the append-only ledgers${andGeneratedFiles}: resolve them as the lane facts say, ${runGenerators}commit the merge, run \`${git} push origin '${branch}'\`. `
-    : ''
-  return (
-    `${facts}\nBring the lane up to date with main and change nothing else. Run each command exactly as written, with its -C option. Run \`${git} fetch origin && ${git} merge-base --is-ancestor origin/main HEAD\`; when it exits 0, the lane already contains main: change nothing. ` +
-    `Otherwise run \`${git} merge origin/main\`; when it merges cleanly, run \`${git} push origin '${branch}'\`. ` +
-    resolveConflicts +
-    (hasGenerated ? `Only when a command fails, or its path is still unmerged after \`${git} add\`, run \`${git} merge --abort\` and put the command and its output in note. ` : '') +
-    (either ? `Any other conflict: ` : `Any conflict: `) +
-    `run \`${git} merge --abort\`, confirm \`${git} status --porcelain\` is empty, push nothing, and put the conflicting paths in note. Last, whatever happened,`
-  )
-}
-
 // Builds the briefs of the sync and fix steps and owns the schemas of their reports, runs one printer command through an agent and returns the answer of the agent together with the CRC-checked values of the line it relays; for the fix step it judges the fixer's answer against the findings and fold-ins it answered, and for the ci step it reads those values and splits the failing checks into own and shared.
 async function relayStep(A) {
-  const { label, phase: phaseName, step, relayArgs, nonce, agentOptions, reread, before } = A
+  const { label, phase: phaseName, step, relayArgs, nonce, agentOptions, reread, before, answerSchema = {} } = A
 
   // A value a command prints reaches a decision only through one line the printer wrote (printer.py): the agent runs the launcher on the printer's git blob id and relays the printed line unchanged,
   // and a retyped or edited line fails its CRC32; the lane reads only what the printer decided to print, and a value equal to its declared default is put back once the CRC passed.
@@ -405,35 +387,8 @@ async function relayStep(A) {
   const relayCommand = (...relayArgs) => `${before ? before + ' && ' : ''}${printerCall(A.worktree, ...relayArgs)}`
   const RELAY_ASK = relayAsk(step)
   const PRINTED = { type: 'string', description: 'the one line the command printed, character for character as printed; when it printed no line, its error output' }
-  const SYNC_ANSWER = { properties: { note: { type: 'string', description: 'what stopped the merge: the conflicting paths, or the failed command and its output' } } }
-  const CHECKPOINT_ANSWER = {
-    required: ['work'],
-    properties: {
-      work: { type: 'boolean', description: 'true when the worktree held commits past the start ref or uncommitted work, so there is something to checkpoint' }, note: { type: 'string', description: 'what stopped the checkpoint: the failed command and its output' },
-    },
-  }
-  const git = `git -C '${A.worktree}'`
 
-  // The step runs where a builder or fixer ended without a result: it saves what they left, and the printer then reports the tip.
-  function checkpointBrief({ facts, stage, startRef, branch, item }) {
-    const who = stage === 'build' ? 'builder' : 'fixer'
-    return `${facts}\nThe ${who} of this lane ended without a result and may have left work in the worktree. Save it and change no file: run each command exactly as written, with its -C option. ` +
-      `Run \`${git} status --porcelain\` and \`${git} log --oneline ${startRef}..HEAD\`. When both print nothing, there is nothing to save: set work to false and run no command more. ` +
-      `Otherwise set work to true, run \`${git} add -A\` (never a path outside the worktree, never \`-f\`), and when \`${git} diff --cached --quiet\` exits 1 run ` +
-      `\`${git} commit -m 'Unfinished checkpoint of the ${who} of #${item}'\`. Run \`${git} push origin '${branch}'\`. Open no pull request. ` +
-      `A command that fails: stop, and put the command and its output in note. Last, whatever happened,`
-  }
-
-  // The sync step and the fix step have an agent that works before the printer runs: each brings its own brief and the schema of the report that brief asks for.
-  const ANSWER_KINDS = {
-    sync: { schema: SYNC_ANSWER, brief: (input) => syncBrief({ ...input, git }) },
-    checkpoint: { schema: CHECKPOINT_ANSWER, brief: checkpointBrief },
-  }
-  const answerKind = ANSWER_KINDS[A.answerKind]
-  const answerSchema = answerKind?.schema || A.answerSchema || {}
-  const brief = answerKind ? answerKind.brief(A) : A.brief
-
-  const answer = await agentAnswer(`${A.delegatedLine}\n${brief} ${RELAY_ASK}\n${relayCommand(step, ...relayArgs)}`, {
+  const answer = await agentAnswer(`${A.delegatedLine}\n${A.brief} ${RELAY_ASK}\n${relayCommand(step, ...relayArgs)}`, {
     label, phase: phaseName,
     schema: { type: 'object', required: ['printed', ...(answerSchema.required || [])], properties: { printed: PRINTED, ...answerSchema.properties } },
     ...agentOptions,
@@ -2281,7 +2236,28 @@ function mergeReading({ conflicted, merged, mergedCut, generatedPaths }) {
     (mergedCut ? ` The list of paths the merge commits change is cut at ${PRINTED_PATH_LIMIT}: read the rest with git log --first-parent --merges --remerge-diff --name-only --format=.` : '')
 }
 
-return { SYNC_TRIES, trunkMovedDuringSync, conflictedPathsOf, syncConflictOf, syncConflictFinding, mergeReading }
+const SYNC_ANSWER = { properties: { note: { type: 'string', description: 'what stopped the merge: the conflicting paths, or the failed command and its output' } } }
+
+// The sync step's brief: merge main into the lane and hand every conflict that is no ledger or generated file back.
+function syncBrief({ facts, branch, hasLedgers, hasGenerated, worktree }) {
+  const git = `git -C '${worktree}'`
+  const either = hasLedgers || hasGenerated
+  const andGeneratedFiles = hasGenerated ? ' and the generated files' : ''
+  const runGenerators = hasGenerated ? `run each generated file's command, then \`${git} add\` its path yourself (the command need not stage it), ` : ''
+  const resolveConflicts = either
+    ? `Conflicts only in the append-only ledgers${andGeneratedFiles}: resolve them as the lane facts say, ${runGenerators}commit the merge, run \`${git} push origin '${branch}'\`. `
+    : ''
+  return (
+    `${facts}\nBring the lane up to date with main and change nothing else. Run each command exactly as written, with its -C option. Run \`${git} fetch origin && ${git} merge-base --is-ancestor origin/main HEAD\`; when it exits 0, the lane already contains main: change nothing. ` +
+    `Otherwise run \`${git} merge origin/main\`; when it merges cleanly, run \`${git} push origin '${branch}'\`. ` +
+    resolveConflicts +
+    (hasGenerated ? `Only when a command fails, or its path is still unmerged after \`${git} add\`, run \`${git} merge --abort\` and put the command and its output in note. ` : '') +
+    (either ? `Any other conflict: ` : `Any conflict: `) +
+    `run \`${git} merge --abort\`, confirm \`${git} status --porcelain\` is empty, push nothing, and put the conflicting paths in note. Last, whatever happened,`
+  )
+}
+
+return { SYNC_TRIES, trunkMovedDuringSync, conflictedPathsOf, syncConflictOf, syncConflictFinding, mergeReading, SYNC_ANSWER, syncBrief }
 })()
 const test_js = (() => {
 const { sameCommit } = commit_js
@@ -2969,6 +2945,24 @@ async function pushAndCheckScope(label, unreachableNext, failureNext) {
   return null
 }
 
+const CHECKPOINT_ANSWER = {
+  required: ['work'],
+  properties: {
+    work: { type: 'boolean', description: 'true when the worktree held commits past the start ref or uncommitted work, so there is something to checkpoint' }, note: { type: 'string', description: 'what stopped the checkpoint: the failed command and its output' },
+  },
+}
+
+// The step runs where a builder or fixer ended without a result: it saves what they left, and the printer then reports the tip.
+function checkpointBrief({ facts, stage, startRef, branch, item }) {
+  const git = `git -C '${A.worktree}'`
+  const who = stage === 'build' ? 'builder' : 'fixer'
+  return `${facts}\nThe ${who} of this lane ended without a result and may have left work in the worktree. Save it and change no file: run each command exactly as written, with its -C option. ` +
+    `Run \`${git} status --porcelain\` and \`${git} log --oneline ${startRef}..HEAD\`. When both print nothing, there is nothing to save: set work to false and run no command more. ` +
+    `Otherwise set work to true, run \`${git} add -A\` (never a path outside the worktree, never \`-f\`), and when \`${git} diff --cached --quiet\` exits 1 run ` +
+    `\`${git} commit -m 'Unfinished checkpoint of the ${who} of #${item}'\`. Run \`${git} push origin '${branch}'\`. Open no pull request. ` +
+    `A command that fails: stop, and put the command and its output in note. Last, whatever happened,`
+}
+
 // A builder or fixer that ends without a result may leave commits or uncommitted work in the worktree. The lane saves
 // it (commit and push) and hands the head a resumable awaiting-head result; a worktree with nothing new keeps the failed result.
 // A cut build whose work is saved returns null instead, when no usage limit is set: the run goes on at the fix round with the checkpoint finding.
@@ -2976,7 +2970,7 @@ async function checkpointOrFail(stage, startRef, failure, fixer) {
   const failed = () => openResult('failed', stage, failure)
   phase('Checkpoint')
   const nonce = `checkpoint-${stage}-${run.spent.total}`
-  const saved = await relay({ label: `checkpoint-${stage}`, phase: 'Checkpoint', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'checkpoint', agentOptions: COPY, facts: laneFacts(), stage, startRef, branch: A.branch, item: A.item })
+  const saved = await relay({ label: `checkpoint-${stage}`, phase: 'Checkpoint', step: 'sync', relayArgs: [nonce], nonce, brief: checkpointBrief({ facts: laneFacts(), stage, startRef, branch: A.branch, item: A.item }), answerSchema: CHECKPOINT_ANSWER, agentOptions: COPY })
   if (!saved || saved.problem || saved.commandFailed || !saved.work) return await failed()
   const checkpointTip = saved.values.head.out
   if (!SHA.test(checkpointTip) || (stage === 'fix' && sameCommit(checkpointTip, run.tip))) return await failed()
@@ -3529,7 +3523,7 @@ const { checkpointOrFail, pushAndCheckScope } = scope_js
 const { addRecord, firstRead, startedStages } = segment_js
 const { DELEGATED_LINE, driveFacts, laneFacts, localCheckFacts, printedLine, relay, runPart, turnFacts } = step_js
 const { surfaceFacts } = surface_js
-const { SYNC_TRIES, syncConflictFinding, syncConflictOf, trunkMovedDuringSync } = sync_js
+const { SYNC_ANSWER, SYNC_TRIES, syncBrief, syncConflictFinding, syncConflictOf, trunkMovedDuringSync } = sync_js
 const { carryHeldFindingsToStop, heldTestFindings, provenOnTip, takeTestBlocking, testAnswered, testPending } = test_js
 const { doorRefusalReason, pendingStop, redOnMainReason, settleTest, startTest, watchCi } = testandci_js
 const { relativeEntries } = where_js
@@ -3615,7 +3609,7 @@ if (A.build) {
   phase('Sync')
   const syncOnce = async (syncTries) => {
     const nonce = syncTries === 1 ? `sync-${run.tip}` : `sync-${run.tip}-${syncTries}`
-    const attempt = await relay({ label: syncTries === 1 ? 'sync' : `sync-${syncTries}`, phase: 'Sync', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'sync', facts: laneFacts(), branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0 })
+    const attempt = await relay({ label: syncTries === 1 ? 'sync' : `sync-${syncTries}`, phase: 'Sync', step: 'sync', relayArgs: [nonce], nonce, brief: syncBrief({ facts: laneFacts(), branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0, worktree: A.worktree }), answerSchema: SYNC_ANSWER })
     return syncTries < SYNC_TRIES && trunkMovedDuringSync(attempt) ? syncOnce(syncTries + 1) : attempt
   }
   const synced = await syncOnce(1)

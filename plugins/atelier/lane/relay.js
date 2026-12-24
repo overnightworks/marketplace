@@ -88,27 +88,9 @@ async function waitForRateLimitReset(A, before) {
   return stop('The refusal held after the most waits the lane makes for the reset.')
 }
 
-// The sync step's brief: merge main into the lane and hand every conflict that is no ledger or generated file back.
-function syncBrief({ facts, branch, hasLedgers, hasGenerated, git }) {
-  const either = hasLedgers || hasGenerated
-  const andGeneratedFiles = hasGenerated ? ' and the generated files' : ''
-  const runGenerators = hasGenerated ? `run each generated file's command, then \`${git} add\` its path yourself (the command need not stage it), ` : ''
-  const resolveConflicts = either
-    ? `Conflicts only in the append-only ledgers${andGeneratedFiles}: resolve them as the lane facts say, ${runGenerators}commit the merge, run \`${git} push origin '${branch}'\`. `
-    : ''
-  return (
-    `${facts}\nBring the lane up to date with main and change nothing else. Run each command exactly as written, with its -C option. Run \`${git} fetch origin && ${git} merge-base --is-ancestor origin/main HEAD\`; when it exits 0, the lane already contains main: change nothing. ` +
-    `Otherwise run \`${git} merge origin/main\`; when it merges cleanly, run \`${git} push origin '${branch}'\`. ` +
-    resolveConflicts +
-    (hasGenerated ? `Only when a command fails, or its path is still unmerged after \`${git} add\`, run \`${git} merge --abort\` and put the command and its output in note. ` : '') +
-    (either ? `Any other conflict: ` : `Any conflict: `) +
-    `run \`${git} merge --abort\`, confirm \`${git} status --porcelain\` is empty, push nothing, and put the conflicting paths in note. Last, whatever happened,`
-  )
-}
-
 // Builds the briefs of the sync and fix steps and owns the schemas of their reports, runs one printer command through an agent and returns the answer of the agent together with the CRC-checked values of the line it relays; for the fix step it judges the fixer's answer against the findings and fold-ins it answered, and for the ci step it reads those values and splits the failing checks into own and shared.
 async function relayStep(A) {
-  const { label, phase: phaseName, step, relayArgs, nonce, agentOptions, reread, before } = A
+  const { label, phase: phaseName, step, relayArgs, nonce, agentOptions, reread, before, answerSchema = {} } = A
 
   // A value a command prints reaches a decision only through one line the printer wrote (printer.py): the agent runs the launcher on the printer's git blob id and relays the printed line unchanged,
   // and a retyped or edited line fails its CRC32; the lane reads only what the printer decided to print, and a value equal to its declared default is put back once the CRC passed.
@@ -117,35 +99,8 @@ async function relayStep(A) {
   const relayCommand = (...relayArgs) => `${before ? before + ' && ' : ''}${printerCall(A.worktree, ...relayArgs)}`
   const RELAY_ASK = relayAsk(step)
   const PRINTED = { type: 'string', description: 'the one line the command printed, character for character as printed; when it printed no line, its error output' }
-  const SYNC_ANSWER = { properties: { note: { type: 'string', description: 'what stopped the merge: the conflicting paths, or the failed command and its output' } } }
-  const CHECKPOINT_ANSWER = {
-    required: ['work'],
-    properties: {
-      work: { type: 'boolean', description: 'true when the worktree held commits past the start ref or uncommitted work, so there is something to checkpoint' }, note: { type: 'string', description: 'what stopped the checkpoint: the failed command and its output' },
-    },
-  }
-  const git = `git -C '${A.worktree}'`
 
-  // The step runs where a builder or fixer ended without a result: it saves what they left, and the printer then reports the tip.
-  function checkpointBrief({ facts, stage, startRef, branch, item }) {
-    const who = stage === 'build' ? 'builder' : 'fixer'
-    return `${facts}\nThe ${who} of this lane ended without a result and may have left work in the worktree. Save it and change no file: run each command exactly as written, with its -C option. ` +
-      `Run \`${git} status --porcelain\` and \`${git} log --oneline ${startRef}..HEAD\`. When both print nothing, there is nothing to save: set work to false and run no command more. ` +
-      `Otherwise set work to true, run \`${git} add -A\` (never a path outside the worktree, never \`-f\`), and when \`${git} diff --cached --quiet\` exits 1 run ` +
-      `\`${git} commit -m 'Unfinished checkpoint of the ${who} of #${item}'\`. Run \`${git} push origin '${branch}'\`. Open no pull request. ` +
-      `A command that fails: stop, and put the command and its output in note. Last, whatever happened,`
-  }
-
-  // The sync step and the fix step have an agent that works before the printer runs: each brings its own brief and the schema of the report that brief asks for.
-  const ANSWER_KINDS = {
-    sync: { schema: SYNC_ANSWER, brief: (input) => syncBrief({ ...input, git }) },
-    checkpoint: { schema: CHECKPOINT_ANSWER, brief: checkpointBrief },
-  }
-  const answerKind = ANSWER_KINDS[A.answerKind]
-  const answerSchema = answerKind?.schema || A.answerSchema || {}
-  const brief = answerKind ? answerKind.brief(A) : A.brief
-
-  const answer = await agentAnswer(`${A.delegatedLine}\n${brief} ${RELAY_ASK}\n${relayCommand(step, ...relayArgs)}`, {
+  const answer = await agentAnswer(`${A.delegatedLine}\n${A.brief} ${RELAY_ASK}\n${relayCommand(step, ...relayArgs)}`, {
     label, phase: phaseName,
     schema: { type: 'object', required: ['printed', ...(answerSchema.required || [])], properties: { printed: PRINTED, ...answerSchema.properties } },
     ...agentOptions,

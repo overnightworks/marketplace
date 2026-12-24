@@ -21,7 +21,7 @@ import { checkpointOrFail, pushAndCheckScope } from './scope.js'
 import { addRecord, firstRead, startedStages } from './segment.js'
 import { DELEGATED_LINE, driveFacts, laneFacts, localCheckFacts, printedLine, relay, runPart, turnFacts } from './step.js'
 import { surfaceFacts } from './surface.js'
-import { SYNC_TRIES, syncConflictFinding, syncConflictOf, trunkMovedDuringSync } from './sync.js'
+import { SYNC_ANSWER, SYNC_TRIES, syncBrief, syncConflictFinding, syncConflictOf, trunkMovedDuringSync } from './sync.js'
 import { carryHeldFindingsToStop, heldTestFindings, provenOnTip, takeTestBlocking, testAnswered, testPending } from './test.js'
 import { doorRefusalReason, pendingStop, redOnMainReason, settleTest, startTest, watchCi } from './testandci.js'
 import { relativeEntries } from './where.js'
@@ -107,7 +107,7 @@ if (A.build) {
   phase('Sync')
   const syncOnce = async (syncTries) => {
     const nonce = syncTries === 1 ? `sync-${run.tip}` : `sync-${run.tip}-${syncTries}`
-    const attempt = await relay({ label: syncTries === 1 ? 'sync' : `sync-${syncTries}`, phase: 'Sync', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'sync', facts: laneFacts(), branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0 })
+    const attempt = await relay({ label: syncTries === 1 ? 'sync' : `sync-${syncTries}`, phase: 'Sync', step: 'sync', relayArgs: [nonce], nonce, brief: syncBrief({ facts: laneFacts(), branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0, worktree: A.worktree }), answerSchema: SYNC_ANSWER })
     return syncTries < SYNC_TRIES && trunkMovedDuringSync(attempt) ? syncOnce(syncTries + 1) : attempt
   }
   const synced = await syncOnce(1)

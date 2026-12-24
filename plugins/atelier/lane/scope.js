@@ -1,7 +1,8 @@
 // What the lane branch carries when a builder or fixer ends: the push and claim-scope check, and the checkpoint of work that ended without a result.
 
 import { SHA, mergedOnto, sameCommit } from './commit.js'
-import { CHECKPOINT_FINDING_WHERE, commandRequest } from './relay.js'
+import { CHECKPOINT_FINDING_WHERE } from './fixbrief.js'
+import { commandRequest } from './relay.js'
 import { newRunOf, openResult, runForm } from './result.js'
 import { A, COPY, E2E_NONE, run } from './run.js'
 import { laneFacts, printedLine, relay } from './step.js'

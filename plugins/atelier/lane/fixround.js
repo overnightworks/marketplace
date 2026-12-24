@@ -1,10 +1,11 @@
 import { scopeFacts } from './build.js'
-import { MERGEABLE_WHERE, isCiCheckFinding } from './ci.js'
+import { MERGEABLE_WHERE, isCiCheckFinding, isCiFinding } from './ci.js'
 import { sameCommit } from './commit.js'
+import { FIX, TEST_STATES, fixerBrief } from './fixbrief.js'
 import { foldInsInRange, inPlaceFollowups, numberFoldIns, recordFoldIns } from './followup.js'
 import { adoptAmendedBody, fixerBodyDuty, pullBodyReading, pullRequestBody, restCheckActions } from './pullrequest.js'
 import { fixProofEntries, foldInStage } from './record.js'
-import { TEST_STATES, isCiFinding, pathsArgument } from './relay.js'
+import { pathsArgument } from './relay.js'
 import { beginRun, blockedReasonOf, openResult, runForm, runFormKeys } from './result.js'
 import { A, B, GENERATED, MATERIAL, R, claudeRole, run } from './run.js'
 import { findingKey, findingPath, kindOf, listFindings } from './schemas.js'
@@ -192,8 +193,9 @@ export async function fixRound(blocking, source, round, budgetKey, carried, stag
   phase('Fix')
   const nonce = `fix-${run.spent.total}-${tipBeforeFix}`
   const answeredPaths = [...new Set(blocking.map(f => findingPath(f.where)).filter(Boolean))]
-  const answered = await relay({ label: `fix-${run.spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [tipBeforeFix, pathsArgument(answeredPaths), A.branch, nonce], sentPaths: answeredPaths, nonce, answerKind: 'fix', agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) },
-    facts: `${laneFacts()} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr: run.pr, bodyDuty: fixerBodyDuty({ pr: run.pr, repoFlag: R, pullBody: pullRequestBody() }), tip: run.tip, source, round, branch: A.branch, blocking: listFindings(blocking), findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldIns: numberFoldIns(foldIn), foldInEntries: foldIn, productionPaths: A.productionPaths, flakeRerunUsed: run.flakeRerunUsed, carried: Boolean(carried), answers: A.answers })
+  const brief = fixerBrief({ facts: `${laneFacts()} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr: run.pr, bodyDuty: fixerBodyDuty({ pr: run.pr, repoFlag: R, pullBody: pullRequestBody() }), tip: run.tip, source, round, branch: A.branch, blocking: listFindings(blocking), foldIns: numberFoldIns(foldIn), answers: A.answers, worktree: A.worktree })
+  const answered = await relay({ label: `fix-${run.spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [tipBeforeFix, pathsArgument(answeredPaths), A.branch, nonce], sentPaths: answeredPaths, nonce, answerKind: 'fix', brief, answerSchema: FIX, agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) },
+    tip: run.tip, round, findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldInEntries: foldIn, productionPaths: A.productionPaths, flakeRerunUsed: run.flakeRerunUsed, carried: Boolean(carried), answers: A.answers })
   if (!answered || (run.claudeLimit && answered.problem)) return { stop: await checkpointOrFail('fix', tipBeforeFix, { reason: `the fixer returned no result; inspect ${A.worktree} for commits past ${run.tip} and uncommitted work, then start a new run with ${runFormKeys()} (and fixFirst for what is left)`, lastBlocking: blocking }, batch) }
   const early = await fixAnswerStop(answered, batch)
   if (early) return early

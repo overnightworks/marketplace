@@ -18,7 +18,7 @@ const baked_js = (() => {
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"exhausted":[],"quotas":[],"slept":0,"until":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"begin":{"start":{"code":0,"err":""},"begin":{"code":0,"err":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":""},"add":{"code":0,"err":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}}}
 const PRINTER_BLOB = '3f3bc3dd22aac2456c66aa18904c73597413958c'
 const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
-const LANE_BUILD = 'ee96e1f93a38b743'
+const LANE_BUILD = '0653bc9ec1c00c37'
 
 return { RELAY_SHARED, PRINTER_BLOB, REVIEWER_RULES, LANE_BUILD }
 })()
@@ -435,6 +435,8 @@ const CI_CHECK_RULE_PREFIX = 'CI check '
 const MERGEABLE_WHERE = 'mergeable'
 const isCiCheckFinding = (f) => f.rule.startsWith(CI_CHECK_RULE_PREFIX)
 const CI_CONFLICT_RULE = 'GitHub runs no CI on a conflicting pull request'
+// The rules the CI reader writes itself and the watcher's "CI check <name>"; a carried batch holding one is a CI round.
+const isCiFinding = (f) => isCiCheckFinding(f) || f.rule === CI_CONFLICT_RULE
 async function laneCi(A) {
   const { pr, repoFlag: R } = A
   const { inRepo: IN_REPO, repoApi: REPO_API } = A
@@ -536,20 +538,109 @@ function afterRerun(red, rerun) {
   return rerun.findings.length ? rerun.findings : red.findings
 }
 
-return { QUALITY_LOG_AREA_RULE, STALE_BASELINE_ENTRY_RULE, PENDING_REWATCH_RULE, RATE_LIMIT_RETRY_RULE, CI_CHECK_RULE_PREFIX, MERGEABLE_WHERE, isCiCheckFinding, CI_CONFLICT_RULE, laneCi }
+return { QUALITY_LOG_AREA_RULE, STALE_BASELINE_ENTRY_RULE, PENDING_REWATCH_RULE, RATE_LIMIT_RETRY_RULE, CI_CHECK_RULE_PREFIX, MERGEABLE_WHERE, isCiCheckFinding, CI_CONFLICT_RULE, isCiFinding, laneCi }
 })()
-const relay_js = (() => {
-const { PRINTER_BLOB, RELAY_SHARED } = baked_js
-const { CI_CHECK_RULE_PREFIX, CI_CONFLICT_RULE, MERGEABLE_WHERE, isCiCheckFinding } = ci_js
-const { mergedOnto, sameCommit } = commit_js
-const { agentAnswer } = limit_js
-const { crc32, failureSeen, readLine } = relayline_js
+const fixbrief_js = (() => {
+// What a fixer is asked: the schema of its answer, its brief, the merge instruction and the rule sentences of that brief, and the words its round and its test reports are told in.
+
+const { MERGEABLE_WHERE } = ci_js
 const { IN_PLACE_RULE } = schemas_js
 const { stoppedStepFacts } = stopped_js
-const { relativeEntries, repoRelative } = where_js
 
 // The one finding the lane writes when a builder ends without a result (checkpointOrFail) and a fixer reading it may find already met.
 const CHECKPOINT_FINDING_WHERE = 'the build brief'
+// What the fixer reports of a regression test on either side of its fix: it ran and passed, ran and failed, or was not run on this machine.
+const TEST_STATES = { passed: 'passed', failed: 'failed', notRun: 'not run' }
+const TEST_STATE = { type: 'string', enum: Object.values(TEST_STATES) }
+
+// What a fix round is, which decides how its fixer merges main and whether a disputed CI batch is a flake: a review round, a batch the head carried over,
+// a batch of CI findings only, or CI findings together with the tester's or a carried batch. A sync conflict is no CI finding.
+const ROUND = { review: 'review', head: 'head', ci: 'ci', mixed: 'mixed' }
+const isCiRound = (round) => round === ROUND.ci || round === ROUND.mixed
+
+const WHOLE_FILE_FINDING_RULE = `A scanner finding whose message covers the whole file (for example "in this file") is fixed at every occurrence in that file, not only at the reported line.`
+const PROBE_REPORT_RULE = `a probe you saw fail and then acted on is reported before the entry that passes, and the last entry per finding is its proof`
+const FOLLOWUPS_ONLY_TASK = 'There are no blocking findings; your whole task is the follow-ups below:'
+const RESOLVE_CONFLICTS = `resolve conflicts so both sides' behaviour holds, and set mergeResolvedLaneConflict true when files this lane changed needed resolution`
+// How a fixer resolves the merge, for every branch that merges main: a merge commit stays a pure merge, and sides that cannot both hold go back to the head.
+const MERGE_RULES = `Keep both sides' intent in every hunk. The merge commit holds only conflict resolutions and regenerated generated files; adaptations to main's change and fixes the static checks ask for go in commits after the merge, and the static checks run after the last merge. ` +
+  `When both sides change the meaning of the same lines incompatibly, run \`git merge --abort\`, commit nothing and answer blocked, naming the path, the hunk and both sides' intent.`
+
+// A round without blocking findings is no integration step: a CI fixer's mergeable finding owns the merge of main.
+function mergeInstruction(blocking, ciRound) {
+  if (!blocking) return 'Do not merge origin/main: this round asks for the follow-ups only.'
+  if (ciRound) return `Merge origin/main only for a finding whose where is "${MERGEABLE_WHERE}" (a merge commit; ${RESOLVE_CONFLICTS}). ${MERGE_RULES} For any other CI finding, fix the red in commits; when it lies outside the diff or passed on your own re-run, dispute it with your evidence (name the main commit that fixes it, if one does), commit nothing and never answer it with a merge of main: the head decides whether a merge answers it. A red the lane withheld as red on main too (a shared check, an advisory finding in a file this pull request does not change) is not in your findings and not yours to fix: change no dependency, override or lockfile for it.`
+  return `Merge origin/main if it moved, before or after your fixes (a merge commit; ${RESOLVE_CONFLICTS}). ${MERGE_RULES}`
+}
+
+const FIX = {
+  type: 'object',
+  required: ['mergeResolvedLaneConflict', 'files', 'disputed', 'regression', 'blocked'],
+  properties: {
+    mergeResolvedLaneConflict: { type: 'boolean' },
+    files: { type: 'array', items: { type: 'string' } },
+    disputed: {
+      type: 'array',
+      description: 'findings you did not fix because the evidence contradicts them',
+      items: { type: 'object', required: ['finding', 'where', 'text', 'counterEvidence'], properties: { finding: { type: 'integer', minimum: 1, description: 'the number of the blocking finding in the list you were given' }, where: { type: 'string' }, text: { type: 'string' }, counterEvidence: { type: 'string' } } },
+    },
+    resolved: {
+      type: 'array',
+      description: 'fold-ins you found already done: left in the worktree by an earlier fixer whose fix was not accepted, or already satisfied by the lane tip, each by its number in the fold-in list (foldIn); a blocking finding the tip already meets carries its number (finding)',
+      items: { type: 'object', required: ['where', 'text', 'evidence'], properties: { finding: { type: 'integer', minimum: 1, description: 'the number of the blocking finding in the list you were given' }, foldIn: { type: 'integer', minimum: 1, description: 'the number of the fold-in in the list you were given' }, where: { type: 'string' }, text: { type: 'string' }, evidence: { type: 'string', description: 'the test, probe cell or line that already satisfies it' } } },
+    },
+    declined: { type: 'array', description: `fold-ins you leave undone because they do not meet the in-place rule (${IN_PLACE_RULE}); each by its number in the fold-in list (foldIn) with the reason`, items: { type: 'object', required: ['foldIn', 'reason'], properties: { foldIn: { type: 'integer', minimum: 1, description: 'the number of the fold-in in the list you were given' }, where: { type: 'string' }, reason: { type: 'string' } } } },
+    outside: { type: 'array', description: 'blocking findings and fold-ins you answered by editing the item body, posting an item comment or returning the amended pull request text in body, with no commit: a blocking finding by its number in the blocking list (finding), a fold-in by its number in the fold-in list (foldIn), and the body section or comment URL (where)', items: { type: 'object', required: ['where'], properties: { finding: { type: 'integer', minimum: 1 }, foldIn: { type: 'integer', minimum: 1 }, where: { type: 'string' } } } },
+    regression: {
+      type: 'array',
+      description: "empty only when no blocking finding needs a proof; otherwise every test you add, strengthen or keep for a blocking finding, and every probe cell you run for it, under that finding's number in the blocking list you were given",
+      items: { type: 'object', required: ['finding', 'test', 'before', 'after'], properties: { finding: { type: 'integer', minimum: 1, description: 'the number of the blocking finding in the list you were given' }, resolution: { type: 'string', enum: ['removed'], description: 'for a finding of any kind whose fix only deletes dead code or a test that pins no behaviour, instead of changing behaviour or adding a test' }, test: { type: 'string' }, before: TEST_STATE, after: TEST_STATE, notRun: { type: 'string', description: 'required when before or after is not run, except for a test-gap whose test passed after the fix and names a mutation: why this machine could not run the test (a refused command, a machine another lane holds); CI on the pushed tip is its proof' }, mutation: { type: 'string', description: 'for a test-gap finding: the production change, made and reverted, under which the test fails; it goes here and not inside test' } } },
+    },
+    noBehaviourChange: { type: 'array', items: { type: 'integer', minimum: 1 }, description: 'the numbers of the blocking findings whose fix changes no behaviour of the code (formatting, lint, a ratchet baseline, a clone pair, a coverage floor, a code-smell rule, an ID marker); leave out a finding whose fix changes behaviour, and list none when unsure' },
+    briefMet: { type: 'boolean', description: `true only when the one finding is the unfinished checkpoint of the build brief (where "${CHECKPOINT_FINDING_WHERE}") and the checkpoint already meets the brief with its checks green, so you changed nothing` },
+    body: { type: 'string', description: 'only when your fix changes what the pull request body says: the whole amended proof text, which the lane screens for local paths and posts, so it names only repository-relative paths; never patch the body yourself' },
+    summary: { type: 'string' }, blocked: { type: 'boolean' }, blockedReason: { type: 'string' },
+  },
+}
+
+const fixerSubject = (pr, branch) => (pr ? `PR #${pr}` : `branch ${branch}`)
+const acoCheckDuty = (pr) => (pr ? ` Run \`aco check ${pr}\` from the worktree; closing a parent item is the head's, so add no closing line for one.` : '')
+
+function fixerBrief({ facts, branch, pr, bodyDuty, tip, source, round, blocking, foldIns, answers, worktree }) {
+  const git = `git -C '${worktree}'`
+  const task = blocking
+    ? `Then answer exactly these blocking findings from ${source}, and nothing else:\n${blocking}`
+    : FOLLOWUPS_ONLY_TASK
+  const foldInBrief = foldIns
+    ? `\n\nAlso fold in these follow-ups, only because each sits in a file this lane already changed and cannot change behaviour; one commit for all of them. ` +
+    `One that is already done — left in the worktree by an earlier fixer, or already satisfied by the lane tip — you do not redo; list it in resolved with its evidence (the test, probe cell or line that satisfies it), under its fold-in's number in foldIn. ` +
+    `One that the item body, the pull request body or an item comment answers goes in outside under its fold-in's number in foldIn; commit nothing for it. One that does not meet the in-place rule (${IN_PLACE_RULE}) you leave undone and list in declined with the reason, under its fold-in's number in foldIn. When that leaves you nothing to change, change nothing:\n${foldIns}`
+    : ''
+  const mergeBrief = mergeInstruction(blocking, isCiRound(round))
+  const answersBrief = answers ? `The head's answers on findings it settled, to read before you answer one of them:\n${answers}\n` : ''
+  return (
+    `${facts}\nYou are a fresh fixer for ${fixerSubject(pr, branch)} (lane tip ${tip}). ${mergeBrief} ${stoppedStepFacts(tip)} Commit each finding as soon as it is green. A blocking finding the lane tip already meets (for example by an earlier fixer's commit) is not redone: list it in resolved with its evidence, under its finding's number. List in noBehaviourChange the number of each blocking finding whose fix changes no behaviour of the code, and only those. Then commit what is green and return what is left in blockedReason with blocked true. ${task}${foldInBrief}\n\n` +
+    `Each finding names the rule it breaks and its evidence. ${WHOLE_FILE_FINDING_RULE} Check the evidence yourself first. If it does not hold — the rule is not broken, or the evidence is wrong — ` +
+    `do not change code for it: list it in disputed with your counter-evidence, under its finding's number. Report every test you add, strengthen or keep for a blocking finding, and every probe cell you run for it, in regression under that finding's number in the list above; the number counts only for the blocking list, ${PROBE_REPORT_RULE}; a follow-up needs no regression entry. Run the mutation you name, do not reason about it. You never add or widen a quality loosening or allowance (a [[gate.loosened]] declaration, an [[advisories.allow]] or another allowance in quality/config.toml; quality's docs/gate.md lists them): only the operator rules one, and a red that only a loosening would clear goes in blockedReason for the head. ` +
+    `A defect's test fails before your fix and passes after it; a defect with a test draft needs one. A defect in test code (hygiene) needs no regression test: the diff is its proof. before and after each say whether the test passed, failed or was not run on this machine, before as a run of the committed tree before your fix and after as a run of the tree you commit after it; a run with a mutation applied is never before or after and goes only in mutation; a test not run carries its reason in notRun, and the delta re-check judges it from its text while CI on the pushed tip runs it. A test-gap finding means a behaviour has no test, the code is already right, and it always needs a test: it passes before and after, ` +
+    `so name in the mutation field (not inside test) the production change, made and reverted, under which the test fails; a test that fails on the pre-fix code counts as such a mutation (before failed). When a finding is answered by deleting dead code or a test that pins no behaviour (a test-gap's vacuous cell, an unreachable guard), no test is needed: report resolution removed and commit the removal: the lane reads its diff from your commits, so do not copy it. No failing-first or passing-after bar applies. A fix that changes behaviour is no removal and keeps its test. A docs finding needs no test. When the only finding is that the pull request conflicts with main, the merge is the whole fix. ` +
+    `Otherwise one commit per finding. Push with \`${git} push origin '${branch}'\`, ${bodyDuty} A finding answered by editing the item body${pr ? ' or by the amended text you return in body' : ''} is reported in outside, never as removed; removed is only for code or a test deleted in your commits.${acoCheckDuty(pr)} ` +
+    answersBrief +
+    `Return files: the output of \`${git} log --name-only --format= --first-parent --remerge-diff ${tip}..HEAD\` (of \`${git} diff --name-only ${tip}..HEAD\` when mergeResolvedLaneConflict is true). Last, whatever happened,`
+  )
+}
+
+return { CHECKPOINT_FINDING_WHERE, TEST_STATES, ROUND, WHOLE_FILE_FINDING_RULE, PROBE_REPORT_RULE, FOLLOWUPS_ONLY_TASK, RESOLVE_CONFLICTS, MERGE_RULES, FIX, fixerBrief }
+})()
+const relay_js = (() => {
+const { PRINTER_BLOB, RELAY_SHARED } = baked_js
+const { CI_CHECK_RULE_PREFIX, MERGEABLE_WHERE } = ci_js
+const { mergedOnto, sameCommit } = commit_js
+const { CHECKPOINT_FINDING_WHERE, ROUND, TEST_STATES } = fixbrief_js
+const { agentAnswer } = limit_js
+const { crc32, failureSeen, readLine } = relayline_js
+const { relativeEntries, repoRelative } = where_js
+
 // The gate check that collects many causes under one name; a pull request adds causes (undeclared loosenings, unmatched declarations) that its base tip's run never judges.
 const VERDICT_CHECK = RELAY_SHARED.VERDICT_CHECK
 // The Sonar check beside the verdict: with both red and nothing else open, only quality's merge door can tell whether the pull request merges.
@@ -644,10 +735,6 @@ async function waitForRateLimitReset(A, before) {
   return stop('The refusal held after the most waits the lane makes for the reset.')
 }
 
-// What the fixer reports of a regression test on either side of its fix: it ran and passed, ran and failed, or was not run on this machine.
-const TEST_STATES = { passed: 'passed', failed: 'failed', notRun: 'not run' }
-const TEST_STATE = { type: 'string', enum: Object.values(TEST_STATES) }
-
 // The fixer's entries that name a fold-in by its number (its position in the list, from 1).
 const answerFor = (list, index) => (list || []).filter(a => a.foldIn === index + 1)
 
@@ -686,9 +773,6 @@ function syncBrief({ facts, branch, hasLedgers, hasGenerated, git }) {
   )
 }
 
-const fixerSubject = (pr, branch) => (pr ? `PR #${pr}` : `branch ${branch}`)
-const acoCheckDuty = (pr) => (pr ? ` Run \`aco check ${pr}\` from the worktree; closing a parent item is the head's, so add no closing line for one.` : '')
-
 // A shared check is the lane's own red when its job fails a test the same check's job on the base tip did not; a job that names no failing test stays shared by its name.
 const failsOtherTests = (red, name, baseFailed) => (red?.find(job => job.name === name)?.failedTests ?? []).some(test => !(baseFailed[name] ?? []).includes(test))
 
@@ -709,35 +793,6 @@ async function relayStep(A) {
   const relayCommand = (...relayArgs) => `${before ? before + ' && ' : ''}${printerCall(A.worktree, ...relayArgs)}`
   const RELAY_ASK = relayAsk(step)
   const PRINTED = { type: 'string', description: 'the one line the command printed, character for character as printed; when it printed no line, its error output' }
-  const FIX = {
-    type: 'object',
-    required: ['mergeResolvedLaneConflict', 'files', 'disputed', 'regression', 'blocked'],
-    properties: {
-      mergeResolvedLaneConflict: { type: 'boolean' },
-      files: { type: 'array', items: { type: 'string' } },
-      disputed: {
-        type: 'array',
-        description: 'findings you did not fix because the evidence contradicts them',
-        items: { type: 'object', required: ['finding', 'where', 'text', 'counterEvidence'], properties: { finding: { type: 'integer', minimum: 1, description: 'the number of the blocking finding in the list you were given' }, where: { type: 'string' }, text: { type: 'string' }, counterEvidence: { type: 'string' } } },
-      },
-      resolved: {
-        type: 'array',
-        description: 'fold-ins you found already done: left in the worktree by an earlier fixer whose fix was not accepted, or already satisfied by the lane tip, each by its number in the fold-in list (foldIn); a blocking finding the tip already meets carries its number (finding)',
-        items: { type: 'object', required: ['where', 'text', 'evidence'], properties: { finding: { type: 'integer', minimum: 1, description: 'the number of the blocking finding in the list you were given' }, foldIn: { type: 'integer', minimum: 1, description: 'the number of the fold-in in the list you were given' }, where: { type: 'string' }, text: { type: 'string' }, evidence: { type: 'string', description: 'the test, probe cell or line that already satisfies it' } } },
-      },
-      declined: { type: 'array', description: `fold-ins you leave undone because they do not meet the in-place rule (${IN_PLACE_RULE}); each by its number in the fold-in list (foldIn) with the reason`, items: { type: 'object', required: ['foldIn', 'reason'], properties: { foldIn: { type: 'integer', minimum: 1, description: 'the number of the fold-in in the list you were given' }, where: { type: 'string' }, reason: { type: 'string' } } } },
-      outside: { type: 'array', description: 'blocking findings and fold-ins you answered by editing the item body, posting an item comment or returning the amended pull request text in body, with no commit: a blocking finding by its number in the blocking list (finding), a fold-in by its number in the fold-in list (foldIn), and the body section or comment URL (where)', items: { type: 'object', required: ['where'], properties: { finding: { type: 'integer', minimum: 1 }, foldIn: { type: 'integer', minimum: 1 }, where: { type: 'string' } } } },
-      regression: {
-        type: 'array',
-        description: "empty only when no blocking finding needs a proof; otherwise every test you add, strengthen or keep for a blocking finding, and every probe cell you run for it, under that finding's number in the blocking list you were given",
-        items: { type: 'object', required: ['finding', 'test', 'before', 'after'], properties: { finding: { type: 'integer', minimum: 1, description: 'the number of the blocking finding in the list you were given' }, resolution: { type: 'string', enum: ['removed'], description: 'for a finding of any kind whose fix only deletes dead code or a test that pins no behaviour, instead of changing behaviour or adding a test' }, test: { type: 'string' }, before: TEST_STATE, after: TEST_STATE, notRun: { type: 'string', description: 'required when before or after is not run, except for a test-gap whose test passed after the fix and names a mutation: why this machine could not run the test (a refused command, a machine another lane holds); CI on the pushed tip is its proof' }, mutation: { type: 'string', description: 'for a test-gap finding: the production change, made and reverted, under which the test fails; it goes here and not inside test' } } },
-      },
-      noBehaviourChange: { type: 'array', items: { type: 'integer', minimum: 1 }, description: 'the numbers of the blocking findings whose fix changes no behaviour of the code (formatting, lint, a ratchet baseline, a clone pair, a coverage floor, a code-smell rule, an ID marker); leave out a finding whose fix changes behaviour, and list none when unsure' },
-      briefMet: { type: 'boolean', description: `true only when the one finding is the unfinished checkpoint of the build brief (where "${CHECKPOINT_FINDING_WHERE}") and the checkpoint already meets the brief with its checks green, so you changed nothing` },
-      body: { type: 'string', description: 'only when your fix changes what the pull request body says: the whole amended proof text, which the lane screens for local paths and posts, so it names only repository-relative paths; never patch the body yourself' },
-      summary: { type: 'string' }, blocked: { type: 'boolean' }, blockedReason: { type: 'string' },
-    },
-  }
   const SYNC_ANSWER = { properties: { note: { type: 'string', description: 'what stopped the merge: the conflicting paths, or the failed command and its output' } } }
   const CHECKPOINT_ANSWER = {
     required: ['work'],
@@ -755,29 +810,6 @@ async function relayStep(A) {
       `Otherwise set work to true, run \`${git} add -A\` (never a path outside the worktree, never \`-f\`), and when \`${git} diff --cached --quiet\` exits 1 run ` +
       `\`${git} commit -m 'Unfinished checkpoint of the ${who} of #${item}'\`. Run \`${git} push origin '${branch}'\`. Open no pull request. ` +
       `A command that fails: stop, and put the command and its output in note. Last, whatever happened,`
-  }
-
-  function fixerBrief({ facts, branch, pr, bodyDuty, tip, source, round, blocking, foldIns }) {
-    const task = blocking
-      ? `Then answer exactly these blocking findings from ${source}, and nothing else:\n${blocking}`
-      : FOLLOWUPS_ONLY_TASK
-    const foldInBrief = foldIns
-      ? `\n\nAlso fold in these follow-ups, only because each sits in a file this lane already changed and cannot change behaviour; one commit for all of them. ` +
-      `One that is already done — left in the worktree by an earlier fixer, or already satisfied by the lane tip — you do not redo; list it in resolved with its evidence (the test, probe cell or line that satisfies it), under its fold-in's number in foldIn. ` +
-      `One that the item body, the pull request body or an item comment answers goes in outside under its fold-in's number in foldIn; commit nothing for it. One that does not meet the in-place rule (${IN_PLACE_RULE}) you leave undone and list in declined with the reason, under its fold-in's number in foldIn. When that leaves you nothing to change, change nothing:\n${foldIns}`
-      : ''
-    const mergeBrief = mergeInstruction(blocking, isCiRound(round))
-    const answersBrief = A.answers ? `The head's answers on findings it settled, to read before you answer one of them:\n${A.answers}\n` : ''
-    return (
-      `${facts}\nYou are a fresh fixer for ${fixerSubject(pr, branch)} (lane tip ${tip}). ${mergeBrief} ${stoppedStepFacts(tip)} Commit each finding as soon as it is green. A blocking finding the lane tip already meets (for example by an earlier fixer's commit) is not redone: list it in resolved with its evidence, under its finding's number. List in noBehaviourChange the number of each blocking finding whose fix changes no behaviour of the code, and only those. Then commit what is green and return what is left in blockedReason with blocked true. ${task}${foldInBrief}\n\n` +
-      `Each finding names the rule it breaks and its evidence. ${WHOLE_FILE_FINDING_RULE} Check the evidence yourself first. If it does not hold — the rule is not broken, or the evidence is wrong — ` +
-      `do not change code for it: list it in disputed with your counter-evidence, under its finding's number. Report every test you add, strengthen or keep for a blocking finding, and every probe cell you run for it, in regression under that finding's number in the list above; the number counts only for the blocking list, ${PROBE_REPORT_RULE}; a follow-up needs no regression entry. Run the mutation you name, do not reason about it. You never add or widen a quality loosening or allowance (a [[gate.loosened]] declaration, an [[advisories.allow]] or another allowance in quality/config.toml; quality's docs/gate.md lists them): only the operator rules one, and a red that only a loosening would clear goes in blockedReason for the head. ` +
-      `A defect's test fails before your fix and passes after it; a defect with a test draft needs one. A defect in test code (hygiene) needs no regression test: the diff is its proof. before and after each say whether the test passed, failed or was not run on this machine, before as a run of the committed tree before your fix and after as a run of the tree you commit after it; a run with a mutation applied is never before or after and goes only in mutation; a test not run carries its reason in notRun, and the delta re-check judges it from its text while CI on the pushed tip runs it. A test-gap finding means a behaviour has no test, the code is already right, and it always needs a test: it passes before and after, ` +
-      `so name in the mutation field (not inside test) the production change, made and reverted, under which the test fails; a test that fails on the pre-fix code counts as such a mutation (before failed). When a finding is answered by deleting dead code or a test that pins no behaviour (a test-gap's vacuous cell, an unreachable guard), no test is needed: report resolution removed and commit the removal: the lane reads its diff from your commits, so do not copy it. No failing-first or passing-after bar applies. A fix that changes behaviour is no removal and keeps its test. A docs finding needs no test. When the only finding is that the pull request conflicts with main, the merge is the whole fix. ` +
-      `Otherwise one commit per finding. Push with \`${git} push origin '${branch}'\`, ${bodyDuty} A finding answered by editing the item body${pr ? ' or by the amended text you return in body' : ''} is reported in outside, never as removed; removed is only for code or a test deleted in your commits.${acoCheckDuty(pr)} ` +
-      answersBrief +
-      `Return files: the output of \`${git} log --name-only --format= --first-parent --remerge-diff ${tip}..HEAD\` (of \`${git} diff --name-only ${tip}..HEAD\` when mergeResolvedLaneConflict is true). Last, whatever happened,`
-    )
   }
 
   // What a proof still has to show for the finding it names, or null when it shows it. A test-gap's code was already
@@ -938,10 +970,9 @@ async function relayStep(A) {
   const ANSWER_KINDS = {
     sync: { schema: SYNC_ANSWER, brief: (input) => syncBrief({ ...input, git }) },
     checkpoint: { schema: CHECKPOINT_ANSWER, brief: checkpointBrief },
-    fix: { schema: FIX, brief: fixerBrief },
   }
   const answerKind = ANSWER_KINDS[A.answerKind]
-  const answerSchema = answerKind?.schema || {}
+  const answerSchema = answerKind?.schema || A.answerSchema || {}
   const brief = answerKind ? answerKind.brief(A) : A.brief
 
   // The failing findings of checks main does not share, and every finding that names a file the lane changed: a shared check's red entries and findings named by it are left out otherwise.
@@ -1072,28 +1103,6 @@ function pendingReason(waiting, undelivered) {
   return names.length ? `CI has not finished and the watcher's budget ended: ${names.join(', ')} still pending.` : null
 }
 
-// What a fix round is, which decides how its fixer merges main and whether a disputed CI batch is a flake: a review round, a batch the head carried over,
-// a batch of CI findings only, or CI findings together with the tester's or a carried batch. A sync conflict is no CI finding.
-const ROUND = { review: 'review', head: 'head', ci: 'ci', mixed: 'mixed' }
-const isCiRound = (round) => round === ROUND.ci || round === ROUND.mixed
-// The rules the CI reader writes itself and the watcher's "CI check <name>"; a carried batch holding one is a CI round.
-const isCiFinding = (f) => isCiCheckFinding(f) || f.rule === CI_CONFLICT_RULE
-
-const WHOLE_FILE_FINDING_RULE = `A scanner finding whose message covers the whole file (for example "in this file") is fixed at every occurrence in that file, not only at the reported line.`
-const PROBE_REPORT_RULE = `a probe you saw fail and then acted on is reported before the entry that passes, and the last entry per finding is its proof`
-const FOLLOWUPS_ONLY_TASK = 'There are no blocking findings; your whole task is the follow-ups below:'
-const RESOLVE_CONFLICTS = `resolve conflicts so both sides' behaviour holds, and set mergeResolvedLaneConflict true when files this lane changed needed resolution`
-// How a fixer resolves the merge, for every branch that merges main: a merge commit stays a pure merge, and sides that cannot both hold go back to the head.
-const MERGE_RULES = `Keep both sides' intent in every hunk. The merge commit holds only conflict resolutions and regenerated generated files; adaptations to main's change and fixes the static checks ask for go in commits after the merge, and the static checks run after the last merge. ` +
-  `When both sides change the meaning of the same lines incompatibly, run \`git merge --abort\`, commit nothing and answer blocked, naming the path, the hunk and both sides' intent.`
-
-// A round without blocking findings is no integration step: a CI fixer's mergeable finding owns the merge of main.
-function mergeInstruction(blocking, ciRound) {
-  if (!blocking) return 'Do not merge origin/main: this round asks for the follow-ups only.'
-  if (ciRound) return `Merge origin/main only for a finding whose where is "${MERGEABLE_WHERE}" (a merge commit; ${RESOLVE_CONFLICTS}). ${MERGE_RULES} For any other CI finding, fix the red in commits; when it lies outside the diff or passed on your own re-run, dispute it with your evidence (name the main commit that fixes it, if one does), commit nothing and never answer it with a merge of main: the head decides whether a merge answers it. A red the lane withheld as red on main too (a shared check, an advisory finding in a file this pull request does not change) is not in your findings and not yours to fix: change no dependency, override or lockfile for it.`
-  return `Merge origin/main if it moved, before or after your fixes (a merge commit; ${RESOLVE_CONFLICTS}). ${MERGE_RULES}`
-}
-
 function ciState(proven, names) {
   if (proven) return 'green'
   return names ? `red (${names})` : 'not green'
@@ -1140,7 +1149,7 @@ const pathsArgument = (paths) => paths.map(path => percentEncoded(path).replaceA
 // The operator's word as one argument of unreserved characters, so the prompt's indentation and a copier's quoting cannot change it.
 const wordArgument = percentEncoded
 
-return { CHECKPOINT_FINDING_WHERE, commandRequest, RELAY_TIMEOUT_EXIT_CODE, laneRelay, RATE_LIMIT_WAIT_BOUND_SECONDS, RATE_LIMIT_RESET_SKEW_SECONDS, RATE_LIMIT_PAUSE_SECONDS, MAX_RATE_LIMIT_PAUSES, MAX_RATE_LIMIT_WAIT_CALLS, foldedChecksum, shellQuoted, printerCall, betweenMarkerLines, textCourier, TEST_STATES, ROUND, isCiFinding, WHOLE_FILE_FINDING_RULE, PROBE_REPORT_RULE, FOLLOWUPS_ONLY_TASK, RESOLVE_CONFLICTS, MERGE_RULES, pathsArgument, wordArgument }
+return { commandRequest, RELAY_TIMEOUT_EXIT_CODE, laneRelay, RATE_LIMIT_WAIT_BOUND_SECONDS, RATE_LIMIT_RESET_SKEW_SECONDS, RATE_LIMIT_PAUSE_SECONDS, MAX_RATE_LIMIT_PAUSES, MAX_RATE_LIMIT_WAIT_CALLS, foldedChecksum, shellQuoted, printerCall, betweenMarkerLines, textCourier, pathsArgument, wordArgument }
 })()
 const record_js = (() => {
 const { RELAY_TIMEOUT_EXIT_CODE, commandRequest, textCourier } = relay_js
@@ -2879,7 +2888,8 @@ const scope_js = (() => {
 // What the lane branch carries when a builder or fixer ends: the push and claim-scope check, and the checkpoint of work that ended without a result.
 
 const { SHA, mergedOnto, sameCommit } = commit_js
-const { CHECKPOINT_FINDING_WHERE, commandRequest } = relay_js
+const { CHECKPOINT_FINDING_WHERE } = fixbrief_js
+const { commandRequest } = relay_js
 const { newRunOf, openResult, runForm } = result_js
 const { A, COPY, E2E_NONE, run } = run_js
 const { laneFacts, printedLine, relay } = step_js
@@ -2979,12 +2989,13 @@ return { scopeRelay, checkBranchState, pushAndCheckScope, checkpointOrFail }
 })()
 const fixround_js = (() => {
 const { scopeFacts } = build_js
-const { MERGEABLE_WHERE, isCiCheckFinding } = ci_js
+const { MERGEABLE_WHERE, isCiCheckFinding, isCiFinding } = ci_js
 const { sameCommit } = commit_js
+const { FIX, TEST_STATES, fixerBrief } = fixbrief_js
 const { foldInsInRange, inPlaceFollowups, numberFoldIns, recordFoldIns } = followup_js
 const { adoptAmendedBody, fixerBodyDuty, pullBodyReading, pullRequestBody, restCheckActions } = pullrequest_js
 const { fixProofEntries, foldInStage } = record_js
-const { TEST_STATES, isCiFinding, pathsArgument } = relay_js
+const { pathsArgument } = relay_js
 const { beginRun, blockedReasonOf, openResult, runForm, runFormKeys } = result_js
 const { A, B, GENERATED, MATERIAL, R, claudeRole, run } = run_js
 const { findingKey, findingPath, kindOf, listFindings } = schemas_js
@@ -3172,8 +3183,9 @@ async function fixRound(blocking, source, round, budgetKey, carried, stage = bud
   phase('Fix')
   const nonce = `fix-${run.spent.total}-${tipBeforeFix}`
   const answeredPaths = [...new Set(blocking.map(f => findingPath(f.where)).filter(Boolean))]
-  const answered = await relay({ label: `fix-${run.spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [tipBeforeFix, pathsArgument(answeredPaths), A.branch, nonce], sentPaths: answeredPaths, nonce, answerKind: 'fix', agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) },
-    facts: `${laneFacts()} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr: run.pr, bodyDuty: fixerBodyDuty({ pr: run.pr, repoFlag: R, pullBody: pullRequestBody() }), tip: run.tip, source, round, branch: A.branch, blocking: listFindings(blocking), findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldIns: numberFoldIns(foldIn), foldInEntries: foldIn, productionPaths: A.productionPaths, flakeRerunUsed: run.flakeRerunUsed, carried: Boolean(carried), answers: A.answers })
+  const brief = fixerBrief({ facts: `${laneFacts()} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr: run.pr, bodyDuty: fixerBodyDuty({ pr: run.pr, repoFlag: R, pullBody: pullRequestBody() }), tip: run.tip, source, round, branch: A.branch, blocking: listFindings(blocking), foldIns: numberFoldIns(foldIn), answers: A.answers, worktree: A.worktree })
+  const answered = await relay({ label: `fix-${run.spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [tipBeforeFix, pathsArgument(answeredPaths), A.branch, nonce], sentPaths: answeredPaths, nonce, answerKind: 'fix', brief, answerSchema: FIX, agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) },
+    tip: run.tip, round, findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldInEntries: foldIn, productionPaths: A.productionPaths, flakeRerunUsed: run.flakeRerunUsed, carried: Boolean(carried), answers: A.answers })
   if (!answered || (run.claudeLimit && answered.problem)) return { stop: await checkpointOrFail('fix', tipBeforeFix, { reason: `the fixer returned no result; inspect ${A.worktree} for commits past ${run.tip} and uncommitted work, then start a new run with ${runFormKeys()} (and fixFirst for what is left)`, lastBlocking: blocking }, batch) }
   const early = await fixAnswerStop(answered, batch)
   if (early) return early
@@ -3202,7 +3214,7 @@ const { fixRound } = fixround_js
 const { inPlaceFollowups } = followup_js
 const { appendedPullBody, pullBodyReading, pullRequestBody } = pullrequest_js
 const { REVIEWER_ROUTING_ROWS, VERDICT_STAGES, approvesRevisedTip } = record_js
-const { ROUND } = relay_js
+const { ROUND } = fixbrief_js
 const { beginRun, claudeLimitReason, openResult, runFormKeys, storeProvenPoint } = result_js
 const { WHOLE_LANE, laneReview } = review_js
 const { A, B, MATERIAL, MECHANICAL, MODEL_PROVIDER, R, REVIEWER_PROVIDER, ROUTING, TAG, claudeRole, run } = run_js
@@ -3462,15 +3474,16 @@ return { redOnMainReason, doorRefusalReason, watchCi, pendingStop, startTest, se
 const { LANE_BUILD } = baked_js
 const { laneBuild, scopeFacts } = build_js
 const { isGateStandIn } = choice_js
-const { MERGEABLE_WHERE } = ci_js
+const { MERGEABLE_WHERE, isCiFinding } = ci_js
 const { SHA, mergedOnto, sameCommit } = commit_js
+const { ROUND } = fixbrief_js
 const { adoptFixerTip, awaitHeadOnDispute, fixRound } = fixround_js
 const { foldInsInRange, openFollowups, raisedBeforeTip } = followup_js
 const { inputRefusal } = inputs_js
 const { handToHead, keptCheckout, landRun } = land_js
 const { PROOF_PUBLIC, noteUnclosedParent, openPullRequest, pullBodyReading, pullRequestBody, restCheckActions, setProofBody, unclosedParentActions } = pullrequest_js
 const { lastVerdictSha } = record_js
-const { ROUND, commandRequest, isCiFinding, wordArgument } = relay_js
+const { commandRequest, wordArgument } = relay_js
 const { beginRun, blockedReasonOf, headsRunForm, landingRunText, openResult, refusedAddReason, resultInOrder, runForm, runResult } = result_js
 const { firstReviewRange } = review_js
 const { gateMissedRange, reviewUntilClean, reviewersOf, sampledLook } = reviewround_js

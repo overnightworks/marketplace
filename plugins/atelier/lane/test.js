@@ -1,6 +1,6 @@
 import { sameCommit } from './commit.js'
 import { agentAnswer } from './limit.js'
-import { approvedOn } from './record.js'
+import { approvedOn, passedOn } from './record.js'
 import { RECORDING_RESULT, recordingPlan, recordingTesterFacts } from './recording.js'
 import { E2E_NONE, run } from './run.js'
 import { listFindings } from './schemas.js'
@@ -173,4 +173,4 @@ export const testPending = () => Boolean(pendingTest)
 export const testAnswered = () => testSettled
 export const heldTestFindings = () => testBlocking
 // Review and tester (when the run declares one) both passed on the tip, so a CI read that stays refused leaves only the check runs for the head to read.
-export const provenOnTip = () => approvedOn(run.history, run.tip) && !testBlocking.length && (E2E_NONE !== undefined || lastTestedTip === run.tip)
+export const provenOnTip = () => approvedOn(run.history, run.tip) && (E2E_NONE !== undefined || passedOn(run.history, run.tip))

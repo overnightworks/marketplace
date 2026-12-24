@@ -111,8 +111,11 @@ const reviewVerdicts = (history) => history.filter(isReviewVerdict).map(reviewVe
 // The commit the newest review or gate verdict judged, or none; aco lands only the head that verdict judged.
 export const lastVerdictSha = (history) => reviewVerdicts(history).at(-1)?.sha ?? null
 
+const newestApproves = (verdicts, sha) => { const last = verdicts.at(-1); return last?.verdict === 'approve' && last.sha === sha }
 // Whether the newest review or gate verdict approved exactly this commit.
-export const approvedOn = (history, sha) => { const last = reviewVerdicts(history).at(-1); return last?.verdict === 'approve' && last.sha === sha }
+export const approvedOn = (history, sha) => newestApproves(reviewVerdicts(history), sha)
+// Whether the newest tester verdict passed exactly this commit.
+export const passedOn = (history, sha) => newestApproves(history.filter(isTestVerdict).map(testVerdictOf), sha)
 
 // Whether the newest review or gate verdict approves a commit that an earlier one revised with no fix between them: the revision still stands, and aco lands the last stored one, so storing the approval last would let a run that stops here land the revised commit.
 export function approvesRevisedTip(history) {

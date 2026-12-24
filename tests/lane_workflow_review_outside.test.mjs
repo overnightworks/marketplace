@@ -4,7 +4,6 @@ import assert from 'node:assert/strict'
 import { runLane, APPROVE, PASS, greenCi, finding, built, builtLane, resumeTip, defectWithoutDraft } from './lane_workflow_harness.mjs'
 
 const outsidePath = 'src/skat/table/lobby.py'
-const otherPath = 'tests/test_board.py'
 const endsGreen = { 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
 const reviseWith = (...blocking) => ({ verdict: 'REVISE', blocking, followups: [] })
 const claimOn = (where) => ({ ...finding(where, 'the path lies outside the claim'), kind: 'claim' })

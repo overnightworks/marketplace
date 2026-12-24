@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from hook_fixtures import CONTRACT_MARKER, DELEGATED_LINE, HookMachine, contract_text, fire_hook, injected_context
+from hook_fixtures import CONTRACT_MARKER, DELEGATED_LINE, HookMachine, age_past_pruning, contract_text, fire_hook, injected_context
 from script_under_test import HOOKS_DIRECTORY, load_script
 
 
@@ -454,10 +454,18 @@ def test_a_session_id_that_is_not_a_plain_name_is_refused_and_writes_nothing(
 def test_a_session_start_prunes_only_state_untouched_for_seven_days(machine: Machine) -> None:
     machine.running_head("old-session")
     machine.running_head("recent-session")
-    stale = time.time() - 8 * 24 * 3600
-    old_file = next(file for file in machine.state_files if file.stem == "old-session")
-    os.utime(old_file, (stale, stale))
+    age_past_pruning(next(file for file in machine.state_files if file.stem == "old-session"))
 
     machine.start("new-session")
 
     assert sorted(file.stem for file in machine.state_files) == ["new-session", "recent-session"]
+
+
+def test_a_head_that_stays_active_for_over_a_week_still_hears_a_change(machine: Machine) -> None:
+    machine.running_head()
+    age_past_pruning(machine.state_files[0])
+    machine.batch()
+    machine.start("another-session")
+    machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change the rule")
+
+    assert "Change the rule" in machine.batch()

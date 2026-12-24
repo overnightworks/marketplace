@@ -19,12 +19,13 @@ not follow its reference directly passes unseen.
 Usage: check_references.py [CHECKOUT]. A bare file name means the scanned checkout's root file
 of that name; in this repository a bare contract file name also resolves against
 `docs/contract/`. CHECKOUT (default: this repository) names a directory of the checkout whose
-tracked text files to scan.
+tracked text files to scan. A scan that finds no reference fails.
 """
 # ruff: noqa: T201 - the reference gate reports its findings
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from collections.abc import Iterable
@@ -69,6 +70,12 @@ class Section:
     headings: frozenset[str]
     leads: tuple[str, ...]
     text: str
+
+
+@dataclass(frozen=True)
+class Check:
+    references: int
+    problems: list[str]
 
 
 def reference_opening(names: Iterable[str]) -> re.Pattern[str]:
@@ -135,12 +142,14 @@ def resolve(reference: Reference, contract: dict[str, Section], local: dict[str,
     return problems
 
 
-def check_text(path: str, text: str, contract: dict[str, Section], local: dict[str, Section]) -> list[str]:
-    return [
+def check_text(path: str, text: str, contract: dict[str, Section], local: dict[str, Section]) -> Check:
+    references = find_references(text, [*contract, ROOT_GUIDE])
+    problems = [
         f"{path}:{reference.line}: {problem}"
-        for reference in find_references(text, [*contract, ROOT_GUIDE])
+        for reference in references
         for problem in resolve(reference, contract, local)
     ]
+    return Check(len(references), problems)
 
 
 def load_sections(paths: Iterable[Path]) -> dict[str, Section]:
@@ -159,7 +168,7 @@ def tracked_text_files(checkout: Path) -> list[Path]:
     return [checkout / name for name in git_output(checkout, "ls-files", "-z").split("\0") if name]
 
 
-def check_checkout(checkout: Path, contract_root: Path = REPOSITORY_ROOT) -> list[str]:
+def check_checkout(checkout: Path, contract_root: Path = REPOSITORY_ROOT) -> Check:
     contract_directory = contract_root / CONTRACT_DIRECTORY
     contract = load_sections(sorted(contract_directory.glob("*.md")))
     if CONTRACT_FILE not in contract:
@@ -168,23 +177,41 @@ def check_checkout(checkout: Path, contract_root: Path = REPOSITORY_ROOT) -> lis
     local = load_sections(local_paths)
     if checkout.resolve() == contract_root.resolve():
         local = {**contract, **local}
-    problems = []
+    checks = []
     for path in tracked_text_files(checkout):
         try:
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, FileNotFoundError, IsADirectoryError):
             continue
-        problems += check_text(str(path.relative_to(checkout)), text, contract, local)
-    return problems
+        checks.append(check_text(str(path.relative_to(checkout)), text, contract, local))
+    return Check(
+        sum(check.references for check in checks), [problem for check in checks for problem in check.problems]
+    )
+
+
+def parse_args(arguments: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Fail on a reference to the contract that no longer resolves.")
+    parser.add_argument(
+        "checkout",
+        nargs="?",
+        type=Path,
+        metavar="CHECKOUT",
+        help="A directory of the checkout to scan; this repository when left out.",
+    )
+    return parser.parse_args(arguments)
 
 
 def main(arguments: list[str]) -> int:
-    checkout = repository_root(Path(arguments[0])) if arguments else REPOSITORY_ROOT
-    problems = check_checkout(checkout)
-    if problems:
-        print("\n".join(problems), file=sys.stderr)
+    named = parse_args(arguments).checkout
+    checkout = REPOSITORY_ROOT if named is None else repository_root(named)
+    check = check_checkout(checkout)
+    if check.problems:
+        print("\n".join(check.problems), file=sys.stderr)
         return 1
-    print(f"reference check passed: {checkout}")
+    if not check.references:
+        print(f"reference check found 0 references: {checkout}", file=sys.stderr)
+        return 1
+    print(f"reference check passed: {check.references} references in {checkout}")
     return 0
 
 

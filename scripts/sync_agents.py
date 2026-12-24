@@ -64,7 +64,7 @@ def main() -> int:
     changed = write_changed_codex_agents(expected, write=not args.check)
 
     if args.check:
-        return report_check_result(changed, stale)
+        return report_check_result(len(expected), changed, stale)
 
     remove_stale_codex_files(stale)
     report_sync_result(changed + stale)
@@ -84,9 +84,12 @@ def write_changed_codex_agents(expected: dict[Path, str], *, write: bool) -> lis
     return changed
 
 
-def report_check_result(changed: list[Path], stale: list[Path]) -> int:
+def report_check_result(checked: int, changed: list[Path], stale: list[Path]) -> int:
     if not changed and not stale:
-        print("Generated Codex agents are in sync.")
+        if not checked:
+            print("No generated Codex agent to check: 0 checked.", file=sys.stderr)
+            return 1
+        print(f"Generated Codex agents are in sync: {checked} checked.")
         return 0
     print("Generated Codex agents are out of sync.", file=sys.stderr)
     for path in changed:

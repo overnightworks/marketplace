@@ -6,6 +6,7 @@ import io
 import json
 import os
 import subprocess
+import time
 from pathlib import Path
 from types import ModuleType
 
@@ -73,6 +74,12 @@ class HookMachine:
         link = self.home / ".claude" / "CLAUDE.md"
         link.unlink(missing_ok=True)
         link.symlink_to(target or self.contract_directory / "CONTRACT.md")
+
+
+def age_past_pruning(state_file: Path) -> None:
+    """Date a session's state as last written eight days ago."""
+    then = time.time() - 8 * 24 * 3600
+    os.utime(state_file, (then, then))
 
 
 def fire_hook(

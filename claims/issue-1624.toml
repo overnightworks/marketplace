@@ -1,0 +1,8 @@
+claim_id = "d89f193028a049469b799dbd11938cb5"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "e02344e72989d352727bdcc4a68413299d173b66"
+branch = "claude/issue-1624-pc-skills-name-their-open-cases"
+scope = ["docs/ARCHITECTURE.md", "plugins/atelier/skills/pc-tidy", "tests"]
+opened_commit = "a39ae39077253d7f32380480bb3ac47c9b3e5cd5"
+whole_reason = "Texts of one skill and one document, and one test module."

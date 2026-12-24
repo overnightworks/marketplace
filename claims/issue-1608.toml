@@ -1,8 +1,0 @@
-claim_id = "0cc8f1105610485193c7af9607fc628c"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "5c6fb93e918769b4f8320c7b2c19862d9a81c019"
-branch = "claude/issue-1608-declared-imports-scoped-join"
-scope = [".github/workflows/ci.yml", "AGENTS.md", "README.md", "docs/ARCHITECTURE.md", "plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "quality/baseline.toml", "scripts", "sonar-project.properties", "tests"]
-opened_commit = "7fe6bcf42615aec0ee4181cd13171af437666623"
-whole_reason = "The parts, their generator, its tests and the documents of the join change together or the bundle does not build."

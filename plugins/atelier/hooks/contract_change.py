@@ -273,7 +273,8 @@ def main() -> None:
         hint, state = report_failure(str(failure), previous)
     if hint:
         print_hint(event, hint)
-    write_state(state_file, asdict(state))
+    if state != previous:
+        write_state(state_file, asdict(state))
 
 
 if __name__ == "__main__":

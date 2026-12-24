@@ -171,6 +171,17 @@ def test_a_session_with_no_role_hears_nothing_until_its_first_prompt_decides(mac
     assert "Change the rule" in machine.prompt()
 
 
+@pytest.mark.parametrize("event", ["prompt", "batch"])
+def test_an_event_that_changes_nothing_leaves_the_state_file_alone(machine: Machine, event: str) -> None:
+    machine.running_head()
+    state_file = machine.state_files[0]
+    os.utime(state_file, (0, 0))
+
+    read_events(machine)[event]()
+
+    assert state_file.stat().st_mtime == 0
+
+
 def test_a_session_with_no_state_file_takes_a_new_baseline_silently(machine: Machine) -> None:
     machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change before the hook saw the session")
 

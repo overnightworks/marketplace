@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { testerLabels, runLane, FAKE_GH, FAKE_QUALITY, noWait, NO_WAIT, withConstants, relayCommandOf, runCommandLine, installFake, resumeArgs, resumeFix, roundTip, roundRed, heldTester, PASS, APPROVE, tidy, run, tip, lane, reachesCi, required, check, ciAnswer, driveCi, tolerates, loggedLines, doorEnvironment, verdictLink, verdictFailing, loosenLine, declaredOnly } from './lane_workflow_harness.mjs'
+import { testerLabels, runLane, FAKE_GH, FAKE_QUALITY, noWait, NO_WAIT, withConstants, relayCommandOf, runCommandLine, installFake, resumeArgs, resumeFix, roundTip, roundRed, heldTester, resumeTip, unchangedFix, PASS, APPROVE, tidy, run, tip, lane, reachesCi, required, check, ciAnswer, driveCi, tolerates, loggedLines, doorEnvironment, verdictLink, verdictFailing, loosenLine, declaredOnly } from './lane_workflow_harness.mjs'
 
 // A lane whose verdict, and perhaps Sonar, is red: the printer reads the verdict job log through a fake gh and asks quality's merge door a dry run through a fake quality.
 const sonar = 'quality / sonar'
@@ -86,6 +86,7 @@ for (const [base, baseRuns] of [['', undefined], [' with the verdict red on main
       assert.match(result.reason, new RegExp(`\\(exit ${code}\\b`))
       assert.ok(result.reason.includes(error))
       assert.match(result.reason, /quality v0\.29\.0/)
+      assert.match(result.reason, /land by starting the landing run/)
       assert.doesNotMatch(result.reason, /red on main too/)
       assert.ok(!launchedAgents.includes(ciFixer))
     })
@@ -105,6 +106,25 @@ test('ci-door-dry-run: with e2eAfterCi a refused dry run ends awaiting-head at c
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'])
   assert.deepEqual(testerLabels(launchedAgents), [])
   assert.ok(!launchedAgents.includes(ciFixer))
+  assert.doesNotMatch(result.reason, /landing run/)
+  assert.match(result.reason, new RegExp(`start a new run with pr ${lane.pr} and tip ${tip}`))
+})
+
+test('ci-door-dry-run: a refused dry run names no landing when the tester failed at the tip and the fix answered in the pull request text only', async (t) => {
+  const gh = harnessGhWithRunLog(t, { logLines: [declaredOnly] })
+  const redAtTip = { ...verdictRedCi, head: resumeTip, checks: redVerdict }
+  const readAtTip = (door) => printingWith(gh, redVerdict, resumeTip, [], door)
+  const testerFails = { verdict: 'FAIL', blocking: [{ where: 'x', kind: 'defect', text: 't', rule: 'r', evidence: 'e' }], followups: [] }
+  const answers = {
+    'r0-review': APPROVE, 'ci-0': redAtTip, 'ci-read-0': readAtTip({ code: 0 }), 'e2e-0': testerFails,
+    'fix-1': { ...unchangedFix, outside: [{ finding: 1, where: 'PR body' }] }, 'r1-review': APPROVE,
+    'ci-1': redAtTip, 'ci-read-1': readAtTip({ code: 1, error: 'error: base behind' }),
+  }
+  const { result, launchedAgents } = await runLane({ ...resumeArgs, e2eAfterCi: true }, answers)
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'], result.reason)
+  assert.deepEqual(testerLabels(launchedAgents), ['e2e-0'])
+  assert.doesNotMatch(result.reason, /landing run/)
+  assert.match(result.reason, new RegExp(`start a new run with pr ${resumeArgs.pr} and tip ${resumeTip}`))
 })
 
 const ownCauses = [

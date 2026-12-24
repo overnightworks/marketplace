@@ -190,7 +190,7 @@ export function judgeFix(A) {
     outcome,
     flakes: flake ? disputeFlakes(fixed, blocking) : [],
     rejection,
-    outsidePaths: relative.filter(f => f.startsWith('/')),
+    outsidePaths: relative.filter(f => /^~?\//.test(f)),
     touchesProduction: Boolean(fixed.mergeResolvedLaneConflict) || relative.some(path => isProduction(path, A.productionPaths)),
     answeredOutside: fixed.unchanged && answeredOutside(fixed, blocking, foldIn, carried),
     checkpointMet: fixed.unchanged && checkpointMet(fixed, blocking),

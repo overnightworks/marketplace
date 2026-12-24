@@ -209,6 +209,21 @@ for (const [name, answers] of absoluteWhereCases) {
   })
 }
 
+// A finding may name a file outside every root of the lane: its home directory leaves as `~`, and any other absolute path stays.
+for (const [name, where, stored] of [
+  ['a Linux home', '/home/quillon/git/other/src/leak.py:9', '~/git/other/src/leak.py:9'],
+  ['a macOS home', '/Users/quillon/other/src/leak.py:9', '~/other/src/leak.py:9'],
+  ['a home behind other words', 'see /home/quillon/notes.md for it', 'see ~/notes.md for it'],
+  ['a route', 'GET /api/items', 'GET /api/items'],
+  ['a route with a home segment', '/api/home/items', '/api/home/items'],
+]) {
+  test(`relative-where: ${name} outside the lane's roots is stored as ${stored}`, async () => {
+    const { result } = await runLane(resumedLane, { 'r0-review': { ...APPROVE, followups: [followup(where, 'a note', '#9')] }, 'ci-0': greenCi(resumedLane.tip) })
+    assert.deepEqual(result.followups.map(entry => entry.where), [stored])
+    assert.ok(!JSON.stringify(result.history).includes('quillon'), JSON.stringify(result.history))
+  })
+}
+
 const carriedFinding = { ...finding(underWorktree('src/leak.py:9'), 'carried over'), kind: 'defect' }
 const carriedFollowup = followup(`${mainCheckout}/src/leak.py:9`, 'carried over', '#9')
 const carriedInputs = [

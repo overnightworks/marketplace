@@ -237,8 +237,13 @@ test('a fixer that really changed nothing still reads as no change', async () =>
   assert.match(result.reason, /changed nothing/)
 })
 
-test('a fixer that reports a path outside the worktree ends failed at fix naming the path', async () => {
-  const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': { ...resumeFix, files: ['/elsewhere/x.py'] } })
-  assert.deepEqual([result.status, result.stage], ['failed', 'fix'])
-  assert.match(result.reason, /outside the worktree: \/elsewhere\/x\.py/)
-})
+for (const [name, file, named] of [
+  ['a path', '/elsewhere/x.py', '/elsewhere/x.py'],
+  ['a path under a home', '/home/quillon/other/x.py', '~/other/x.py'],
+]) {
+  test(`a fixer that reports ${name} outside the worktree ends failed at fix naming ${named}`, async () => {
+    const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': { ...resumeFix, files: [file] } })
+    assert.deepEqual([result.status, result.stage], ['failed', 'fix'])
+    assert.ok(result.reason.includes(`outside the worktree: ${named}`), result.reason)
+  })
+}

@@ -179,9 +179,9 @@ const briefOutput = (scenario) => JSON.stringify({ claim: 'claim' in scenario ? 
 const changedFilePages = (files = []) => Array.from({ length: Math.ceil(files.length / 100) }, (_, page) => files.slice(page * 100, page * 100 + 100).map(filename => ({ filename })))
 
 // What the fake `gh run view --log` prints: the log of a red job on the base tip, none without a scenario log.
-const baseLogEnvironment = (text) => {
+const baseLogEnvironment = (text, fakeBin) => {
   if (text === undefined) return {}
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lane-base-log-')), 'log')
+  const file = path.join(fs.mkdtempSync(path.join(fakeBin, 'lane-base-log-')), 'log')
   fs.writeFileSync(file, text)
   return { FAKE_RUN_VIEW_CODE: 0, FAKE_RUN_LOG: file }
 }
@@ -202,7 +202,7 @@ const branchRules = (contexts) => [
 
 // The gh side of a ci-read answer: pr_head, view_code/view_error, checks (the listing), checks_code/checks_error, required
 // (the contexts of the rules), rules_code/rules_error, base_runs (the base tip's check runs, one page each) and base_log (the text a red base job's log prints).
-const ghEnvironment = (scenario, tip) => ({
+const ghEnvironment = (scenario, tip, fakeBin) => ({
   ...Object.fromEntries(GH_ANSWERS.map(([key, variable, fallback]) => [variable, scenario[key] ?? fallback])),
   FAKE_PR_HEAD: scenario.pr_head ?? tip,
   FAKE_CHECKS: JSON.stringify(scenario.checks ?? []),
@@ -210,7 +210,7 @@ const ghEnvironment = (scenario, tip) => ({
   FAKE_FILES: JSON.stringify(changedFilePages(scenario.changed_files)),
   FAKE_RUNLIST: JSON.stringify(scenario.head_runs ?? []),
   FAKE_BASE_RUNS: JSON.stringify((scenario.base_runs ?? []).map(run => ({ check_runs: [run] }))),
-  ...baseLogEnvironment(scenario.base_log),
+  ...baseLogEnvironment(scenario.base_log, fakeBin),
 })
 
 // The plugin list Claude Code keeps, with the installed plugin's lane.js holding the build mark of the script under test. A branch or checkout answer's installed_build sets another mark;
@@ -280,7 +280,7 @@ export const printerEnvironment = (scenario, { fakeBin, source, line, newestTip,
   ...pullEnvironment(scenario),
   ...doorEnvironment(),
   FAKE_BRIEF_OUTPUT: briefOutput(scenario),
-  ...ghEnvironment(scenario, newestTip),
+  ...ghEnvironment(scenario, newestTip, fakeBin),
 })
 
 // The line aco prints for a stored recording: sha256: and the 64 hex digits of its bytes.

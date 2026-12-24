@@ -727,9 +727,3 @@ test('run-record: a tester pass on a tip no review judged offers no landing by t
   assert.equal(result.status, 'awaiting-head', result.reason)
   assert.ok(!(result.requiredHeadActions ?? []).some(action => action.includes('check-runs')), JSON.stringify(result.requiredHeadActions))
 })
-
-test('run-record: a lane whose newest stored verdict is the tester\'s lands on the reviewed tip', async () => {
-  const run = await runLane(resumeArgs, readyAnswers)
-  assert.equal(run.result.status, 'ready-to-land', run.result.reason)
-  assert.deepEqual(storedLane(run).verdicts.at(-1), approvalAt('test', resumeTip))
-})

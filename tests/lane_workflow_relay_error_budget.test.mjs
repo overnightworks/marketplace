@@ -1,7 +1,9 @@
 // The error text of a relay line: each failed command keeps the front of its error within the line's budget, and a line that fails its CRC twice still names the first failed command's exit and error front.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, built, builtLane, resumeArgs, resumeTip, reachesTheEnd, greenCi, unchangedFix, satisfied, tidy, copiedWith, noWait, bundleConstant } from './lane_workflow_harness.mjs'
+import { runLane, built, builtLane, resumeArgs, resumeTip, reachesTheEnd, greenCi, unchangedFix, satisfied, tidy, copiedWith, noWait } from './lane_workflow_harness.mjs'
+import { RELAY_SHARED } from '../plugins/atelier/lane/baked.js'
+import { ERROR_CUT_MARKER as marker } from '../plugins/atelier/lane/relay.js'
 
 // Quoted from lane journals (the repository names and the user id replaced): the refusal aco prints when the forge is down, and the rate-limit text GitHub answers a run listing with.
 const ACO_REFUSAL = "ERROR: cannot reach origin refs/aco/state: auth or transport failure (ls-remote exited 128): fatal: konnte nicht auf 'https://github.com/overnightworks/platform.git/' zugreifen: Could not resolve host: github.com"
@@ -19,13 +21,12 @@ test('relay-error-budget: failed commands that share one line each keep the fron
   let printed
   await resumeWith(ciWith({ 'ci-read-0': { checks_code: 1, checks_error: GITHUB_ERROR, runlist_code: 4, runlist_error: GITHUB_ERROR, changed_code: 4, changed_error: GITHUB_ERROR, edit: (line) => { if (line.includes('"step":"ci"')) printed = line; return line } } }))
   const errors = errorValues(printed)
-  const marker = await bundleConstant('ERROR_CUT_MARKER')
   assert.ok(errors.length >= 3, `${errors.length} errors in ${printed}`)
   for (const error of errors) {
     assert.ok(error.startsWith(GITHUB_CAUSE), error)
     assert.ok(error.endsWith(marker), error)
   }
-  assert.ok(errors.join('').length <= (await bundleConstant('RELAY_SHARED')).ERROR_LINE_BUDGET)
+  assert.ok(errors.join('').length <= RELAY_SHARED.ERROR_LINE_BUDGET)
 })
 
 test('relay-error-budget: an aco refusal in the line of a failed command reaches the head whole', async () => {

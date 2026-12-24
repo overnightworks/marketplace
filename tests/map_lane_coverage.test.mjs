@@ -17,20 +17,22 @@ after(() => fs.rmSync(workdir, { recursive: true, force: true }))
 
 const linesOf = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\n$/, '').split('\n')
 const bundleLines = linesOf(BUNDLE)
-const asBundled = (line) => line.replace(/^export (async function |const )/, '$1')
+// A part's line in the bundle: its export keyword removed, its import a read of the other part's scope.
+const asBundled = (line) => line.replace(/^export (?=const |function |async function )/, '').replace(/^import (\{ .* \}) from '\.\/(\w+)\.js'$/, 'const $1 = $2_js')
 const sources = fs.readdirSync(path.join(root, SOURCES)).filter(name => name.endsWith('.js')).map(name => `${SOURCES}/${name}`)
 
 /** A line that stands once in the bundle and once in the source, as its numbers in both. */
 function markedLine(source) {
   const lines = linesOf(source)
-  // The meta module is bundled as it is, every other source without its export keywords.
+  // The meta module is bundled as it is, every other source with its module lines rewritten.
   const bundled = (line) => bundleLines.includes(line) ? line : asBundled(line)
   const once = (all, line) => all.indexOf(line) === all.lastIndexOf(line)
   const line = lines.findIndex(text => text.trim() && once(lines, text) && bundleLines.includes(bundled(text)) && once(bundleLines, bundled(text)))
   assert.notEqual(line, -1, `${source} holds no line of its own`)
   return { source: line + 1, bundle: bundleLines.indexOf(bundled(lines[line])) + 1 }
 }
-const generatedLine = bundleLines.findIndex(line => line.startsWith('const LANE_BUILD = ')) + 1
+const generatedLine = bundleLines.findIndex(line => line.startsWith('return { ')) + 1
+const scopeLines = bundleLines.flatMap((line, index) => /^(const \w+_js = \(\(\) => )?\{$/.test(line) ? [index + 1] : [])
 
 const record = (file, entries, totals = '') => `TN:\nSF:${file}\n${entries.map(entry => `${entry}\n`).join('')}${totals}end_of_record\n`
 const branchRecord = (file, branches) => record(file, branches, `BRF:${branches.length}\nBRH:${branches.filter(branch => !/,[0-]$/.test(branch)).length}\n`)
@@ -76,18 +78,20 @@ test('the other records of the report stay as they are', () => {
   assert.ok(report.endsWith(behind), report)
 })
 
-test('the harness wrapper\'s branches on line 1 are dropped, and the numbers before and after print', () => {
+test('the branches of the harness wrapper and of the part scopes are dropped, and the numbers before and after print', () => {
   const at = markedLine(sources[0])
-  const { code, out, report } = map(branchRecord(BUNDLE, ['BRDA:1,0,0,9', 'BRDA:1,1,0,9', `BRDA:${at.bundle},2,0,0`, `BRDA:${at.bundle},3,0,2`]))
+  const scopes = scopeLines.map(line => `BRDA:${line},1,0,1`)
+  const { code, out, report } = map(branchRecord(BUNDLE, ['BRDA:1,0,0,9', 'BRDA:1,1,0,9', ...scopes, `BRDA:${at.bundle},2,0,0`, `BRDA:${at.bundle},3,0,2`]))
   assert.equal(code, 0)
   assert.equal([...report.matchAll(/^BRDA:/gm)].length, 2)
   assert.deepEqual(out.trim().split('\n'), [
-    `${BUNDLE}: 3 of 4 branches, the harness wrapper's 2 of 2`,
+    `${BUNDLE}: ${scopes.length + 3} of ${scopes.length + 4} branches, the harness wrapper's 2 of 2, the part scopes' ${scopes.length} of ${scopes.length}`,
     `${SOURCES}/: 1 of 2 branches`,
   ])
+  assert.equal(scopes.length, sources.length - 1, 'one scope for each source but the meta module')
 })
 
-for (const [name, line] of [['a line the generator adds', generatedLine], ['a line past the bundle', bundleLines.length + 2]]) {
+for (const [name, line] of [['a line the generator adds besides a scope opening', generatedLine], ['a line past the bundle', bundleLines.length + 2]]) {
   test(`a branch on ${name} maps to no source, fails and leaves the report unchanged`, () => {
     const text = branchRecord(BUNDLE, [`BRDA:${line},0,0,1`])
     const { code, errors, report } = map(text)

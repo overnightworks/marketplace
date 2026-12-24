@@ -1,5 +1,12 @@
+import { PRINTER_BLOB, RELAY_SHARED } from './baked.js'
+import { CI_CHECK_RULE_PREFIX, CI_CONFLICT_RULE, MERGEABLE_WHERE, isCiCheckFinding } from './ci.js'
+import { agentAnswer } from './limit.js'
+import { IN_PLACE_RULE } from './schemas.js'
+import { stoppedStepFacts } from './stopped.js'
+import { relativeEntries, repoRelative } from './where.js'
+
 // The one finding the lane writes when a builder ends without a result (checkpointOrFail) and a fixer reading it may find already met.
-const CHECKPOINT_FINDING_WHERE = 'the build brief'
+export const CHECKPOINT_FINDING_WHERE = 'the build brief'
 // The gate check that collects many causes under one name; a pull request adds causes (undeclared loosenings, unmatched declarations) that its base tip's run never judges.
 const VERDICT_CHECK = RELAY_SHARED.VERDICT_CHECK
 // The Sonar check beside the verdict: with both red and nothing else open, only quality's merge door can tell whether the pull request merges.
@@ -9,7 +16,7 @@ const DOOR_VERDICT = 'DOOR'
 // A fixer's unchanged tip answers the checkpoint finding when it is the only finding and the fixer reports the brief met.
 const checkpointMet = (fixed, blocking) => Boolean(fixed.briefMet) && blocking.length === 1 && blocking[0].where === CHECKPOINT_FINDING_WHERE
 // The relay request of a step that only runs commands: the facts of the lane when it has any, then the sentence that keeps the relaying agent from editing files.
-const commandRequest = ({ facts, ...request }) => {
+export const commandRequest = ({ facts, ...request }) => {
   const factsLine = facts ? `${facts}\n` : ''
   return { ...request, brief: `${factsLine}Change nothing in the files;` }
 }
@@ -32,13 +39,13 @@ async function relayAfterReset(A, relayed, before) {
 }
 
 // The most one lane step sleeps in total for a reset and the reset it accepts beyond that (clock skew).
-const RATE_LIMIT_WAIT_BOUND_SECONDS = RELAY_SHARED.RATE_LIMIT_WAIT_BOUND_SECONDS
-const RATE_LIMIT_RESET_SKEW_SECONDS = RELAY_SHARED.RATE_LIMIT_RESET_SKEW_SECONDS
+export const RATE_LIMIT_WAIT_BOUND_SECONDS = RELAY_SHARED.RATE_LIMIT_WAIT_BOUND_SECONDS
+export const RATE_LIMIT_RESET_SKEW_SECONDS = RELAY_SHARED.RATE_LIMIT_RESET_SKEW_SECONDS
 // The pause before the next try when GitHub names no time, doubled for each further one, and the most such pauses one lane step makes.
-const RATE_LIMIT_PAUSE_SECONDS = 60
-const MAX_RATE_LIMIT_PAUSES = 4
+export const RATE_LIMIT_PAUSE_SECONDS = 60
+export const MAX_RATE_LIMIT_PAUSES = 4
 // The calls of the wait step that end a loop a stuck clock would otherwise keep going: (bound + skew) / RATE_LIMIT_SLEEP_SECONDS (the printer's sleep per call) + 1, and one more for each pause, whose short sleep takes a whole call.
-const MAX_RATE_LIMIT_WAIT_CALLS = 16 + MAX_RATE_LIMIT_PAUSES
+export const MAX_RATE_LIMIT_WAIT_CALLS = 16 + MAX_RATE_LIMIT_PAUSES
 // The command a relay call runs: the plugin's launcher, which resolves the printer by its blob id.
 const RELAY_LAUNCHER = 'atelier_relay.py'
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
@@ -53,7 +60,7 @@ function crc32(text) {
   return ((crc ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0')
 }
 // Both sides compare the words of the brief: the Workflow runtime indents every line of a computed prompt and a model retyping the text adds blank lines, and neither changes what Codex reads.
-const foldedChecksum = (text) => crc32(text.split(/[ \t\n\r\f\v]+/).filter(Boolean).join(' '))
+export const foldedChecksum = (text) => crc32(text.split(/[ \t\n\r\f\v]+/).filter(Boolean).join(' '))
 function utf8BytesOf(text) {
   const bytes = []
   for (const character of text) {
@@ -65,17 +72,17 @@ function utf8BytesOf(text) {
   }
   return bytes
 }
-const shellQuoted = path => "'" + path.replaceAll("'", String.raw`'\''`) + "'"
+export const shellQuoted = path => "'" + path.replaceAll("'", String.raw`'\''`) + "'"
 // One launcher call, the one form of every command a lane step or courier runs: the worktree and the printer's arguments each quoted, the CRC32 of them all last.
-const printerCall = (worktree, ...printerArguments) => {
+export const printerCall = (worktree, ...printerArguments) => {
   const received = [worktree, ...printerArguments.map(String)]
   return `${RELAY_LAUNCHER} ${PRINTER_BLOB} ${[...received.map((argument) => shellQuoted(argument)), crc32(received.join('\0'))].join(' ')}`
 }
 // A courier prompt's brief between its two marker lines, which the printer's cut step reads back out of the courier's own transcript.
-const betweenMarkerLines = (token, text) => `${RELAY_SHARED.BRIEF_START} ${token}\n${text}\n${RELAY_SHARED.BRIEF_END} ${token}`
+export const betweenMarkerLines = (token, text) => `${RELAY_SHARED.BRIEF_START} ${token}\n${text}\n${RELAY_SHARED.BRIEF_END} ${token}`
 // The courier prompt's brief, which holds a text between two marker lines, and the printer call that cuts it out of the courier's own transcript into the file and compares its checksum
 // with the text's, and only then lets the printer run its command on it. The record has no whitespace, so the comparison over its words is over its bytes.
-function textCourier({ text, subject, file, worktree, label }) {
+export function textCourier({ text, subject, file, worktree, label }) {
   const checksum = foldedChecksum(text)
   const token = `${label}-${checksum}`
   const brief =
@@ -85,13 +92,13 @@ function textCourier({ text, subject, file, worktree, label }) {
   return { brief, before }
 }
 // The most paths the printer lists of one git answer; the lane's briefs name the cut.
-const PRINTED_PATH_LIMIT = RELAY_SHARED.PRINTED_PATH_LIMIT
+export const PRINTED_PATH_LIMIT = RELAY_SHARED.PRINTED_PATH_LIMIT
 // The marker the printer ends a cut error text with.
-const ERROR_CUT_MARKER = RELAY_SHARED.ERROR_CUT_MARKER
+export const ERROR_CUT_MARKER = RELAY_SHARED.ERROR_CUT_MARKER
 // The error front the head is told of a line that failed its CRC twice: aco's own cap on a refusal line.
 const HEAD_ERROR_FRONT = 200
 // The text cut to the length with the cut marker as its last characters, or whole when it fits.
-const cutTo = (text, length) => text.length > length ? text.slice(0, length - ERROR_CUT_MARKER.length) + ERROR_CUT_MARKER : text
+export const cutTo = (text, length) => text.length > length ? text.slice(0, length - ERROR_CUT_MARKER.length) + ERROR_CUT_MARKER : text
 
 // The first failed command that carries an error text in a relay line that cannot be trusted, read from the printed text itself: its exit and the front of its error.
 function failureSeen(printed) {
@@ -143,17 +150,17 @@ const copiedJson = (value) => {
   if (isPlainObject(value)) return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, copiedJson(entry)]))
   return value
 }
-const relayDefaults = (step) => copiedJson(RELAY_SHARED.defaults[step])
+export const relayDefaults = (step) => copiedJson(RELAY_SHARED.defaults[step])
 const sameValue = (a, b) => isPlainObject(a) && isPlainObject(b) ? Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => key in b && sameValue(a[key], b[key])) : JSON.stringify(a) === JSON.stringify(b)
 // The values as the printer prints them: every entry equal to its declared default is left off, an entry that has defaults of its own key by key; a copier writes such entries back.
-const withoutDefaults = (defaults, values) => Object.fromEntries(Object.entries(values)
+export const withoutDefaults = (defaults, values) => Object.fromEntries(Object.entries(values)
   .filter(([key, value]) => !sameValue(defaults[key], value))
   .map(([key, value]) => [key, isPlainObject(value) && isPlainObject(defaults[key]) ? withoutDefaults(defaults[key], value) : value]))
 // The values of a line whose CRC passed with the declared defaults under them; an entry that has defaults of its own is completed key by key.
 const withDefaults = (defaults, printed) => ({ ...defaults, ...Object.fromEntries(Object.entries(printed).map(([key, value]) => [key, isPlainObject(value) && isPlainObject(defaults[key]) ? withDefaults(defaults[key], value) : value])) })
 
 // What the fixer reports of a regression test on either side of its fix: it ran and passed, ran and failed, or was not run on this machine.
-const TEST_STATES = { passed: 'passed', failed: 'failed', notRun: 'not run' }
+export const TEST_STATES = { passed: 'passed', failed: 'failed', notRun: 'not run' }
 const TEST_STATE = { type: 'string', enum: Object.values(TEST_STATES) }
 
 // The fixer's entries that name a fold-in by its number (its position in the list, from 1).
@@ -624,17 +631,17 @@ function pendingReason(waiting, undelivered) {
 
 // What a fix round is, which decides how its fixer merges main and whether a disputed CI batch is a flake: a review round, a batch the head carried over,
 // a batch of CI findings only, or CI findings together with the tester's or a carried batch. A sync conflict is no CI finding.
-const ROUND = { review: 'review', head: 'head', ci: 'ci', mixed: 'mixed' }
+export const ROUND = { review: 'review', head: 'head', ci: 'ci', mixed: 'mixed' }
 const isCiRound = (round) => round === ROUND.ci || round === ROUND.mixed
 // The rules the CI reader writes itself and the watcher's "CI check <name>"; a carried batch holding one is a CI round.
-const isCiFinding = (f) => isCiCheckFinding(f) || f.rule === CI_CONFLICT_RULE
+export const isCiFinding = (f) => isCiCheckFinding(f) || f.rule === CI_CONFLICT_RULE
 
-const WHOLE_FILE_FINDING_RULE = `A scanner finding whose message covers the whole file (for example "in this file") is fixed at every occurrence in that file, not only at the reported line.`
-const PROBE_REPORT_RULE = `a probe you saw fail and then acted on is reported before the entry that passes, and the last entry per finding is its proof`
-const FOLLOWUPS_ONLY_TASK = 'There are no blocking findings; your whole task is the follow-ups below:'
-const RESOLVE_CONFLICTS = `resolve conflicts so both sides' behaviour holds, and set mergeResolvedLaneConflict true when files this lane changed needed resolution`
+export const WHOLE_FILE_FINDING_RULE = `A scanner finding whose message covers the whole file (for example "in this file") is fixed at every occurrence in that file, not only at the reported line.`
+export const PROBE_REPORT_RULE = `a probe you saw fail and then acted on is reported before the entry that passes, and the last entry per finding is its proof`
+export const FOLLOWUPS_ONLY_TASK = 'There are no blocking findings; your whole task is the follow-ups below:'
+export const RESOLVE_CONFLICTS = `resolve conflicts so both sides' behaviour holds, and set mergeResolvedLaneConflict true when files this lane changed needed resolution`
 // How a fixer resolves the merge, for every branch that merges main: a merge commit stays a pure merge, and sides that cannot both hold go back to the head.
-const MERGE_RULES = `Keep both sides' intent in every hunk. The merge commit holds only conflict resolutions and regenerated generated files; adaptations to main's change and fixes the static checks ask for go in commits after the merge, and the static checks run after the last merge. ` +
+export const MERGE_RULES = `Keep both sides' intent in every hunk. The merge commit holds only conflict resolutions and regenerated generated files; adaptations to main's change and fixes the static checks ask for go in commits after the merge, and the static checks run after the last merge. ` +
   `When both sides change the meaning of the same lines incompatibly, run \`git merge --abort\`, commit nothing and answer blocked, naming the path, the hunk and both sides' intent.`
 
 // A round without blocking findings is no integration step: a CI fixer's mergeable finding owns the merge of main.
@@ -685,17 +692,17 @@ function failedCheckFindings(openChecks = []) {
 
 // Language models copy a 40-character hash unreliably (a sync step once dropped one character). A commit is
 // accepted as 7 to 40 hex characters — git resolves an unambiguous prefix, and fixers often answer with the short form.
-const SHA = /^[0-9a-f]{7,40}$/
+export const SHA = /^[0-9a-f]{7,40}$/
 // Two spellings name the same commit when the shorter is a prefix of the longer (git's own abbreviation rule).
-const sameCommit = (a, b) => SHA.test(a || '') && SHA.test(b || '') && (a.startsWith(b) || b.startsWith(a))
+export const sameCommit = (a, b) => SHA.test(a || '') && SHA.test(b || '') && (a.startsWith(b) || b.startsWith(a))
 // Whether the relayed HEAD is a merge whose first parent is base.
-function mergedOnto(values, base) {
+export function mergedOnto(values, base) {
   const [firstParent, mergedIn] = values.parents.out.split('\n')
   return Boolean(mergedIn) && sameCommit(firstParent, base)
 }
 const percentEncoded = (text) => encodeURIComponent(text).replace(/[!'()*]/g, char => '%' + char.codePointAt(0).toString(16).toUpperCase())
 // The paths as one argument of unreserved characters only, so no quoting a copier applies to the command can change it: each path percent-encoded, joined by commas, with the slash kept.
 // A leading dash is encoded too, so the argument never starts with one; the printer decodes it.
-const pathsArgument = (paths) => paths.map(path => percentEncoded(path).replaceAll('%2F', '/').replace(/^-/, '%2D')).join(',')
+export const pathsArgument = (paths) => paths.map(path => percentEncoded(path).replaceAll('%2F', '/').replace(/^-/, '%2D')).join(',')
 // The operator's word as one argument of unreserved characters, so the prompt's indentation and a copier's quoting cannot change it.
-const wordArgument = percentEncoded
+export const wordArgument = percentEncoded

@@ -20,9 +20,15 @@ const insertedAfter = (source, declaration, statements, missing) => {
 }
 // Makes the named part of the bundle (laneBuild, laneCi, laneRelay, laneReview, laneTest) run the given statements first, so a test can break one part.
 export const partReplaced = (part, statements) => (source) => insertedAfter(source, `async function ${part}(A) {`, statements, `the bundle has no part ${part}`)
-// Adds to every lane result a `probe` field holding what the expression yields over the lane's state, so a test can read one of the lane's own functions.
-export const resultProbed = (expression) => ({
-  transform: (source) => insertedAfter(source, 'const resultInOrder = (result) => {', `  result.probe = ${expression}`, 'the bundle has no resultInOrder'),
+// Adds to every lane result a `probe` field holding the named values of one part, which the part's scope hides from the rest of the script.
+export const resultProbed = (part, names) => ({
+  transform: (source) => {
+    const scope = source.indexOf(`\nconst ${part}_js = (() => {\n`)
+    const exports = source.indexOf('\nreturn { ', scope)
+    if (scope < 0 || exports < 0) throw new Error(`the bundle has no scope of ${part}.js`)
+    const probed = `${source.slice(0, exports)}\nreturn { probed: { ${names.join(', ')} }, ${source.slice(exports + '\nreturn { '.length)}`
+    return insertedAfter(probed, 'const resultInOrder = (result) => {', `  result.probe = ${part}_js.probed`, 'the bundle has no resultInOrder')
+  },
 })
 
 // Stand-ins for the programs the printer runs, steered by environment variables the harness sets for the child only.
@@ -741,19 +747,6 @@ export const withHome = { ...noWait, printerTransform: printer => noWait.printer
 // Screens against the worktree the lane is given, which the printer otherwise takes as the current directory.
 export const withWorktree = { ...noWait, printerTransform: printer => noWait.printerTransform(printer).replace("Commands('.', worktree)", 'Commands(worktree, worktree)') }
 
-// The value a top-level constant of the bundle holds, such as a brief sentence the lane prints or a bound it keeps; a name the bundle does not declare throws.
-export const bundleConstant = async (name) => {
-  const declaration = `const ${name} = `
-  const source = laneSource()
-  if (!new RegExp(`^${declaration}`, 'm').test(source)) throw new Error(`the bundle declares no top-level constant ${name}`)
-  const context = vm.createContext({})
-  const reading = vm.runInContext(`(async function (args, agent) {\n${source.replace(new RegExp(`^${declaration}`, 'm'), `${declaration}__constant = `)}\n})`, context)
-  // The constant is assigned while the script's top level runs, before its first agent call, which this stand-in refuses.
-  await reading({}, async () => { throw new Error('no agent runs') }).catch(() => {})
-  if (context.__constant === undefined) throw new Error(`the bundle never assigned the constant ${name}`)
-  return context.__constant
-}
-
 // Returns once the condition holds and fails naming the condition when it does not within the seconds; the condition is a named function, so its name says what the test waited for.
 export const waitFor = async (condition, seconds) => {
   const POLL_MILLISECONDS = 50
@@ -763,9 +756,21 @@ export const waitFor = async (condition, seconds) => {
   }
 }
 
-// Asserts that a prompt holds, whole, each sentence the named top-level constants of the bundle write.
+// Every part a test can import: main.js is the run itself and meta.js the script's header. A part that reads the run's arguments reads them from the runtime's global, which holds none here.
+const LANE_PARTS = new URL('../plugins/atelier/lane/', import.meta.url)
+const laneParts = () => {
+  globalThis.args = undefined
+  return Promise.all(fs.readdirSync(LANE_PARTS).filter(name => name.endsWith('.js') && !['main.js', 'meta.js'].includes(name)).map(name => import(new URL(name, LANE_PARTS))))
+}
+
+// Asserts that a prompt holds, whole, each sentence the named constants of the parts write.
 export const briefStates = async (prompt, ...names) => {
-  for (const name of names) assert.ok(prompt.includes(await bundleConstant(name)), `the brief states ${name}`)
+  const parts = await laneParts()
+  for (const name of names) {
+    const declaring = parts.filter(part => name in part)
+    assert.equal(declaring.length, 1, `one part exports ${name}`)
+    assert.ok(prompt.includes(declaring[0][name]), `the brief states ${name}`)
+  }
 }
 
 export const resumeTip = 'c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0'

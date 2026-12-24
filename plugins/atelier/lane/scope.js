@@ -1,15 +1,21 @@
 // What the lane branch carries when a builder or fixer ends: the push and claim-scope check, and the checkpoint of work that ended without a result.
 
+import { CHECKPOINT_FINDING_WHERE, SHA, commandRequest, mergedOnto, sameCommit } from './relay.js'
+import { newRunOf, openResult, runForm } from './result.js'
+import { A, COPY, E2E_NONE, run } from './run.js'
+import { laneFacts, printedLine, relay } from './step.js'
+import { noteSurfaces, surfaced } from './surface.js'
+
 // The script, not the builder or fixer, makes sure the remote branch carries the lane tip, before the claim-scope check
 // and every review. Never a force push: a rejected push stops the lane.
 // The scope step pushes the branch and reads what origin and HEAD hold; the claim-scope check and the fixer-push retry differ only in label, phase and the values they read.
-function scopeRelay(label, phaseName, nonce) {
+export function scopeRelay(label, phaseName, nonce) {
   return relay(commandRequest({ label, phase: phaseName, step: 'scope', relayArgs: [A.item, A.branch, nonce], nonce, facts: laneFacts() }))
 }
 
 // A fixer or reviewer may leave the worktree off the lane branch, or the branch behind what was pushed from a detached HEAD. The scope relay re-attaches a HEAD detached above the branch; this names every other state, with nothing pushed,
 // and records the re-attach in the history. It returns the reason of a stop, or null when the lane branch is checked out at a tip that is not behind origin.
-function checkBranchState(values) {
+export function checkBranchState(values) {
   const { remote, head, before, current, descends, attach, behind } = values
   if (current.out !== A.branch) {
     const detached = descends.code === 0 ? `re-attaching ${A.branch} failed: git checkout -B exited ${attach.code} (${attach.err})` : `which does not descend from the local ${A.branch}`
@@ -29,7 +35,7 @@ function isAdoptedMerge(values) {
 }
 
 // unreachableNext is the next run of a stop for an unreachable forge; failureNext is the next run of a stop that failed: only a checkpoint's push names one.
-async function pushAndCheckScope(label, unreachableNext, failureNext) {
+export async function pushAndCheckScope(label, unreachableNext, failureNext) {
   phase('Scope')
   const checked = await scopeRelay(label, 'Scope', `${label}-${run.tip}`)
   if (!checked) return { stop: await openResult('failed', 'scope', { reason: 'the push and claim-scope check returned no result' }) }
@@ -58,7 +64,7 @@ async function pushAndCheckScope(label, unreachableNext, failureNext) {
 // A builder or fixer that ends without a result may leave commits or uncommitted work in the worktree. The lane saves
 // it (commit and push) and hands the head a resumable awaiting-head result; a worktree with nothing new keeps the failed result.
 // A cut build whose work is saved returns null instead, when no usage limit is set: the run goes on at the fix round with the checkpoint finding.
-async function checkpointOrFail(stage, startRef, failure, fixer) {
+export async function checkpointOrFail(stage, startRef, failure, fixer) {
   const failed = () => openResult('failed', stage, failure)
   phase('Checkpoint')
   const nonce = `checkpoint-${stage}-${run.spent.total}`

@@ -1,3 +1,8 @@
+import { commandRequest, cutTo, sameCommit, shellQuoted } from './relay.js'
+import { claudeLimitReason, goOnAction, resultInOrder, resumeOf } from './result.js'
+import { A, run } from './run.js'
+import { printedLine, relay } from './step.js'
+
 // The landing run: the head approves the tip it looked at by starting the lane with land, pr and that tip. The run lands it through aco, appends the sentence to the parent and ends landed.
 // It starts no builder, fixer, reviewer or tester, begins no run on the claim and stores no record; its land and aftermath steps run in the primary checkout, its checkout step in scratch and no step in the worktree after the merge, which aco removes with it.
 const LAND_STAGE = 'land'
@@ -17,7 +22,7 @@ function parentSentence({ item, date, number, merge, freed }) {
 }
 
 // The primary checkout, run id and installed lane.js of a landing run an earlier one began, or null when none did: the first land step keeps the checkout beside aco's output, and a later run, whose worktree aco may have removed with the merge, takes it from there. A read that fails is a stop, never none: the worktree may be gone, so the run must not fall through to the branch step.
-async function keptCheckout() {
+export async function keptCheckout() {
   const read = await relay(commandRequest({ label: 'land-checkout', phase: 'Worktree', step: 'checkout', relayArgs: [run.pr, run.tip, A.scratch, `checkout-${run.tip}`], nonce: `checkout-${run.tip}`, worktree: A.scratch }))
   if (!read || read.problem) return { stop: landStepStop('checkout', read, "aco may have merged, so start the landing run again: it reads the checkout and aco's output the first run kept.") }
   return read.values.kept ? { root: read.values.kept, run: read.values.run.out, installed: read.values.installed } : null
@@ -27,7 +32,7 @@ async function keptCheckout() {
 const landStop = (reason) => handToHead(LAND_STAGE, reason, { land: true })
 
 // The stop of a run that stores nothing on the claim: the head goes on with the run form next names.
-function handToHead(stage, reason, next) {
+export function handToHead(stage, reason, next) {
   const resume = resumeOf(next)
   return resultInOrder({ status: 'awaiting-head', stage, pr: run.pr, tip: run.tip, reason, resume, requiredHeadActions: [goOnAction({ resume })], ...(run.claudeLimit && { claudeLimit: run.claudeLimit }) })
 }
@@ -39,7 +44,7 @@ function landStepStop(name, read, next) {
   return landStop(`the ${name} step ${problem}${printedLine(read)}; ${next}`)
 }
 
-async function landRun(primaryCheckout) {
+export async function landRun(primaryCheckout) {
   phase('Land')
   const step = (name, relayArgs) => relay(commandRequest({ label: name, phase: 'Land', step: name, relayArgs: [...relayArgs, `${name}-${run.tip}`], nonce: `${name}-${run.tip}`, worktree: primaryCheckout }))
   if (!primaryCheckout) return resultInOrder({ status: 'failed', stage: 'input', reason: 'the branch step did not name the primary checkout (git rev-parse --git-common-dir), which the landing runs in' })

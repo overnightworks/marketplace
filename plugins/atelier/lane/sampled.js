@@ -1,17 +1,21 @@
+import { approvesRange } from './record.js'
+import { WHOLE_LANE } from './review.js'
+import { A, MATERIAL, MODEL_PROVIDER, ROUTING, run } from './run.js'
+
 // One normal lane in ten also gets the final gate (docs/contract/HEAD.md, Re-measurement): the gate reviews the tip the review approved, on its own, so the blocking findings it raises
 // are the ones one review let through. The look is a measurement, so one that ends without a verdict is skipped and leaves nothing in the record; a re-check it owes is never skipped.
 const SAMPLE_EVERY = 10
 // The round states in which the gate gave no verdict.
-const LOOK_WITHOUT_VERDICT = new Set(['limited', 'hung', 'brief-mismatch', 'no-brief-record', 'failed'])
+export const LOOK_WITHOUT_VERDICT = new Set(['limited', 'hung', 'brief-mismatch', 'no-brief-record', 'failed'])
 let sampled = false  // the lane's gate ran as the sample or as the re-check an earlier run owed
 let sampledSkip = null  // why the sampled look was skipped
 let gateOwesWholeLane = false  // a lost run owes the gate on the whole lane in the first review round, whatever range the review reads
-const sampledView = () => ({ sampled: sampledSkip ? 'skipped' : sampled, ...(sampledSkip && { sampledReason: sampledSkip }) })
+export const sampledView = () => ({ sampled: sampledSkip ? 'skipped' : sampled, ...(sampledSkip && { sampledReason: sampledSkip }) })
 // The look as the record states it: the sample taken or the owed re-check run, the look skipped, or no look due.
-const recordedSample = () => ({ true: 'taken', false: 'none', skipped: 'skipped' })[sampledView().sampled]
+export const recordedSample = () => ({ true: 'taken', false: 'none', skipped: 'skipped' })[sampledView().sampled]
 
 // What the first begin's read of the stored runs leaves the lane to do: the gap of a read that failed, or whether to take the sample or to re-check the gate: owed after a stored REVISE or a lost run.
-function sampledDuty(read) {
+export function sampledDuty(read) {
   const none = { take: false, owed: false }
   if (MATERIAL || Number(A.item) % SAMPLE_EVERY !== 0) return none
   if (read.gap) return { gap: read.gap }
@@ -23,7 +27,7 @@ function sampledDuty(read) {
 }
 
 // The range a lost run owes the gate, handed out once: the first review round takes it, whatever range that round reads.
-function takeOwedGateRange() {
+export function takeOwedGateRange() {
   const owed = gateOwesWholeLane
   gateOwesWholeLane = false
   return owed ? WHOLE_LANE : undefined
@@ -31,7 +35,7 @@ function takeOwedGateRange() {
 
 // The one look at the whole lane on the tip the review approved, in the round of that approval so the existing miss rule counts no miss for it.
 // Returns the point of the run that round belongs to, or null when the gate would give no independent look.
-function takeSample(gateProvider) {
+export function takeSample(gateProvider) {
   if (MODEL_PROVIDER[ROUTING.build.model] === gateProvider) {
     sampledSkip = `the gate (${ROUTING.gate.model}) runs on the builder's provider, so it gives no independent look`
     return null
@@ -42,7 +46,7 @@ function takeSample(gateProvider) {
 }
 
 // A look that ended without a verdict is skipped and leaves nothing in the record.
-function skipSampledLook(round) {
+export function skipSampledLook(round) {
   sampled = false
   sampledSkip = round.verdict.reason ?? `the gate returned no verdict (${round.verdict.state})`
   return null

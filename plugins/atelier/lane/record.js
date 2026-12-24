@@ -1,15 +1,18 @@
+import { RELAY_TIMEOUT_EXIT_CODE, commandRequest, textCourier } from './relay.js'
+import { FINDING_STAGE_NAMES } from './schemas.js'
+
 // Builds the lane record file that `aco lane-record add` stores on the claim (one per segment of the run; aco's docs/specs/lane-record.spec.md owns the schema)
 // from the lane's own state, and the courier brief and command that bring it to disk. No model retypes the record.
 const RECORD_VERSION = 1
 const RECORD_STAGES = ['build', 'fix', 'review', 'test', 'gate', 'land']
 const FINDING_STAGES = [[/^e2e-/, 'test'], [/^ci-/, 'ci']]
 // The stage each reviewer key counts as: a stand-in counts as the gate stage.
-const VERDICT_STAGES = { review: 'review', gate: 'gate', standin: 'gate' }
+export const VERDICT_STAGES = { review: 'review', gate: 'gate', standin: 'gate' }
 // The routing row each reviewer key runs on: a stand-in counts as the gate stage but runs on the review row; the stand-in follows the gate in VERDICT_STAGES because it replaces a gate that ran.
-const REVIEWER_ROUTING_ROWS = { review: 'review', gate: 'gate', standin: 'review' }
+export const REVIEWER_ROUTING_ROWS = { review: 'review', gate: 'gate', standin: 'review' }
 const GATE_KEYS = Object.keys(VERDICT_STAGES).filter(key => VERDICT_STAGES[key] === 'gate')
 const RECORD_COUNT_LIMIT = 999  // aco reads a count of one to three digits
-const FULL_SHA = /^[0-9a-f]{40}$/
+export const FULL_SHA = /^[0-9a-f]{40}$/
 
 const stageOf = (reviewer) => FINDING_STAGES.find(([pattern]) => pattern.test(reviewer))?.[1] ?? VERDICT_STAGES[reviewer]
 
@@ -26,7 +29,7 @@ function findingsOfEntry(entry, stage, isMiss) {
 }
 
 // A round that fixes only fold-ins counts under the first stage, in review, gate, ci, test order, that raised one of them; a fold-in without a stage names none.
-const foldInStage = (foldIn) => FINDING_STAGE_NAMES.find(name => foldIn.some(f => f.stage === name))
+export const foldInStage = (foldIn) => FINDING_STAGE_NAMES.find(name => foldIn.some(f => f.stage === name))
 
 // The problem with the first entry whose stage is none of the finding stages, or none.
 function unstagedProblem(name, entries) {
@@ -35,12 +38,12 @@ function unstagedProblem(name, entries) {
 }
 
 // The fixer's proof that a fix changes no behaviour is what lets a deterministic CI finding stay out of the record's misses.
-function fixProofEntries(answered, blocking, after) {
+export function fixProofEntries(answered, blocking, after) {
   const unchanged = (answered.noBehaviourChange || []).map(number => blocking[number - 1]?.where).filter(Boolean)
   return unchanged.length ? [{ after, by: 'fix-proof', unchanged }] : []
 }
 
-const approvesRange = (entry) => entry.by === 'review' && entry.verdict === 'APPROVE'
+export const approvesRange = (entry) => entry.by === 'review' && entry.verdict === 'APPROVE'
 
 // A finding of the gate is a miss when a review approved the range before it (HEAD.md's Misses rule), in this run or, when the run follows, in an earlier run stored on the claim (approvedBefore holds those shas).
 // A gate finding in the round of the approving review, or on a sha an earlier run approved, is no miss; a CI finding is none either when its check is deterministic and the fixer's proof for it reports no behaviour change. The review stage has no misses; a CI or tester finding checks no approval, because the review runs before the tester and CI in every run.
@@ -77,7 +80,7 @@ const historyRan = (history, key) => history.some(entry => entry.by === key || e
 
 // The stages this segment started, in the order aco names them; the record's own slots and the --ran stages of aco lane-record add read this one history.
 // A tester that started counts as the test; a stand-in review is the gate that ran.
-function stagesRan({ history, fixRole, testStarted, builderRan, reviewStarted }) {
+export function stagesRan({ history, fixRole, testStarted, builderRan, reviewStarted }) {
   const started = { build: builderRan, review: reviewStarted, fix: Boolean(fixRole), test: testStarted || historyRan(history, 'e2e'), gate: GATE_KEYS.some(key => historyRan(history, key)) }
   return Object.keys(started).filter(stage => started[stage])
 }
@@ -99,13 +102,13 @@ function recordedVerdicts(history) {
 }
 
 // The commit the newest review or gate verdict judged, or none; aco lands only the head that verdict judged.
-const lastVerdictSha = (history) => recordedVerdicts(history).at(-1)?.sha ?? null
+export const lastVerdictSha = (history) => recordedVerdicts(history).at(-1)?.sha ?? null
 
 // Whether the newest review or gate verdict approved exactly this commit.
-const approvedOn = (history, sha) => { const last = recordedVerdicts(history).at(-1); return last?.verdict === 'approve' && last.sha === sha }
+export const approvedOn = (history, sha) => { const last = recordedVerdicts(history).at(-1); return last?.verdict === 'approve' && last.sha === sha }
 
 // Whether the newest verdict approves a commit that an earlier verdict revised with no fix between them: the revision still stands, and aco lands the last stored verdict, so storing the approval last would let a run that stops here land the revised commit.
-function approvesRevisedTip(history) {
+export function approvesRevisedTip(history) {
   const verdicts = history.filter(entry => isRecordedVerdict(entry) || entry.by === 'fix')
   const last = verdicts.at(-1)
   if (!last || last.by === 'fix' || last.verdict !== 'APPROVE') return false
@@ -116,7 +119,7 @@ function approvesRevisedTip(history) {
 // The shas of earlier runs' review approvals count for this run's misses only when the run follows them (aco marks the lane's misses unknown otherwise).
 const approvedBeforeRun = (earlier) => earlier?.follows ? earlier.approved : []
 
-const zeroCounts = () => Object.fromEntries(FINDING_STAGE_NAMES.map(stage => [stage, 0]))
+export const zeroCounts = () => Object.fromEntries(FINDING_STAGE_NAMES.map(stage => [stage, 0]))
 
 // The blocking findings and misses per stage of a history, each as blockingStages counts them over it.
 function findingCounts(history, approvedBefore) {
@@ -134,7 +137,7 @@ function findingCounts(history, approvedBefore) {
 // so the records of a segmented run sum to the figures of one unsplit run. A miss a later fix proof takes back stays counted in the record it was stored in.
 // A finding that an earlier segment raised with a fix proof and a later one raises again without one leaves its blocking count in the earlier record and its miss in the later: a segment's misses may exceed its blocking.
 // The misses stay at or below the blocking findings over the claim's stored runs where aco knows the counts (it judges each add, not each record, and leaves a lost run's count unjudged).
-function laneRecord({ routing, history, since = 0, fixRole, testStarted = false, builderRan, reviewStarted, fixRounds, risk, experiment, sample, recut, earlier }) {
+export function laneRecord({ routing, history, since = 0, fixRole, testStarted = false, builderRan, reviewStarted, fixRounds, risk, experiment, sample, recut, earlier }) {
   const slice = history.slice(since)
   const stages = stageChoices({ routing, history: slice, fixRole, testStarted, builderRan, reviewStarted })
   const approvedBefore = approvedBeforeRun(earlier)
@@ -158,11 +161,11 @@ function laneRecord({ routing, history, since = 0, fixRole, testStarted = false,
 const recordCourier = ({ record, file, worktree, label }) => textCourier({ text: JSON.stringify(record), subject: 'the lane record of one lane', file, worktree, label })
 
 // A run's first segment has the run's minted id; a later one adds its number, so every id stays within aco's grammar and derives from the minted one.
-const segmentRunId = (runId, number) => number === 1 ? runId : `${runId}-${number}`
+export const segmentRunId = (runId, number) => number === 1 ? runId : `${runId}-${number}`
 // The base id of a run that goes on past an entry its stopped run stored: the minted id and a hyphen with a letter, which no segment number takes, so the new ids never meet the stored ones.
-const resumedRunId = (runId, resumes) => `${runId}-r${resumes}`
+export const resumedRunId = (runId, resumes) => `${runId}-r${resumes}`
 // The fix rounds a segment ran: what the run counted since the counts the segment started from.
-const fixRoundsSince = (counts, from) => Object.fromEntries(Object.entries(counts).map(([stage, count]) => [stage, count - from[stage]]))
+export const fixRoundsSince = (counts, from) => Object.fromEntries(Object.entries(counts).map(([stage, count]) => [stage, count - from[stage]]))
 
 // The relay requests of aco lane-record begin, with the start tip when the run has one, and of aco add, with the stages the run started; both resolve their tip with git rev-parse first.
 // The retry of a begin is a request of its own, which asks for the same run id and start tip.
@@ -170,7 +173,7 @@ const beginRequest = ({ item, runId, startTip, facts }, label = 'begin') => comm
 // The read-back of the stored runs after a begin whose relay line carried none: the same read the begin step makes, as a step of its own.
 const showRequest = ({ item, runId, facts }, label = 'begin-show') => commandRequest({ label, phase: 'Record', step: 'show', relayArgs: [item, runId, 'show'], nonce: 'show', facts })
 // An add that brings the record is a courier: it cuts the record out of its own prompt into the file before aco reads it. An add without one reads the file already written.
-const addRequest = ({ item, runId, file, tip, ran, facts, record, worktree }) => {
+export const addRequest = ({ item, runId, file, tip, ran, facts, record, worktree }) => {
   const request = { label: 'add', phase: 'Record', step: 'add', relayArgs: [item, file, runId, tip ?? 'HEAD', ...ran, 'add'], nonce: 'add' }
   return record ? { ...request, ...recordCourier({ record, file, worktree, label: request.label }) } : commandRequest({ ...request, facts })
 }
@@ -186,7 +189,7 @@ function isAcoSuccessAnswer(verb, item, runId, printed) {
   }
 }
 // The problem with a begin or an add through its relay line (the command exited non-zero, its tip did not resolve, or the line was unreadable), or null.
-function storeProblem(verb, relayed, printedLine, { item, runId }) {
+export function storeProblem(verb, relayed, printedLine, { item, runId }) {
   if (!relayed) return `the ${verb} step ended without a result`
   if (relayed.problem && isAcoSuccessAnswer(verb, item, runId, String(relayed.printed).trim())) return null
   if (relayed.problem) return `the ${verb} step ${relayed.problem}${printedLine(relayed)}`
@@ -204,8 +207,8 @@ function storedRunsRead(values) {
   return { follows, approved, gateRan, lastGate, lost, ended: ended ?? null, started: started ?? null }
 }
 // aco's `--json` refusal tokens (its docs/specs/lane-record.spec.md, LANREC-115): a second, different entry under an added run id, and stored runs written since the command read them.
-const ENTRY_CONFLICT = 'entry_conflict'
-const RUNS_CHANGED = 'runs_changed'
+export const ENTRY_CONFLICT = 'entry_conflict'
+export const RUNS_CHANGED = 'runs_changed'
 // A begin is run once more when its relay command timed out (exit 124, which may have begun the run) or aco refused it as a concurrent write; any other refusal stands.
 const retriesBegin = (relayed) => {
   const { code, reason } = relayed?.values?.begin ?? {}
@@ -214,7 +217,7 @@ const retriesBegin = (relayed) => {
 // The outcome of a begin: the problem that ends the run, or what the run read of the stored runs. A begin answered bare (aco's own line, no relay line) carries no stored runs, so a read-back through the relay supplies them,
 // and a read-back that fails or cannot be read ends the run like a refused begin.
 // A retried begin that fails again names both attempts.
-async function beganRun(claim, printedLine, relay) {
+export async function beganRun(claim, printedLine, relay) {
   const first = await relay(beginRequest(claim))
   const retrying = retriesBegin(first)
   const retried = retrying ? await relay(beginRequest(claim, 'begin-retry')) : null
@@ -229,7 +232,7 @@ async function beganRun(claim, printedLine, relay) {
   return read.gap ? { problem: `the read-back of the stored runs failed: ${read.gap}` } : { read }
 }
 // The tip a segment begins at after the newest stored run: its end tip, which a run begun at a start tip descending from it follows (LANREC-54); a newest run begun and never added (a lost run) has none, so its start tip stands, and the new entry does not follow it, as aco judges a lost run (LANREC-65, LANREC-75). Or the problem that a failed or unreadable read leaves.
-async function storedEndTip(claim, printedLine, relay) {
+export async function storedEndTip(claim, printedLine, relay) {
   const shown = await relay(showRequest(claim, 'begin-resume-show'))
   if (!shown) return { problem: 'the read of the stored runs ended without a result' }
   if (shown.problem) return { problem: `the read of the stored runs ${shown.problem}${printedLine(shown)}` }
@@ -244,7 +247,7 @@ const requiredFields = (schema) => schema.required.filter(field => field !== 'ki
 const missingFields = (entry, schema) => entry === null || typeof entry !== 'object' || Array.isArray(entry)
   ? 'is not an object'
   : `lacks ${requiredFields(schema).filter(field => typeof entry[field] !== 'string' || !entry[field].trim()).join(', ')}`
-const badEntry = (name, entries, schema) => {
+export const badEntry = (name, entries, schema) => {
   if (!Array.isArray(entries)) return entries === undefined ? null : `${name} must be a list`
   const index = entries.findIndex(entry => missingFields(entry, schema) !== 'lacks ')
   if (index >= 0) return `${name}[${index}] ${missingFields(entries[index], schema)}: each entry needs ${requiredFields(schema).join(', ')} as non-empty strings`

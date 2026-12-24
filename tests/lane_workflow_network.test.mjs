@@ -1,7 +1,8 @@
 // A network failure of a relayed printer call is retried; a call that stays unreachable ends the lane awaiting-head, any other error still ends it failed.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, resumeArgs, resumeTip, resumeFix, unchangedFix, resumeFixedTip, defectWithoutDraft, APPROVE, PASS, greenCi, mergeOnlyFix, mergedOnlyTip, noWait, NO_WAIT, withConstants, bundleConstant } from './lane_workflow_harness.mjs'
+import { runLane, resumeArgs, resumeTip, resumeFix, unchangedFix, resumeFixedTip, defectWithoutDraft, APPROVE, PASS, greenCi, mergeOnlyFix, mergedOnlyTip, noWait, NO_WAIT, withConstants } from './lane_workflow_harness.mjs'
+import { MAX_RATE_LIMIT_PAUSES as MAX_PAUSES, MAX_RATE_LIMIT_WAIT_CALLS as MAX_WAIT_CALLS, RATE_LIMIT_PAUSE_SECONDS as FIRST_PAUSE, RATE_LIMIT_RESET_SKEW_SECONDS as WAIT_SKEW, RATE_LIMIT_WAIT_BOUND_SECONDS as WAIT_BOUND } from '../plugins/atelier/lane/relay.js'
 
 const acoMarker = 'error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com'
 const acoDown = { network_stdout: JSON.stringify({ reason: 'unreachable' }), network_error: 'aco: forge unreachable' }
@@ -130,11 +131,6 @@ test('a pull request read that fails with an error other than the rate limit end
 // A read refused on each of the printer's three tries, then the probe shows its quota exhausted for the first RATE_EXHAUSTED_CALLS rounds.
 const refused = { network_error: rateLimitMessages[0], network_fails: 3 }
 const RATE_EXHAUSTED_CALLS = 1
-const WAIT_BOUND = await bundleConstant('RATE_LIMIT_WAIT_BOUND_SECONDS')
-const WAIT_SKEW = await bundleConstant('RATE_LIMIT_RESET_SKEW_SECONDS')
-const MAX_WAIT_CALLS = await bundleConstant('MAX_RATE_LIMIT_WAIT_CALLS')
-const FIRST_PAUSE = await bundleConstant('RATE_LIMIT_PAUSE_SECONDS')
-const MAX_PAUSES = await bundleConstant('MAX_RATE_LIMIT_PAUSES')
 const PAUSES = Array.from({ length: MAX_PAUSES }, (_, index) => FIRST_PAUSE * 2 ** index)
 // No farther than the one sleep noWait lets a wait call report.
 const WITHIN_THE_BOUND = WAIT_BOUND / 4

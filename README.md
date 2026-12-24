@@ -17,8 +17,8 @@ Licensed under the [MIT License](LICENSE).
   (after a reload): `atelier_relay.py` runs the lane printer whose git blob id it is given. The printer,
   `plugins/atelier/lane/printer.py`, runs the commands of one relay step and prints one CRC-guarded line;
   it is not bundled, `lane.js` carries its blob id (`PRINTER_BLOB`) and the JSON block of the values the printer
-  and the lane script share (`RELAY_SHARED`), so a relay call is a launcher call of a few hundred characters
-  and no agent types the printer's source.
+  and the lane script share (`RELAY_SHARED`), both from the generated part `plugins/atelier/lane/baked.js`, so a
+  relay call is a launcher call of a few hundred characters and no agent types the printer's source.
 - `plugins/atelier/hooks/` holds the Claude Code hooks, registered by
   `claude-hooks.json`: `contract_change.py` tells a running head the changed
   lines of the Markdown files of `docs/contract/` at its next prompt or tool batch
@@ -67,10 +67,12 @@ Licensed under the [MIT License](LICENSE).
   installed build the cache names, so a head in a long-lived session whose named
   lane is refused copies the installed `workflows/lane.js` the refusal names into
   its scratchpad and starts that copy with `scriptPath` and the same arguments.
-  The lane runs as one script, bundled
-  from `plugins/atelier/lane/` into `plugins/atelier/workflows/lane.js` by
-  `node scripts/build_lane.mjs` and snapshotted when a run starts, so a
-  `/reload-plugins` cannot swap a part of a running lane. A run from a checkout
+  The lane runs as one script,
+  `plugins/atelier/workflows/lane.js`, snapshotted when a run starts, so a
+  `/reload-plugins` cannot swap a part of a running lane. Its parts under
+  `plugins/atelier/lane/` are ES modules that import each other by name, and
+  `node scripts/build_lane.mjs` joins them into that script, each after the parts
+  it imports and in a scope of its own. A run from a checkout
   first installs the checkout with `python3 scripts/install_marketplace.py --from-checkout`.
   An install keeps a marketplace's existing source, so a marketplace added with
   that flag stays the checkout.

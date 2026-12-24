@@ -1,3 +1,8 @@
+import { routingRefusal, routingTables } from './choice.js'
+import { FULL_SHA, badEntry } from './record.js'
+import { SHA, sameCommit } from './relay.js'
+import { FINDING, FOLLOWUP } from './schemas.js'
+
 const isCommandMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) && Object.entries(value).every(([path, command]) => path.length > 0 && typeof command === 'string' && command.length > 0)
 const isPathList = (value) => Array.isArray(value) && value.every(path => typeof path === 'string' && path.length > 0)
 
@@ -66,9 +71,9 @@ function argumentProblem(args) {
 }
 
 // Whether the head carries a batch in, so the run starts at the fixer.
-const carriesEntries = (args) => args.fixFirst?.length || args.foldIn?.length
+export const carriesEntries = (args) => args.fixFirst?.length || args.foldIn?.length
 // pr, tip and deltaFrom = tip without a batch is the pull run: the head's word that the lane is approved at tip and needs main. It is read before the refusal is returned, so it compares the two shas as strings and throws for neither a number nor a list.
-const isPullRun = (args) => Boolean(args.pr) && sameCommit(String(args.deltaFrom), String(args.tip)) && !carriesEntries(args)
+export const isPullRun = (args) => Boolean(args.pr) && sameCommit(String(args.deltaFrom), String(args.tip)) && !carriesEntries(args)
 
 // Why deltaFrom cannot name the run's delta, or null.
 function deltaFromProblem(args) {
@@ -79,7 +84,7 @@ function deltaFromProblem(args) {
 }
 
 // Why the arguments alone refuse the run, before any agent starts, as {reason}, or null. A refusal of deltaFrom ends with the run's view (routing, history, spend), which it says with inRunView.
-function inputRefusal(args) {
+export function inputRefusal(args) {
   const reason = argumentProblem(args)
   if (reason) return { reason }
   const deltaReason = deltaFromProblem(args)

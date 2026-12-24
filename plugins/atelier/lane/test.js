@@ -1,16 +1,26 @@
-const TESTER_CI_PROOF_RULE = `Drive only the cells no named CI test proves; for every cell you skip, name the CI test that proves it, judge that test against the cell and mark the cell held or failed on that reading.`
+import { agentAnswer } from './limit.js'
+import { approvedOn } from './record.js'
+import { RECORDING_RESULT, recordingPlan, recordingTesterFacts } from './recording.js'
+import { sameCommit } from './relay.js'
+import { E2E_NONE, run } from './run.js'
+import { listFindings } from './schemas.js'
+import { scratchFacts } from './scratch.js'
+import { DESIGN_RESULT, designRecord } from './surface.js'
+import { relativeAnswer } from './where.js'
+
+export const TESTER_CI_PROOF_RULE = `Drive only the cells no named CI test proves; for every cell you skip, name the CI test that proves it, judge that test against the cell and mark the cell held or failed on that reading.`
 // The tested tip's own check runs are the only reading of a CI test: an older tip's runs say nothing about this one.
 const testerCiTipRule = (repoApi, tip) => `Read a CI test's result only from the check runs of the tip you test, \`gh api ${repoApi}/commits/${tip}/check-runs --paginate\`, never from an older commit's run; a cell whose CI test has no completed run at ${tip} you drive yourself or mark it not driven, and never mark it failed on another commit's run.`
 // A tester that starts after the CI read has its finished state in the brief and waits on no check.
 const testerCiReadRule = (ciRead, pr, repoFlag) => `${ciRead} Never watch or poll a check: list the checks once with \`gh pr checks ${pr}${repoFlag} --json name,bucket,link\`, never with --watch, and read each log you need once.`
-const TESTER_PREPARE_RULE = `Prepare and check everything that needs no server or browser first (build the page, install dependencies, start a throwaway database), because a setup that fails inside probe-run spends your turn; wrap only the drive in \`probe-run\`, which waits for the load limit and ends the stack at the cap, both as \`probe-run\` states them.`
-const TESTER_PROBE_BUSY_RULE = `If probe-run exits 75 (it ends without starting the stack because the load stayed above the limit), return verdict failed with lockBusy true instead of guessing.`
+export const TESTER_PREPARE_RULE = `Prepare and check everything that needs no server or browser first (build the page, install dependencies, start a throwaway database), because a setup that fails inside probe-run spends your turn; wrap only the drive in \`probe-run\`, which waits for the load limit and ends the stack at the cap, both as \`probe-run\` states them.`
+export const TESTER_PROBE_BUSY_RULE = `If probe-run exits 75 (it ends without starting the stack because the load stayed above the limit), return verdict failed with lockBusy true instead of guessing.`
 // A fixer edits the lane worktree while the tester runs, so the tester measures a checkout of its own at the tip and removes it after its step.
 const testerTreePrefix = (worktree, tag, n) => `${worktree}-${tag}-e2e-${n}-`
 const testerTreeRule = (worktree, tag, n, tip) => `This overrides the lines above that tell you to run from inside the worktree and never to check out a commit or detach HEAD: never measure ${worktree}, because a fixer may edit it while you run, and the detached tree below is yours to make. Make your own tree first: \`tree=$(mktemp -d ${testerTreePrefix(worktree, tag, n)}XXXXXX) && git -C ${worktree} worktree add --detach "$tree" ${tip}\`, run every command of your drive from $tree, build the repository's environment there with its own sync command, and name every finding's where relative to the repository root. ` +
   `Before anything else run \`git -C "$tree" status --porcelain\` and \`git -C "$tree" rev-parse HEAD\`: when the status prints anything or HEAD is not ${tip}, measure nothing and return verdict failed with refusal naming what you saw. ` +
   `Run the same two commands again immediately before you report, after your last command: when the status prints anything (a drive that edited a tracked file, an unreverted mutation included) or HEAD is not ${tip}, return verdict failed with refusal naming what you saw and no findings. Otherwise return testedTip, the HEAD of $tree when you report. After your step remove the tree with \`git -C ${worktree} worktree remove --force "$tree"\`, also when you stop early.`
-const TESTER_FIX_RECHECK_SCOPE_RULE = `Mark a new finding against the lane's whole diff, \`git diff origin/main...HEAD\`, not the fix range.`
+export const TESTER_FIX_RECHECK_SCOPE_RULE = `Mark a new finding against the lane's whole diff, \`git diff origin/main...HEAD\`, not the fix range.`
 // Runs the explorative end-to-end tester of one pull request tip, with a fallback agent, and returns its answer with the history entry, the follow-ups at the tested tip and the reason an empty verdict is unusable; the lane judges the rest itself.
 export async function laneTest(A) {
   const { pr, tip } = A
@@ -98,14 +108,14 @@ function emptyVerdictReason(answer) {
   return ''
 }
 
-// The tester's state across rounds, assigned in this file only; every part shares the bundle's one scope.
+// The tester's state across rounds, assigned in this file only.
 let testSettled = false
 let pendingTest = null  // the tester started and not yet judged
 let testBlocking = []  // the tester's findings, held until a fix batch takes them
 let lastTestedTip = null  // the tip the last tester round that returned a verdict started on
 let lastTestRaised = []  // the blocking findings that round raised, which the fix answers
 let pendingTestTip = null
-function trackTest(startedOnTip, running) {
+export function trackTest(startedOnTip, running) {
   testSettled = false
   pendingTestTip = startedOnTip
   pendingTest = running.then(e2e => {
@@ -113,12 +123,12 @@ function trackTest(startedOnTip, running) {
     return e2e
   })
 }
-const takePendingTest = () => pendingTest.then(e2e => {
+export const takePendingTest = () => pendingTest.then(e2e => {
   pendingTest = null
   return e2e
 })
 // Why the tester's answer cannot be used, or '' when it can; the one judge of an answer, for the stage and for an early stop.
-function unusableTesterReason(e2e) {
+export function unusableTesterReason(e2e) {
   if (e2e?.problem) return `the tester ${e2e.problem}`
   if (e2e?.refusal) return `the tester refused to measure its tree: ${e2e.refusal}`
   if (e2e?.testedTip && !sameCommit(e2e.testedTip, pendingTestTip)) return `the tester measured ${e2e.testedTip}, not the tip ${pendingTestTip} it was given`
@@ -128,16 +138,16 @@ function unusableTesterReason(e2e) {
   return e2e.emptyVerdictReason || ''
 }
 // A usable verdict joins the round state, the history and the follow-ups.
-function recordUsableTest(e2e, recording = null) {
+export function recordUsableTest(e2e, recording = null) {
   recordTestRound(e2e.blocking)
   run.history.push({ after: run.spent.total, ...e2e.historyEntry, ...(recording && { recording }) })
   run.followups.push(...e2e.followups)
 }
 // Set once the second CI watch starts: a tester that fails from then on is judged mid-loop, so a stop finds its findings held rather than pending.
 let heldFindingsGoToStop = false
-const carryHeldFindingsToStop = () => { heldFindingsGoToStop = true }
+export const carryHeldFindingsToStop = () => { heldFindingsGoToStop = true }
 // A run that ends early waits for a tester still running: a usable verdict is recorded and its findings go to the result; any other answer comes back as `unusable` for the run's reason. Returns nothing when no tester runs.
-async function settleTesterAtStop() {
+export async function settleTesterAtStop() {
   if (!pendingTest) return heldFindingsGoToStop && testBlocking.length ? { testerAtStop: { verdict: 'FAIL', blocking: testBlocking } } : {}
   const e2e = await takePendingTest()
   const unusable = unusableTesterReason(e2e)
@@ -150,17 +160,17 @@ function recordTestRound(blocking) {
   lastTestedTip = pendingTestTip
   lastTestRaised = blocking
 }
-function takeTestBlocking() {
+export function takeTestBlocking() {
   const taken = testBlocking
   testBlocking = []
   return taken
 }
 // A round after a settled one, on a later tip, re-checks the fix range of the findings that round raised; a first round and a retry of one without a verdict carry none.
-const fixRangeOfTest = () => lastTestedTip && !sameCommit(lastTestedTip, run.tip) ? { from: lastTestedTip, findings: lastTestRaised.length ? listFindings(lastTestRaised) : '(none: the fix answers CI or review only)' } : undefined
+export const fixRangeOfTest = () => lastTestedTip && !sameCommit(lastTestedTip, run.tip) ? { from: lastTestedTip, findings: lastTestRaised.length ? listFindings(lastTestRaised) : '(none: the fix answers CI or review only)' } : undefined
 
 // What other parts read of the tester: whether one runs, whether it has answered and the findings held for a fix batch.
-const testPending = () => Boolean(pendingTest)
-const testAnswered = () => testSettled
-const heldTestFindings = () => testBlocking
+export const testPending = () => Boolean(pendingTest)
+export const testAnswered = () => testSettled
+export const heldTestFindings = () => testBlocking
 // Review and tester (when the run declares one) both passed on the tip, so a CI read that stays refused leaves only the check runs for the head to read.
-const provenOnTip = () => approvedOn(run.history, run.tip) && !testBlocking.length && (E2E_NONE !== undefined || lastTestedTip === run.tip)
+export const provenOnTip = () => approvedOn(run.history, run.tip) && !testBlocking.length && (E2E_NONE !== undefined || lastTestedTip === run.tip)

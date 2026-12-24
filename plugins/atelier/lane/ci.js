@@ -1,14 +1,17 @@
-const QUALITY_LOG_AREA_RULE = `A quality check's log marks each area with a summary line and its entries below it: take its blocking findings only from lines marked \`!\` or \`✗\` under an area its summary does not call clean, never from a \`·\`, \`open\` or \`allowed\` entry or from any line under an area marked \`✓ ... clean\`; those entries are informational and unchanged by this pull request (a log with \`! debt 1 finding\` beside \`✓ code clean\` listing \`· src/y.py:122 ... open\` entries yields exactly one finding, the debt line).`
-const STALE_BASELINE_ENTRY_RULE = `A finding that reports an orphaned or stale entry of a baseline or allowlist file (a ratchet entry whose code no longer needs it) has where = that file and names the code path the entry points at in text.`
-const PENDING_REWATCH_RULE = `While one is missing, or a check is still pending after the watch, watch again; re-watching shares the cap of 7 watches and the 540 s timeout per watch.`
-const RATE_LIMIT_RETRY_RULE = `When a gh command is refused with "API rate limit" (primary or secondary), wait a few minutes and repeat that command inside the same cap, instead of reporting a red or missing check.`
+import { agentAnswer } from './limit.js'
+import { relativeAnswer } from './where.js'
+
+export const QUALITY_LOG_AREA_RULE = `A quality check's log marks each area with a summary line and its entries below it: take its blocking findings only from lines marked \`!\` or \`✗\` under an area its summary does not call clean, never from a \`·\`, \`open\` or \`allowed\` entry or from any line under an area marked \`✓ ... clean\`; those entries are informational and unchanged by this pull request (a log with \`! debt 1 finding\` beside \`✓ code clean\` listing \`· src/y.py:122 ... open\` entries yields exactly one finding, the debt line).`
+export const STALE_BASELINE_ENTRY_RULE = `A finding that reports an orphaned or stale entry of a baseline or allowlist file (a ratchet entry whose code no longer needs it) has where = that file and names the code path the entry points at in text.`
+export const PENDING_REWATCH_RULE = `While one is missing, or a check is still pending after the watch, watch again; re-watching shares the cap of 7 watches and the 540 s timeout per watch.`
+export const RATE_LIMIT_RETRY_RULE = `When a gh command is refused with "API rate limit" (primary or secondary), wait a few minutes and repeat that command inside the same cap, instead of reporting a red or missing check.`
 // Watches the CI of one pull request and returns whether it went green with the failing checks quoted; the lane reads the listing itself.
 // The rules the CI watcher writes into its findings; the lane reads a carried batch by them.
-const CI_CHECK_RULE_PREFIX = 'CI check '
+export const CI_CHECK_RULE_PREFIX = 'CI check '
 // The `where` of a finding about the merge state.
-const MERGEABLE_WHERE = 'mergeable'
-const isCiCheckFinding = (f) => f.rule.startsWith(CI_CHECK_RULE_PREFIX)
-const CI_CONFLICT_RULE = 'GitHub runs no CI on a conflicting pull request'
+export const MERGEABLE_WHERE = 'mergeable'
+export const isCiCheckFinding = (f) => f.rule.startsWith(CI_CHECK_RULE_PREFIX)
+export const CI_CONFLICT_RULE = 'GitHub runs no CI on a conflicting pull request'
 export async function laneCi(A) {
   const { pr, repoFlag: R } = A
   const { inRepo: IN_REPO, repoApi: REPO_API } = A

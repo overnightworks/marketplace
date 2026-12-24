@@ -2,7 +2,8 @@
 import fs from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, APPROVE, PASS, greenCi, conflictsWithMain, mergedOnlyTip, resumeArgs, mergeOnlyFix, defectWithoutDraft, resumeTip, reachesTheEnd, bundleConstant, finding, mainMovedTip, resumeFixedTip, resumeFix, built, briefStates } from './lane_workflow_harness.mjs'
+import { runLane, APPROVE, PASS, greenCi, conflictsWithMain, mergedOnlyTip, resumeArgs, mergeOnlyFix, defectWithoutDraft, resumeTip, reachesTheEnd, finding, mainMovedTip, resumeFixedTip, resumeFix, built, briefStates } from './lane_workflow_harness.mjs'
+import { MERGE_RULES as mergeRules, RESOLVE_CONFLICTS as resolveConflicts } from '../plugins/atelier/lane/relay.js'
 
 // The relay reads the merge commit's tree and the tree git itself produces for its parents; only equal trees are a clean merge.
 const mergeShapes = [
@@ -53,7 +54,6 @@ test('the CI round fixer brief merges main only for a mergeable finding and disp
   assert.doesNotMatch(ci.agentCalls['fix-1'].prompt, /Merge origin\/main if it moved/)
   const review = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': mergeOnlyFix })
   assert.match(review.agentCalls['fix-1'].prompt, /Merge origin\/main if it moved/)
-  const [mergeRules, resolveConflicts] = [await bundleConstant('MERGE_RULES'), await bundleConstant('RESOLVE_CONFLICTS')]
   for (const prompt of [ci.agentCalls['fix-1'].prompt, review.agentCalls['fix-1'].prompt]) {
     assert.ok(prompt.includes(mergeRules))
     assert.ok(prompt.includes(resolveConflicts))

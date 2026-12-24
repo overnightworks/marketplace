@@ -1,6 +1,7 @@
 // Each run stores its record on the claim as segments through aco lane-record begin and add: the first begins right after the run's input checks, each segment is added at a proven point or at the run's end, and the next begins right before its first stage.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { laneRecord } from '../plugins/atelier/lane/record.js'
 import { acoAnswer, runLane, goOnLine, copiedWith, withoutEmpty, resultProbed, resumedLane, built, resumeArgs, resumeTip, tidy, reachesTheEnd, APPROVE, satisfied, unchangedFix, PASS, greenCi, noWait, resumeFix, roundTip, roundRed, reviewedRoundFix, roundReviews, heldTester, defectWithoutDraft, storedLane, builtLane, gateRaises, docsFinding, olderTip, storedOwnRun, resumeFixedTip, driveCi, ciAnswer, check, required, redJob } from './lane_workflow_harness.mjs'
 
 const worktreeHead = 'ab'.repeat(20)
@@ -20,10 +21,9 @@ const optionValues = (call, option) => {
 }
 const callOf = (calls, verb) => calls.find(call => call[1] === verb)
 const callsOf = (calls, verb) => calls.filter(call => call[1] === verb)
-// The record as one unsplit run states it, read through the lane's own record function over the run's whole history.
-const unsplitProbe = 'laneRecord({ routing: ROUTING, history: result.history, fixRole: fixRolesRun.at(-1) ?? null, fixRounds: fixRoundsByStage, risk: \'normal\', earlier: { follows: true, approved: [] } })'
-const unsplitOf = (run) => run.result.probe
-const probed = resultProbed(unsplitProbe)
+// The record as one unsplit run states it, read through the lane's own record function over the run's whole history, with the fixers and fix rounds the segment part counted.
+const unsplitOf = ({ result }) => laneRecord({ routing: result.routing, history: result.history, fixRole: result.probe.fixRolesRun.at(-1) ?? null, fixRounds: result.probe.fixRoundsByStage, risk: 'normal', earlier: { follows: true, approved: [] } })
+const probed = resultProbed('segment', ['fixRolesRun', 'fixRoundsByStage'])
 
 // The stages every stored run of a lane run names, in the order the runs were added.
 const ranOfRuns = (calls) => callsOf(calls, 'add').flatMap(add => optionValues(add, '--ran'))

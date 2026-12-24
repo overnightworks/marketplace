@@ -71,6 +71,18 @@ flowchart LR
   tracked `.claude/settings.json` names its role file (`agent`) and the role aco
   stores on its cards and steps (`env.ACO_ROLE`), and the reader refuses an
   `agent` there that names no session role.
+- The lane is one workflow script, `plugins/atelier/workflows/lane.js`, because
+  the Workflow runtime loads no module and snapshots only the script a run
+  starts with. Its sources under `plugins/atelier/lane/` are ES modules without
+  import cycles, which `scripts/build_lane.mjs` joins in the order of their
+  imports, each in a function scope of its own and `main.js` last in a block,
+  whose returns are the script's: a part reaches only what it imports, and a
+  cycle or an unknown name stops the generator. The
+  generator also writes `lane/baked.js`, the values only it knows: the printer's
+  blob id and shared values, the reviewer rules and the build mark. `run.js`
+  alone reads the script's arguments, so a test imports a part that does not
+  reach it, while the flow tests run the shipped script and
+  `scripts/map_lane_coverage.mjs` maps its coverage back to the parts.
 - `scripts/install_marketplace.py` is the one installer: it links the contract
   for Claude Code and Codex, splits it into Antigravity `always_on` rules under
   `~/.gemini/config/rules/`, and has one branch per host (Claude Code,

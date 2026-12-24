@@ -34,7 +34,7 @@ const DYNAMIC_IMPORT = /\bimport\s*\(/
 const NAMED_IMPORT = /^import \{ ([\w$]+(?:, [\w$]+)*) \} from '\.\/(\w+)\.js'$/
 const NAMED_EXPORT = /^export (?:const|(?:async )?function) ([\w$]+)/
 // A `function` or `var` declaration is hoisted out of the main body's block into the script's scope, where every part reaches it.
-const HOISTED_DECLARATION = /(?:^|[;{}()]|\belse)\s*(?:var\b|(?:async\s+)?function\b\s*\*?\s*[\w$])/
+const HOISTED_DECLARATION = /(?:^|[;{}()]|\belse)\s*(?:var\b|(?:async\s+)?function\b\s*(?:\*\s*)?[\w$])/
 const SHARED_BLOCK = /^# relay-shared: begin\n.*"""\n([\s\S]*?)\n"""\)\n# relay-shared: end$/m
 
 const read = (name) => fs.readFileSync(new URL(name, SOURCES), 'utf8')

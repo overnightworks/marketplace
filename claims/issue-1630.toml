@@ -1,0 +1,8 @@
+claim_id = "0f7efe7fa2c244c4a752f82a5d35e132"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "67d40c2f5514792fa80930cbde696bc93b91e8e0"
+branch = "claude/issue-1630-finding-place-carries-no-home"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
+opened_commit = "1c9f9b8f15c7da1f5d84a6bfb6b611a7fc63815b"
+whole_reason = "The last findings of one audit in the lane's sources, their generated bundle and their tests."

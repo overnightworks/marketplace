@@ -1,0 +1,8 @@
+claim_id = "0d1dc1439a3f40b2b0bee4cd5d878648"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "9739b9a91d340fee2133c996452216aaf6d7c540"
+branch = "claude/issue-1569-stored-test-verdict"
+scope = ["plugins/atelier/lane", "plugins/atelier/skills/aco/SKILL.md", "plugins/atelier/workflows", "tests"]
+opened_commit = "902f50d87ba7a84a800be86a93589de78e742ebc"
+whole_reason = "The stored segment, the built script and the landing condition that reads it hold only together."

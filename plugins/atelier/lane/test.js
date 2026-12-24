@@ -108,7 +108,7 @@ function emptyVerdictReason(answer) {
   return ''
 }
 
-// The tester's state across rounds, assigned in this file only; every part shares the bundle's one scope.
+// The tester's state across rounds, assigned in this file only.
 let testSettled = false
 let pendingTest = null  // the tester started and not yet judged
 let testBlocking = []  // the tester's findings, held until a fix batch takes them

@@ -1,0 +1,7 @@
+claim_id = "d7770e0e33944baa8bd3375f88e081a2"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "fe2884811589a318dc33e554f476edd60c84b18a"
+branch = "claude/issue-1627-graph-knows-the-spawned-roles"
+scope = ["AGENTS.md", "scripts/organisation_graph.py", "tests/test_organisation_graph.py"]
+opened_commit = "2254b1857b38c563f67f58e887f47c2d18d4accc"

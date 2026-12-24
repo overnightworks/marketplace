@@ -77,7 +77,7 @@ export function readCi({ values, sentPaths, watched, rerun }) {
   const missingRequired = missingRequiredChecks(checks, rules)
   const stillRunning = open.some(c => c.bucket === 'pending') || (headruns.open || []).length > 0 || missingRequired.length > 0
   const failing = watcherDecides({ watched, sharedRerun, open, stillRunning }) ? watched.failing : failedCheckFindings(open)
-  const withheld = withheldAdvisory(findingPath, failing, files)
+  const withheld = withheldAdvisory(failing, files)
   const ownRed = ownFailing({ shared, red: watched.red, failing: failing.filter(entry => !withheld.includes(entry)), files })
   const { green, unproven, proven, rulesError, runsError, changedError } = greenProof({ watched, sharedRerun, open, rules, missingRequired, listed, headruns, changed })
   const names = failing.map(f => `"${f.where}"`).join(', ')
@@ -133,7 +133,7 @@ function withDoor(ci, { door, open, jobLog }) {
 }
 
 // An advisory finding names a package and a manifest or lockfile: when the pull request does not change that path, a base that moved on caused it, so the lane withholds it as it withholds a shared check's findings.
-const withheldAdvisory = (findingPath, failing, files) => failing.filter(entry => entry.advisory === true && findingPath(entry.where) !== '' && !files.includes(findingPath(entry.where)))
+const withheldAdvisory = (failing, files) => failing.filter(entry => entry.advisory === true && findingPath(entry.where) !== '' && !files.includes(findingPath(entry.where)))
 
 // The printed values, not the watcher's word, decide whether CI counts as green; null means they prove it.
 function unprovenGreen({ checks, rules }) {

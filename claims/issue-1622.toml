@@ -1,8 +1,0 @@
-claim_id = "ce3d1a6ca51943cebce082410a97719d"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "db38d1f28c1a31f2481fa26579ec5d6ecb0c6761"
-branch = "claude/issue-1622-only-a-passed-tester-offers-the-landing"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "tests"]
-opened_commit = "7a961b2475c660951580d0232c630b7b766d4f77"
-whole_reason = "Two lane sources with their generated files, and the flow test whose file the builder picks beside its neighbours."

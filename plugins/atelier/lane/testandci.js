@@ -1,6 +1,7 @@
 // The functions of the test and CI steps, whose order main.js holds: starting and judging the tester, watching CI and the stops they end in.
 
 import { laneCi } from './ci.js'
+import { readCi } from './ciread.js'
 import { restCheckActions } from './pullrequest.js'
 import { storedRecording } from './recording.js'
 import { commandRequest, pathsArgument } from './relay.js'
@@ -30,12 +31,19 @@ export const doorRefusalReason = ({ code, line }) => {
   const refusedWith = line ? `exit ${code}: ${line}` : `exit ${code}`
   return `the red checks are the quality verdict alone, red because the diff holds only declared loosenings, and quality's merge door, asked with --dry-run, refused it (${refusedWith}), so no fixer was launched. Remove the cause the line names, then ${landingRunText()}, as the Awaiting-head results of lane.md give; a lane behind main starts a new run with pr and tip. A repository whose gate pin is below quality v0.29.0 has no --head and answers no pull request <sha>, so its pin moves first.`
 }
+// The relay's read of the CI values; when it read the pull request view, with what those values say, or the bare problem reading them threw in place of the read.
+async function readCiValues(request, judged) {
+  const read = await relay(request)
+  if (!read || read.problem || read.values.view.code !== 0) return read
+  const ci = await runPart('lane-relay', readCi, { values: read.values, ...judged })
+  return ci.problem ? ci : { ...read, ci }
+}
 export async function watchCi(n, rerun) {
   const watched = await runPart('lane-ci', laneCi, { delegatedLine: DELEGATED_LINE, pr: run.pr, n, rerun, repo: A.repo, repoFlag: R, inRepo: IN_REPO, repoApi: REPO_API, worktree: A.worktree, roots: run.checkoutRoots, finding: FINDING, mechanical: MECHANICAL })
   if (!watched || watched.problem) return watched
   const nonce = `ci-${n}-${run.tip}`
   const sentPaths = findingPaths(watched.failing)
-  const read = await relay(commandRequest({ label: `ci-read-${n}`, phase: 'Test and CI', step: 'ci', relayArgs: [run.pr, A.repo || '', pathsArgument(sentPaths), nonce], sentPaths, nonce, facts: laneFacts(), watched, rerun: Boolean(rerun) }))
+  const read = await readCiValues(commandRequest({ label: `ci-read-${n}`, phase: 'Test and CI', step: 'ci', relayArgs: [run.pr, A.repo || '', pathsArgument(sentPaths), nonce], nonce, facts: laneFacts() }), { sentPaths, watched, rerun: Boolean(rerun) })
   if (!read) return { problem: 'ended without reading the CI values' }
   if (read.problem) return { problem: `read the CI values, but their relay line ${read.problem}${printedLine(read)}` }
   if (read.unreachable) return { unreachable: read.unreachable }

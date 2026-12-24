@@ -18,7 +18,7 @@ const baked_js = (() => {
 const RELAY_SHARED = {"PRINTED_PATH_LIMIT":50,"RELAY_TIMEOUT_EXIT_CODE":124,"VERDICT_CHECK":"quality / verdict","SONAR_CHECK":"quality / sonar","RATE_LIMIT_WAIT_BOUND_SECONDS":3600,"RATE_LIMIT_RESET_SKEW_SECONDS":60,"RATE_LIMIT_SLEEP_SECONDS":240,"ERROR_LINE_BUDGET":745,"ERROR_CUT_MARKER":"...","BRIEF_START":"BRIEF-START","BRIEF_END":"BRIEF-END","NO_BRIEF_RECORD":"no transcript record of this courier holds the brief between its two marker lines","BRIEF_MISMATCH":"brief file differs from the brief the script wrote","PRINTER_BOUND_SECONDS":240,"RELAY_ASK_TIMEOUT_SECONDS":300,"LAND_POLL_SECONDS":570,"LAND_ASK_TIMEOUT_SECONDS":600,"defaults":{"wait":{"exhausted":[],"quotas":[],"slept":0,"until":0},"open":{"body":{"code":0,"err":""},"list":{"code":0,"err":""},"item":{"code":0,"err":""},"create":{"code":0,"err":"","out":""},"check":{"code":0,"err":""},"unclosed_parent":""},"patch":{"body":{"code":0,"err":""},"patch":{"code":0,"err":""}},"branch":{"number":null,"branch":{"code":0,"err":"","out":""},"top":{"code":0,"err":"","out":""},"common":{"code":0,"err":"","out":""},"list":{"code":0,"err":""},"run":{"code":0,"err":"","out":""},"item":{"code":0,"err":""}},"scope":{"before":{"code":0,"err":"","out":""},"descends":{"code":0,"err":""},"attach":{"code":0,"err":"","out":""},"current":{"code":0,"err":"","out":""},"push":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"head":{"code":0,"err":"","out":""},"behind":{"code":0,"err":""},"parents":{"code":0,"err":"","out":""},"second_parent_in_main":{"code":0,"err":"","out":""},"brief":{"code":0,"err":""},"surfaces":0},"begin":{"start":{"code":0,"err":""},"begin":{"code":0,"err":""},"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"show":{"lane":{"code":0,"err":"","approved":[],"gateRan":false,"lastGate":null,"lost":false,"ended":null,"started":null}},"add":{"end":{"code":0,"err":""},"add":{"code":0,"err":""}},"recording":{"add":{"code":0,"err":"","out":""}},"untree":{"remove":{"code":0,"err":"","out":""}},"sync":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"conflict":{"code":0,"err":""}},"fix":{"head":{"code":0,"err":"","out":""},"parents":{"code":0,"err":"","out":""},"main":{"code":0,"err":"","out":""},"remote":{"code":0,"err":"","out":""},"diffall":{"code":0,"err":"","size":0},"tree":{"code":0,"err":"","out":""},"mergetree":{"code":0,"err":"","out":""},"merged":{"code":0,"err":""}},"checkout":{"run":{"code":0,"err":"","out":""}},"land":{"land":{"code":0,"err":""},"merged_head":{"code":0,"err":""}},"aftermath":{"item":{"code":0,"err":""},"edit":{"code":0,"err":""},"parentbody":{"code":0,"err":""},"brief":{"code":0,"err":""}},"ci":{"view":{"code":0},"check":{"code":0},"uncovered":"","runs":{"code":0},"rules":{"code":0},"changed":{"code":0},"headruns":{"code":0},"checks":{"code":0,"open":[]},"shared":[],"base_failed":{},"changed_index":[],"unclosed_parent":""}}}
 const PRINTER_BLOB = '3f3bc3dd22aac2456c66aa18904c73597413958c'
 const REVIEWER_RULES = "Purpose:\n- Judge one bounded diff like a repository owner.\n\nScope:\n- Review only the diff, paths, branch, or command named by the parent.\n- Inspect surrounding code when needed to understand behavior and risk.\n\nSource of Truth:\n- Read the repository guidance and the smallest relevant docs before reviewing.\n- Use the current project's standards and acceptance criteria as the yardstick, not personal taste.\n\nProcedure:\n- Read base and head through git at their commits, never from a copy of the worktree; reconstruct the diff from the base, branch, paths, or command named by the parent; default to the current working-tree diff when none is named.\n- Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.\n- For each type, field or deciding question the brief names or the diff changes the answer to — at most ten — list the functions that set or interpret it after the diff; more than one is a finding: blocking if this diff added the second, follow-up with the owning item if it was already there.\n- New code that repeats existing code is blocking; cases of one shape belong as data in the one owner of their decision. A transitional second path that more than one caller branches on is such a repeat; it belongs behind the one port.\n- Run `quality twins diff` on the change as a reading lead, never a gate. A miss proves nothing; a hit is a lead to read, and once reading confirms it, it is new code repeating existing code (blocking). A refusal for a sibling clone that is behind: follow its `next:` line or add `--offline`.\n- A loud failure the diff turns into a fallback value is blocking unless it meets the contract's fail-soft test; a new narrowing call on a type the repository owns is a follow-up naming the item that types it.\n- An addition that gives a file a second concept with its own state or decisions is blocking; size alone is never a finding. A spec citation accepted by the deterministic gate is not a finding.\n- When the diff adds or changes an entry in `quality/config.toml` that loosens the gate (a `[[gate.loosened]]` declaration or an allowance such as `[[advisories.allow]]`, `[[root.allow]]`, `[[layout.allow]]`, `[[size.generated]]`, `[[spec_citations.implemented]]` or a secret allowance; quality's `docs/gate.md` lists them), list each with the `item` and `date` it declares, open each declared item, and report a blocking finding unless it holds the operator's ruling for exactly that loosening; an allowance whose `until` moves later needs his ruling for the new date.\n  With every ruling present, a `quality / verdict` red only for declared loosenings is the ruled exception quality's merge door carries.\n- Confirm each finding against the code or a check before reporting; an unconfirmed finding is a question, not a finding.\n- For each new or changed test, name what it catches (the builder's red run, or the line whose revert turns it red) and every shared fixture, seed, budget or process-global state it writes; a test that catches nothing, or writes state another test can observe, is a finding. A test whose input only the test can produce (a subclass, state or patched internal no real flow yields) catches nothing.\n\nHard Limits:\n- Do not edit files.\n- Use Bash only for read-only inspection (searches, diffs, configured checks); never run commands that modify the working tree, index, dependencies, or global state.\n- Do not invent style-only findings unless style hides a real defect.\n- Do not send bounded fix work to a fixer when the approach, task, or blocker needs human judgment.\n\nContext:\n- Read a file once, in the range you need (offset and limit, or a grep for the symbol), and keep\n  what you learned; never print whole files, diffs or logs into the conversation.\n- Report the commands you ran and what they proved, not the log.\n- Never fork or spawn agents of your own: a fork inherits your whole context.\n\nOutput Contract:\n- Return verdict as exactly one of clean, findings, or architectural.\n- For findings, list only concrete issues a fixer can address, with file reference, affected function or area, failing behavior or risk, and the fix.\n- Use architectural when the issue needs human judgment instead of a bounded fix.\n- Mark every finding `blocking` or `follow-up` exactly as the global contract's \"Every review finding is marked ...\" defines them, including its tripwire exception; the output's `inPlace` field says whether a follow-up is one the lane's fixer resolves in place. `architectural` stays a stop, never a follow-up.\n- When the brief supplies a scenario matrix, report every cell as held, failed, or not driven; an unreported cell is not a completed gate.\n- When stopped before the task is complete (turn cap, interruption), say so first and name exactly what is verified and what is not; a partial return is not a verdict."
-const LANE_BUILD = '62d4c40a49f7b044'
+const LANE_BUILD = '55d7d386cac214ed'
 
 return { RELAY_SHARED, PRINTER_BLOB, REVIEWER_RULES, LANE_BUILD }
 })()
@@ -1181,6 +1181,101 @@ const hungNote = seat => `${seat.name} run silent past the threshold and killed`
 
 return { guardCourierStop, SEATS, hungNote }
 })()
+const reviewverdict_js = (() => {
+const { RELAY_SHARED } = baked_js
+const { settledAgent } = limit_js
+const { VERDICT_STAGES } = record_js
+const { SEATS, hungNote } = seats_js
+
+// What the courier's start command prints when the brief file is not the brief the script wrote.
+const BRIEF_MISMATCH = RELAY_SHARED.BRIEF_MISMATCH
+// What the courier's extraction command prints when no transcript record of the courier holds both marker lines of the brief.
+const NO_BRIEF_RECORD = RELAY_SHARED.NO_BRIEF_RECORD
+
+// An end without a usable answer is a failed verdict that carries the error, so the lane reports why.
+const failedVerdict = (note) => ({ verdict: 'failed', blocking: [], followups: [], note })
+async function safeAgent(prompt, opts) {
+  const { answer, error } = await settledAgent(prompt, opts)
+  if (answer) return answer
+  const { label } = opts
+  return failedVerdict(error ? `${label} threw: ${String(error).slice(0, 300)}` : `${label} ended without a usable answer`)
+}
+
+const verdictSchema = A => ({
+  type: 'object',
+  required: ['verdict', 'blocking', 'followups'],
+  properties: {
+    verdict: { type: 'string', enum: ['APPROVE', 'REVISE', 'architectural', 'failed'] },
+    blocking: { type: 'array', items: A.finding },
+    followups: { type: 'array', items: A.followup },
+    reportPath: { type: 'string' },
+    note: { type: 'string' },
+    codexExit: { type: 'number', description: 'the exit status the seat\'s run wrote to the marker file (couriers only; the name is kept for every provider)' },
+  },
+})
+
+// A courier whose seat never produced a verdict: it started none (its brief file is not the brief the script wrote, or no brief could be cut out of its transcript), or its run was killed.
+const startedNoRun = (answer, reason) => answer?.verdict === 'failed' && answer.codexExit === -1 && String(answer.note ?? '').includes(reason)
+const isBriefMismatch = answer => startedNoRun(answer, BRIEF_MISMATCH)
+const isHung = answer => Object.values(SEATS).some(seat => startedNoRun(answer, hungNote(seat)))
+const isNoBriefRecord = answer => startedNoRun(answer, NO_BRIEF_RECORD)
+
+// One failure text stays short in the round's reason; the two texts of a retried reviewer fit together.
+const shortened = (note, limit = 300) => { const text = String(note || 'no note').trim(); return text.length > limit ? `${text.slice(0, limit)}…` : text }
+
+// One classifier for every review round: every started review must return, and verdict and findings must agree.
+function classify(results, expected, reviewerErrors) {
+  const got = results.filter(Boolean)
+  if (got.length !== expected) return { state: 'failed', reason: `${expected - got.length} review(s) returned nothing` + (reviewerErrors.length ? `: ${reviewerErrors.map(message => shortened(message)).join(' | ')}` : '') }
+  const failures = got.filter(v => v.verdict === 'failed' && !v.limit)
+  if (failures.length) {
+    // Brief mismatch: a courier that twice wrote a different brief is a slip of the courier, not a verdict, and the head resumes the round.
+    // Hung: a Codex run that was killed twice; the head resumes the round and the review never moves to another model.
+    // No brief record: the host's transcript layout, which a resume would meet again.
+    const slips = [['brief-mismatch', isBriefMismatch], ['hung', isHung], ['no-brief-record', isNoBriefRecord]]
+    const slip = slips.find(([, isSlip]) => failures.every(isSlip))
+    if (slip) return { state: slip[0], reason: failures.map(v => shortened(v.note, 700)).join(' | ') }
+  }
+  if (failures.length) {
+    const reportPaths = got.filter(v => v.verdict === 'failed' && v.reportPath).map(v => v.reportPath)
+    return { state: 'failed', reason: failures.map(v => shortened(v.note, 700)).join(' | ') + (reportPaths.length ? '; read the report ' + reportPaths.join(' and ') : '') }
+  }
+  if (got.some(v => v.verdict === 'architectural')) return { state: 'architectural' }
+  // An evidenced blocking finding outranks its label (APPROVE with a finding counts as REVISE); a REVISE with nothing to fix stays broken, which catches a courier's placeholder.
+  const emptyRevise = got.find(v => v.verdict === 'REVISE' && v.blocking.length === 0)
+  if (emptyRevise) {
+    const readHint = emptyRevise.reportPath ? '; read the report ' + emptyRevise.reportPath : ''
+    return { state: 'failed', reason: 'a REVISE verdict came without any blocking finding' + readHint }
+  }
+  if (got.some(v => v.limit)) return { state: 'limited' }
+  return { state: got.some(v => v.blocking.length > 0) ? 'revise' : 'approve' }
+}
+
+// What the lane records of one result that came back: its history entry, the final gate's round when the gate ran to the end, and the follow-ups it raised at the reviewed tip.
+function recordOf(A, reviewer, result) {
+  const blocking = result.blocking
+  const reportPath = result.reportPath || ''
+  // An evidenced blocking finding outranks the label, as classify counts it: the record never states an approval of a tip with an open finding.
+  const verdict = result.verdict === 'APPROVE' && blocking.length > 0 ? 'REVISE' : result.verdict
+  return {
+    history: { after: A.after, by: reviewer.key, tip: A.tip, verdict, blocking: blocking.map(f => f.where), reportPath, ...(result.claimDecided && { claimDecided: result.claimDecided }) },
+    gateRounds: reviewer.isGate && !result.limit ? [{ after: A.after, verdict, blocking, reportPath, tip: A.tip }] : [],
+    followups: result.followups.map(f => ({ ...f, stage: VERDICT_STAGES[reviewer.key], tip: A.tip })),
+  }
+}
+
+// aco's scope check decides the claim, so every claim finding leaves the blocking findings; a round it alone made REVISE becomes APPROVE.
+function withoutDecidedClaim(answer) {
+  const isDecided = f => f.kind === 'claim'
+  const decided = answer.blocking.filter(isDecided)
+  if (!decided.length) return answer
+  const blocking = answer.blocking.filter(f => !isDecided(f))
+  const verdict = answer.verdict === 'REVISE' && !blocking.length ? 'APPROVE' : answer.verdict
+  return { ...answer, verdict, blocking, claimDecided: decided.map(f => f.where) }
+}
+
+return { safeAgent, verdictSchema, isBriefMismatch, isHung, isNoBriefRecord, shortened, classify, recordOf, withoutDecidedClaim }
+})()
 const stopped_js = (() => {
 // The one paragraph that tells a build or fix step what a stopped step of the same lane left in git.
 const stoppedStepCommand = (startRef) => `git log --oneline ${startRef}..HEAD; git status --short`
@@ -1860,10 +1955,9 @@ function judgeFix(A) {
 return { judgeFix }
 })()
 const review_js = (() => {
-const { RELAY_SHARED } = baked_js
-const { claudeUsageLimitOf, settledAgent } = limit_js
-const { VERDICT_STAGES } = record_js
+const { claudeUsageLimitOf } = limit_js
 const { betweenMarkerLines, foldedChecksum, printerCall, shellQuoted } = relay_js
+const { classify, isBriefMismatch, isHung, isNoBriefRecord, recordOf, safeAgent, shortened, verdictSchema, withoutDecidedClaim } = reviewverdict_js
 const { scratchFacts } = scratch_js
 const { SEATS, guardCourierStop, hungNote } = seats_js
 const { relativeAnswer } = where_js
@@ -1892,34 +1986,9 @@ async function laneReview(A) {
   const FINDING_KINDS = A.findingKinds
   const R = A.repoFlag
 
-  // An end without a usable answer is a failed verdict that carries the error, so the lane reports why.
-  const failedVerdict = (note) => ({ verdict: 'failed', blocking: [], followups: [], note })
-  async function safeAgent(prompt, opts) {
-    const { answer, error } = await settledAgent(prompt, opts)
-    if (answer) return answer
-    const { label } = opts
-    return failedVerdict(error ? `${label} threw: ${String(error).slice(0, 300)}` : `${label} ended without a usable answer`)
-  }
-
-  const VERDICT = {
-    type: 'object',
-    required: ['verdict', 'blocking', 'followups'],
-    properties: {
-      verdict: { type: 'string', enum: ['APPROVE', 'REVISE', 'architectural', 'failed'] },
-      blocking: { type: 'array', items: A.finding },
-      followups: { type: 'array', items: A.followup },
-      reportPath: { type: 'string' },
-      note: { type: 'string' },
-      codexExit: { type: 'number', description: 'the exit status the seat\'s run wrote to the marker file (couriers only; the name is kept for every provider)' },
-    },
-  }
-  // A courier whose seat never produced a verdict: it started none (its brief file is not the brief the script wrote, or no brief could be cut out of its transcript), or its run was killed.
-  const startedNoRun = (answer, reason) => answer?.verdict === 'failed' && answer.codexExit === -1 && String(answer.note ?? '').includes(reason)
-  const isBriefMismatch = answer => startedNoRun(answer, BRIEF_MISMATCH)
   // Healthy gate runs on this machine (29 clean exits) never left their run log silent longer than 39 s (median 11 s, p95 26 s); 600 s keeps a margin of more than 15 times.
   const SILENCE_LIMIT_SECONDS = 600
-  const isHung = answer => Object.values(SEATS).some(seat => startedNoRun(answer, hungNote(seat)))
-  const isNoBriefRecord = answer => startedNoRun(answer, NO_BRIEF_RECORD)
+  const VERDICT = verdictSchema(A)
   const COURIER_VERDICT = {
     ...VERDICT,
     required: [...VERDICT.required, 'codexExit'],
@@ -2062,50 +2131,6 @@ async function laneReview(A) {
     return answer?.refusal ? standInForRefusal(reviewer, label, range, answer.refusal) : answer
   }
 
-  // One failure text stays short in the round's reason; the two texts of a retried reviewer fit together.
-  const shortened = (note, limit = 300) => { const text = String(note || 'no note').trim(); return text.length > limit ? `${text.slice(0, limit)}…` : text }
-
-  // One classifier for every review round: every started review must return, and verdict and findings must agree.
-  function classify(results, expected, reviewerErrors) {
-    const got = results.filter(Boolean)
-    if (got.length !== expected) return { state: 'failed', reason: `${expected - got.length} review(s) returned nothing` + (reviewerErrors.length ? `: ${reviewerErrors.map(message => shortened(message)).join(' | ')}` : '') }
-    const failures = got.filter(v => v.verdict === 'failed' && !v.limit)
-    if (failures.length) {
-      // Brief mismatch: a courier that twice wrote a different brief is a slip of the courier, not a verdict, and the head resumes the round.
-      // Hung: a Codex run that was killed twice; the head resumes the round and the review never moves to another model.
-      // No brief record: the host's transcript layout, which a resume would meet again.
-      const slips = [['brief-mismatch', isBriefMismatch], ['hung', isHung], ['no-brief-record', isNoBriefRecord]]
-      const slip = slips.find(([, isSlip]) => failures.every(isSlip))
-      if (slip) return { state: slip[0], reason: failures.map(v => shortened(v.note, 700)).join(' | ') }
-    }
-    if (failures.length) {
-      const reportPaths = got.filter(v => v.verdict === 'failed' && v.reportPath).map(v => v.reportPath)
-      return { state: 'failed', reason: failures.map(v => shortened(v.note, 700)).join(' | ') + (reportPaths.length ? '; read the report ' + reportPaths.join(' and ') : '') }
-    }
-    if (got.some(v => v.verdict === 'architectural')) return { state: 'architectural' }
-    // An evidenced blocking finding outranks its label (APPROVE with a finding counts as REVISE); a REVISE with nothing to fix stays broken, which catches a courier's placeholder.
-    const emptyRevise = got.find(v => v.verdict === 'REVISE' && v.blocking.length === 0)
-    if (emptyRevise) {
-      const readHint = emptyRevise.reportPath ? '; read the report ' + emptyRevise.reportPath : ''
-      return { state: 'failed', reason: 'a REVISE verdict came without any blocking finding' + readHint }
-    }
-    if (got.some(v => v.limit)) return { state: 'limited' }
-    return { state: got.some(v => v.blocking.length > 0) ? 'revise' : 'approve' }
-  }
-
-  // What the lane records of one result that came back: its history entry, the final gate's round when the gate ran to the end, and the follow-ups it raised at the reviewed tip.
-  function recordOf(reviewer, result) {
-    const blocking = result.blocking
-    const reportPath = result.reportPath || ''
-    // An evidenced blocking finding outranks the label, as classify counts it: the record never states an approval of a tip with an open finding.
-    const verdict = result.verdict === 'APPROVE' && blocking.length > 0 ? 'REVISE' : result.verdict
-    return {
-      history: { after: A.after, by: reviewer.key, tip: A.tip, verdict, blocking: blocking.map(f => f.where), reportPath, ...(result.claimDecided && { claimDecided: result.claimDecided }) },
-      gateRounds: reviewer.isGate && !result.limit ? [{ after: A.after, verdict, blocking, reportPath, tip: A.tip }] : [],
-      followups: result.followups.map(f => ({ ...f, stage: VERDICT_STAGES[reviewer.key], tip: A.tip })),
-    }
-  }
-
   // parallel() turns a throwing reviewer into null, so a usage limit is kept and rethrown for the lane once every reviewer ended,
   // carrying what the reviewers that finished returned.
   let usageLimitError = null
@@ -2115,7 +2140,7 @@ async function laneReview(A) {
     if (claudeUsageLimitOf(error)) usageLimitError ??= error
     throw error
   })))
-  const records = A.reviewers.flatMap((reviewer, i) => results[i] ? [recordOf(reviewer, results[i])] : [])
+  const records = A.reviewers.flatMap((reviewer, i) => results[i] ? [recordOf(A, reviewer, results[i])] : [])
   const outcome = {
     results,
     history: records.map(record => record.history),
@@ -2130,16 +2155,6 @@ async function laneReview(A) {
 function claimParagraph() {
   return "aco's scope check decides the claim, so it is no blocking finding. A path the lane-shared line of `aco brief` lists counts as inside the claim. " +
     'If a finding must name the claim, give it kind **claim**: it is dropped. Whether the change belongs in the lane and every defect, test-gap or docs problem in a path are findings of their own kind.\n\n'
-}
-
-// aco's scope check decides the claim, so every claim finding leaves the blocking findings; a round it alone made REVISE becomes APPROVE.
-function withoutDecidedClaim(answer) {
-  const isDecided = f => f.kind === 'claim'
-  const decided = answer.blocking.filter(isDecided)
-  if (!decided.length) return answer
-  const blocking = answer.blocking.filter(f => !isDecided(f))
-  const verdict = answer.verdict === 'REVISE' && !blocking.length ? 'APPROVE' : answer.verdict
-  return { ...answer, verdict, blocking, claimDecided: decided.map(f => f.where) }
 }
 
 // The most characters of the lane's e2e argument the first review's brief quotes.
@@ -2157,11 +2172,6 @@ function testerParagraph(A) {
     `A proof only that drive produces (a browser proof, a live run, a screenshot) is not a finding at review: name that line as "left to the tester" in your report. ` +
     `A line neither the diff nor that drive proves stays blocking.\n\n`
 }
-
-// What the courier's start command prints when the brief file is not the brief the script wrote.
-const BRIEF_MISMATCH = RELAY_SHARED.BRIEF_MISMATCH
-// What the courier's extraction command prints when no transcript record of the courier holds both marker lines of the brief.
-const NO_BRIEF_RECORD = RELAY_SHARED.NO_BRIEF_RECORD
 
 return { TEST_LAYER_RULE_D1, TEST_SHAPE_RULE_D3, REUSE_JUDGMENT_RULE, COURIER_REVISE_IS_VALID_RULE, STRUCTURED_OUTPUT_ONLY_LINE, SPEC_ID_LINE, laneReview }
 })()

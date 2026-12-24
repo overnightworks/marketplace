@@ -252,13 +252,20 @@ def session_state_file(state_directory: Path, session_id: str) -> Path:
     return state_directory / f"{session_id}.json"
 
 
+def is_ignored_event(payload: Mapping[str, object], event: str, source: object) -> bool:
+    """Tell a delegated agent's event, or a SessionStart that neither follows a compaction nor opens a baseline."""
+    if "agent_id" in payload:
+        return True
+    return event == "SessionStart" and source != COMPACTION_SOURCE and source not in BASELINE_SOURCES
+
+
 def main() -> None:
     payload = json.load(sys.stdin)
     event = payload["hook_event_name"]
     source = payload["source"] if event == "SessionStart" else None
-    compacted = source == COMPACTION_SOURCE
-    if "agent_id" in payload or (event == "SessionStart" and not compacted and source not in BASELINE_SOURCES):
+    if is_ignored_event(payload, event, source):
         return
+    compacted = source == COMPACTION_SOURCE
     state_directory = Path(os.environ["CLAUDE_PLUGIN_DATA"]) / "contract-change"
     state_file = session_state_file(state_directory, payload["session_id"])
     previous = read_state(state_file)

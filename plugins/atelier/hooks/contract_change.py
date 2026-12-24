@@ -232,8 +232,9 @@ def keep_state_from_pruning(state_file: Path) -> None:
             os.utime(state_file)
 
 
-def prune_stale_states(state_directory: Path) -> None:
-    cutoff = time.time() - STATE_SECONDS_BEFORE_PRUNING
+def prune_stale_states(state_directory: Path, refresh_lag_seconds: int = 0) -> None:
+    """`refresh_lag_seconds` is how far the modification time of a running session's state may trail its last event."""
+    cutoff = time.time() - STATE_SECONDS_BEFORE_PRUNING - refresh_lag_seconds
     for state_file in state_directory.glob("*.json"):
         with suppress(FileNotFoundError):  # another session may have pruned this file since the listing
             if state_file.stat().st_mtime < cutoff:
@@ -281,7 +282,7 @@ def main() -> None:
             print_hint(event, order_head_file_read(contract_file))
             return
         if event == "SessionStart":
-            prune_stale_states(state_directory)
+            prune_stale_states(state_directory, STATE_SECONDS_BEFORE_REFRESHING)
             hint, state = None, start_session(contract_file.parent, payload["source"], previous)
         else:
             hint, state = follow_session(payload, contract_file, previous)

@@ -1,0 +1,7 @@
+claim_id = "35d499d41361469f9a7b38fa2d7d0258"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "6a1cb779abf4aeacd6287b6937da3534bdba91c8"
+branch = "claude/issue-1595-three-small-corrections"
+scope = [".github/dependabot.yml", "docs/standards.md", "plugins/atelier/skills/write-docs/references/document-types.md"]
+opened_commit = "b3cff60c9071ee3ff4fe21c2ee3d803c254da13c"

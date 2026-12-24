@@ -1,17 +1,10 @@
 # Measured by `quality check --fix`. Entries only ever go down.
 
-[ccn."plugins/atelier/lane/relay.js"]
-"judgeFix" = 15
-"readCi" = 23
-
 [ccn."plugins/atelier/lane/review.js"]
 "firstReviewRange" = 20
 
 [function_lines."plugins/atelier/lane/ci.js"]
 "laneCi" = 93
-
-[function_lines."plugins/atelier/lane/relay.js"]
-"relayStep" = 370
 
 [function_lines."plugins/atelier/lane/review.js"]
 "laneReview" = 240

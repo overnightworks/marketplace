@@ -1,4 +1,4 @@
-import { sameCommit } from './relay.js'
+import { sameCommit } from './commit.js'
 import { A, run } from './run.js'
 import { findingKey } from './schemas.js'
 

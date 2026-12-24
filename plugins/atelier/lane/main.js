@@ -1,14 +1,16 @@
 import { LANE_BUILD } from './baked.js'
 import { laneBuild, scopeFacts } from './build.js'
 import { isGateStandIn } from './choice.js'
-import { MERGEABLE_WHERE } from './ci.js'
+import { MERGEABLE_WHERE, isCiFinding } from './ci.js'
+import { SHA, mergedOnto, sameCommit } from './commit.js'
+import { ROUND } from './fixbrief.js'
 import { adoptFixerTip, awaitHeadOnDispute, fixRound } from './fixround.js'
 import { foldInsInRange, openFollowups, raisedBeforeTip } from './followup.js'
 import { inputRefusal } from './inputs.js'
 import { handToHead, keptCheckout, landRun } from './land.js'
 import { PROOF_PUBLIC, noteUnclosedParent, openPullRequest, pullBodyReading, pullRequestBody, restCheckActions, setProofBody, unclosedParentActions } from './pullrequest.js'
 import { lastVerdictSha } from './record.js'
-import { ROUND, SHA, commandRequest, isCiFinding, mergedOnto, sameCommit, wordArgument } from './relay.js'
+import { commandRequest, wordArgument } from './relay.js'
 import { beginRun, blockedReasonOf, headsRunForm, landingRunText, openResult, refusedAddReason, resultInOrder, runForm, runResult } from './result.js'
 import { firstReviewRange } from './review.js'
 import { gateMissedRange, reviewUntilClean, reviewersOf, sampledLook } from './reviewround.js'
@@ -19,7 +21,7 @@ import { checkpointOrFail, pushAndCheckScope } from './scope.js'
 import { addRecord, firstRead, startedStages } from './segment.js'
 import { DELEGATED_LINE, driveFacts, laneFacts, localCheckFacts, printedLine, relay, runPart, turnFacts } from './step.js'
 import { surfaceFacts } from './surface.js'
-import { SYNC_TRIES, syncConflictFinding, syncConflictOf, trunkMovedDuringSync } from './sync.js'
+import { SYNC_ANSWER, SYNC_TRIES, syncBrief, syncConflictFinding, syncConflictOf, trunkMovedDuringSync } from './sync.js'
 import { carryHeldFindingsToStop, heldTestFindings, provenOnTip, takeTestBlocking, testAnswered, testPending } from './test.js'
 import { doorRefusalReason, pendingStop, redOnMainReason, settleTest, startTest, watchCi } from './testandci.js'
 import { relativeEntries } from './where.js'
@@ -105,7 +107,7 @@ if (A.build) {
   phase('Sync')
   const syncOnce = async (syncTries) => {
     const nonce = syncTries === 1 ? `sync-${run.tip}` : `sync-${run.tip}-${syncTries}`
-    const attempt = await relay({ label: syncTries === 1 ? 'sync' : `sync-${syncTries}`, phase: 'Sync', step: 'sync', relayArgs: [nonce], nonce, answerKind: 'sync', facts: laneFacts(), branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0 })
+    const attempt = await relay({ label: syncTries === 1 ? 'sync' : `sync-${syncTries}`, phase: 'Sync', step: 'sync', relayArgs: [nonce], nonce, brief: syncBrief({ facts: laneFacts(), branch: A.branch, hasLedgers: LEDGERS.length > 0, hasGenerated: GENERATED.length > 0, worktree: A.worktree }), answerSchema: SYNC_ANSWER })
     return syncTries < SYNC_TRIES && trunkMovedDuringSync(attempt) ? syncOnce(syncTries + 1) : attempt
   }
   const synced = await syncOnce(1)

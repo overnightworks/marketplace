@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { testerLabels, runLane, resumeTip, resumeFixedTip, partReplaced, resumeArgs, resumeFix, roundTip, roundRed, roundFix, reviewedRoundFix, roundReviews, heldTester, PASS, APPROVE, greenCi, tidy, redOnHead, run, redJob, tip, lane, reachesCi, required, check, ciAnswer, driveCi, tolerates, briefStates } from './lane_workflow_harness.mjs'
+import { testerLabels, runLane, resumeTip, resumeFixedTip, partReplaced, signedWith, resumeArgs, resumeFix, roundTip, roundRed, roundFix, reviewedRoundFix, roundReviews, heldTester, PASS, APPROVE, greenCi, tidy, redOnHead, run, redJob, tip, lane, reachesCi, required, check, ciAnswer, driveCi, tolerates, briefStates } from './lane_workflow_harness.mjs'
 
 const unproven = [
   ['a pending check', [check(required, 'pass'), check('Python: tests', 'pending')], /Python: tests/],
@@ -141,13 +141,21 @@ test('without repo the CI brief runs the rules read in the worktree', async () =
   assert.match(agentCalls['ci-0'].prompt, /cd '\/w' && gh api repos\/\{owner\}\/\{repo\}\/rules\/branches/)
 })
 
-const drivePassingCi = (options) => runLane({ ...lane, foldIn: [tidy] }, { ...reachesCi, 'ci-0': ciAnswer([check(required, 'pass')]) }, options)
+const drivePassingCi = (answers, options) => runLane({ ...lane, foldIn: [tidy] }, { ...reachesCi, 'ci-0': ciAnswer([check(required, 'pass')]), ...answers }, options)
+// A signed line whose changed paths are no list, so the reading of the CI values throws on it.
+const unreadableChanged = { edit: signedWith(values => ({ ...values, changed_index: 1 })) }
 
-test('a CI part that throws fails the lane at ci naming the error', async () => {
-  const { result } = await drivePassingCi({ transform: partReplaced('laneCi', "throw new Error('the child exploded')") })
-  assert.deepEqual([result.status, result.stage], ['failed', 'ci'])
-  assert.match(result.reason, /the child exploded/)
-})
+for (const [what, answers, options, reason] of [
+  ['the CI watcher', {}, { transform: partReplaced('laneCi', "throw new Error('the child exploded')") }, /the child exploded/],
+  ['the reading of the CI values', { 'ci-read-0': unreadableChanged }, {}, /relay line ended in lane-relay with TypeError: .*changed_index/],
+]) {
+  test(`a CI part that throws in ${what} fails the lane at ci naming the error and no printed line`, async () => {
+    const { result } = await drivePassingCi(answers, options)
+    assert.deepEqual([result.status, result.stage], ['failed', 'ci'])
+    assert.match(result.reason, reason)
+    assert.doesNotMatch(result.reason, /the printed line/)
+  })
+}
 
 const redCi = (names, baseChecks) => ciAnswer([check(required, 'pass'), ...names.map(name => check(name, 'fail'))], { green: false, failing: names.map(redOnHead), ...(baseChecks ? { baseChecks } : {}) })
 

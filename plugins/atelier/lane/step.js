@@ -3,7 +3,6 @@
 import { claudeUsageLimitOf } from './limit.js'
 import { laneRelay } from './relay.js'
 import { A, COPY, GENERATED, IN_REPO, LEDGERS, MECHANICAL, R, run } from './run.js'
-import { findingPath } from './schemas.js'
 import { scratchFacts } from './scratch.js'
 import { repoRelative, withoutAbsolutePaths } from './where.js'
 
@@ -20,7 +19,7 @@ export async function runPart(name, part, partArgs) {
   }
 }
 // A value a command prints reaches a decision only through the line laneRelay reads back and checks.
-export const relay = (request) => runPart('lane-relay', laneRelay, { delegatedLine: DELEGATED_LINE, worktree: A.worktree, roots: run.checkoutRoots, agentOptions: MECHANICAL, reread: COPY, findingPath, ...request })
+export const relay = (request) => runPart('lane-relay', laneRelay, { delegatedLine: DELEGATED_LINE, worktree: A.worktree, agentOptions: MECHANICAL, reread: COPY, ...request })
 // The failure reasons name the printed line only when the command printed one; anyAbsolutePath also drops every path no known root covers.
 export const printedLine = (relayed, { anyAbsolutePath = false } = {}) => {
   if (relayed?.printed === undefined) return ''

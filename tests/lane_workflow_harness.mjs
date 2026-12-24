@@ -48,11 +48,15 @@ export const writeCourierTranscript = (home, prompt, courier = 'courier') => {
   fs.writeFileSync(transcript, `${JSON.stringify({ message: { content: prompt } })}\n`)
 }
 
-// A relay line as one run of a copying agent edits it: the payload changes and the printed CRC stays.
-export const copiedWith = (change) => (line) => {
+const rewrittenLine = (change, signedCrc) => (line) => {
   const [, crc, payload] = /^\{"crc":"(\w+)","v":(.*)\}$/.exec(line)
-  return `{"crc":"${crc}","v":${JSON.stringify(change(JSON.parse(payload)))}}`
+  const changed = JSON.stringify(change(JSON.parse(payload)))
+  return `{"crc":"${signedCrc(crc, changed)}","v":${changed}}`
 }
+// A relay line as one run of a copying agent edits it: the payload changes and the printed CRC stays.
+export const copiedWith = (change) => rewrittenLine(change, (crc) => crc)
+// A relay line with a changed payload under a CRC of its own, as if the printer had printed those values.
+export const signedWith = (change) => rewrittenLine(change, (_, changed) => zlib.crc32(changed).toString(16).padStart(8, '0'))
 // The payload of a relay line as a tidying copier leaves it: every entry that holds a falsy leaf (null, false, 0, an empty text or an empty list) is gone, in nested objects too.
 const isEmptyEntry = ([, value]) => !value || (Array.isArray(value) && value.length === 0)
 export const withoutEmptyEntries = (values) => Object.fromEntries(Object.entries(values)

@@ -459,7 +459,7 @@ export const storedLane = (run) => {
 // The pattern of the continue line every awaiting-head result with a resume names right before its abandon line.
 export const goOnLine = /^to go on, start a new run whose build, pr, tip, deltaFrom, answers, fixFirst, foldIn and land are those in resume and no others, with every other argument as before/
 
-export const WORKTREE_CHECK = 'branch'
+const WORKTREE_CHECK = 'branch'
 
 export const resumedLane = { item: 1, worktree: '/w', branch: 'b', contract: 'c', e2e: 'e', scratch: '/s', pr: 1, tip: 'abcdef0' }
 
@@ -477,7 +477,7 @@ export const builtReuse = 'extended lane/review.js reviewerBrief'
 export const builtBody = 'Ran the lane tests and the static checks; both pass.'
 export const webauthTips = { built: '7ac1653ab10c05e6b41a393d47a586a2bacb9640', firstFix: 'd7e50a7509ea87793fed5bdbabcf7df3955bc893', secondFix: '307742391d346d4579400c733ef7adbdeea5ef79' }
 
-export const webauthC1Finding = 'src/webauth/jwt_verification.py:65 (_URL_CONTROL_OR_SPACE) via is_https_url, reached through OidcClientConfig.__post_init__ (src/webauth/oidc.py:73-92)'
+const webauthC1Finding = 'src/webauth/jwt_verification.py:65 (_URL_CONTROL_OR_SPACE) via is_https_url, reached through OidcClientConfig.__post_init__ (src/webauth/oidc.py:73-92)'
 
 export const webauthReplay = {
   name: 'webauth#57',
@@ -554,7 +554,7 @@ export const webauthReplay = {
   },
 }
 
-export const agentProvidersTips = { built: 'adfb04bc5b1f543f6060709047570d92550f905d', fix: '7c543ba55440b4d743eecf18aa9a1520aadeda55' }
+const agentProvidersTips = { built: 'adfb04bc5b1f543f6060709047570d92550f905d', fix: '7c543ba55440b4d743eecf18aa9a1520aadeda55' }
 
 export const agentProvidersReplay = {
   name: 'agent-providers#25',
@@ -760,9 +760,6 @@ export const builtLane = { ...resumedLane, pr: undefined, tip: undefined, build:
 export const tolerates = { timeout: 5000 }
 // A gate verdict that raises one blocking finding.
 export const gateRaises = { verdict: 'REVISE', blocking: [defectWithoutDraft], followups: [] }
-
-// Labels of the agents that judge a lane (review, tester, stand-in, gate) or fix it.
-export const judgingAgent = (label) => /^(r\d|e2e|standin|gate|fix)/.test(label)
 
 // A lane whose review reads the item body and the pull request through gh.
 export const bodyLane = { ...resumedLane, item: 7, pr: 9, repo: 'o/r' }

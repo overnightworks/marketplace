@@ -67,9 +67,9 @@
 # was started). After the start the status is the command's, except 130 after a SIGINT, 129 after a
 # SIGHUP and 143 after a SIGTERM to probe-run, so 124 always means the cap expired.
 #
-# The tests inject PROBE_RUN_LOADAVG_FILE (the load source, default /proc/loadavg),
-# PROBE_RUN_POLL_SECONDS (default 5) and PROBE_RUN_WAIT_SECONDS (the wait, default 3600, which -w
-# overrides); both durations are positive integers of at most 4 digits, the wait at most 3600.
+# The tests inject PROBE_RUN_LOADAVG_FILE (the load source, default /proc/loadavg) and
+# PROBE_RUN_POLL_SECONDS (default 5). The poll and the wait (-w, default 3600) are positive integers
+# of at most 4 digits, the wait at most 3600.
 
 set -euo pipefail
 
@@ -290,15 +290,13 @@ fi
 readonly WAIT_ONLY_FLAG=--wait-only
 wait_only=""
 no_stack_note="; no probe stack was started"
-wait_seconds=${PROBE_RUN_WAIT_SECONDS-$MAXIMUM_WAIT_SECONDS}
-wait_source=PROBE_RUN_WAIT_SECONDS
+wait_seconds=$MAXIMUM_WAIT_SECONDS
 stack_option_given=""
 while (($#)); do
   case $1 in
     -w)
       [[ $# -ge 2 ]] || fail "-w needs WAIT"
       wait_seconds=$2
-      wait_source=-w
       shift 2
       ;;
     "$WAIT_ONLY_FLAG")
@@ -345,7 +343,7 @@ loadavg_file=${PROBE_RUN_LOADAVG_FILE:-/proc/loadavg}
 poll_seconds=${PROBE_RUN_POLL_SECONDS-5}
 is_positive_integer "$poll_seconds" || fail "PROBE_RUN_POLL_SECONDS must be a positive integer of at most 4 digits, got '$poll_seconds'"
 is_positive_integer "$wait_seconds" && ((wait_seconds <= MAXIMUM_WAIT_SECONDS)) ||
-  fail "$wait_source must be a positive integer of at most $MAXIMUM_WAIT_SECONDS, got '$wait_seconds'"
+  fail "-w must be a positive integer of at most $MAXIMUM_WAIT_SECONDS, got '$wait_seconds'"
 cores=$(nproc)
 
 limit_text="$((LOAD_HALVES_PER_CORE / 2)).$((LOAD_HALVES_PER_CORE % 2 * 5))"

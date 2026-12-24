@@ -21,5 +21,4 @@ def real_machine(tmp_path: Path) -> dict[str, str]:
         "PATH": os.environ["PATH"],
         "PROBE_RUN_LOADAVG_FILE": str(tmp_path / "loadavg"),
         "PROBE_RUN_POLL_SECONDS": "1",
-        "PROBE_RUN_WAIT_SECONDS": "1",
     }

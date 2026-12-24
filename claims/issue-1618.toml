@@ -1,8 +1,0 @@
-claim_id = "0052b6558fbd478bb5f9a8e814903309"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
-role = "builder"
-base = "c826e1165d2ddc547efb2b9bab555a3a583d9a4b"
-branch = "claude/issue-1618-split-the-review-and-ci-parts"
-scope = ["plugins/atelier/lane", "plugins/atelier/skills/providers/SKILL.md", "plugins/atelier/workflows/lane.js", "quality/baseline.toml", "tests"]
-opened_commit = "2a055badd4ba31bb9bc0a350d7c1397dda6c2345"
-whole_reason = "The three entries end up in one generated script and share one comparison."

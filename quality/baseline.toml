@@ -1,14 +1,5 @@
 # Measured by `quality check --fix`. Entries only ever go down.
 
-[ccn."plugins/atelier/lane/review.js"]
-"firstReviewRange" = 20
-
-[function_lines."plugins/atelier/lane/ci.js"]
-"laneCi" = 93
-
-[function_lines."plugins/atelier/lane/review.js"]
-"laneReview" = 240
-
 [clones]
 
 [test_twins]

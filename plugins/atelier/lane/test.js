@@ -101,7 +101,7 @@ function testerSchema(A) {
   }
 }
 
-// A blocking finding outranks a PASS label, as in the classifier of review.js.
+// A blocking finding outranks a PASS label, as in the classifier of reviewverdict.js.
 function emptyVerdictReason(answer) {
   if (answer.verdict === 'PASS' && !answer.cells.some(c => c.result === 'held')) return 'a PASS without driven cells: the tester named no held cell'
   if (answer.verdict === 'FAIL' && answer.blocking.length === 0) return 'a FAIL verdict came without any blocking finding'

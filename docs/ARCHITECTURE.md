@@ -75,8 +75,9 @@ flowchart LR
   the Workflow runtime loads no module and snapshots only the script a run
   starts with. Its sources under `plugins/atelier/lane/` are ES modules without
   import cycles, which `scripts/build_lane.mjs` joins in the order of their
-  imports, `main.js` last, each in a function scope of its own: a part reaches
-  only what it imports, and a cycle or an unknown name stops the generator. The
+  imports, each in a function scope of its own and `main.js` last in a block,
+  whose returns are the script's: a part reaches only what it imports, and a
+  cycle or an unknown name stops the generator. The
   generator also writes `lane/baked.js`, the values only it knows: the printer's
   blob id and shared values, the reviewer rules and the build mark. `run.js`
   alone reads the script's arguments, so a test imports a part that does not

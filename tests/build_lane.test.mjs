@@ -90,6 +90,11 @@ test('a name a part does not import is not in its scope', async () => {
   await assert.rejects(run(script), /one is not defined/)
 })
 
+test('a name the main body declares is not in a part\'s scope', async () => {
+  const script = joined(part('a.js', 'export const late = () => hidden'), returning('late()', "import { late } from './a.js'", 'const hidden = 1'))
+  await assert.rejects(run(script), /hidden is not defined/)
+})
+
 const exporting = (name, ...lines) => part(name, ...lines, `export const ${name[0]} = 1`)
 for (const [refusal, parts, message] of [
   ['a cycle', [exporting('a.js', "import { b } from './b.js'"), exporting('b.js', "import { c } from './c.js'"), exporting('c.js', "import { b } from './b.js'")], /import each other in a cycle: b\.js -> c\.js -> b\.js$/],

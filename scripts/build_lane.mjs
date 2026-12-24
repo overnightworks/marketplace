@@ -1,8 +1,8 @@
 // The lane runs as one workflow script, because the Workflow runtime snapshots only the script a run starts with:
 // a part resolved by name mid-run could come from another release after a /reload-plugins. The sources under
 // plugins/atelier/lane/ are ES modules; this joins them into plugins/atelier/workflows/lane.js, in the order of their
-// imports and each in a function scope of its own, so a name a part does not import fails when the script runs. --check
-// fails on any difference in that file or in the baked part.
+// imports and each in a scope of its own, so a name a part does not import fails when the script runs. --check fails on
+// any difference in that file or in the baked part.
 // The relay printer is the one source that is not JavaScript: plugins/atelier/lane/printer.py is not bundled, a relay
 // call runs it through the plugin's launcher by its git blob id. The baked part, plugins/atelier/lane/baked.js, which
 // this writes, carries that id as PRINTER_BLOB and, as RELAY_SHARED, the JSON block between the printer's relay-shared
@@ -134,15 +134,16 @@ function inImportOrder(parts) {
 }
 
 /**
- * The blocks of the joined parts, each part in a function scope of its own, the main body last in an async one that
- * the script returns. The parts are { name, source, text } records; a block without a source is the generator's own,
- * and one that opens a scope names its part as `scope`.
+ * The blocks of the joined parts, each part in a function scope of its own, the main body last in a block: its returns
+ * and awaits are the script's own, and a function around them would be one function as complex as the whole run. The
+ * parts are { name, source, text } records; a block without a source is the generator's own, and one that opens a scope
+ * names its part as `scope`.
  */
 export function scopedBlocks(parts) {
   const read = new Map(parts.map(part => [part.name, partOf(part)]))
   return inImportOrder(read).flatMap(({ name, source, exported, body }) => {
     const sourced = { source, text: body }
-    if (name === MAIN_MODULE) return [{ text: 'return await (async () => {', scope: name }, sourced, { text: '})()' }]
+    if (name === MAIN_MODULE) return [{ text: '{', scope: name }, sourced, { text: '}' }]
     return [{ text: `const ${name.replace(/\.js$/, '_js')} = (() => {`, scope: name }, sourced, { text: `return { ${exported.join(', ')} }\n})()` }]
   })
 }

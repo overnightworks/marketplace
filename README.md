@@ -72,7 +72,7 @@ Licensed under the [MIT License](LICENSE).
   `/reload-plugins` cannot swap a part of a running lane. Its parts under
   `plugins/atelier/lane/` are ES modules that import each other by name, and
   `node scripts/build_lane.mjs` joins them into that script, each after the parts
-  it imports and in a function scope of its own. A run from a checkout
+  it imports and in a scope of its own. A run from a checkout
   first installs the checkout with `python3 scripts/install_marketplace.py --from-checkout`.
   An install keeps a marketplace's existing source, so a marketplace added with
   that flag stays the checkout.

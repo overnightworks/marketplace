@@ -39,7 +39,7 @@ if (refusal) return await openResult('failed', 'input', { reason: refusal.reason
 
 // ------------------------------------------------------- worktree and branch
 // A script older than the installed plugin carries defects the plugin has fixed; a resume keeps the script it began with, so a stale script resumed with resumeFromRunId passes this check, and only a fresh run from the installed file leaves a stale build. Why the installed lane.js does not match this script, or null.
-function installedLaneProblem(installedLane) {
+const installedLaneProblem = (installedLane) => {
   if (installedLane.mark === LANE_BUILD) return null
   const installedAt = installedLane.path ? ` at ${installedLane.path}` : ''
   if (installedLane.mark) return `this lane script is build ${LANE_BUILD}, the installed plugin's lane.js${installedAt} is build ${installedLane.mark}; copy that file into this session's scratchpad and start it there with scriptPath and the same arguments, since the Workflow tool accepts a scriptPath only inside the working directory or the scratchpad and the file is too large to pass inline (a run resumed with resumeFromRunId replays the steps of the build its first run began on)`

@@ -32,7 +32,7 @@ function markedLine(source) {
   return { source: line + 1, bundle: bundleLines.indexOf(bundled(lines[line])) + 1 }
 }
 const generatedLine = bundleLines.findIndex(line => line.startsWith('return { ')) + 1
-const scopeLines = bundleLines.flatMap((line, index) => /^(const \w+_js = \(\(\) =>|return await \(async \(\) =>) \{$/.test(line) ? [index + 1] : [])
+const scopeLines = bundleLines.flatMap((line, index) => /^(const \w+_js = \(\(\) => )?\{$/.test(line) ? [index + 1] : [])
 
 const record = (file, entries, totals = '') => `TN:\nSF:${file}\n${entries.map(entry => `${entry}\n`).join('')}${totals}end_of_record\n`
 const branchRecord = (file, branches) => record(file, branches, `BRF:${branches.length}\nBRH:${branches.filter(branch => !/,[0-]$/.test(branch)).length}\n`)

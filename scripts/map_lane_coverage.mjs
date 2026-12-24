@@ -1,7 +1,7 @@
 // Rewrites the lane bundle's record in an lcov report, in place, into one record per lane source: usage
 // `node scripts/map_lane_coverage.mjs <lcov>`, from the repository root. Lines the generator adds are dropped. So are
 // two kinds of branch: those on line 1, where the test harness writes its wrapper function over the header comment, and
-// those on a line that opens a part's scope, the function the generator wraps each part in. A branch on any other line
+// those on a line that opens a part's scope, the function or block the generator wraps each part in. A branch on any other line
 // without a source fails, as does a report without the bundle's record. Function records are dropped.
 import fs from 'node:fs'
 import path from 'node:path'

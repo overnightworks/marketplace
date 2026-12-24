@@ -1,0 +1,8 @@
+claim_id = "fb2ae6c2dedc4e5393c05969a3bf5c1c"
+agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+role = "builder"
+base = "22e203425825b9e20333fcf270000b25db8145ab"
+branch = "claude/issue-1635-branch-floor-red-at-random"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js"]
+opened_commit = "675a430f89c43c2617224e18035c426834692f59"
+whole_reason = "One expression in a lane source and its generated bundle."

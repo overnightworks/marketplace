@@ -16,10 +16,10 @@ prose, a bare section name with no contract file beside it, a plain target that 
 case, a second or later target of a list that is not `sections "A" and "B"`, or a quote that does
 not follow its reference directly passes unseen.
 
-Usage: check_references.py [CHECKOUT]; a run that finds no reference fails. A bare file name means the scanned checkout's root file
+Usage: check_references.py [CHECKOUT]. A bare file name means the scanned checkout's root file
 of that name; in this repository a bare contract file name also resolves against
 `docs/contract/`. CHECKOUT (default: this repository) names a directory of the checkout whose
-tracked text files to scan.
+tracked text files to scan. A scan that finds no reference fails.
 """
 # ruff: noqa: T201 - the reference gate reports its findings
 

@@ -181,15 +181,15 @@ non-goals: not a wiki, no public pages."
 
 Picture: none.
 
-A blessed vision stays as blessed; a rewrite to this skeleton waits for the
-operator's blessing. A draft takes each section from the operator's intent, the
-README or the rulings and phrases it well; a section none of them answers stays
-out and goes to the operator as a question with the draft, never invented.
+A blessed vision changes only as bound 1 of `OPERATORS.md` says. A draft takes
+each section from the operator's intent, the README or the rulings and phrases
+it well; a section none of them answers stays out and goes to the operator as a
+question with the draft, never invented.
 
 Mistakes: a roadmap or status list; quoting the operator instead of phrasing
 his intent; another app named outside "Who uses it today"; a technical detail
-or how it works; a section invented or left as an empty heading; wording the
-operator never blessed.
+or how it works; a section invented or left as an empty heading; a blessed
+sentence changed without the open item bound 1 asks for.
 
 ## Mockup
 

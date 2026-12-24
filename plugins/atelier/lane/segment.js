@@ -92,6 +92,7 @@ export async function closeSegment() {
   Object.assign(startedStages, { build: false, review: false, test: testPending() })
   return null
 }
+export const RECORD_VIEW_KEYS = ['record', 'missesGap', 'storedRuns']
 // The result names the last record file aco stored and shows what the read of the stored runs found (this run's follows and the earlier runs' approving shas), or names the failed read that leaves the misses out.
 export const recordView = () => {
   const { gap, follows, approved } = began ?? {}

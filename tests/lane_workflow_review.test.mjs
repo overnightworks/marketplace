@@ -209,6 +209,21 @@ for (const [name, answers] of absoluteWhereCases) {
   })
 }
 
+// A finding may name a file outside every root of the lane: its home directory leaves as `~`, and any other absolute path stays.
+for (const [name, where, stored] of [
+  ['a Linux home', '/home/quillon/git/other/src/leak.py:9', '~/git/other/src/leak.py:9'],
+  ['a macOS home', '/Users/quillon/other/src/leak.py:9', '~/other/src/leak.py:9'],
+  ['a home behind other words', 'see /home/quillon/notes.md for it', 'see ~/notes.md for it'],
+  ['a route', 'GET /api/items', 'GET /api/items'],
+  ['a route with a home segment', '/api/home/items', '/api/home/items'],
+]) {
+  test(`relative-where: ${name} outside the lane's roots is stored as ${stored}`, async () => {
+    const { result } = await runLane(resumedLane, { 'r0-review': { ...APPROVE, followups: [followup(where, 'a note', '#9')] }, 'ci-0': greenCi(resumedLane.tip) })
+    assert.deepEqual(result.followups.map(entry => entry.where), [stored])
+    assert.ok(!JSON.stringify(result.history).includes('quillon'), JSON.stringify(result.history))
+  })
+}
+
 const carriedFinding = { ...finding(underWorktree('src/leak.py:9'), 'carried over'), kind: 'defect' }
 const carriedFollowup = followup(`${mainCheckout}/src/leak.py:9`, 'carried over', '#9')
 const carriedInputs = [
@@ -222,6 +237,16 @@ for (const [name, extraArgs, fixAnswers] of carriedInputs) {
   test(`relative-where: ${name} with an absolute path is stored and printed repo-relative`, async () => {
     const { result, agentCalls } = await runLane({ ...resumeArgs, ...extraArgs }, { ...otherRoots, ...fixAnswers, ...reachesTheEnd })
     assertNoRoots({ ...result, history: [result.history, agentCalls['r1-review']?.prompt] })
+  })
+}
+
+for (const [name, extraArgs, fixAnswers, storedWhere] of [
+  ['a fixFirst entry', { fixFirst: [{ ...carriedFinding, where: `${mainCheckout}/src/leak.py:9` }] }, { 'fix-1': resumeFix }, (result, agentCalls) => agentCalls['fix-1'].prompt.match(/1\. (\S+) — carried over/)[1]],
+  ['a foldIn entry', { foldIn: [carriedFollowup] }, { 'fix-1': unchangedFix }, (result) => [...result.followups, ...(result.folded ?? [])][0].where],
+]) {
+  test(`relative-where: ${name} under the main checkout below a home is stored as src/leak.py:9`, async () => {
+    const { result, agentCalls } = await runLane({ ...resumeArgs, ...extraArgs }, { ...otherRoots, ...fixAnswers, ...reachesTheEnd })
+    assert.equal(storedWhere(result, agentCalls), 'src/leak.py:9')
   })
 }
 

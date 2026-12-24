@@ -57,6 +57,7 @@ test('an unreadable branch line quotes neither the resolved worktree nor the mai
   assert.equal(run.result.stage, 'input')
   assert.match(run.result.reason, /fails its CRC check; the printed line: /)
   for (const root of ['/real/worktrees/w', '/home/someone/git/main-checkout']) assert.ok(!run.result.reason.includes(root), run.result.reason)
+  assert.ok(!run.result.reason.includes('~<path>'), run.result.reason)
 })
 
 const garbledBranchLines = {

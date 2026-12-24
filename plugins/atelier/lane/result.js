@@ -4,7 +4,7 @@ import { sameCommit } from './commit.js'
 import { foldedFollowups, openFollowups, raisedBeforeTip } from './followup.js'
 import { A, OPERATOR_WORD, PULL_RUN, ROUTING, run } from './run.js'
 import { sampledView } from './sampled.js'
-import { addRecord, beginSegment, closeSegment, recordView } from './segment.js'
+import { addRecord, beginSegment, closeSegment, recordView, RECORD_VIEW_KEYS } from './segment.js'
 import { settleTesterAtStop, testPending } from './test.js'
 
 export const refusedAddReason = (problem, wouldHaveEnded) => `aco did not store this run's record on the claim: ${problem}. The run would have ended ${wouldHaveEnded}`
@@ -65,7 +65,7 @@ const withNextRun = (status, stage, { next, ...extra }, refusedAdd) => {
   return refusedAdd ? { ...extra, noResume: `the lane ended ${status} at stage ${stage}, which no single run continues; the head reads the reason and decides first` } : extra
 }
 // The host cuts a long result and keeps the rest in a file, so the fields the head acts on come first and the echoed routing and the long history last.
-const RESULT_KEYS_FIRST = new Set(['status', 'stage', 'reason', 'requiredHeadActions', 'resume', 'noResume', 'pr', 'tip', 'followups', 'raisedBeforeTip', 'folded', 'disputed', 'record', 'missesGap', 'storedRuns'])
+const RESULT_KEYS_FIRST = new Set(['status', 'stage', 'reason', 'requiredHeadActions', 'resume', 'noResume', 'pr', 'tip', 'followups', 'raisedBeforeTip', 'folded', 'disputed', ...RECORD_VIEW_KEYS])
 const RESULT_KEYS_LAST = new Set(['routing', 'history'])
 export const resultInOrder = (result) => {
   const middle = Object.keys(result).filter(key => !RESULT_KEYS_FIRST.has(key) && !RESULT_KEYS_LAST.has(key))

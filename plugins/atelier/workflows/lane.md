@@ -438,11 +438,10 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   entry the watcher answers, unless it is `mergeable`, is pending: no fixer starts,
   no fix round is spent and the history records the step as `PENDING`. A green answer whose listing
   lacks every required context is `PENDING` too: a check such as the verdict
-  appears only after the others finish. The watcher sleeps 60 seconds between
-  listings, in at most 3 commands, and a bound that ends with a context missing
-  or a check pending is reported as not driven, never as red. A head with no check
-  after 4 registration waits of 5 minutes (a push GitHub delivers late) is the same stop, `PENDING`,
-  and its reason says no check registered within the delivery bound. A registration
+  appears only after the others finish. The watch is bounded, and a bound that is
+  spent with a context missing or a check pending is reported as not driven, never
+  as red. A head with no check registered within the delivery bound (GitHub may
+  deliver a push late) is the same stop, `PENDING`, and its reason says so. A registration
   wait that finds the pull request `CONFLICTING` ends at once with the `mergeable` entry.
   The first pending read of a run is watched once more, by the same step under its own
   number (`ci-<n>`), at the same tip and with no new review or fix round; a tester still

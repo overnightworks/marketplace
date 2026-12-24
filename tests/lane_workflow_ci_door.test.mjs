@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { testerLabels, runLane, FAKE_GH, FAKE_QUALITY, noWait, NO_WAIT, withConstants, relayCommandOf, runCommandLine, installFake, resumeArgs, resumeFix, roundTip, roundRed, heldTester, resumeTip, unchangedFix, PASS, APPROVE, tidy, run, tip, lane, reachesCi, required, check, ciAnswer, driveCi, tolerates, loggedLines, doorEnvironment, verdictLink, verdictFailing, loosenLine, declaredOnly } from './lane_workflow_harness.mjs'
+import { testerLabels, runLane, FAKE_GH, FAKE_QUALITY, noWait, NO_WAIT, withConstants, relayCommandOf, runCommandLine, installFake, resumeArgs, resumeFix, roundTip, roundRed, heldTester, resumeTip, answeredInTheBody, testerFails, PASS, APPROVE, tidy, run, tip, lane, reachesCi, required, check, ciAnswer, driveCi, tolerates, loggedLines, doorEnvironment, verdictLink, verdictFailing, loosenLine, declaredOnly } from './lane_workflow_harness.mjs'
 
 // A lane whose verdict, and perhaps Sonar, is red: the printer reads the verdict job log through a fake gh and asks quality's merge door a dry run through a fake quality.
 const sonar = 'quality / sonar'
@@ -114,10 +114,9 @@ test('ci-door-dry-run: a refused dry run names no landing when the tester failed
   const gh = harnessGhWithRunLog(t, { logLines: [declaredOnly] })
   const redAtTip = { ...verdictRedCi, head: resumeTip, checks: redVerdict }
   const readAtTip = (door) => printingWith(gh, redVerdict, resumeTip, [], door)
-  const testerFails = { verdict: 'FAIL', blocking: [{ where: 'x', kind: 'defect', text: 't', rule: 'r', evidence: 'e' }], followups: [] }
   const answers = {
     'r0-review': APPROVE, 'ci-0': redAtTip, 'ci-read-0': readAtTip({ code: 0 }), 'e2e-0': testerFails,
-    'fix-1': { ...unchangedFix, outside: [{ finding: 1, where: 'PR body' }] }, 'r1-review': APPROVE,
+    'fix-1': answeredInTheBody, 'r1-review': APPROVE,
     'ci-1': redAtTip, 'ci-read-1': readAtTip({ code: 1, error: 'error: base behind' }),
   }
   const { result, launchedAgents } = await runLane({ ...resumeArgs, e2eAfterCi: true }, answers)

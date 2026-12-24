@@ -187,8 +187,8 @@ def main() -> None:
         hint, state = show_plans(state)
         if hint:
             contract_change.print_hint(payload["hook_event_name"], hint)
-    if state != previous:
-        contract_change.write_state(state_file, asdict(state))
+    # Written even when unchanged: it keeps the state file of a session in use younger than the pruning's cutoff.
+    contract_change.write_state(state_file, asdict(state))
 
 
 if __name__ == "__main__":

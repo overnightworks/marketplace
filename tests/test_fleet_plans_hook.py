@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from hook_fixtures import DELEGATED_LINE, HookMachine, fire_hook, injected_context, install_fake
+from hook_fixtures import DELEGATED_LINE, HookMachine, age_past_pruning, fire_hook, injected_context, install_fake
 from script_under_test import HOOKS_DIRECTORY, load_script
 
 
@@ -371,3 +371,14 @@ def test_an_unreadable_state_file_means_a_session_starting_over(machine: Machine
     machine.state_files[0].write_text("{not json")
 
     assert "acme/there#2" in machine.prompt()
+
+
+def test_a_head_still_in_use_after_a_week_keeps_its_state(machine: Machine) -> None:
+    machine.prompt("Work on the board.")
+    state_file = machine.state_files[0]
+    age_past_pruning(state_file)
+    machine.prompt("Work on the board.")
+
+    machine.prompt("Work on the board.", "another-session")
+
+    assert json.loads(state_file.read_text())["role"] == "head"

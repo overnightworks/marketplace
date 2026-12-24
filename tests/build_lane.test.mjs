@@ -29,7 +29,8 @@ function withFileContent(file, content, body) {
   const committed = { bundle: fs.readFileSync(bundle, 'utf8'), baked: fs.readFileSync(baked, 'utf8') }
   const realRead = fs.readFileSync
   const written = []
-  mock.method(fs, 'readFileSync', (read, ...rest) => String(read) === filePath ? content : realRead(read, ...rest))
+  // The generator reads its sources by URL and its two outputs by path, and either may name the file.
+  mock.method(fs, 'readFileSync', (read, ...rest) => (read instanceof URL ? fileURLToPath(read) : read) === filePath ? content : realRead(read, ...rest))
   mock.method(fs, 'writeFileSync', (target, data) => written.push([String(target), data]))
   const errors = []
   mock.method(console, 'error', (message) => errors.push(message))

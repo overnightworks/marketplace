@@ -1,0 +1,8 @@
+claim_id = "3549b036f16b4e129e8591630247b0bd"
+agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
+role = "builder"
+base = "81ee4cc6d8231a48234e5f80e8f1961800b22c69"
+branch = "claude/issue-1659-lane-tests-share-their-builders"
+scope = ["plugins/atelier/lane/baked.js", "plugins/atelier/lane/ciread.js", "plugins/atelier/workflows/lane.js", "tests"]
+opened_commit = "c1f514e25d8d97058b6cc988497e4346648e0409"
+whole_reason = "The lane tests share one harness, so a builder and its users move together."

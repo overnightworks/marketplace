@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, courierBriefOf, relayCommandOf, underCoverage, writeCourierTranscript, installFake, storedLane, APPROVE, PASS, greenCi, resumeFix, resumeFixedTip, materialLane, failedAtReview, failedCourier, gateFinding, passesTestAndCi } from './lane_workflow_harness.mjs'
+import { runLane, courierBriefOf, relayCommandOf, underCoverage, writeCourierTranscript, installFake, storedLane, APPROVE, PASS, greenCi, resumeFixedTip, materialLane, failedAtReview, failedCourier, gateFinding, passesTestAndCi, productionFix } from './lane_workflow_harness.mjs'
 
 const antigravityGate = { model: 'gemini-4-neon', effort: 'high' }
 const antigravityLane = { ...materialLane, routing: { gate: antigravityGate } }
@@ -160,7 +160,7 @@ test('antigravity-gate: a REVISE envelope sends its findings to the fix round ve
   const { lane, seat } = scene()
   const revise = successEnvelope({ ...approvedVerdict, verdict: 'REVISE', blocking: [schemaFinding] })
   const { result, agentCalls } = await runLane(lane, {
-    'r0-review': APPROVE, 'r0-gate': seat(revise), 'fix-1': { ...resumeFix, files: ['src/x.py'] }, 'r1-review': APPROVE, 'r1-gate': seat(successEnvelope(approvedVerdict)), 'e2e-0': PASS, 'ci-0': greenCi(resumeFixedTip),
+    'r0-review': APPROVE, 'r0-gate': seat(revise), ...productionFix, 'r1-review': APPROVE, 'r1-gate': seat(successEnvelope(approvedVerdict)), 'e2e-0': PASS, 'ci-0': greenCi(resumeFixedTip),
   })
   assert.equal(result.status, 'ready-to-land')
   assert.ok(agentCalls['fix-1'].prompt.includes(gateFinding.text))

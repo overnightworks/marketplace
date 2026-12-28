@@ -136,15 +136,26 @@ for (const [name, bulkBytes] of diffSizes) {
   })
 }
 
-test('antigravity-gate-fail-closed: a brief past the 128 KiB argument limit is a failed start that names the brief, and agy never runs', async () => {
-  const { lane, seat, startFailures, fileAtStart } = scene({ itemBodyBytes: 130 * 1024 })
-  const { result, launchedAgents } = await runLane(lane, gatedBy(seat(successEnvelope(approvedVerdict))))
-  failedAtReview(result)
-  assert.equal(startFailures.length, 1)
-  assert.match(startFailures[0], /the brief passes the 128 KiB argument limit/)
-  assert.throws(() => fileAtStart('brief-at-start'), { code: 'ENOENT' })
-  assert.ok(!launchedAgents.some(label => label.endsWith('standin')))
-})
+const failedStarts = [
+  ['a brief past the 128 KiB argument limit is a failed start that names the brief', () => scene({ itemBodyBytes: 130 * 1024 }), /the brief passes the 128 KiB argument limit/],
+  ['a diff that cannot be written is a failed start', () => {
+    const arranged = scene()
+    spawnSync('git', ['update-ref', '-d', 'refs/remotes/origin/main'], { cwd: arranged.lane.worktree })
+    return arranged
+  }, /origin\/main/],
+]
+
+for (const [name, arrange, failure] of failedStarts) {
+  test(`antigravity-gate-fail-closed: ${name}, and agy never runs`, async () => {
+    const { lane, seat, startFailures, fileAtStart } = arrange()
+    const { result, launchedAgents } = await runLane(lane, gatedBy(seat(successEnvelope(approvedVerdict))))
+    failedAtReview(result)
+    assert.equal(startFailures.length, 1)
+    assert.match(startFailures[0], failure)
+    assert.throws(() => fileAtStart('brief-at-start'), { code: 'ENOENT' })
+    assert.ok(!launchedAgents.some(label => label.endsWith('standin')))
+  })
+}
 
 test('antigravity-gate: a REVISE envelope sends its findings to the fix round verbatim', async () => {
   const { lane, seat } = scene()

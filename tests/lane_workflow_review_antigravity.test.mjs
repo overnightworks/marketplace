@@ -17,7 +17,7 @@ const successEnvelope = (structuredOutput) => ({ conversation_id: 'c1', status: 
 // A stand-in for `bwrap` that runs the command after its flags, and for `agy` that records how it was called and prints one scripted envelope.
 const FAKE_BWRAP = '#!/bin/sh\nwhile [ "$1" != agy ]; do shift; done\nexec "$@"\n'
 const fakeAgy = (root) => `#!/bin/sh
-while [ $# -gt 0 ]; do [ "$1" = --settings ] && cp "$2" ${root}/settings-at-start; [ "$1" = --model ] && printf '%s' "$2" > ${root}/model-at-start; [ "$1" = -p ] && printf '%s' "$2" > ${root}/brief-at-start; shift; done
+while [ $# -gt 0 ]; do [ "$1" = --settings ] && cp "$2" ${root}/settings-at-start; [ "$1" = --model ] && printf '%s' "$2" > ${root}/model-at-start; [ "$1" = -p ] && printf '%s' "$2" > ${root}/brief-at-start; [ "$1" = --add-dir ] && printf '%s' "$2" > ${root}/added-directory && cp -r "$2" ${root}/added-at-start; shift; done
 cat "$FAKE_AGY_STDOUT"
 exit "$FAKE_AGY_EXIT"
 `
@@ -36,13 +36,13 @@ function laneRepository(worktree, bulkBytes = 0) {
 }
 
 // One lane's scratch tree with stub gh, bwrap and agy on the PATH of the courier's start command.
-function scene({ bulkBytes } = {}) {
+function scene({ bulkBytes, itemBodyBytes = 0 } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-review-agy-'))
   process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }))
   const [scratch, worktree, bin, home] = ['scratch', 'worktree', 'bin', 'home'].map(name => fs.mkdirSync(path.join(root, name)) ?? path.join(root, name))
   fs.mkdirSync(path.join(home, '.gemini'))
   laneRepository(worktree, bulkBytes)
-  installFake(bin, 'gh', `#!/bin/sh\ncase "$1" in issue) printf 'ITEM BODY' ;; pr) printf 'PR BODY' ;; esac\n`)
+  installFake(bin, 'gh', `#!/bin/sh\ncase "$1" in issue) printf 'ITEM BODY${'x'.repeat(itemBodyBytes)}' ;; pr) printf 'PR BODY' ;; esac\n`)
   installFake(bin, 'bwrap', FAKE_BWRAP)
   installFake(bin, 'agy', fakeAgy(root))
   const environment = { ...process.env, PATH: `${bin}:${process.env.PATH}`, HOME: home }
@@ -68,7 +68,7 @@ function scene({ bulkBytes } = {}) {
     }
   }
   const lane = { ...antigravityLane, scratch, worktree }
-  return { lane, seat, startFailures, fileAtStart: (name) => fs.readFileSync(path.join(root, name), 'utf8') }
+  return { lane, seat, startFailures, fileAtStart: (name) => fs.readFileSync(path.join(root, name), 'utf8'), addedFiles: () => fs.readdirSync(path.join(root, 'added-at-start')) }
 }
 
 const gatedBy = (courier) => ({ 'r0-review': APPROVE, 'r0-gate': courier, ...reachesTheEnd })
@@ -87,7 +87,7 @@ test('antigravity-gate: the seat starts agy under the read-only bind with the co
   const { lane, seat, fileAtStart } = scene()
   const { agentCalls } = await runLane(lane, gatedBy(seat(successEnvelope(approvedVerdict))))
   const startLine = agentCalls['r0-gate'].prompt.split('\n').find(line => line.includes('setsid nohup bash -c'))
-  assert.match(startLine, /bwrap --ro-bind \/ \/ --dev-bind \/dev \/dev --bind "\$HOME\/\.gemini" "\$HOME\/\.gemini" agy -p "\$\(cat \S+-brief\.md\)" --model gemini-4-neon-high --mode plan --sandbox --settings \S+ --output-format json --json-schema \S+ /)
+  assert.match(startLine, /bwrap --ro-bind \/ \/ --dev-bind \/dev \/dev --bind "\$HOME\/\.gemini" "\$HOME\/\.gemini" agy -p "\$\(cat \S+-brief\.md\)" --model gemini-4-neon-high --mode plan --sandbox --add-dir \S+ --settings \S+ --output-format json --json-schema \S+ /)
   assert.equal(fileAtStart('model-at-start'), 'gemini-4-neon-high')
   const { permissions } = JSON.parse(fileAtStart('settings-at-start'))
   assert.deepEqual(permissions.deny, ['read_url(*)', 'mcp(*)'])
@@ -111,24 +111,51 @@ test('antigravity-gate: the seat\'s brief carries the rules of the code-reviewer
   assert.ok(brief.includes('Review in this order: correctness, architecture, completeness, security, tests, maintainability, and documentation drift.'))
 })
 
-test('antigravity-gate: the brief agy receives carries the diff and the numstat of the reviewed range, which the seat cannot produce itself', async () => {
-  const { lane, seat, fileAtStart } = scene()
-  await runLane(lane, gatedBy(seat(successEnvelope(approvedVerdict))))
-  const brief = fileAtStart('brief-at-start')
-  assert.ok(brief.includes(`+${LANE_DIFF.changedLine}`))
-  assert.ok(brief.includes(`b/${LANE_DIFF.addedFile}`))
-  assert.match(brief, new RegExp(`\\t${LANE_DIFF.addedFile}\\n`))
-})
+const diffSizes = [
+  ['a small diff', 0],
+  ['a diff above the 128 KiB argument limit', 200 * 1024],
+]
 
-test('antigravity-gate-fail-closed: a diff that would take the brief past the 128 KiB argument limit is a failed start and agy never runs', async () => {
-  const { lane, seat, startFailures, fileAtStart } = scene({ bulkBytes: 200 * 1024 })
-  const { result, launchedAgents } = await runLane(lane, gatedBy(seat(successEnvelope(approvedVerdict))))
-  failedAtReview(result)
-  assert.equal(startFailures.length, 1)
-  assert.match(startFailures[0], /passes the 128 KiB argument limit/)
-  assert.throws(() => fileAtStart('brief-at-start'), { code: 'ENOENT' })
-  assert.ok(!launchedAgents.some(label => label.endsWith('standin')))
-})
+for (const [name, bulkBytes] of diffSizes) {
+  test(`antigravity-gate: ${name} reaches the seat whole as the one file of an added directory, which the brief names with its line count`, async () => {
+    const { lane, seat, fileAtStart, addedFiles } = scene({ bulkBytes })
+    const { result } = await runLane(lane, gatedBy(seat(successEnvelope(approvedVerdict))))
+    assert.equal(result.status, 'ready-to-land')
+    const [diffName, ...others] = addedFiles()
+    assert.deepEqual(others, [])
+    const diff = fileAtStart(path.join('added-at-start', diffName))
+    assert.match(diff, new RegExp(`\\t${LANE_DIFF.addedFile}\\n`))
+    assert.ok(diff.includes(`+${LANE_DIFF.changedLine}`))
+    assert.ok(diff.includes(`b/${LANE_DIFF.addedFile}`))
+    assert.ok(diff.includes(`+${'x'.repeat(bulkBytes)}`))
+    const brief = fileAtStart('brief-at-start')
+    const file = path.join(fileAtStart('added-directory'), diffName)
+    assert.ok(path.isAbsolute(file) && file.startsWith(`${lane.scratch}${path.sep}`))
+    assert.ok(brief.includes(`${file}, ${diff.split('\n').length - 1} lines`))
+    assert.ok(!brief.includes(LANE_DIFF.changedLine))
+  })
+}
+
+const failedStarts = [
+  ['a brief past the 128 KiB argument limit is a failed start that names the brief', () => scene({ itemBodyBytes: 130 * 1024 }), /the brief passes the 128 KiB argument limit/],
+  ['a diff that cannot be written is a failed start', () => {
+    const arranged = scene()
+    spawnSync('git', ['update-ref', '-d', 'refs/remotes/origin/main'], { cwd: arranged.lane.worktree })
+    return arranged
+  }, /origin\/main/],
+]
+
+for (const [name, arrange, failure] of failedStarts) {
+  test(`antigravity-gate-fail-closed: ${name}, and agy never runs`, async () => {
+    const { lane, seat, startFailures, fileAtStart } = arrange()
+    const { result, launchedAgents } = await runLane(lane, gatedBy(seat(successEnvelope(approvedVerdict))))
+    failedAtReview(result)
+    assert.equal(startFailures.length, 1)
+    assert.match(startFailures[0], failure)
+    assert.throws(() => fileAtStart('brief-at-start'), { code: 'ENOENT' })
+    assert.ok(!launchedAgents.some(label => label.endsWith('standin')))
+  })
+}
 
 test('antigravity-gate: a REVISE envelope sends its findings to the fix round verbatim', async () => {
   const { lane, seat } = scene()

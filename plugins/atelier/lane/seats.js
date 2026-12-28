@@ -23,12 +23,21 @@ export function guardCourierStop(answer, reviewer, gateStandIn) {
 const AGY_SETTINGS = JSON.stringify({ permissions: { allow: [], deny: ['read_url(*)', 'mcp(*)'] } })
 // agy takes the brief as one argument, which the kernel limits to 128 KiB (one byte for the terminator).
 const AGY_ARGUMENT_LIMIT = 131072
-// The diff of the whole lane and its numstat as text for a seat that runs no git: a delta round gets it too, its range text names what to look at closely.
-// The commands run in the worktree outside the seat's sandbox and fail the start line when the brief would pass the argument limit.
-const diffAfterBodies = base => [
-  String.raw`{ printf '\n\n-----\nThe diff of the whole lane, as git prints it, since you run no command: git diff --numstat origin/main...HEAD, then git diff origin/main...HEAD:\n' && git diff --numstat origin/main...HEAD && git diff origin/main...HEAD; } >> ${base}-brief.md`,
-  `{ [ "$(wc -c < ${base}-brief.md)" -lt ${AGY_ARGUMENT_LIMIT} ] || { echo 'the brief with the diff passes the 128 KiB argument limit of agy' >&2; false; }; }`,
-]
+// The diff of the whole lane and its numstat for a seat that runs no git, as the one file of a directory the seat is given: a delta round gets it too, its range text names what to look at closely.
+// agy cuts a long prompt without failing, so the diff never travels in the brief.
+const diffDirectoryOf = base => `${base}-diff`
+const diffFileOf = base => `${diffDirectoryOf(base)}/lane.diff`
+// The commands run in the worktree outside the seat's sandbox; the brief gets the file's path and line count, and the start line fails when it would still pass the argument limit.
+const diffAsFile = base => {
+  const file = diffFileOf(base)
+  return [
+    `mkdir -p ${diffDirectoryOf(base)}`,
+    `{ git diff --numstat origin/main...HEAD && git diff origin/main...HEAD; } > ${file}`,
+    String.raw`printf '\n\n-----\nThe diff of the whole lane is in the file %s, %s lines: the output of git diff --numstat origin/main...HEAD, then of git diff origin/main...HEAD. Read it whole with your file tool, in as many ranges as it needs, before judging; the range text above names the part to judge closely.\n' ` +
+      `${file} "$(wc -l < ${file})" >> ${base}-brief.md`,
+    `{ [ "$(wc -c < ${base}-brief.md)" -lt ${AGY_ARGUMENT_LIMIT} ] || { echo 'the brief passes the 128 KiB argument limit of agy' >&2; false; }; }`,
+  ]
+}
 
 // The CLI detail of each provider's review seat, one row each, that the shared courier fills in: its name, what the brief says of its sandbox, the files it leaves, the command lines of the courier's start, what the courier does when it fails.
 // A seat's run ends by writing its exit status to the marker, and a clean run leaves its verdict as valid JSON in ${base}-out.json.
@@ -52,16 +61,16 @@ export const SEATS = {
   // The command of the providers skill's Antigravity reviewer (read-only): a write is stopped by the bind, a seat's usage limit and refusal shapes are unobserved, so a failed run is only failed.
   antigravity: {
     name: 'Antigravity',
-    sandboxIntro: 'Read-only sandbox: read the files of the worktree with your file tools and do not run tests; a tool call that needs a permission no rule grants is denied and ends your run, so run no shell command, git included: the whole lane\'s diff follows this brief as the output of the git commands its header names, and the range below names the part to judge closely.',
+    sandboxIntro: 'Read-only sandbox: read the files of the worktree with your file tools and do not run tests; a tool call that needs a permission no rule grants is denied and ends your run, so run no shell command, git included: the whole lane\'s diff is in the file the end of this brief names, and the range below names the part to judge closely.',
     sandboxLimits: 'The filesystem is read-only and you must use no network; report a check you cannot make as not verified, never as a blocking finding.',
     rules: `The rules you apply, from the code-reviewer agent:\n${REVIEWER_RULES}\n\n`,
-    leftovers: base => ` ${base}-envelope.json ${base}-settings.json`,
+    leftovers: base => ` ${base}-envelope.json ${base}-settings.json ${diffFileOf(base)}`,
     prepare: base => [`printf %s '${AGY_SETTINGS}' > ${base}-settings.json`],
-    afterBodies: diffAfterBodies,
+    afterBodies: diffAsFile,
     run: (base, routing, worktree) => {
       const envelope = `${base}-envelope.json`
       const judge = printerCall(worktree, 'judge', envelope, `${base}-out.json`, `${base}-schema.json`, 'judge')
-      return `bwrap --ro-bind / / --dev-bind /dev /dev --bind "$HOME/.gemini" "$HOME/.gemini" agy -p "$(cat ${base}-brief.md)" --model ${routing.model}-${routing.effort} --mode plan --sandbox --settings ${base}-settings.json --output-format json --json-schema ${base}-schema.json > ${envelope} && ${judge}`
+      return `bwrap --ro-bind / / --dev-bind /dev /dev --bind "$HOME/.gemini" "$HOME/.gemini" agy -p "$(cat ${base}-brief.md)" --model ${routing.model}-${routing.effort} --mode plan --sandbox --add-dir ${diffDirectoryOf(base)} --settings ${base}-settings.json --output-format json --json-schema ${base}-schema.json > ${envelope} && ${judge}`
     },
     afterFailure: () => `4. Never start the seat again yourself after a failed run and never switch models: a gate stays on its model.\n`,
     stopLines: () => '',

@@ -260,8 +260,12 @@ The design skill is advice and never blocks a landing:
   courier is the Codex courier with the Antigravity row: the providers skill's read-only `agy`
   command inside the `bwrap` bind, with the composed model id `gemini-4-neon-high`, the rules of
   the `code-reviewer` agent inlined in the brief, and a deny list for MCP tools and URL reads. The
-  seat runs no command, so the start line appends the whole lane's `git diff` and its numstat to the
-  brief outside the bind, and a brief at the 128 KiB argument limit of agy is a failed start. The
+  seat runs no command, so for every size the start line writes the whole lane's numstat and `git diff`
+  outside the bind into `lane.diff`, the only file of a directory of its own beneath the scratch,
+  gives agy that directory with `--add-dir` and names the file's path and line count in the brief.
+  The diff never travels in the prompt: agy 1.6.4 reads such a file whole in ranges, but cuts a long
+  prompt on standard input without failing and still returns a verdict. A brief that itself reaches
+  the 128 KiB argument limit of agy is a failed start. The
   printer's `judge` step in the start line reads the one JSON envelope fail closed: only an agy exit 0, status
   `SUCCESS`, no denied action and a `structured_output` valid against the verdict schema write the out file, so any other
   run ends with a non-zero marker or no valid out file and is a failed round. A failed Antigravity

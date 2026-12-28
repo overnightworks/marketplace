@@ -281,7 +281,8 @@ reviewer inside a read-only `bwrap` bind, because `agy --sandbox` does not stop
 a shell write.
 Dependencies are pinned: CI actions and the shared quality workflows by commit
 SHA, `uv` and Python by version, test dependencies in `uv.lock`; Dependabot
-proposes monthly bumps that are reviewed like any change. No narrower trust
+proposes bumps, at the intervals `.github/dependabot.yml` sets, that are
+reviewed like any change. No narrower trust
 model than the audit skill's default is declared.
 
 **Shipped Claude Code settings.** `scripts/claude-managed.json` is the only

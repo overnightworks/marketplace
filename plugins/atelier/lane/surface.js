@@ -1,4 +1,5 @@
 import { A } from './run.js'
+import { relativeEntries } from './where.js'
 
 // Design advice for a lane that changes a surface: nothing here blocks a landing. The count is what the scope check relays from `aco brief --json`
 // (the length of touched_surfaces); it is undefined before the first check and null when the key is absent or malformed, which means unknown.
@@ -27,8 +28,8 @@ export const DESIGN_RESULT = {
 }
 
 // The tester's history entry and follow-ups for its design report; a surface lane that reports none is recorded as not reported, and no observation is ever in place or blocking.
-export function designRecord(answer, onSurface, tip) {
+export function designRecord(answer, onSurface, tip, roots) {
   if (!onSurface) return { entry: {}, followups: [] }
   const { capture = 'not reported', note, observations = [] } = answer.design || {}
-  return { entry: { design: { capture, ...(note && { note }) } }, followups: observations.map(o => ({ where: o.where, text: o.text, owner: 'distributor', inPlace: false, stage: 'test', tip })) }
+  return { entry: { design: { capture, ...(note && { note }) } }, followups: relativeEntries(observations, roots).map(o => ({ where: o.where, text: o.text, owner: 'distributor', inPlace: false, stage: 'test', tip })) }
 }

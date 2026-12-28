@@ -1,7 +1,7 @@
 // Drives the atelier lane workflow script through the fold-in rules of a fixer: what a fold-in asks, when it counts as satisfied and what the delta re-check reads, with a stub agent runner.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, APPROVE, PASS, greenCi, finding, followup, webauthTips, webauthReplay, agentProvidersReplay, replays, answersWith, outOfRange, mainMovedTip, mergedOnlyTip, resumeTip, olderTip, resumeFixedTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, testGap, built, secondFix, docsFinding, gateRaises, briefStates } from './lane_workflow_harness.mjs'
+import { runLane, APPROVE, PASS, greenCi, finding, followup, webauthTips, webauthReplay, agentProvidersReplay, replays, answersWith, outOfRange, mainMovedTip, mergedOnlyTip, resumeTip, olderTip, resumeFixedTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, testGap, built, secondFix, docsFinding, gateRaises, briefStates, proofOf } from './lane_workflow_harness.mjs'
 
 const proofsByKind = [
   ['a resumed run whose findings carry no kind stops at the fix as before', { kind: undefined, testDraft: true, mutation: true }, false],
@@ -178,6 +178,19 @@ for (const [what, evidence] of [['without evidence', ''], ['with blank evidence'
     const { result } = await runLane({ ...resumeArgs, fixFirst: [defectWithoutDraft] }, { 'fix-1': { ...unchangedFix, resolved: [satisfied(defectWithoutDraft, evidence, 1)] } })
     assert.deepEqual([result.status, result.stage], ['failed', 'fix'])
     assert.match(result.reason, /the fixer changed nothing/)
+  })
+}
+
+const carriedDraft = { ...defectWithoutDraft, testDraft: '/s/draft_test.py' }
+for (const [what, item, regression, reason] of [
+  ['a defect with a test draft and no test entry', carriedDraft, [], /got no regression test/],
+  ['a test-gap and no test entry', { ...defectWithoutDraft, kind: 'test-gap' }, [], /got no regression test/],
+  ['a defect with a test draft and a test that passed before and after', carriedDraft, [proofOf(1)], /did not fail before its fix/],
+]) {
+  test(`a carried finding claimed met at an unchanged tip still needs its proof: ${what}`, async () => {
+    const { result } = await runLane({ ...resumeArgs, fixFirst: [item] }, { 'fix-1': { ...unchangedFix, regression, resolved: [satisfied(item, undefined, 1)] } })
+    assert.deepEqual([result.status, result.stage], ['failed', 'fix'])
+    assert.match(result.reason, reason)
   })
 }
 

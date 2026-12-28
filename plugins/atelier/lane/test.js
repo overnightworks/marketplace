@@ -57,7 +57,7 @@ export async function laneTest(A) {
     if (!raw) return raw
     const answer = relativeAnswer(raw, A.roots)
     const blocking = answer.blocking
-    const design = designRecord(answer, A.surfaced, tip)
+    const design = designRecord(answer, A.surfaced, tip, A.roots)
     return {
       ...answer,
       recordingPlan: recordingPlan(answer, { onSurface: A.surfaced, names, tip, facts: A.laneFacts }),
@@ -172,5 +172,7 @@ export const fixRangeOfTest = () => lastTestedTip && !sameCommit(lastTestedTip, 
 export const testPending = () => Boolean(pendingTest)
 export const testAnswered = () => testSettled
 export const heldTestFindings = () => testBlocking
+// Whether every finding of a fix batch is one the last tester round raised, on a tip other than the one the fixer gets.
+export const raisedByTesterBefore = (findings, tip) => findings.every(finding => lastTestRaised.includes(finding)) && findings.length > 0 && !sameCommit(lastTestedTip, tip)
 // Review and tester (when the run declares one) both passed on the tip, so a CI read that stays refused leaves only the check runs for the head to read.
 export const provenOnTip = () => approvedOn(run.history, run.tip) && (E2E_NONE !== undefined || passedOn(run.history, run.tip))

@@ -25,7 +25,7 @@ async function landing(body) {
   }
 }
 // The claim aco released with the landing, unless a test says it is still held.
-const landingRun = (answers = {}, options = noWait) => landing((lane) => runLane(lane, { branch: PRIMARY_CHECKOUT.branch, ...answers, aftermath: { claim: null, ...answers.aftermath } }, options))
+const landingRun = (answers = {}, options = noWait, args = {}) => landing((lane) => runLane({ ...lane, ...args }, { branch: PRIMARY_CHECKOUT.branch, ...answers, aftermath: { claim: null, ...answers.aftermath } }, options))
 // Two landing runs of one landing: the first lands from the worktree, the second runs after aco removed it and answers its checkout step as given.
 const afterTheMerge = (checkoutAnswer) => landing(async (lane) => [
   await runLane(lane, { branch: PRIMARY_CHECKOUT.branch }, noWait),
@@ -229,6 +229,60 @@ test('an aftermath step whose line cannot be read twice leaves the run landed wi
 test('a parent whose next still names the landed item says so among the actions', async () => {
   const { result } = await landingRun({ aftermath: { parent_next: 'Land #1 and dispatch #9.' } })
   assert.ok(result.requiredHeadActions.some(action => /next of the parent still names #1/.test(action)), JSON.stringify(result.requiredHeadActions))
+})
+
+const FOREIGN_PARENT = 'acme/program#9'
+// The item's number differs from the pull request's, so a sentence or check that takes one for the other shows.
+const CHILD = 5
+const childLandingRun = (answers) => landingRun(answers, noWait, { item: CHILD })
+const qualifiedSentence = `acme/child#${CHILD} landed on \\d{4}-\\d{2}-\\d{2} with PR acme/child#1 \\(${MERGE_SHA.slice(0, 7)}\\); freed: #7 and #8\\.`
+
+test('a parent in another repository gets the sentence that names the item and the pull request with their repository', async () => {
+  const { nowAppended } = await childLandingRun({ aftermath: { parent: FOREIGN_PARENT } })
+  assert.equal(nowAppended.length, 1)
+  assert.match(nowAppended[0], new RegExp(`^${FOREIGN_PARENT} ${qualifiedSentence}$`))
+})
+
+test('a sentence for a parent in another repository keeps the one-line cap by cutting the freed list', async () => {
+  const freed = Array.from({ length: 200 }, (_, index) => `#${1000 + index}`).join(', ')
+  const { nowAppended } = await childLandingRun({ aftermath: { parent: FOREIGN_PARENT }, land: { land_output: `freed: ${freed}\nmerged: ${MERGE_SHA}` } })
+  const [, sentence] = nowAppended[0].split(/ (.*)/s)
+  assert.ok(sentence.length <= 512, `${sentence.length} characters`)
+  assert.match(sentence, /^acme\/child#5 landed on .* with PR acme\/child#1 \(5555555\); freed: #1000, .*\.$/)
+})
+
+for (const [name, parent, parentNext, named] of [
+  ['another repository that names the item with its repository', FOREIGN_PARENT, 'Land acme/child#5 and dispatch #9.', 'acme/child#5'],
+  ['another repository that names its own item of the same number', FOREIGN_PARENT, 'Land #5 and dispatch #9.', null],
+  ['the same repository that names another repository\'s item of the same number', 'aco-parent', 'Land acme/agents#5 and dispatch #9.', null],
+]) {
+  test(`the next of a parent in ${name} is ${named ? 'reported' : 'not reported'} as still naming the landed item`, async () => {
+    const { result } = await childLandingRun({ aftermath: { parent, parent_next: parentNext } })
+    const still = (result.requiredHeadActions ?? []).filter(action => action.includes('still names'))
+    assert.deepEqual(still, named ? [`the next of the parent still names ${named}: set it to what follows the landing`] : [])
+  })
+}
+
+for (const [name, aftermath, action] of [
+  ['append', { now_error: 'ERROR: the store is locked' }, new RegExp(`not appended to the parent ${FOREIGN_PARENT}.*--now-append '${qualifiedSentence}'`)],
+  ['parent read', { parent_error: 'ERROR: the store is locked' }, /check that it no longer names acme\/child#5$/],
+  ['item read', { item_show_error: 'ERROR: the store is locked' }, new RegExp(`append to the parent's now: ${qualifiedSentence}$`)],
+]) {
+  test(`a failed ${name} after the landing hands the head the names with their repository`, async () => {
+    const { result } = await childLandingRun({ aftermath: { parent: FOREIGN_PARENT, ...aftermath } })
+    assert.ok(result.requiredHeadActions.some(entry => action.test(entry)), JSON.stringify(result.requiredHeadActions))
+  })
+}
+
+test('a parent in another repository gets no sentence while the lane repository cannot be read, and the head is asked to append it', async () => {
+  const { result, nowAppended } = await childLandingRun({ aftermath: { parent: FOREIGN_PARENT }, land: { merged_head_error: 'gh: Not Found (HTTP 404)' } })
+  assert.deepEqual(nowAppended, [])
+  assert.ok(result.requiredHeadActions.some(action => action.includes(`not appended to the parent ${FOREIGN_PARENT}`) && /with their repository.*#5 landed on .* with PR #1 /.test(action)), JSON.stringify(result.requiredHeadActions))
+})
+
+test('a failed item read while the lane repository cannot be read asks the head to name the item with its repository for a parent elsewhere', async () => {
+  const { result } = await childLandingRun({ aftermath: { item_show_error: 'ERROR: the store is locked' }, land: { merged_head_error: 'gh: Not Found (HTTP 404)' } })
+  assert.ok(result.requiredHeadActions.some(action => /#5 landed on .* with PR #1 .*when the parent sits in another repository.*OWNER\/REPO#<n>/.test(action)), JSON.stringify(result.requiredHeadActions))
 })
 
 test('a missing freed line reads unknown in the sentence and the result, never none', async () => {

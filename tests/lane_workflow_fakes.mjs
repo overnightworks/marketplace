@@ -55,7 +55,7 @@ case "$1 $2" in
   "pr list") [ "$FAKE_LIST_CODE" = 0 ] || fail "$FAKE_LIST_CODE" "$FAKE_LIST_ERROR"; printf '%s' "$FAKE_OPEN_PULLS" ;;
   "pr create") [ "$FAKE_CREATE_CODE" = 0 ] || fail "$FAKE_CREATE_CODE" "$FAKE_CREATE_ERROR"; printf '%s\\n' "$*" >> "$0.created"; while [ $# -gt 0 ]; do [ "$1" != --body-file ] || cp "$2" "$0.body"; shift; done; printf 'https://github.com/o/r/pull/%s%s\\n' "$FAKE_CREATED_PULL" "$FAKE_CREATE_SUFFIX" ;;
   "api --method") [ "$FAKE_PATCH_CODE" = 0 ] || fail "$FAKE_PATCH_CODE" "$FAKE_PATCH_ERROR"; printf '%s\\n' "$*" >> "$0.patched"; cp "\${6#body=@}" "$0.patched-body"; printf '%s\\n' "\${4##*/}" ;;
-  "api repos/"*) [ "$4" != '.head.sha, .merge_commit_sha' ] || { [ -z "$FAKE_MERGED_HEAD_ERROR" ] || fail 1 "$FAKE_MERGED_HEAD_ERROR"; printf '%s\\n' "\${FAKE_MERGED_HEAD:-$FAKE_PR_HEAD}" "$FAKE_MERGE_COMMIT"; exit 0; }
+  "api repos/"*) [ "$4" != '.head.sha, .merge_commit_sha, .base.repo.full_name' ] || { [ -z "$FAKE_MERGED_HEAD_ERROR" ] || fail 1 "$FAKE_MERGED_HEAD_ERROR"; printf '%s\\n' "\${FAKE_MERGED_HEAD:-$FAKE_PR_HEAD}" "$FAKE_MERGE_COMMIT" "$FAKE_REPOSITORY"; exit 0; }
     [ "$4" != .body ] || { [ "$FAKE_ITEM_CODE" = 0 ] || fail "$FAKE_ITEM_CODE" "$FAKE_ITEM_ERROR"; printf '%s\\n' "$FAKE_ITEM_BODY"; exit 0; }
     [ "$4" != .title ] || { [ "$FAKE_ITEM_CODE" = 0 ] || fail "$FAKE_ITEM_CODE" "$FAKE_ITEM_ERROR"; printf '%s\\n' "$FAKE_ITEM_TITLE"; exit 0; }
     case "$2" in
@@ -153,7 +153,7 @@ const landEnvironment = (scenario) => {
     FAKE_ITEM_STATE: scenario.item_state ?? 'closed',
     FAKE_PARENT_ERROR: scenario.parent_error ?? '', FAKE_NOW_ERROR: scenario.now_error ?? '',
     FAKE_ITEM_SHOW_ERROR: scenario.item_show_error ?? '',
-    FAKE_MERGE_COMMIT: MERGE_SHA,
+    FAKE_MERGE_COMMIT: MERGE_SHA, FAKE_REPOSITORY: 'acme/child',
     FAKE_MERGED_HEAD: scenario.merged_head ?? '', FAKE_MERGED_HEAD_ERROR: scenario.merged_head_error ?? '',
   }
 }

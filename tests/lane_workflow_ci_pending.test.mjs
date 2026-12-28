@@ -281,6 +281,13 @@ for (const [what, secondAnswer] of stopsAfterSecondWatch) {
   })
 }
 
+test('ci-pending: a stop for a read that shows neither green nor pending carries the findings of a tester that had already failed', async () => {
+  const unshown = ciAnswer([check(required, 'pass'), check('lint', 'cancel')], { head: resumeTip, green: false })
+  const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': failedTester, 'ci-0': unshown })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'], result.reason)
+  assert.deepEqual([result.testerAtStop?.verdict, result.testerAtStop?.blocking[0].text], ['FAIL', 'the save button does nothing'])
+})
+
 test('ci-pending: the one second watch stays spent on a later tip', async () => {
   const pendingAfterFix = ciAnswer([check(required, 'pending')], { head: roundTip(1), green: false })
   const { result, launchedAgents } = await runLane(resumeArgs, {

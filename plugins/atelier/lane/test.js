@@ -143,7 +143,7 @@ export function recordUsableTest(e2e, recording = null) {
   run.history.push({ after: run.spent.total, ...e2e.historyEntry, ...(recording && { recording }) })
   run.followups.push(...e2e.followups)
 }
-// Set once the second CI watch starts: a tester that fails from then on is judged mid-loop, so a stop finds its findings held rather than pending.
+// Set where no fix batch takes the held findings any more (the second CI watch, a stop for a CI read that shows neither green nor pending): a stop then carries the findings of a tester judged mid-loop.
 let heldFindingsGoToStop = false
 export const carryHeldFindingsToStop = () => { heldFindingsGoToStop = true }
 // A run that ends early waits for a tester still running: a usable verdict is recorded and its findings go to the result; any other answer comes back as `unusable` for the run's reason. Returns nothing when no tester runs.

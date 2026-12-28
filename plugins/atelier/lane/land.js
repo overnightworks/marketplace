@@ -17,10 +17,16 @@ const LAND_NO_ACTION_LINE = 'worktree: removed'
 const linesWith = (lines, prefix) => lines.filter(line => line.startsWith(prefix)).map(line => line.slice(prefix.length).trim())
 
 // The sentence the parent's now gets: the item, the day aco ended the landing, the pull request, the merge commit and what the landing freed, cut to one line of the append's limit.
-function parentSentence({ item, date, number, merge, freed }) {
-  const opening = `#${item} landed on ${date} with PR #${number} (${merge.slice(0, 7) || 'unknown'}); freed: `
+function parentSentence({ item, date, pr, merge, freed }) {
+  const opening = `${item} landed on ${date} with PR ${pr} (${merge.slice(0, 7) || 'unknown'}); freed: `
   const room = SENTENCE_LIMIT - opening.length - 1
   return `${opening}${cutTo(freed, room)}.`
+}
+
+// The item and the sentence as a parent reads them: a bare number is the parent's own repository's, so for a parent in another repository the item and the pull request carry this repository's name, and nothing names them there while that name is unread.
+function namedIn(repository, landed) {
+  const name = number => `${repository}#${number}`
+  return { name: name(A.item), sentence: parentSentence({ ...landed, item: name(A.item), pr: name(run.pr) }) }
 }
 
 // The primary checkout, run id and installed lane.js of a landing run an earlier one began, or null when none did: the first land step keeps the checkout beside aco's output, and a later run, whose worktree aco may have removed with the merge, takes it from there. A read that fails is a stop, never none: the worktree may be gone, so the run must not fall through to the branch step.
@@ -67,14 +73,16 @@ export async function landRun(primaryCheckout) {
 async function landed(step, { landing, land, merged_head: mergedHead }) {
   const { lines, merge, incomplete } = landing
   const freed = linesWith(lines, 'freed:')[0] ?? 'unknown'
-  const sentence = parentSentence({ item: A.item, date: landing.date, number: run.pr, merge, freed })
-  const after = await step('aftermath', [A.item, sentence])
+  const facts = { date: landing.date, merge, freed }
+  const local = namedIn('', facts)
+  const foreign = landing.repository ? namedIn(landing.repository, facts) : { name: '', sentence: '' }
+  const after = await step('aftermath', [A.item, local.name, local.sentence, foreign.name, foreign.sentence])
   const actions = [
     ...exitActions(land, landing),
     ...incomplete.map(line => `aco merged the pull request but its follow-up is incomplete: ${line}; its whole output is kept in ${landing.output}`),
     ...LAND_NOTE_PREFIXES.flatMap(prefix => lines.filter(line => line.startsWith(prefix) && line !== LAND_NO_ACTION_LINE)).map(line => `aco printed after the landing: ${line}`),
     ...headActions(landing, mergedHead),
-    ...aftermathActions(after, sentence),
+    ...aftermathActions(after, local, foreign),
   ]
   // quality's door prints a bare next: above its indented steps.
   const next = linesWith(lines, 'next:').filter(Boolean)
@@ -98,20 +106,24 @@ function headActions({ head: landedHead, merge }, read) {
 }
 
 // What the aftermath step read and wrote, as the actions the head still owes: the sentence a failed or unresolved write left out, an item still open, a claim still held, a parent whose next still names the item, and each read that failed, which answers nothing.
-function aftermathActions(after, sentence) {
-  const appendByHand = (parent) => `append the sentence yourself: aco item edit ${parent} --now-append ${shellQuoted(sentence)}`
-  if (!after || after.problem) return [`the aftermath step ${after ? after.problem : 'returned no result'}${printedLine(after)}; read item #${A.item} and its parent, close what is open, and append to the parent's now: ${sentence}`]
-  const { item, edit, parent, parentbody, brief, state, claimed, parent_next: parentNext } = after.values
+// While the parent is unread, the sentence with the repository's name is the one that reads right in every repository.
+function aftermathActions(after, local, foreign) {
+  const anywhere = foreign.sentence || `${local.sentence} (when the parent sits in another repository, name the item and the pull request with their repository, OWNER/REPO#<n>)`
+  if (!after || after.problem) return [`the aftermath step ${after ? after.problem : 'returned no result'}${printedLine(after)}; read item #${A.item} and its parent, close what is open, and append to the parent's now: ${anywhere}`]
+  const { item, edit, parent, foreign: elsewhere, parentbody, brief, state, claimed, parent_next: parentNext } = after.values
   const claimActions = [
     ...(brief.code !== 0 ? [`the claim of item #${A.item} could not be read after the landing: aco brief exited ${brief.code}: ${brief.err}; read aco status and release it if it is still live`] : []),
     ...(claimed ? [`the claim of item #${A.item} is still live after the landing: read aco status and release it`] : []),
   ]
-  if (item.code !== 0) return [`reading item #${A.item} after the merge failed: aco item show exited ${item.code}: ${item.err}; read its state and its parent, and append to the parent's now: ${sentence}`, ...claimActions]
+  if (item.code !== 0) return [`reading item #${A.item} after the merge failed: aco item show exited ${item.code}: ${item.err}; read its state and its parent, and append to the parent's now: ${anywhere}`, ...claimActions]
+  const { name, sentence } = elsewhere ? foreign : local
+  const unnamed = parent && !sentence
   return [
-    ...(parent && edit.code !== 0 ? [`the sentence was not appended to the parent ${parent}: aco item edit exited ${edit.code}: ${edit.err}; ${appendByHand(parent)}`] : []),
+    ...(unnamed ? [`the sentence was not appended to the parent ${parent} and its next was not checked: the name of this repository could not be read after the merge; check that its next no longer names item #${A.item}, and append with aco item edit ${parent} --now-append, naming the item and the pull request with their repository (OWNER/REPO#<n>): ${local.sentence}`] : []),
+    ...(parent && edit.code !== 0 ? [`the sentence was not appended to the parent ${parent}: aco item edit exited ${edit.code}: ${edit.err}; append the sentence yourself: aco item edit ${parent} --now-append ${shellQuoted(sentence)}`] : []),
     ...(state !== 'closed' ? [`item #${A.item} is still open after the merge (state ${state}): the pull request's closing reference should have closed it; find out why and close it`] : []),
     ...claimActions,
-    ...(parent && parentbody.code !== 0 ? [`the next of the parent ${parent} could not be read: aco item show exited ${parentbody.code}: ${parentbody.err}; check that it no longer names #${A.item}`] : []),
-    ...(parentNext ? [`the next of the parent still names #${A.item}: set it to what follows the landing`] : []),
+    ...(parent && !unnamed && parentbody.code !== 0 ? [`the next of the parent ${parent} could not be read: aco item show exited ${parentbody.code}: ${parentbody.err}; check that it no longer names ${name}`] : []),
+    ...(parentNext ? [`the next of the parent still names ${name}: set it to what follows the landing`] : []),
   ]
 }

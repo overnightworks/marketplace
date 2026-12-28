@@ -96,8 +96,7 @@ rest and say so in the report.
   is no step and gets the wait test below): `current`, `stale` with its
   evidence (the landed change, the moved item, the outdated command or an
   answer already recorded), or
-  `breaks the step rule` naming the part (`HEAD.md`, Role); a step `read_inbox`
-  shows as old form (`form` `old`) is `breaks the step rule`. The head's action:
+  `breaks the step rule` naming the part (`HEAD.md`, Role). The head's action:
   keep, take the step back, or rewrite it as one paste.
 - Wait test: every item whose `aco` block holds a `wait` with a trigger or a
   date, every item with an open GitHub `blocked_by` blocker, and every item,

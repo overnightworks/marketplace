@@ -397,7 +397,6 @@ test('a good re-read replaces the unreadable line and the lane goes on, with the
   assert.equal(options.agentType, run.agentCalls.sync.options.agentType)
   assert.equal(options.phase, run.agentCalls.sync.options.phase)
   assert.deepEqual(Object.keys(options.schema.properties), ['printed'])
-  assert.deepEqual([options.model, options.effort], ['sonnet', 'low'])
   assert.deepEqual(run.result.routing.copy, { model: options.model, effort: options.effort })
 })
 

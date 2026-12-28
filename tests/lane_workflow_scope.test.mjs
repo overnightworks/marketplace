@@ -71,16 +71,24 @@ test('the CI watcher enters the worktree when repo is unset and names the repo w
   const reachCi = { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
   const unset = await runLane(resumeArgs, reachCi)
   const watcherPrompt = unset.agentCalls['ci-0'].prompt
-  for (const command of ['gh pr view', "timeout 540 gh pr checks", 'gh run view']) {
-    assert.ok(watcherPrompt.includes(`cd '/w' && ${command}`), `${command}: ${watcherPrompt}`)
+  for (const command of [/gh pr view/, /timeout \d+ gh pr checks \d+ --watch/, /gh run view/]) {
+    assert.match(watcherPrompt, new RegExp(`cd '/w' && ${command.source}`))
   }
-  assert.match(watcherPrompt, /cd '\/w' && timeout 540 gh pr checks \d+ --watch --interval 90/)
   assert.doesNotMatch(watcherPrompt, /--fail-fast/)
   assert.doesNotMatch(watcherPrompt, /gh run rerun/)
   const set = await runLane({ ...resumeArgs, repo: 'owner/name' }, reachCi)
   assert.match(set.agentCalls['ci-0'].prompt, /gh pr view \d+ -R owner\/name/)
-  assert.match(set.agentCalls['ci-0'].prompt, /timeout 540 gh pr checks \d+ -R owner\/name --watch/)
+  assert.match(set.agentCalls['ci-0'].prompt, /timeout \d+ gh pr checks \d+ -R owner\/name --watch/)
   assert.doesNotMatch(set.agentCalls['ci-0'].prompt, /cd '\/w'/)
+})
+
+test('the CI watch polls no faster than the contract allows and ends before the Bash call that carries it', async () => {
+  const { agentCalls } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) })
+  const watch = agentCalls['ci-0'].prompt.match(/timeout (\d+) gh pr checks [^`]*--watch --interval (\d+)` \(Bash timeout (\d+) ms\)/)
+  const [timeoutSeconds, intervalSeconds, bashLimitMilliseconds] = watch.slice(1).map(Number)
+  const contractMonitorPollSeconds = 90
+  assert.ok(intervalSeconds >= contractMonitorPollSeconds, `polls every ${intervalSeconds} s`)
+  assert.ok(timeoutSeconds * 1000 < bashLimitMilliseconds, `${timeoutSeconds} s is not below ${bashLimitMilliseconds} ms`)
 })
 
 test('the sync prompt separates the no-op sentence from the merge sentence', async () => {

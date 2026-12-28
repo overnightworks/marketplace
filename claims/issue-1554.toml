@@ -1,0 +1,7 @@
+claim_id = "63833ee2ec94461cbc4896249b9eadf7"
+agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
+role = "builder"
+base = "abb1376abdb0500cbe672f0ff6d35bbc75f2aae5"
+branch = "claude/issue-1554-the-priority-label-names-fewer-kinds"
+scope = ["docs/contract/HEAD.md", "plugins/atelier/skills/board-hygiene/SKILL.md"]
+opened_commit = "53c83d12b7578e35f856c3504f45edf4dd9c5bd7"

@@ -1,8 +1,0 @@
-claim_id = "dcdabb0fdf0c4b9eb87efebceb96be0a"
-agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
-role = "builder"
-base = "abb1376abdb0500cbe672f0ff6d35bbc75f2aae5"
-branch = "claude/issue-1645-the-agy-gate-reads-the-diff-from-a-file"
-scope = ["plugins/atelier/lane", "plugins/atelier/skills/providers/SKILL.md", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests/lane_workflow_review_antigravity.test.mjs"]
-opened_commit = "dc8f6cd2308cda7fe13e4d40c929a4cd8719b1e5"
-whole_reason = "The seat's start line, its brief, the bundle built from both, the two texts that describe them and their test are one statement of how a diff reaches the gate."

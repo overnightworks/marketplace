@@ -1094,6 +1094,17 @@ def landing_values(ran: Ran, landing: KeptLanding) -> dict[str, Json]:
     return found
 
 
+def mentioned_numbers(line: str) -> set[str]:
+    """Every `#<n>` of a line, casefolded, with the `OWNER/REPO` written right before it."""
+    mentions = set()
+    # The number is optional, so no match fails and backtracks: the line is read once.
+    for path, number in re.findall(r"([\w./-]*)(#\d+)?", line):
+        if number:
+            *_, owner, repository = ["", "", *path.split("/")]
+            mentions.add((f"{owner}/{repository}{number}" if owner and repository else number).casefold())
+    return mentions
+
+
 def aftermath_values(ran: Ran, name: str, foreign_name: str) -> dict[str, Json]:
     """The item's parent and state, whether that parent sits in another repository, and whether its next line names the item as its repository does."""
     shown = parsed(ran, "item") or {}
@@ -1101,7 +1112,7 @@ def aftermath_values(ran: Ran, name: str, foreign_name: str) -> dict[str, Json]:
     # A parent in this repository may name the item bare or with this repository, whose name GitHub reads without regard to case.
     names = (foreign_name,) if is_foreign(parent or "") else (name, foreign_name)
     next_line = ((parsed(ran, "parentbody") or {}).get("next") or "") if parent else ""
-    mentions = {mention.casefold() for mention in re.findall(r"(?:[\w.-]+/[\w.-]+)?#\d+", next_line)}
+    mentions = mentioned_numbers(next_line)
     still_named = any(known.casefold() in mentions for known in names if known)
     return {"parent": parent, "foreign": is_foreign(parent or ""), "state": shown.get("state"), "parent_next": still_named}
 

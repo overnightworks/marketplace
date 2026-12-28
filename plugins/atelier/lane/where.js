@@ -8,7 +8,7 @@ const withoutTrailingSlashes = (path) => {
 // A path starts where no word, dot, slash or dash precedes it.
 const PATH_BOUNDARY = String.raw`(?<![\w./-])`
 // The scheme of a file URL belongs to the path that is stripped.
-const PATH_START = String.raw`${PATH_BOUNDARY}(?:file://)?`
+const PATH_START = `${PATH_BOUNDARY}(?:file://)?`
 const HOME_DIRECTORY = new RegExp(String.raw`${PATH_START}/(?:home|Users)/[^/\s]+/`, 'g')
 const escapedForPattern = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
 // Every occurrence of a root followed by a slash goes, and a bare root reads as `.`, wherever it stands in the text: the roots are the worktree and, once the lane has read them, its symlink-resolved path and the main checkout.

@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { routingTables } from '../plugins/atelier/lane/choice.js'
+import { GATE_STAND_IN, routingTables } from '../plugins/atelier/lane/choice.js'
 import { reachesToCi, laneSource, keepsBundleLength, runLane, storedLane, partReplaced, courierBriefOf, resumedLane, APPROVE, PASS, greenCi, finding, webauthTips, webauthReplay, agentProvidersReplay, answersWith, resumeTip, olderTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, secondFix, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, delegatedLineOfContract, noWait, briefStates, failedCourier, contradictoryCourier, ranOn, providerOf, effortRank } from './lane_workflow_harness.mjs'
 
 const misspelledChoices = [
@@ -181,14 +181,14 @@ for (const [what, gate] of standInRoutings) {
     const run = await runLane({ ...resumeArgs, risk: 'material', routing: { gate } }, { 'r0-review': APPROVE, 'r0-gate': APPROVE, 'e2e-0': reachesTheEnd['e2e-0'], 'ci-0': reachesTheEnd['ci-0'] })
     const { agentCalls, launchedAgents, result } = run
     const call = agentCalls['r0-gate']
-    assert.deepEqual([call.options.agentType, call.options.model, call.options.effort], [agentCalls['r0-review'].options.agentType, 'opus', 'high'])
+    assert.deepEqual([call.options.agentType, call.options.model, call.options.effort], [agentCalls['r0-review'].options.agentType, GATE_STAND_IN.model, GATE_STAND_IN.effort])
     assert.match(call.prompt, /final gate \(architecture, data safety, public contract\)/)
     assert.doesNotMatch(call.prompt, /codex exec|courier/)
     assert.deepEqual(launchedAgents.filter(label => label.startsWith('r0-')), ['r0-review', 'r0-gate'])
-    assert.deepEqual(result.routing.gate, { model: 'opus', effort: 'high' })
+    assert.deepEqual(result.routing.gate, GATE_STAND_IN)
     assert.equal(result.status, 'ready-to-land')
     assert.equal(result.requiredHeadActions.filter(action => /stand-in/.test(action)).length, 1)
-    assert.equal(storedLane(run).stages.gate, 'opus/high')
+    assert.equal(storedLane(run).stages.gate, `${GATE_STAND_IN.model}/${GATE_STAND_IN.effort}`)
   })
 }
 

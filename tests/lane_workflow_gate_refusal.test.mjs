@@ -1,6 +1,7 @@
 // A material lane whose Codex gate or review seat is refused for its routed model runs the opus/high stand-in in the same round and keeps it for the run; nothing else that fails a gate counts as a refusal.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { GATE_STAND_IN } from '../plugins/atelier/lane/choice.js'
 import { runLane, storedLane, storedGateRun, storedOwnRun, olderTip, resumeFixedTip, APPROVE, greenCi, finding, materialLane, sampledLane, failedCourier, productionFix, passesTestAndCi } from './lane_workflow_harness.mjs'
 
 const gateFinding = finding('src/gate.py:3', 'the stand-in finding')
@@ -22,7 +23,7 @@ test('gate-refusal: a refused gate beside an approving review is replaced in its
   const { result, agentCalls, launchedAgents } = await runLane(materialLane, refusedGate)
   assert.equal(result.status, 'ready-to-land')
   const { model, effort } = agentCalls['r0-gate-standin'].options
-  assert.deepEqual([model, effort], ['opus', 'high'])
+  assert.deepEqual([model, effort], [GATE_STAND_IN.model, GATE_STAND_IN.effort])
   assert.deepEqual(launchedAgents.filter(label => /^r0-/.test(label)), ['r0-review', 'r0-gate', 'r0-gate-standin'])
   assert.ok(result.history.some(entry => entry.by === 'gate' && entry.verdict === 'APPROVE'))
 })
@@ -37,7 +38,7 @@ test('gate-refusal: the record, the result routing and the head actions name the
   const run = await runLane(materialLane, refusedGate)
   const { result } = run
   const { model, effort } = result.routing.gate
-  assert.deepEqual([model, effort], ['opus', 'high'])
+  assert.deepEqual([model, effort], [GATE_STAND_IN.model, GATE_STAND_IN.effort])
   assert.equal(storedLane(run).stages.gate, `${model}/${effort}`)
   assert.equal(result.requiredHeadActions.filter(line => /stand-in as the final gate/.test(line)).length, 1)
   assert.match(result.requiredHeadActions.find(line => /stand-in as the final gate/.test(line)), /Codex refused the gate model/)
@@ -100,7 +101,7 @@ test('gate-refusal: a refused Codex review seat is replaced in its round by the 
   const { result, agentCalls, launchedAgents } = await runLane(codexReviewLane, refusedReview)
   assert.equal(result.status, 'ready-to-land')
   const { model, effort } = agentCalls['r0-review-standin'].options
-  assert.deepEqual([model, effort], ['opus', 'high'])
+  assert.deepEqual([model, effort], [GATE_STAND_IN.model, GATE_STAND_IN.effort])
   assert.deepEqual(launchedAgents.filter(label => /^r0-/.test(label)), ['r0-review', 'r0-gate', 'r0-review-standin'])
   assert.deepEqual(result.history.filter(entry => entry.after === 0 && ['review', 'gate'].includes(entry.by)).map(entry => [entry.by, entry.verdict]), [['review', 'APPROVE'], ['gate', 'APPROVE']])
 })

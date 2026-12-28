@@ -179,12 +179,12 @@ async function fixAnswerStop(answered, batch) {
   return null
 }
 
-// Asks the fixer to answer the batch and judges its answer. Only a readable line of a fixer that was not blocked and ran no failed git command is judged; an error in the judging is the bare problem in place of the answer.
 function raisedEarlier(blocking, carried, tipBeforeFix) {
   if (carried) return RAISED_EARLIER.carried
   return raisedByTesterBefore(blocking, tipBeforeFix) ? RAISED_EARLIER.tester : null
 }
 
+// Asks the fixer to answer the batch and judges its answer. Only a readable line of a fixer that was not blocked and ran no failed git command is judged; an error in the judging is the bare problem in place of the answer.
 async function askFixer({ blocking, foldIn }, { source, round, carried, role, tipBeforeFix }) {
   const nonce = `fix-${run.spent.total}-${tipBeforeFix}`
   const answeredPaths = [...new Set(blocking.map(f => findingPath(f.where)).filter(Boolean))]

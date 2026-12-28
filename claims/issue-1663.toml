@@ -1,0 +1,7 @@
+claim_id = "e6d100de12b2455bb7e27082e65fad16"
+agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
+role = "builder"
+base = "4394bab829aa919cc45ff9d58e7fa1fc8d55196f"
+branch = "claude/issue-1663-aco-skills-follow-aco-14"
+scope = ["plugins/atelier/skills/aco/SKILL.md", "plugins/atelier/skills/board-hygiene/SKILL.md"]
+opened_commit = "7c9d7ee2b463d20b50f481cd791d2cb8cfc55c4d"

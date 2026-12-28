@@ -606,10 +606,11 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   so that the lane opens it. A run with `pr` and `tip` opens nothing.
 - The local-path check: before `gh pr create` and before a patch the printer rewrites an absolute
   path under the worktree in the body file to its repository-relative form and
-  refuses a body that names another path under HOME, the scratch directory or the
-  temporary directory (read from the printer's own environment and the body
-  file's directory), posting nothing and ending awaiting-head at `open` with the
-  line. The lane is the one poster of the body: a fixer returns the whole amended
+  refuses a body that still names HOME or the scratch directory, each bare or
+  not, or a path beneath the temporary directory, whose bare name passes (read
+  from the printer's own environment and the body file's directory), posting
+  nothing and ending awaiting-head at `open` with the line. The lane is the one
+  poster of the body: a fixer returns the whole amended
   `body` and never patches it, and once the pull request exists the lane's patch
   step (`gh api --method PATCH`) runs the same check on it and ends awaiting-head
   at `fix` naming the line, posting nothing. A fixer on an existing pull request

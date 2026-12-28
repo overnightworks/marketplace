@@ -1,8 +1,0 @@
-claim_id = "e3104adbafd144fca45c187b4769fd62"
-agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
-role = "builder"
-base = "3132e72546fa97c40759b84bbd04661c17297973"
-branch = "claude/issue-1641-no-fixer-without-a-red-check"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows", "tests"]
-opened_commit = "4853681534ffc4a9a3a208507c9cda9dcc610715"
-whole_reason = "Four small gaps in the lane's sources share one generated bundle, so separate lanes would conflict in it each time."

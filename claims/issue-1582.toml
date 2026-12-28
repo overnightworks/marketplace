@@ -1,5 +1,5 @@
 claim_id = "52376e1deff44e32af73d48310993c46"
-agent = "Claude bd0dee98-e51b-4efd-87ff-2dac62db31c3"
+agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
 role = "builder"
 base = "22e203425825b9e20333fcf270000b25db8145ab"
 branch = "claude/issue-1582-met-finding-does-not-fail-the-lane"

@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from hook_fixtures import is_running
+from hook_fixtures import is_running, wait_for, wait_until_gone
 from probe_run_fixtures import (
     INTERRUPTED_STATUS,
     PROBE_RUN,
@@ -17,7 +17,6 @@ from probe_run_fixtures import (
     in_own_process_group,
     live_session_members,
     start_stack_under_probe_run,
-    wait_for,
     with_system_tool_ahead,
 )
 
@@ -68,14 +67,12 @@ def test_tears_the_stack_down_on_a_signal_and_reports_it(
         else:
             probe.send_signal(signal_number)
         probe.communicate(timeout=10)
-        wait_for(lambda: not live_session_members(probe.pid), DEATH_SIGNAL_WINDOW)
-        left_running = live_session_members(probe.pid)
+        wait_for(lambda: not live_session_members(probe.pid), "every process of probe-run to end", DEATH_SIGNAL_WINDOW)
     finally:
         end_probe_run(probe)
 
     assert probe.returncode == status
     assert stack.torn_down.exists()
-    assert left_running == []
 
 
 HIDES_CHILDREN_UNTIL_VISIBLE = """#!/bin/sh
@@ -96,16 +93,13 @@ def test_a_term_before_pasta_has_a_visible_child_still_reaches_the_command(real_
 
     try:
         probe.send_signal(signal.SIGTERM)
-        wait_for(asked.exists)
-        assert asked.exists()
+        wait_for(asked.exists, "the relay to ask for pasta's children")
         visible.touch()
         probe.communicate(timeout=10)
-        wait_for(lambda: not live_session_members(probe.pid), DEATH_SIGNAL_WINDOW)
-        left_running = live_session_members(probe.pid)
+        wait_for(lambda: not live_session_members(probe.pid), "every process of probe-run to end", DEATH_SIGNAL_WINDOW)
     finally:
         end_probe_run(probe)
 
-    assert left_running == []
     assert stack.torn_down.exists()
 
 
@@ -148,12 +142,12 @@ def test_sends_one_term_however_many_stop_signals_arrive(real_machine, tmp_path,
             os.killpg(probe.pid, signal.SIGTERM)
         elif stop == "pid-then-hangup":
             probe.send_signal(signal.SIGINT)
-            wait_for(stack.terms.exists)
+            wait_for(stack.terms.exists, "the stack to count a TERM")
             probe.send_signal(signal.SIGHUP)
         else:
             first_process = namespace_first_process(probe.pid)
             probe.send_signal(signal.SIGTERM)
-            wait_for(stack.terms.exists)
+            wait_for(stack.terms.exists, "the stack to count a TERM")
             os.kill(first_process, signal.SIGTERM)
         probe.communicate(timeout=20)
     finally:
@@ -199,21 +193,19 @@ def test_tears_the_stack_down_once_the_process_that_started_probe_run_is_gone(re
     )
     probe_run_pid = None
     try:
-        stack.wait_until_ready()
+        wait_for(lambda: pid_file.exists() and pid_file.read_text().endswith("\n"), "probe-run's pid")
         probe_run_pid = int(pid_file.read_text())
+        stack.wait_until_ready()
         starter.kill()
         starter.wait(timeout=10)
-        wait_for(stack.torn_down.exists, DEATH_SIGNAL_WINDOW)
-        wait_for(lambda: not is_running(probe_run_pid), DEATH_SIGNAL_WINDOW)
+        wait_for(stack.torn_down.exists, "the stack to tear down", DEATH_SIGNAL_WINDOW)
+        wait_until_gone(probe_run_pid)
     finally:
         if starter.poll() is None:
             starter.kill()
             starter.wait()
         if probe_run_pid is not None and is_running(probe_run_pid):
             os.kill(probe_run_pid, signal.SIGKILL)
-
-    assert stack.torn_down.exists()
-    assert not is_running(probe_run_pid)
 
 
 def test_a_killed_probe_run_tears_the_stack_down_and_leaves_nothing_of_its_own_running(real_machine, tmp_path):
@@ -223,11 +215,7 @@ def test_a_killed_probe_run_tears_the_stack_down_and_leaves_nothing_of_its_own_r
     try:
         probe.kill()
         probe.wait(timeout=10)
-        wait_for(stack.torn_down.exists, DEATH_SIGNAL_WINDOW)
-        wait_for(lambda: not live_session_members(probe.pid), DEATH_SIGNAL_WINDOW)
-        remaining = live_session_members(probe.pid)
+        wait_for(stack.torn_down.exists, "the stack to tear down", DEATH_SIGNAL_WINDOW)
+        wait_for(lambda: not live_session_members(probe.pid), "every process of probe-run to end", DEATH_SIGNAL_WINDOW)
     finally:
         end_probe_run(probe)
-
-    assert stack.torn_down.exists()
-    assert remaining == []

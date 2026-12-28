@@ -5,10 +5,9 @@ import os
 import signal
 import socket
 import subprocess
-import time
 from pathlib import Path
 
-from hook_fixtures import install_fake
+from hook_fixtures import install_fake, wait_for
 
 PROBE_RUN = Path(__file__).resolve().parents[1] / "scripts" / "probe_run.sh"
 SHORT_KILL_AFTER, SHORT_CAP = "2", "20"
@@ -39,13 +38,7 @@ class Stack:
         self.script.chmod(0o755)
 
     def wait_until_ready(self) -> None:
-        wait_for(self.ready.exists)
-
-
-def wait_for(condition, seconds: float = 20) -> None:
-    deadline = time.monotonic() + seconds
-    while not condition() and time.monotonic() < deadline:
-        time.sleep(0.05)
+        wait_for(self.ready.exists, "the stack to announce it is ready")
 
 
 def start_stack_under_probe_run(

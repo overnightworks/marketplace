@@ -5,16 +5,14 @@ import os
 import pwd
 import re
 import shutil
-import signal
 import stat
-import subprocess
 import time
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
-from hook_fixtures import hanging_tool_with_a_child, install_fake, is_running, process_is_gone
+from hook_fixtures import hanging_tool_with_a_child, install_fake, start_returns_once_recorded, wait_until_gone
 from quality_fixtures import FAKE_KEY, HomeScene
 from script_under_test import REPOSITORY_ROOT, load_script
 
@@ -180,33 +178,6 @@ def test_a_scanner_that_does_not_finish_a_batch_in_time_fails_the_run(scene, mon
     assert not (scene.state / scan_home.SCRATCH_DIRECTORY).exists()
 
 
-def start_returns_once_recorded(monkeypatch: pytest.MonkeyPatch, marker: Path) -> None:
-    """A process counts as started only once it has ended or a pid stands in `marker`, so a time limit that begins
-    with the start cannot run out before the program has recorded its child."""
-
-    class StartedOnceRecorded(subprocess.Popen):
-        def __init__(self, *args, **kwargs):
-            super().__init__(*args, **kwargs)
-            end = time.monotonic() + 30
-            while self.poll() is None and not (marker.exists() and marker.read_text().endswith("\n")):
-                if time.monotonic() > end:
-                    with self:
-                        self.kill()
-                    raise AssertionError("the program recorded no child")
-                time.sleep(0.01)
-
-    monkeypatch.setattr(subprocess, "Popen", StartedOnceRecorded)
-
-
-@pytest.fixture
-def child_marker(tmp_path):
-    """Where a fake records its child's pid; a child still running after the test is killed."""
-    marker = tmp_path / "child.pid"
-    yield marker
-    if marker.exists() and is_running(pid := int(marker.read_text())):
-        os.kill(pid, signal.SIGKILL)
-
-
 def test_quality_out_of_time_leaves_no_process_it_started_behind(tmp_path, monkeypatch, child_marker):
     bin_directory, scratch = tmp_path / "bin", tmp_path / "scratch"
     bin_directory.mkdir()
@@ -217,7 +188,7 @@ def test_quality_out_of_time_leaves_no_process_it_started_behind(tmp_path, monke
     start_returns_once_recorded(monkeypatch, child_marker)
     with pytest.raises(scan_home.ScanFailed, match="did not finish a batch in time"):
         scan_home.ask_quality(scan_home.HANDED_FILES, b"a.txt\0", scratch)
-    assert process_is_gone(int(child_marker.read_text()))
+    wait_until_gone(int(child_marker.read_text()))
 
 
 @pytest.mark.parametrize("problem", ["missing", "not startable", "old"])

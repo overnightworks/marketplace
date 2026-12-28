@@ -236,7 +236,10 @@ def test_the_reason_reader_returns_the_json_reason_token_and_nothing_else(stdout
     assert printer.reason_of(stdout) == reason
 
 
-def test_the_untree_step_removes_only_the_worktrees_under_the_prefix(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_untree_step_removes_only_the_worktrees_under_the_prefix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
     repository = tmp_path / "repo"
     repository.mkdir()
     git = ["git", "-C", str(repository), "-c", "user.name=t", "-c", "user.email=t@example.org"]

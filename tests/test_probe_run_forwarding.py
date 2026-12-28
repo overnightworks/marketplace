@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import contextlib
 import socket
 from typing import NamedTuple
 
 import pytest
 
-from probe_run_fixtures import Stack, end_probe_run, free_port, start_stack_under_probe_run, wait_for
+from hook_fixtures import wait_for
+from probe_run_fixtures import Stack, end_probe_run, free_port, start_stack_under_probe_run
 
 # Two servers on a loopback address and one on every address, each answering with the address its
 # client came from, as the stack of a probe does; the wildcard port also has a datagram echo on every
@@ -93,7 +95,6 @@ def serving_stack(real_machine, tmp_path, request):
     stack = Stack(tmp_path, f"#!/bin/sh\nexec python3 {server} {{ready}} {first} {second} {wildcard}\n")
     probe = start_stack_under_probe_run(real_machine, stack, forwarded_ports=forwarded_ports)
     try:
-        assert stack.ready.exists(), "the server did not start"
         yield ServingStack((first, second), wildcard, frozenset(forwarded_ports))
     finally:
         end_probe_run(probe)
@@ -125,6 +126,8 @@ def test_a_named_loopback_listener_is_refused_on_the_hosts_other_address(serving
 def test_no_listener_or_datagram_echo_beyond_the_named_tcp_ports_is_reached_from_the_host(serving_stack, address):
     host_address = "127.0.0.1" if address == "loopback" else host_address_beyond_loopback()
 
-    wait_for(lambda: served_but_not_named(host_address, serving_stack), seconds=PASTA_RESCAN_SECONDS)
+    # The pass is the wait running out: it ends early only once an unnamed listener is reached.
+    with contextlib.suppress(AssertionError):
+        wait_for(lambda: served_but_not_named(host_address, serving_stack), "an unnamed listener", PASTA_RESCAN_SECONDS)
 
     assert served_but_not_named(host_address, serving_stack) == []

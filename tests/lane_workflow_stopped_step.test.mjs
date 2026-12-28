@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { runLane, runCommandLine, resumeArgs, resumeFix, defectWithoutDraft, builtLane, built, reachesTheEnd } from './lane_workflow_harness.mjs'
 
-const git = (directory, ...args) => runCommandLine(`git ${args.join(' ')}`, { cwd: directory, env: { ...process.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@x', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@x' } })
+const git = (directory, ...args) => runCommandLine(`git ${args.join(' ')}`, { cwd: directory, env: { ...process.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@x', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@x', GIT_CONFIG_GLOBAL: os.devNull } })
 const commandOf = (prompt) => prompt.match(/`(git log[^`]*)`/)[1]
 
 test('the build and fix prompts carry the stopped-step paragraph and no other step prompt does', async () => {

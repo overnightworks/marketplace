@@ -32,12 +32,11 @@ export const doorRefusalReason = ({ code, line }) => {
   const goOn = provenOnTip() ? `${landingRunText()}, as the Awaiting-head results of lane.md give; a lane behind main starts a new run with pr and tip` : `start a new run with ${runForm()}`
   return `the red checks are the quality verdict alone, red because the diff holds only declared loosenings, and quality's merge door, asked with --dry-run, refused it (${refusedWith}), so no fixer was launched. Remove the cause the line names, then ${goOn}. A repository whose gate pin is below quality v0.29.0 has no --head and answers no pull request <sha>, so its pin moves first.`
 }
-// The relay's read of the CI values; when it read the pull request view, with what those values say, or the bare problem reading them threw in place of the read.
+// The relay's read of the CI values and, when it read the pull request view, what those values say.
 async function readCiValues(request, judged) {
   const read = await relay(request)
   if (!read || read.problem || read.values.view.code !== 0) return read
-  const ci = await runPart('lane-relay', readCi, { values: read.values, ...judged })
-  return ci.problem ? ci : { ...read, ci }
+  return { ...read, ci: readCi({ values: read.values, ...judged }) }
 }
 export async function watchCi(n, rerun) {
   const watched = await runPart('lane-ci', laneCi, { delegatedLine: DELEGATED_LINE, pr: run.pr, n, rerun, repo: A.repo, repoFlag: R, inRepo: IN_REPO, repoApi: REPO_API, worktree: A.worktree, roots: run.checkoutRoots, finding: FINDING, mechanical: MECHANICAL })

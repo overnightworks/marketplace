@@ -70,6 +70,12 @@ done-when and does not block.
   persistent data, secrets, money, security, or irreversibility), the first gate needs a scenario matrix built from the plan's ruled
   sentences (see "Scenario matrix" in the explorative-testing skill) — flag
   its absence as a gap.
+- Gate loosening: a plan that changes an import contract,
+  `quality/baseline.toml` or `quality/config.toml` names each loosening line
+  `quality / verdict` will print, or says it prints none (quality's
+  `docs/rules.md`, "The import contracts only tighten" and "The baseline only
+  falls"; `docs/gate.md`, "Declared loosenings"), and for each line the
+  operator's ruling or the open card that asks for it; else REVISE.
 - Deletion/simplification: the plan names what can be removed or simplified when
   the work lands. A migration's second path sits behind one adapter with its
   exit named; a new optional field is justified against a phase or sum type.

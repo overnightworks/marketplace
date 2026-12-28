@@ -226,7 +226,10 @@ while (true) {
     if (stop) return stop
   }
   run.history.push({ after: run.spent.total, by: `ci-${n - 1}`, verdict: ci.verdict, blocking: ci.failing.map(f => f.where), deterministic: ci.failing.filter(f => f.deterministic === true).map(f => f.where) })
-  if (ci.readError) return await openResult('failed', 'ci', { reason: ci.readError })
+  if (ci.readError) {
+    carryHeldFindingsToStop()
+    return await openResult('failed', 'ci', { reason: ci.readError })
+  }
   if (ci.unshown) {
     carryHeldFindingsToStop()
     return await pendingStop(`The CI watcher named no failing check, and the CI read shows the head neither green nor pending: ${ci.unshown}.`, 'the named check has run again or the failed reading answers')
@@ -243,7 +246,10 @@ while (true) {
     return await pendingStop(`${ci.pending}${bothWatches}`)
   }
   if (secondWatch) ciSecondWatch = `CI at ${run.tip} was still pending after ci-${n - 2} and ended only in the second watch, ci-${n - 1}`
-  if (unproven) return await openResult('failed', 'ci', { reason: `CI reported green, but the check listing does not prove it: ${unproven}` })
+  if (unproven) {
+    carryHeldFindingsToStop()
+    return await openResult('failed', 'ci', { reason: `CI reported green, but the check listing does not prove it: ${unproven}` })
+  }
   // The one re-run of a disputed flake came back red (a red shared with main aside): the disagreement between the fixer and CI is the head's.
   if (rerunBatch && !clear && !sharedOnly) return await awaitHeadOnDispute(rerunBatch.fixed, rerunBatch.blocking)
   if (heldTestFindings().length === 0 && clear) {

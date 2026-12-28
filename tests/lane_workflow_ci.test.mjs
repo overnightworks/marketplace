@@ -608,3 +608,15 @@ test('a CI read that answers nothing fails the lane at ci naming the missing rea
   assert.deepEqual([result.status, result.stage], ['failed', 'ci'])
   assert.match(result.reason, /ended without reading the CI values/)
 })
+
+for (const [what, ci, read, reason] of [
+  ['a read that failed', ciAnswer([check(required, 'pass')], { head: resumeTip }), { 'ci-read-0': { rules_code: 1, rules_error: 'HTTP 403: forbidden' } }, /HTTP 403: forbidden/],
+  ['a green verdict the check listing does not prove', ciAnswer([check(required, 'pass'), check('b', 'fail')], { head: resumeTip }), {}, /the check listing does not prove it/],
+]) {
+  test(`a stop for ${what} carries the findings of a tester that had already failed`, async () => {
+    const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': testerFailed, 'ci-0': ci, ...read })
+    assert.deepEqual([result.status, result.stage], ['failed', 'ci'], result.reason)
+    assert.match(result.reason, reason)
+    assert.deepEqual([result.testerAtStop?.verdict, result.testerAtStop?.blocking[0].text], ['FAIL', lateFinding.text])
+  })
+}

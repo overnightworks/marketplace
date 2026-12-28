@@ -1,0 +1,7 @@
+claim_id = "cfa5397f5d844ff2ad73d2720e17a5ac"
+agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
+role = "builder"
+base = "a30f33d12006c6417a01f84b37c26d28b4408c97"
+branch = "claude/issue-1652-standards-name-type-checking"
+scope = ["docs/standards.md"]
+opened_commit = "44eba37a51af68fdcef4116ca28a77d4653573bf"

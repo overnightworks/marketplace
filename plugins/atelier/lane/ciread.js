@@ -63,6 +63,12 @@ function pendingOf({ checks, headruns, open, missingRequired, green, failing }) 
   return settled ? null : pendingReason([...open.filter(c => c.bucket === 'pending').map(c => c.name), ...(headruns.open || []), ...missingRequired], noCheckDelivered(checks, headruns))
 }
 
+// What a round's stop reports: a round this read alone settles says what it cannot show, any other the reading that failed.
+const readReasons = ({ unnamed, readError, proven, pending, listed }) => ({
+  readError: unnamed ? null : readError,
+  unshown: unnamed && !proven && !pending ? readError || listed : null,
+})
+
 // What the lane reads from the ci step: the head, the paths aco check names outside the claim, the red shared with main, the red a fixer may not remove, why the listing does not prove green, and the watcher's verdict corrected by the printed listing.
 export function readCi({ values, sentPaths, watched, rerun }) {
   // The printer names the changed files among the sent paths by their positions.
@@ -90,8 +96,7 @@ export function readCi({ values, sentPaths, watched, rerun }) {
   const pending = pendingOf({ checks, headruns, open, missingRequired, green, failing })
   return withDoor({
     head, uncovered, unclosedParent, shared, withheld, failing, ownRed, green, unproven, pending, proven,
-    readError: unnamed ? null : readError,
-    unshown: unnamed && !proven && !pending ? readError || listed : null,
+    ...readReasons({ unnamed, readError, proven, pending, listed }),
     verdict: ciVerdict(proven, pending),
     sharedOnly: shared.length + withheld.length > 0 && ownRed.length === 0,
     state,

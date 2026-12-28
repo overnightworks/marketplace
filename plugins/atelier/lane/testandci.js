@@ -53,9 +53,9 @@ export async function watchCi(n, rerun) {
   return { ...watched, ...read.ci }
 }
 
-// The stop for a CI that had not finished: how to go on and, on a proven tip, the head's way without a new run.
-export function pendingStop(read) {
-  return openResult('awaiting-head', 'ci', { reason: `${read} Start a new run with ${runForm()} once CI has finished.`, ...(provenOnTip() && { requiredHeadActions: restCheckActions() }) })
+// The stop for a CI read that settles neither way: when to start a new run and, on a proven tip, the head's way without one.
+export function pendingStop(read, newRunOnce = 'CI has finished') {
+  return openResult('awaiting-head', 'ci', { reason: `${read} Start a new run with ${runForm()} once ${newRunOnce}.`, ...(provenOnTip() && { requiredHeadActions: restCheckActions() }) })
 }
 // What the CI step read at this tip, for a tester that starts after it: the state and the red checks with their run and job ids.
 function ciReadOf(ci) {

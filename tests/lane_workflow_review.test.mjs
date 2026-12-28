@@ -193,6 +193,7 @@ const otherRoots = { branch: { toplevel: resolvedWorktree, common_dir: `${mainCh
 const reviewerFinding = (where) => ({ 'r0-review': { verdict: 'REVISE', blocking: [finding(where, 'the finding')], followups: [] } })
 absoluteWhereCases.push(
   ['a where whose absolute path is not leading', reviewerFinding(`see ${underWorktree('src/leak.py:9')} for it`)],
+  ['a where that is a file URL under the worktree', reviewerFinding(`file://${underWorktree('src/leak.py:9')}`)],
   ['a where under the main checkout', { ...otherRoots, ...reviewerFinding(`${mainCheckout}/src/leak.py:9`) }],
   ['a where under the symlink-resolved worktree root', { ...otherRoots, ...reviewerFinding(`${resolvedWorktree}/src/leak.py:9`) }],
 )
@@ -201,6 +202,7 @@ const assertNoRoots = (result) => {
   const stored = JSON.stringify([result.history, result.followups, result.folded, result.disputed, result.resolved])
   for (const root of leakedRoots) assert.ok(!stored.includes(root), `${root} in ${stored}`)
   assert.ok(stored.includes('src/leak.py:9'), stored)
+  assert.ok(!stored.includes('file:'), stored)
 }
 for (const [name, answers] of absoluteWhereCases) {
   test(`relative-where: ${name} with an absolute where is stored and printed repo-relative`, async () => {
@@ -214,6 +216,7 @@ for (const [name, where, stored] of [
   ['a Linux home', '/home/quillon/git/other/src/leak.py:9', '~/git/other/src/leak.py:9'],
   ['a macOS home', '/Users/quillon/other/src/leak.py:9', '~/other/src/leak.py:9'],
   ['a home behind other words', 'see /home/quillon/notes.md for it', 'see ~/notes.md for it'],
+  ['a file URL under a home', 'file:///home/quillon/notes.md:1', '~/notes.md:1'],
   ['a route', 'GET /api/items', 'GET /api/items'],
   ['a route with a home segment', '/api/home/items', '/api/home/items'],
 ]) {

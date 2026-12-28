@@ -133,7 +133,7 @@ test('a proof text naming a temporary path does not stop the adoption of an open
   assert.deepEqual([result.pr, createdPulls], [5, []])
 })
 
-for (const [name, scenario, reason] of [
+for (const [name, scenario, reason, branchPull] of [
   ['a refused gh pr create', { create_code: 1, create_error: 'HTTP 502' }, /gh pr create exited 1: HTTP 502/],
   ['an unreadable item title', { item_code: 1, item_error: 'HTTP 404: Not Found' }, /reading the item title exited 1/],
   ['an unreachable forge', { network_error: 'Could not resolve host: api.github.com', network_fails: 'always' }, /unreachable/],
@@ -142,15 +142,19 @@ for (const [name, scenario, reason] of [
   ['an open agent that printed no relay line', { printed: 'fatal: not a git repository' }, /the open step .*not a relay line/],
   ['an aco check refusal', { check_error: refusal }, new RegExp(`aco check ${OPENED_PULL} refused.*${refusal}`)],
   ['an aco check refusal of closing a parent that still holds a slice row', { check_error: `REFUSED: pull request #${OPENED_PULL} closes parent o/n#231 although its body still holds an uncut slice row; cut it or delete the row first` }, /aco check \d+ refused.*uncut slice row/],
+  ['an unreadable list after the branch step found the pull request', { list_code: 1, list_error: 'HTTP 500' }, /listing the pull requests of the branch exited 1: HTTP 500/, 5],
 ]) {
-  test(`${name} stops awaiting-head at open with the command to run and a resume of the tip alone`, async () => {
-    const { result, launchedAgents } = await runLane(builtLane, { ...builtApproved, open: scenario }, noWait)
-    assert.deepEqual([result.status, result.stage, result.pr], ['awaiting-head', 'open', null])
+  test(`${name} stops awaiting-head at open with the command to run and the resume that reads what exists`, async () => {
+    const found = branchPull ? { branch: { open_pulls: [branchPull] } } : {}
+    const { result, launchedAgents } = await runLane(builtLane, { ...builtApproved, ...found, open: scenario }, noWait)
+    const pr = branchPull ?? (scenario?.check_error ? OPENED_PULL : null)
+    assert.deepEqual([result.status, result.stage, result.pr], ['awaiting-head', 'open', pr])
     assert.match(result.reason, reason)
-    const repair = scenario?.check_error ? new RegExp(`Pull request #${OPENED_PULL} exists: edit its body`) : /gh pr create --head b --title "\$\(gh issue view 1 --json title --jq \.title\)" --body-file \S+pr-body\.md/
+    const repair = pr ? new RegExp(`Pull request #${pr} exists: edit its body`) : /gh pr create --head b --title "\$\(gh issue view 1 --json title --jq \.title\)" --body-file \S+pr-body\.md/
     assert.match(result.reason, repair)
-    if (scenario?.check_error) assert.doesNotMatch(result.reason, /gh pr create/)
-    assert.deepEqual(result.resume, { tip: resumeTip })
+    if (pr) assert.doesNotMatch(result.reason, /gh pr create/)
+    assert.match(result.reason, pr ? new RegExp(`start a new run with pr ${pr} and tip ${resumeTip}`) : new RegExp(`open it by hand[\\s\\S]*start a new run with pr and tip, or with tip ${resumeTip} alone so that the lane opens it`, 'i'))
+    assert.deepEqual(result.resume, pr ? { pr, tip: resumeTip } : { tip: resumeTip })
     assert.ok(!launchedAgents.includes('ci-0'))
   })
 }

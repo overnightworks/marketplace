@@ -43,15 +43,17 @@ const ciReadError = ({ runsError, changedError, rulesError, verdictLogError: log
   logError,
 ].find(Boolean)
 
-// Whether the CI read proves green: the watcher's green on checks that are not only late, the listing that proves it and every reading it needs.
-function greenProof({ watched, sharedRerun, open, rules, missingRequired, listed, headruns, changed }) {
+// Whether the CI read proves green, by the listing and every reading it needs: the watcher's green on checks that are not only late, or, for a watcher that names nothing, the read alone once no run of the head is open.
+function greenProof({ watched, unnamed, sharedRerun, open, rules, missingRequired, listed, headruns, changed }) {
   const onlyLate = onlyLateChecks({ watched, sharedRerun, open, rules, missingRequired })
-  const green = watched.green && !sharedRerun && !onlyLate
-  const unproven = green || onlyLate ? listed : null
+  const watcherGreen = watched.green && !sharedRerun && !onlyLate
+  const claimed = watcherGreen || (unnamed && !(headruns.open || []).length)
+  const unproven = watcherGreen || onlyLate ? listed : null
   const rulesError = readFailure(rules, 'gh api')
   const runsError = readFailure(headruns, 'gh run list')
   const changedError = readFailure(changed, 'gh api')
-  const proven = green && !unproven && !rulesError && !runsError && !changedError
+  const proven = claimed && !listed && !rulesError && !runsError && !changedError
+  const green = watcherGreen || proven
   return { green, unproven, proven, rulesError, runsError, changedError }
 }
 
@@ -60,6 +62,12 @@ function pendingOf({ checks, headruns, open, missingRequired, green, failing }) 
   const settled = green || failing.length || open.some(c => c.bucket === 'fail')
   return settled ? null : pendingReason([...open.filter(c => c.bucket === 'pending').map(c => c.name), ...(headruns.open || []), ...missingRequired], noCheckDelivered(checks, headruns))
 }
+
+// What a round's stop reports: a round this read alone settles says what it cannot show, any other the reading that failed.
+const readReasons = ({ unnamed, readError, proven, pending, listed }) => ({
+  readError: unnamed ? null : readError,
+  unshown: unnamed && !proven && !pending ? readError || listed : null,
+})
 
 // What the lane reads from the ci step: the head, the paths aco check names outside the claim, the red shared with main, the red a fixer may not remove, why the listing does not prove green, and the watcher's verdict corrected by the printed listing.
 export function readCi({ values, sentPaths, watched, rerun }) {
@@ -79,13 +87,16 @@ export function readCi({ values, sentPaths, watched, rerun }) {
   const failing = watcherDecides({ watched, sharedRerun, open, stillRunning }) ? watched.failing : failedCheckFindings(open)
   const withheld = withheldAdvisory(failing, files)
   const ownRed = ownFailing({ shared, red: watched.red, failing: failing.filter(entry => !withheld.includes(entry)), files })
-  const { green, unproven, proven, rulesError, runsError, changedError } = greenProof({ watched, sharedRerun, open, rules, missingRequired, listed, headruns, changed })
+  // A watcher that is not green and names nothing, over a listing without a failed check, leaves this read alone to settle the round: green, pending, or neither.
+  const unnamed = !watched.green && !watched.failing?.length && !open.some(c => c.bucket === 'fail')
+  const { green, proven, unproven, rulesError, runsError, changedError } = greenProof({ watched, unnamed, sharedRerun, open, rules, missingRequired, listed, headruns, changed })
+  const readError = ciReadError({ runsError, changedError, rulesError, verdictLogError: sharedGate ? verdictLogError(jobLog, door) : null })
   const names = failing.map(f => `"${f.where}"`).join(', ')
   const state = ciState(proven, names)
   const pending = pendingOf({ checks, headruns, open, missingRequired, green, failing })
-  const readError = ciReadError({ runsError, changedError, rulesError, verdictLogError: sharedGate ? verdictLogError(jobLog, door) : null })
   return withDoor({
-    head, uncovered, unclosedParent, shared, withheld, failing, ownRed, green, unproven, readError, pending, proven,
+    head, uncovered, unclosedParent, shared, withheld, failing, ownRed, green, unproven, pending, proven,
+    ...readReasons({ unnamed, readError, proven, pending, listed }),
     verdict: ciVerdict(proven, pending),
     sharedOnly: shared.length + withheld.length > 0 && ownRed.length === 0,
     state,

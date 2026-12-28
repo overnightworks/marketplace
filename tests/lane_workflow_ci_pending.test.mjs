@@ -6,6 +6,7 @@ import { tip, lane, required, check, ciAnswer, driveCi, briefStates, runLane, re
 const stillQueued = [
   ['only pending checks in the listing', [check(required, 'pending'), check('Python: tests', 'pending'), check('lint', 'pass')], undefined, /"Python: tests", "quality \/ verdict"/],
   ['a head run not completed and a required check missing', [check('lint', 'pass')], [{ status: 'queued', name: 'quality' }], /"quality"/],
+  ['every listed check passed and a head run not completed', [check(required, 'pass')], [{ status: 'queued', name: 'quality' }], /"quality"/],
 ]
 for (const [what, checks, head_runs, named] of stillQueued) {
   test(`ci-pending: a not green answer without failing checks and ${what} ends awaiting-head at ci with no fixer`, async () => {
@@ -59,11 +60,43 @@ test('ci-pending: a watcher checks entry with only passed checks, an open head r
   assert.match(result.reason, /"CI"/)
 })
 
-test('ci-pending: a completed head run leaves a not green answer without pending checks to today\'s handling', async () => {
-  const { result } = await driveCi(ciAnswer([check(required, 'pass')], { green: false }), lane, { head_runs: [{ status: 'completed', name: 'quality' }] })
-  assert.notEqual(result.status, 'awaiting-head')
-  assert.equal(result.history.at(-1).verdict, 'RED')
+// A watcher that is not green and names nothing leaves the relay's read to decide, so no fixer starts without a finding.
+const unnamedRed = (checks, extra) => ciAnswer(checks, { green: false, ...extra })
+
+test('ci-pending: a not green answer that names no red check over a listing that proves green goes on as green with no fixer', async () => {
+  const unnamed = unnamedRed([check(required, 'pass'), check('lint', 'skipping')], { head_runs: [{ status: 'completed', name: 'quality' }] })
+  const { result, launchedAgents } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': { ...unnamed, head: resumeTip } })
+  assert.equal(result.status, 'ready-to-land', result.reason)
+  assert.deepEqual(launchedAgents.filter(label => /^fix-/.test(label)), [])
+  assert.equal(result.spent.total, 0)
+  assert.deepEqual(result.history.filter(entry => entry.by.startsWith('ci-')).map(entry => [entry.verdict, entry.blocking]), [['GREEN', []]])
 })
+
+test('ci-pending: a not green answer that names no red check, with a check pending and a reading failed, ends awaiting-head at ci as PENDING', async () => {
+  const unnamed = unnamedRed([check(required, 'pending')])
+  const read = { changed_code: 1, changed_error: 'HTTP 503' }
+  const { result } = await driveCi(unnamed, lane, read, { 'ci-1': unnamed, 'ci-read-1': read })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'], result.reason)
+  assert.equal(result.history.at(-1).verdict, 'PENDING')
+})
+
+const unshownReads = [
+  ['the required checks cannot be read', [check(required, 'pass')], { rules_code: 1, rules_error: 'HTTP 500' }, /required checks of the base branch could not be read[\s\S]*HTTP 500/],
+  ['the runs of the head cannot be listed', [check(required, 'pass')], { runlist_code: 1, runlist_error: 'HTTP 502' }, /workflow runs of the pull request head could not be read[\s\S]*HTTP 502/],
+  ['the changed files cannot be listed', [check(required, 'pass')], { changed_code: 1, changed_error: 'HTTP 503' }, /changed files of the pull request could not be listed[\s\S]*HTTP 503/],
+  ['the listing cannot be read', [], { checks_code: 1, checks_error: 'HTTP 504' }, /gh pr checks exited 1: HTTP 504/],
+  ['a listed check was cancelled', [check(required, 'pass'), check('lint', 'cancel')], {}, /check "lint" is cancel/],
+]
+for (const [what, checks, read, named] of unshownReads) {
+  test(`ci-pending: a not green answer that names no red check, where ${what}, ends awaiting-head at ci with no fixer`, async () => {
+    const unnamed = unnamedRed(checks)
+    const { result, launchedAgents } = await driveCi(unnamed, lane, read, { 'ci-read-0': { ...unnamed, ...read } })
+    assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'], result.reason)
+    assert.match(result.reason, named)
+    assert.match(result.reason, new RegExp(`pr ${lane.pr} and tip ${tip}`))
+    assert.ok(!launchedAgents.some(label => /^fix-/.test(label) && label !== 'fix-1'), launchedAgents.join())
+  })
+}
 
 // The verdict check appears only after the checks it waits on: the watcher keeps watching until it has a conclusion, and a bound that ends first is not red.
 test('ci-pending: a watcher green answer whose listing lacks a required check ends awaiting-head at ci, PENDING, naming the context and without a fixer', async () => {
@@ -256,6 +289,13 @@ for (const [what, secondAnswer] of stopsAfterSecondWatch) {
     assert.deepEqual([result.testerAtStop?.verdict, result.testerAtStop?.blocking[0].text], ['FAIL', 'the save button does nothing'])
   })
 }
+
+test('ci-pending: a stop for a read that shows neither green nor pending carries the findings of a tester that had already failed', async () => {
+  const unshown = ciAnswer([check(required, 'pass'), check('lint', 'cancel')], { head: resumeTip, green: false })
+  const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': failedTester, 'ci-0': unshown })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'], result.reason)
+  assert.deepEqual([result.testerAtStop?.verdict, result.testerAtStop?.blocking[0].text], ['FAIL', 'the save button does nothing'])
+})
 
 test('ci-pending: the one second watch stays spent on a later tip', async () => {
   const pendingAfterFix = ciAnswer([check(required, 'pending')], { head: roundTip(1), green: false })

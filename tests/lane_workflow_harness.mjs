@@ -316,7 +316,7 @@ const courierPrinted = (laneRun, label, prompt, line, scenario) => {
   const moved = inTestScratch(line, laneRun.args.scratch, scratch, baseLabel(label) === 'add')
   const command = relayCommandOf(typedLine(scenario, isRereadLabel(label), moved), laneRun.options.printerTransform)
   const typed = scenario.record_command ? scenario.record_command(command) : command
-  const printed = runCommandLine(typed, { cwd: os.tmpdir(), shell: 'bash', env: { ...env, HOME: home } })
+  const printed = runCommandLine(typed, { cwd: os.tmpdir(), shell: 'bash', env: { ...env, HOME: home, CLAUDE_CONFIG_DIR: undefined } })
   const file = path.join(scratch, 'lane-record.json')
   if (fs.existsSync(file)) laneRun.writtenRecords.push(fs.readFileSync(file, 'utf8'))
   return printed

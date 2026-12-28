@@ -140,16 +140,16 @@ const recordEnvironment = (scenario) => ({
 })
 // The fake git's answers to the checkout's top-level directory and common git directory.
 const checkoutEnvironment = (scenario) => ({ FAKE_TOPLEVEL: scenario.toplevel ?? '', FAKE_COMMON_DIR: scenario.common_dir ?? '' })
-// The fake aco's answers to a landing and to the reads and the write that follow it: aco land's output and exit code (land_sleep: seconds it takes), the head and merge commit GitHub holds for the merged pull request (merged_head, or merged_head_error), the lane item's state and parent (null: none) and the parent's body, and the refusals of the item read, the parent read and the append to its now.
+// The fake aco's answers to a landing and to the reads and the write that follow it: aco land's output and exit code (land_sleep: seconds it takes), the head and merge commit GitHub holds for the merged pull request (merged_head, or merged_head_error), the lane item's state and parent (null: none) and the parent's next line, and the refusals of the item read, the parent read and the append to its now.
 export const MERGE_SHA = '5'.repeat(40)
 const landEnvironment = (scenario) => {
   const parent = scenario.parent === undefined ? 'aco-parent' : scenario.parent
-  const parentBody = scenario.parent_body ?? 'now = "x"\nnext = "Dispatch #9."'
+  const parentNext = scenario.parent_next ?? 'Dispatch #9.'
   return {
     FAKE_LAND_OUTPUT: scenario.land_output ?? `freed: #7 and #8\nnext: #7\nmerged: ${MERGE_SHA}`,
     FAKE_LAND_CODE: scenario.land_code ?? 0, FAKE_LAND_SLEEP: scenario.land_sleep ?? '',
     FAKE_PARENT: parent ?? '', FAKE_PARENT_JSON: JSON.stringify(parent),
-    FAKE_PARENT_SHOW: JSON.stringify({ ok: true, reason: 'shown', state: 'open', body: parentBody }),
+    FAKE_PARENT_SHOW: JSON.stringify({ ok: true, reason: 'shown', state: 'open', body: 'now = "x"', next: parentNext }),
     FAKE_ITEM_STATE: scenario.item_state ?? 'closed',
     FAKE_PARENT_ERROR: scenario.parent_error ?? '', FAKE_NOW_ERROR: scenario.now_error ?? '',
     FAKE_ITEM_SHOW_ERROR: scenario.item_show_error ?? '',

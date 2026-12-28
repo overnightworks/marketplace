@@ -227,6 +227,10 @@ while (true) {
   }
   run.history.push({ after: run.spent.total, by: `ci-${n - 1}`, verdict: ci.verdict, blocking: ci.failing.map(f => f.where), deterministic: ci.failing.filter(f => f.deterministic === true).map(f => f.where) })
   if (ci.readError) return await openResult('failed', 'ci', { reason: ci.readError })
+  if (ci.unshown) {
+    carryHeldFindingsToStop()
+    return await pendingStop(`The CI watcher named no failing check, and the CI read shows the head neither green nor pending: ${ci.unshown}.`, 'the named check has run again or the failed reading answers')
+  }
   if (ci.pending) {
     // Another watch after a re-run would re-run the job again, or lose the flake batch that is consumed by now.
     if (!firstPendingWatch && !ci.reran) {

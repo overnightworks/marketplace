@@ -52,11 +52,21 @@ const openProblem = (relayed) => postedBodyProblem('open', relayed, ({ list, ite
 })
 
 // The lane opens the pull request after the review approves and before the first CI read: the builder opens none, so no CI run starts on a tip no reviewer has seen.
-// A pull request that already exists for the branch is adopted; a refused open ends at the open stage and the resume is the tip alone, which adopts whatever exists.
+// A pull request that already exists for the branch is adopted; a refused open ends at the open stage, and its resume names that pull request with the tip when one exists, so that the next run reads its live body, else the tip alone, which lets the lane open it.
 // The courier writes the pull request body to the file and the printer step screens and posts it.
 async function relayBodyFile({ file, courierLabel, ...step }) {
   const { brief, before } = textCourier({ text: pullRequestBody(), subject: 'the pull request body of one lane', file, worktree: A.worktree, label: courierLabel })
   return await relay({ ...step, brief, before })
+}
+// What the head does about a refused open, by whether a pull request exists.
+function repairOfOpen(relayed, file) {
+  if (Number.isInteger(run.pr)) {
+    return `Pull request #${run.pr} exists: edit its body at ${file} until \`aco check ${run.pr}\` accepts it, then start a new run with ${runForm()}, which reads the live body.`
+  }
+  const byHand = relayed?.values?.body?.code
+    ? `Open it by hand with a body that names no local path (the body file is ${file})`
+    : `Open it by hand with \`gh pr create --head ${A.branch} --title "$(gh issue view ${A.item}${R} --json title --jq .title)" --body-file ${file}${R}\` and \`aco check <pr>\``
+  return `${byHand} and start a new run with pr and tip, or with ${runForm()} alone so that the lane opens it.`
 }
 let unclosedParent = ''  // the parent aco check refused the pull request for leaving open, at the last read that answered
 export const noteUnclosedParent = (parent) => { unclosedParent = parent }
@@ -66,11 +76,9 @@ export async function openPullRequest() {
   const relayed = await relayBodyFile({ file, label: 'open', phase: 'Open', step: 'open', relayArgs: [A.item, A.branch, A.repo || '', file, 'open'], nonce: 'open', courierLabel: 'pr-body' })
   const problem = openProblem(relayed)
   if (problem) {
-    const exists = Number.isInteger(relayed?.values?.number)
-    let repair = `Run \`gh pr create --head ${A.branch} --title "$(gh issue view ${A.item}${R} --json title --jq .title)" --body-file ${file}${R}\` and \`aco check <pr>\``
-    if (exists) repair = `Pull request #${relayed.values.number} exists: edit its body at ${file} until \`aco check ${relayed.values.number}\` accepts it`
-    if (relayed?.values?.body?.code) repair = `Open it by hand with a body that names no local path (the body file is ${file})`
-    return await openResult('awaiting-head', 'open', { reason: `the pull request did not open: ${problem}${printedLine(relayed)}. ${repair}, or start a new run with ${runForm()}, which adopts a pull request that exists.` })
+    // A pull request that exists, as this step or the branch step found it, becomes the lane's, so the resume names it.
+    run.pr = relayed?.values?.number ?? run.branchPull ?? run.pr
+    return await openResult('awaiting-head', 'open', { reason: `the pull request did not open: ${problem}${printedLine(relayed)}. ${repairOfOpen(relayed, file)}` })
   }
   run.pr = relayed.values.number
   unclosedParent = relayed.values.unclosed_parent

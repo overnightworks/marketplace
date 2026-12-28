@@ -442,19 +442,14 @@ def is_foreign(parent: str) -> bool:
     return "/" in parent
 
 
-def named_for(parent: str, local: tuple[str, str], foreign: tuple[str, str]) -> tuple[str, str]:
-    """The item's name and the sentence as the parent's repository reads them."""
-    return foreign if is_foreign(parent) else local
-
-
-def aftermath_commands(item: str, name: str, sentence: str, foreign_name: str, foreign_sentence: str) -> Plan:
+def aftermath_commands(item: str, _name: str, sentence: str, _foreign_name: str, foreign_sentence: str) -> Plan:
     """The item's parent and state, the sentence appended to the parent's now, the parent's body (for its next) and the claim. A parent in another repository gets nothing appended when the foreign sentence is empty, this repository's name being unread."""
 
     def for_parent(command: Callable[[str], Command]) -> Callable[[Ran], Command]:
         return lambda ran: command(parent) if (parent := parent_of(ran)) else ("true",)
 
     def append(parent: str) -> Command:
-        _, appended = named_for(parent, (name, sentence), (foreign_name, foreign_sentence))
+        appended = foreign_sentence if is_foreign(parent) else sentence
         return ("aco", "item", "edit", parent, "--now-append", appended) if appended else ("true",)
 
     return (

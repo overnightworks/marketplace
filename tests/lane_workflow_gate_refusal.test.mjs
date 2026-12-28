@@ -140,7 +140,7 @@ for (const [what, answers] of [['the sampled look', {}], ['the owed gate re-chec
     const { result, launchedAgents } = run
     assert.deepEqual([result.status, result.sampled], ['ready-to-land', true])
     assert.deepEqual(launchedAgents.filter(label => /^r0-/.test(label)), ['r0-review', 'r0-gate', 'r0-gate-standin'])
-    assert.equal(storedLane(run).stages.gate, 'opus/high')
+    assert.equal(storedLane(run).stages.gate, `${GATE_STAND_IN.model}/${GATE_STAND_IN.effort}`)
     assert.equal(standInNamed(result).length, 1)
   })
 }

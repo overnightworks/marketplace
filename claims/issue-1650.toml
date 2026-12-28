@@ -1,0 +1,8 @@
+claim_id = "87cea5d7e5b14dad94d85f6fed9645c5"
+agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
+role = "builder"
+base = "a30f33d12006c6417a01f84b37c26d28b4408c97"
+branch = "claude/issue-1650-tests-wait-through-one-helper"
+scope = ["tests/hook_fixtures.py", "tests/probe_run_fixtures.py", "tests/test_lane_printer.py", "tests/test_pc_security_facts.py", "tests/test_pc_security_scan.py", "tests/test_probe_run.py", "tests/test_probe_run_forwarding.py", "tests/test_probe_run_teardown.py"]
+opened_commit = "2fcaa2076ce6540090e0ba9dd8d5c3336d864c33"
+whole_reason = "One wait helper replaces three loops, and its callers move with it."

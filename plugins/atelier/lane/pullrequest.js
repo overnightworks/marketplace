@@ -58,12 +58,10 @@ async function relayBodyFile({ file, courierLabel, ...step }) {
   const { brief, before } = textCourier({ text: pullRequestBody(), subject: 'the pull request body of one lane', file, worktree: A.worktree, label: courierLabel })
   return await relay({ ...step, brief, before })
 }
-// What the head does about a refused open; a pull request that exists becomes the lane's, so the resume names it.
+// What the head does about a refused open, by whether a pull request exists.
 function repairOfOpen(relayed, file) {
-  const number = relayed?.values?.number
-  if (Number.isInteger(number)) {
-    run.pr = number
-    return `Pull request #${number} exists: edit its body at ${file} until \`aco check ${number}\` accepts it, then start a new run with ${runForm()}, which reads the live body.`
+  if (Number.isInteger(run.pr)) {
+    return `Pull request #${run.pr} exists: edit its body at ${file} until \`aco check ${run.pr}\` accepts it, then start a new run with ${runForm()}, which reads the live body.`
   }
   const byHand = relayed?.values?.body?.code
     ? `Open it by hand with a body that names no local path (the body file is ${file})`
@@ -78,6 +76,8 @@ export async function openPullRequest() {
   const relayed = await relayBodyFile({ file, label: 'open', phase: 'Open', step: 'open', relayArgs: [A.item, A.branch, A.repo || '', file, 'open'], nonce: 'open', courierLabel: 'pr-body' })
   const problem = openProblem(relayed)
   if (problem) {
+    // A pull request that exists, as this step or the branch step found it, becomes the lane's, so the resume names it.
+    run.pr = relayed?.values?.number ?? run.branchPull ?? run.pr
     return await openResult('awaiting-head', 'open', { reason: `the pull request did not open: ${problem}${printedLine(relayed)}. ${repairOfOpen(relayed, file)}` })
   }
   run.pr = relayed.values.number

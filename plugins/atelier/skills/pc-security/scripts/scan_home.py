@@ -436,7 +436,7 @@ def why_full(previous: State, version: str, now: float, requested: bool) -> str 
     if previous.scanner != version:
         return "quality changed since the last full scan"
     if now - previous.last_full > FULL_SCAN_AGE_SECONDS:
-        return "the last full scan is over 30 days old"
+        return f"the last full scan is over {FULL_SCAN_AGE_SECONDS // (24 * 3600)} days old"
     return None
 
 
@@ -702,5 +702,5 @@ def main(argv: Sequence[str] | None = None, clock: Callable[[], float] = time.ti
         return 2
 
 
-if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own
+if __name__ == "__main__":
     sys.exit(main())

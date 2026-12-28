@@ -228,5 +228,5 @@ def main(argv: Sequence[str] | None = None, mountinfo: Path = MOUNTINFO) -> int:
     return move(paths)
 
 
-if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own
+if __name__ == "__main__":
     sys.exit(main())

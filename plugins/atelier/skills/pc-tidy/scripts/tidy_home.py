@@ -235,8 +235,8 @@ def propose(entry: Entry, extent: Extent, now: float) -> str:
     if entry.misplaced_kept_file:
         return "move to the Trash: kept files belong in `<repository>/<item>`"
     if now - extent.newest > STALE_SECONDS:
-        return "move to the Trash: nothing in it changed for 90 days"
-    return "keep: it changed within 90 days"
+        return f"move to the Trash: nothing in it changed for {STALE_SECONDS // (24 * 3600)} days"
+    return f"keep: it changed within {STALE_SECONDS // (24 * 3600)} days"
 
 
 def readable_size(size: int) -> str:
@@ -312,5 +312,5 @@ def main(argv: Sequence[str] | None = None, clock: Callable[[], float] = time.ti
         return 2
 
 
-if __name__ == "__main__":  # pragma: no cover - process entry point, no logic of its own
+if __name__ == "__main__":
     sys.exit(main())

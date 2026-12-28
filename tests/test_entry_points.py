@@ -11,6 +11,8 @@ from script_under_test import HOOKS_DIRECTORY, REPOSITORY_ROOT, SCRIPTS_DIRECTOR
 
 RESTART_SCRIPT = REPOSITORY_ROOT / "plugins" / "atelier" / "skills" / "session-restart" / "scripts" / "restart_sessions.py"
 TRASH_SCRIPT = REPOSITORY_ROOT / "plugins" / "atelier" / "skills" / "pc-tidy" / "scripts" / "trash_entries.py"
+SCAN_SCRIPT = REPOSITORY_ROOT / "plugins" / "atelier" / "skills" / "pc-security" / "scripts" / "scan_home.py"
+TIDY_SCRIPT = REPOSITORY_ROOT / "plugins" / "atelier" / "skills" / "pc-tidy" / "scripts" / "tidy_home.py"
 UNREADABLE_EVENT = "not json"
 
 ENTRY_POINTS = [  # program, arguments, standard input, exit status, text its standard output holds
@@ -20,6 +22,8 @@ ENTRY_POINTS = [  # program, arguments, standard input, exit status, text its st
     pytest.param(SCRIPTS_DIRECTORY / "organisation_graph.py", ["--root", str(REPOSITORY_ROOT)], "", 0, "\"roles\"", id="organisation-graph-prints-the-graph"),
     pytest.param(SCRIPTS_DIRECTORY / "install_marketplace.py", ["--help"], "", 0, "usage:", id="install-marketplace-prints-its-usage"),
     pytest.param(RESTART_SCRIPT, ["--help"], "", 0, "usage:", id="restart-sessions-prints-its-usage"),
+    pytest.param(SCAN_SCRIPT, ["--help"], "", 0, "usage:", id="scan-home-prints-its-usage"),
+    pytest.param(TIDY_SCRIPT, ["--help"], "", 0, "usage:", id="tidy-home-prints-its-usage"),
     pytest.param(HOOKS_DIRECTORY / "contract_change.py", [], UNREADABLE_EVENT, 1, "", id="contract-change-fails-on-an-unreadable-event"),
     pytest.param(HOOKS_DIRECTORY / "fleet_plans.py", [], UNREADABLE_EVENT, 1, "", id="fleet-plans-fails-on-an-unreadable-event"),
     pytest.param(HOOKS_DIRECTORY / "resume_cap.py", [], UNREADABLE_EVENT, 1, "", id="resume-cap-fails-on-an-unreadable-event"),

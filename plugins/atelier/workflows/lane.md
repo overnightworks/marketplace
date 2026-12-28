@@ -549,7 +549,8 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   tester's and the tip has moved since the tester started on it (a CI fix, say):
   each finding listed in `resolved` with its evidence, the unchanged tip is
   accepted without a review and the tester runs again on it with those findings;
-  its verdict decides. A CI or review finding of the current tip in the batch, or
+  its verdict decides. Such a finding needs no regression test, and a test run
+  for it that passed needs no failing run before. A CI or review finding of the current tip in the batch, or
   a tester that started on the current tip, fails as above.
 - A fixer answers a finding as removed (dead code or a test that pins nothing)
   without copying a diff: the lane measures the diff of the finding's path in

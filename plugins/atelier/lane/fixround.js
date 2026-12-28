@@ -2,7 +2,7 @@ import { scopeFacts } from './build.js'
 import { MERGEABLE_WHERE, isCiCheckFinding, isCiFinding } from './ci.js'
 import { sameCommit } from './commit.js'
 import { FIX, TEST_STATES, fixerBrief } from './fixbrief.js'
-import { judgeFix, proves } from './fixjudge.js'
+import { RAISED_EARLIER, judgeFix, proves } from './fixjudge.js'
 import { foldInsInRange, inPlaceFollowups, numberFoldIns, recordFoldIns } from './followup.js'
 import { adoptAmendedBody, fixerBodyDuty, pullBodyReading, pullRequestBody, restCheckActions } from './pullrequest.js'
 import { fixProofEntries, foldInStage } from './record.js'
@@ -180,13 +180,18 @@ async function fixAnswerStop(answered, batch) {
 }
 
 // Asks the fixer to answer the batch and judges its answer. Only a readable line of a fixer that was not blocked and ran no failed git command is judged; an error in the judging is the bare problem in place of the answer.
+function raisedEarlier(blocking, carried, tipBeforeFix) {
+  if (carried) return RAISED_EARLIER.carried
+  return raisedByTesterBefore(blocking, tipBeforeFix) ? RAISED_EARLIER.tester : null
+}
+
 async function askFixer({ blocking, foldIn }, { source, round, carried, role, tipBeforeFix }) {
   const nonce = `fix-${run.spent.total}-${tipBeforeFix}`
   const answeredPaths = [...new Set(blocking.map(f => findingPath(f.where)).filter(Boolean))]
   const brief = fixerBrief({ facts: `${laneFacts()} ${driveFacts} ${scopeFacts} ${localCheckFacts} ${turnFacts('fix')}${surfaceFacts()}`, pr: run.pr, bodyDuty: fixerBodyDuty({ pr: run.pr, repoFlag: R, pullBody: pullRequestBody() }), tip: run.tip, source, round, branch: A.branch, blocking: listFindings(blocking), foldIns: numberFoldIns(foldIn), answers: A.answers, worktree: A.worktree })
   const answered = await relay({ label: `fix-${run.spent.total}`, phase: 'Fix', step: 'fix', relayArgs: [tipBeforeFix, pathsArgument(answeredPaths), A.branch, nonce], nonce, brief, answerSchema: FIX, agentOptions: { agentType: 'atelier:code-fixer', ...claudeRole(role) } })
   if (!answered || answered.blocked || answered.problem || answered.commandFailed) return answered
-  return await runPart('lane-relay', judgeFix, { answer: answered, values: answered.values, findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldInEntries: foldIn, tip: run.tip, roots: run.checkoutRoots, worktree: A.worktree, sentPaths: answeredPaths, productionPaths: A.productionPaths, flakeRerunUsed: run.flakeRerunUsed, round, raisedAtEarlierTip: Boolean(carried) || raisedByTesterBefore(blocking, tipBeforeFix) })
+  return await runPart('lane-relay', judgeFix, { answer: answered, values: answered.values, findings: blocking.map(f => ({ ...f, kind: kindOf(f) })), foldInEntries: foldIn, tip: run.tip, roots: run.checkoutRoots, worktree: A.worktree, sentPaths: answeredPaths, productionPaths: A.productionPaths, flakeRerunUsed: run.flakeRerunUsed, round, raisedEarlier: raisedEarlier(blocking, carried, tipBeforeFix) })
 }
 
 export async function fixRound(blocking, source, round, budgetKey, carried, stage = budgetKey) {

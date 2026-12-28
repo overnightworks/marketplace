@@ -417,18 +417,25 @@ test('ci-budget-key: a fix round with green CI that carries only a tester findin
 const testerFailed = { verdict: 'FAIL', blocking: [lateFinding], followups: [] }
 const metByTheCiFix = (finding = 1) => satisfied(lateFinding, 'tests/flow.py already passes at the tip', finding)
 const nothingToDo = (resolved) => ({ ...unchangedFix, head: roundTip(1), resolved })
-const testerAnswersAfterTheCiFix = ({ raised = testerFailed, ciAtAnswer = greenCi(roundTip(1)), resolved = [metByTheCiFix()], retest = PASS } = {}) => {
+const testerAnswersAfterTheCiFix = ({ raised = testerFailed, ciAtAnswer = greenCi(roundTip(1)), resolved = [metByTheCiFix()], regression = [], retest = PASS } = {}) => {
   const tester = heldTester()
   return runLane(resumeArgs, {
     'r0-review': APPROVE, 'e2e-0': tester.answer, 'e2e-1': retest,
     'ci-0': roundRed(0), 'ci-1': ciAtAnswer, 'ci-2': greenCi(roundTip(1)), 'ci-3': greenCi(roundTip(1)),
-    'fix-1': reviewedRoundFix(1), 'r1-review': () => { tester.resolve(raised); return APPROVE }, 'fix-2': nothingToDo(resolved), 'fix-3': nothingToDo(resolved),
+    'fix-1': reviewedRoundFix(1), 'r1-review': () => { tester.resolve(raised); return APPROVE }, 'fix-2': { ...nothingToDo(resolved), regression }, 'fix-3': nothingToDo(resolved),
   })
 }
 
-for (const [what, raised] of [['without a test draft', testerFailed], ['with a test draft', { ...testerFailed, blocking: [{ ...lateFinding, testDraft: '/s/flow_test.py' }] }]]) {
+const testerFailedWithDraft = { ...testerFailed, blocking: [{ ...lateFinding, testDraft: '/s/flow_test.py' }] }
+const draftRun = (after) => [{ finding: 1, test: 'tests/flow.py::t', before: 'passed', after }]
+
+for (const [what, shape] of [
+  ['without a test draft', {}],
+  ['with a test draft', { raised: testerFailedWithDraft }],
+  ['with a test draft, shown met by running it,', { raised: testerFailedWithDraft, regression: draftRun('passed') }],
+]) {
   test(`a tester finding ${what} that a CI fix already met sends the current tip to a new tester`, tolerates, async () => {
-    const { result, launchedAgents, agentCalls } = await testerAnswersAfterTheCiFix({ raised })
+    const { result, launchedAgents, agentCalls } = await testerAnswersAfterTheCiFix(shape)
     assert.equal(result.status, 'ready-to-land', result.reason)
     assert.deepEqual(testerLabels(launchedAgents), ['e2e-0', 'e2e-1'])
     assert.ok(!launchedAgents.includes('r2-review'))
@@ -453,6 +460,12 @@ for (const [what, shape] of [
     assert.deepEqual(testerLabels(launchedAgents), ['e2e-0'])
   })
 }
+
+test('a tester finding claimed met whose test failed on the current tip still fails', tolerates, async () => {
+  const { result } = await testerAnswersAfterTheCiFix({ raised: testerFailedWithDraft, regression: draftRun('failed') })
+  assert.deepEqual([result.status, result.stage], ['failed', 'fix'])
+  assert.match(result.reason, /did not pass after its fix/)
+})
 
 test('an unchanged tip still fails when the tester started on the current tip', tolerates, async () => {
   const { result } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': testerFailed, 'ci-0': greenCi(resumeArgs.tip), 'fix-1': { ...unchangedFix, resolved: [metByTheCiFix()] } })

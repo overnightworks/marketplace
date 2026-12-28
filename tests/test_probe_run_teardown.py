@@ -193,8 +193,9 @@ def test_tears_the_stack_down_once_the_process_that_started_probe_run_is_gone(re
     )
     probe_run_pid = None
     try:
-        stack.wait_until_ready()
+        wait_for(lambda: pid_file.exists() and pid_file.read_text().endswith("\n"), "probe-run's pid")
         probe_run_pid = int(pid_file.read_text())
+        stack.wait_until_ready()
         starter.kill()
         starter.wait(timeout=10)
         wait_for(stack.torn_down.exists, "the stack to tear down", DEATH_SIGNAL_WINDOW)

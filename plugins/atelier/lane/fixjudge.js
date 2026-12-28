@@ -158,7 +158,7 @@ const worktreeRelative = (files, worktree) => files.map(f => repoRelative(f, [wo
 // A removal is judged by the size of the diff the printer measured in the fixer's commits, for the path of the finding its proof names, or for the whole range when that finding names no path or its path carries no diff (a check may report where a rule is declared, not where it broke); the raiser reads the diff itself.
 function withReadRemovals(regression, blocking, values, range, sentPaths) {
   const removalOf = (proof) => {
-    const finding = blocking[proof.finding - 1]
+    const finding = blocking.find((_, index) => proves(proof, index))
     const path = finding ? findingPath(finding.where) : ''
     const ofPath = path ? values[`diff${sentPaths.indexOf(path)}`] : null
     const untouched = path && !ofPath?.size

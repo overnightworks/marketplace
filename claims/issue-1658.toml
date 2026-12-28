@@ -1,0 +1,8 @@
+claim_id = "4b0ec4ec53bf46c0bc54ea771b200037"
+agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
+role = "builder"
+base = "81ee4cc6d8231a48234e5f80e8f1961800b22c69"
+branch = "claude/issue-1658-ci-stop-keeps-findings-bare-tmp"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests/lane_workflow_ci.test.mjs", "tests/test_lane_printer.py"]
+opened_commit = "89ce3d68280b68c3628af7092b15b434d7df65c5"
+whole_reason = "Two small corrections in the lane's own code and the bundle built from it."

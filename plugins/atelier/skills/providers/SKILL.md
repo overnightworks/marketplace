@@ -17,7 +17,7 @@ agent does not take itself for a head and run the session-start routine.
 
 ## Version check and smoke check
 
-Proven with codex-cli 0.163.0, grok 1.0.60 and agy 1.6.2; read the installed
+Proven with codex-cli 0.163.0, grok 1.0.60 and agy 1.6.4; read the installed
 versions with `codex --version`, `grok --version` and `agy --version`. On any other version, run the smoke
 check before relying on a command; do not guess. Create the scratch repo with
 its linked worktree outside `/tmp` and the profile's default-writable paths, for
@@ -136,22 +136,23 @@ the writer merges the already-present `origin/<trunk>`.
 
 ## Antigravity reviewer (read-only)
 
-Proven with agy 1.6.2 except where an older version is named; on any other
+Proven with agy 1.6.4 except where an older version is named; on any other
 version rerun the smoke check, in a scratch repository with a linked worktree:
 under the `bwrap` prefix below without agy, shell writes to a tracked file, to
 `<gitdir>/config` and to a new file fail; one agy run with the command below
-reads a file in `$WT`, returns a schema-valid verdict and leaves the repository
-clean. Model from the head contract's "Model routing" section (the Antigravity
+reads a file in `$WT` and one in `$DIFF_DIR`, returns a schema-valid verdict and
+leaves the repository clean. Model from the head contract's "Model routing" section (the Antigravity
 column; today `gemini-4-neon-high`, the effort part of the id; `agy models`
 lists them). `$WT` is the tree under review: agy has no working-directory flag.
 `$SCHEMA` is a JSON schema file for the verdict, `$AGY_DIR` is `~/.gemini`,
-agy's home, and `$SETTINGS` a session settings file.
+agy's home, `$SETTINGS` a session settings file and `$DIFF_DIR` a directory that
+holds only the diff file.
 
 ```bash
 printf '%s\n' '{"permissions":{"allow":[],"deny":["read_url(*)","mcp(*)"]}}' > "$SETTINGS"
 cd "$WT" && bwrap --ro-bind / / --dev-bind /dev /dev --bind "$AGY_DIR" "$AGY_DIR" \
   agy -p "$(cat "$BRIEF")" --model "$MODEL" --mode plan --sandbox \
-  --settings "$SETTINGS" --output-format json --json-schema "$SCHEMA" \
+  --add-dir "$DIFF_DIR" --settings "$SETTINGS" --output-format json --json-schema "$SCHEMA" \
   > "$OUT" 2> "$OUT.err"
 ```
 
@@ -162,16 +163,23 @@ cd "$WT" && bwrap --ro-bind / / --dev-bind /dev /dev --bind "$AGY_DIR" "$AGY_DIR
 - The prompt is an argument (at most 128 KiB, the kernel's limit); stdin is
   ignored when `-p` has a value, and `-p` before another flag swallows the flag
   (1.5.30). There is no `--agent code-reviewer` (`agy agents` lists none), so
-  `$BRIEF` carries the delegated line, the body of
-  `plugins/atelier/agents/code-reviewer.md` and the diff inline.
-- The seat runs no shell command: a shell call, or a read outside `$WT` (of a
-  file in `$AGY_DIR` too), is auto-denied and ends the run: exit 0, status
+  `$BRIEF` carries the delegated line and the body of
+  `plugins/atelier/agents/code-reviewer.md`.
+- The diff reaches the seat as a file in `$DIFF_DIR`, never in the prompt:
+  `$BRIEF` names its absolute path and line count and says to read it whole with
+  the file tool, in as many ranges as it needs, before judging. agy 1.6.4 reads
+  such a file of 358,830 bytes whole. The prompt cannot carry it: an argument has
+  the limit above, and a long prompt on standard input (`--input-format
+  stream-json`) is cut by agy 1.6.4, which still ends exit 0, `SUCCESS`, with a
+  schema-valid verdict.
+- The seat runs no shell command: a shell call, or a read outside `$WT` and the
+  `--add-dir` directories (of a file in `$AGY_DIR` too), is auto-denied and ends the run: exit 0, status
   `SUCCESS`, no `structured_output`, the tool in `denied_actions`. `$BRIEF` says
   that a shell call ends the run without a verdict, so the seat runs no shell
   command, git included, whatever the inlined role says, and reads only with the
-  file tools inside `$WT`; what
-  the seat needs from elsewhere (item text, diff, command output) stands in the
-  brief or in a file under `$WT`.
+  file tools inside `$WT` and
+  `$DIFF_DIR`; what the seat needs from elsewhere (item text, command output)
+  stands in the brief or in a file under one of the two.
 - A denied MCP call returns a tool error and the run continues (1.5.30).
 - The JSON envelope is printed once, at the end; a text run prints nothing while
   working (1.5.30). `--output-format stream-json` prints one `step_update` line

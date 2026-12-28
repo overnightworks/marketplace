@@ -428,8 +428,8 @@ def checkout_commands(*_arguments: str) -> Plan:
 
 
 def land_commands(pull: str, tip: str, _scratch: str, repository: str, _run: str) -> Plan:
-    """The landing, which `run_landing` runs through the kept files, and then the head and merge commit of the pull request as GitHub holds them once aco merged it."""
-    merged_head = ("gh", "api", f"{api(repository)}/pulls/{pull}", "--jq", ".head.sha, .merge_commit_sha")
+    """The landing, which `run_landing` runs through the kept files, and then the head, merge commit and repository name of the pull request as GitHub holds them once aco merged it."""
+    merged_head = ("gh", "api", f"{api(repository)}/pulls/{pull}", "--jq", ".head.sha, .merge_commit_sha, .base.repo.full_name")
     return (("land", ("aco", "land", pull, "--head", tip)), ("merged_head", lambda ran: merged_head if holds_merge(ran["land"].stdout) else ("true",)))
 
 
@@ -437,15 +437,24 @@ def parent_of(ran: Ran) -> str | None:
     return (parsed(ran, "item") or {}).get("parent")
 
 
-def aftermath_commands(item: str, sentence: str) -> Plan:
-    """The item's parent and state, the sentence appended to the parent's now, the parent's body (for its next) and the claim."""
+def is_foreign(parent: str) -> bool:
+    """aco names a parent in another repository `OWNER/REPO#<n>` and one in this repository by an id."""
+    return "/" in parent
+
+
+def aftermath_commands(item: str, _name: str, sentence: str, _foreign_name: str, foreign_sentence: str) -> Plan:
+    """The item's parent and state, the sentence appended to the parent's now, the parent's body (for its next) and the claim. A parent in another repository gets nothing appended when the foreign sentence is empty, this repository's name being unread."""
 
     def for_parent(command: Callable[[str], Command]) -> Callable[[Ran], Command]:
         return lambda ran: command(parent) if (parent := parent_of(ran)) else ("true",)
 
+    def append(parent: str) -> Command:
+        appended = foreign_sentence if is_foreign(parent) else sentence
+        return ("aco", "item", "edit", parent, "--now-append", appended) if appended else ("true",)
+
     return (
         ("item", ("aco", "item", "show", item, "--json")),
-        ("edit", for_parent(lambda parent: ("aco", "item", "edit", parent, "--now-append", sentence))),
+        ("edit", for_parent(append)),
         ("parentbody", for_parent(lambda parent: ("aco", "item", "show", parent, "--json"))),
         ("brief", ("aco", "brief", item, "--json")),
     )
@@ -1063,28 +1072,44 @@ def installed_lane() -> dict[str, Json]:
 
 
 def landing_values(ran: Ran, landing: KeptLanding) -> dict[str, Json]:
-    """Whether aco land has ended and merged, the file that keeps its whole output, the lines of it the lane acts on in full, and once merged the day it ended, the head GitHub holds, the merge commit aco names (else the one GitHub holds) and the sentences of an incomplete follow-up."""
+    """Whether aco land has ended and merged, the file that keeps its whole output, the lines of it the lane acts on in full, and once merged the day it ended, the head and repository name GitHub holds, the merge commit aco names (else the one GitHub holds) and the sentences of an incomplete follow-up."""
     output = ran["land"].stdout
     merged = landing.finished() and holds_merge(output)
     lines = [line for line in land_lines(output) if line.startswith(RELAYED_LAND_PREFIXES)]
     found: dict[str, Json] = {"finished": landing.finished(), "merged": merged, "output": str(landing.output_file), "lines": lines}
     if merged:
-        head, merge_commit = [*(ran["merged_head"].stdout.split() if ran["merged_head"].returncode == 0 else []), "", ""][:2]
+        head, merge_commit, repository = [*(ran["merged_head"].stdout.split() if ran["merged_head"].returncode == 0 else []), "", "", ""][:3]
         found.update(
             date=landing.date(),
             head=head,
+            repository=repository,
             merge=next(iter(MERGE_COMMIT.findall("\n".join(lines))), merge_commit),
             incomplete=[line for line in lines if line.startswith(INCOMPLETE_MERGE_PREFIX)],
         )
     return found
 
 
-def aftermath_values(ran: Ran, item: str) -> dict[str, Json]:
-    """The item's parent and state, and whether the parent's next line names the item."""
+def mentioned_numbers(line: str) -> set[str]:
+    """Every `#<n>` of a line, casefolded, with the `OWNER/REPO` written right before it."""
+    mentions = set()
+    # The number is optional, so no match fails and backtracks: the line is read once.
+    for path, number in re.findall(r"([\w./-]*)(#\d+)?", line):
+        if number:
+            *_, owner, repository = ["", "", *path.split("/")]
+            mentions.add((f"{owner}/{repository}{number}" if owner and repository else number).casefold())
+    return mentions
+
+
+def aftermath_values(ran: Ran, name: str, foreign_name: str) -> dict[str, Json]:
+    """The item's parent and state, whether that parent sits in another repository, and whether its next line names the item as its repository does."""
     shown = parsed(ran, "item") or {}
     parent = shown.get("parent")
-    next_line = (parsed(ran, "parentbody") or {}).get("next") if parent else None
-    return {"parent": parent, "state": shown.get("state"), "parent_next": bool(next_line and re.search(rf"#{item}(?!\d)", next_line))}
+    # A parent in this repository may name the item bare or with this repository, whose name GitHub reads without regard to case.
+    names = (foreign_name,) if is_foreign(parent or "") else (name, foreign_name)
+    next_line = ((parsed(ran, "parentbody") or {}).get("next") or "") if parent else ""
+    mentions = mentioned_numbers(next_line)
+    still_named = any(known.casefold() in mentions for known in names if known)
+    return {"parent": parent, "foreign": is_foreign(parent or ""), "state": shown.get("state"), "parent_next": still_named}
 
 
 def finishing_values(step: str, ran: Ran, rest: list[str]) -> dict[str, Json]:
@@ -1093,7 +1118,7 @@ def finishing_values(step: str, ran: Ran, rest: list[str]) -> dict[str, Json]:
         return {"kept": KeptLanding.of(*rest[:3]).checkout()}
     if step == "land":
         return {"landing": landing_values(ran, KeptLanding.of(*rest[:3]))}
-    return aftermath_values(ran, rest[0]) if step == "aftermath" else {}
+    return aftermath_values(ran, rest[1], rest[3]) if step == "aftermath" else {}
 
 
 def printed_values(step: str, rest: list[str], word: str | None, nonce: str, commands: Commands) -> dict[str, Json]:

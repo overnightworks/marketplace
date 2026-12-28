@@ -259,13 +259,13 @@ here='{tools}'
 echo "$@" >> "$here/calls"
 case "$1 $2" in
   "land "*) [ ! -f "$here/land-sleep" ] || sleep "$(cat "$here/land-sleep")"; cat "$here/land-output"; exit "$(cat "$here/land-code")" ;;
-  "item show") case "$3" in aco-parent) cat "$here/parent-json" ;; *) cat "$here/item-json" ;; esac ;;
+  "item show") case "$3" in aco-parent|*/*) cat "$here/parent-json" ;; *) cat "$here/item-json" ;; esac ;;
   "brief "*) echo '{{"claim": null}}' ;;
 esac
 """
     )
     gh = tools / "gh"
-    gh.write_text(f"#!/bin/sh\nprintf '%s\\n' '{LANDED_HEAD}' '{MERGE_SHA}'\n")
+    gh.write_text(f"#!/bin/sh\nprintf '%s\\n' '{LANDED_HEAD}' '{MERGE_SHA}' 'acme/child'\n")
     for fake in (aco, gh):
         fake.chmod(0o755)
     (tools / "land-output").write_text(f"freed: #7\nnext: #8\nmerged: {MERGE_SHA}\n{LONG_HINT}\n")
@@ -301,6 +301,7 @@ def test_the_land_step_runs_aco_land_once_on_the_given_head_and_a_second_read_pr
     assert first["landing"]["merged"] is True
     assert first["landing"]["head"] == LANDED_HEAD
     assert first["landing"]["merge"] == MERGE_SHA
+    assert first["landing"]["repository"] == "acme/child"
     assert first["landing"]["incomplete"] == []
     assert first["landing"]["lines"] == ["freed: #7", "next: #8", f"merged: {MERGE_SHA}", LONG_HINT]
 
@@ -395,23 +396,37 @@ def test_the_land_step_names_a_landing_that_is_still_running_and_a_later_read_pr
     assert len(landing_calls(landing_tools)) == 1
 
 
-def test_the_aftermath_step_appends_the_sentence_to_the_parent_and_reads_the_item_state_and_the_parent_s_next(
-    tmp_path: Path, landing_tools: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    ("parent", "parent_next", "appended", "still_named"),
+    [
+        ("aco-parent", "Land #7 and #9.", "#7 landed.", True),
+        ("aco-parent", "Land acme/agents#7 and #9.", "#7 landed.", False),
+        ("aco-parent", "Dispatch #6/#7.", "#7 landed.", True),
+        ("aco-parent", "Land Acme/Child#7.", "#7 landed.", True),
+        ("acme/program#3", "Land acme/child#7.", "acme/child#7 landed.", True),
+        ("acme/program#3", "Land Acme/Child#7.", "acme/child#7 landed.", True),
+        ("acme/program#3", "Land #7 and acme/child#70.", "acme/child#7 landed.", False),
+    ],
+    ids=["local-bare", "local-another-repository", "local-after-a-slash", "local-own-qualified", "foreign-qualified", "foreign-qualified-other-case", "foreign-own-number"],
+)
+def test_the_aftermath_step_appends_and_checks_the_next_by_the_name_the_parent_s_repository_reads(
+    tmp_path: Path, landing_tools: Path, capsys: pytest.CaptureFixture[str], parent: str, parent_next: str, appended: str, still_named: bool
 ) -> None:
-    sentence = "#7 landed on 2026-12-07 with PR #1 (5555555); freed: #8."
+    (landing_tools / "item-json").write_text(json.dumps({"state": "closed", "parent": parent}))
+    (landing_tools / "parent-json").write_text(json.dumps({"body": "", "next": parent_next}))
 
-    run_printer(tmp_path, "aftermath", "7", sentence)
+    run_printer(tmp_path, "aftermath", "7", "#7", "#7 landed.", "acme/child#7", "acme/child#7 landed.")
 
     values = json.loads(capsys.readouterr().out)["v"]
     calls = (landing_tools / "calls").read_text().splitlines()
-    assert f"item edit aco-parent --now-append {sentence}" in calls
-    assert (values["parent"], values["state"], values["parent_next"], values["claimed"]) == ("aco-parent", "closed", True, False)
+    assert f"item edit {parent} --now-append {appended}" in calls
+    assert (values["parent"], values["state"], values["parent_next"], values["claimed"]) == (parent, "closed", still_named, False)
 
 
 def test_the_aftermath_step_of_an_item_without_a_parent_writes_nothing(tmp_path: Path, landing_tools: Path, capsys: pytest.CaptureFixture[str]) -> None:
     (landing_tools / "item-json").write_text('{"state": "closed", "parent": null}')
 
-    run_printer(tmp_path, "aftermath", "7", "#7 landed on 2026-12-07 with PR #1 (5555555); freed: none.")
+    run_printer(tmp_path, "aftermath", "7", "#7", "#7 landed.", "acme/child#7", "acme/child#7 landed.")
 
     assert json.loads(capsys.readouterr().out)["v"]["parent"] is None
     assert not [call for call in (landing_tools / "calls").read_text().splitlines() if call.startswith("item edit")]

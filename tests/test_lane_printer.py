@@ -206,8 +206,8 @@ def test_a_pull_request_body_naming_home_or_the_scratch_bare_or_not_or_a_path_be
 
 @pytest.mark.parametrize(
     "template",
-    ["Nothing outside {temporary} changed.", "Nothing outside {temporary}/ changed.", "It works in {temporary}.", "It works in `{temporary}/`, as before.", "See file://{temporary}", "It works in “{temporary}/”.", "Logs go to {temporary}/…"],
-    ids=["bare", "trailing-slash", "sentence-end", "quoted", "file-url", "typographic-quote", "ellipsis"],
+    ["Nothing outside {temporary} changed.", "Nothing outside {temporary}/ changed.", "It works in {temporary}.", "It works in `{temporary}/`, as before.", "See file://{temporary}", "It works in “{temporary}/”.", "Logs go to {temporary}/…", "It works in ‚{temporary}/‘.", "It works in »{temporary}/«.", "It works in ›{temporary}/‹."],
+    ids=["bare", "trailing-slash", "sentence-end", "quoted", "file-url", "typographic-quote", "ellipsis", "german-single-quote", "reversed-guillemet", "reversed-single-guillemet"],
 )
 def test_a_pull_request_body_naming_the_bare_temporary_directory_passes_unchanged(tmp_path: Path, body_file: Path, template: str) -> None:
     text = template.format(temporary=tmp_path / "temporary")

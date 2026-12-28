@@ -503,7 +503,7 @@ def local_path_pattern(root: str, ending: str = r"(?![\w-]|\.\w)") -> re.Pattern
 def local_path_patterns(scratch: str, temporary: str) -> list[re.Pattern[str]]:
     """What a public text never names: the operator's home and the lane's scratch, bare or not, and a path beneath the system temporary directory, whose bare name says nothing about this machine."""
     # Slashes followed only by punctuation and closing marks up to a space or the line's end name no entry.
-    beneath = r"(?=/+(?!/|[.,;:!?'\"`)\]}>”“’»…]*(?:\s|$)))"
+    beneath = r"(?=/+(?!/|[.,;:!?'\"`)\]}>”“‘’»«›‹…]*(?:\s|$)))"
     held = [(os.path.expanduser("~"),), (scratch,), (temporary, beneath), (os.path.realpath(temporary), beneath)]
     return [local_path_pattern(root, *ending) for root, *ending in held if root.rstrip("/")]
 

@@ -193,7 +193,7 @@ def test_a_pull_request_body_naming_the_worktree_by_the_symlinked_name_it_was_st
 
 
 @pytest.mark.parametrize("prefix", ["", "file://"], ids=["path", "file-url"])
-@pytest.mark.parametrize("named", ["home/out.log", "home", "home/", "scratch/out.log", "scratch", "scratch/", "temporary/out.log", "temporary/.cache", "temporary//out.log", "temporary/*.log"])
+@pytest.mark.parametrize("named", ["home/out.log", "home", "home/", "scratch/out.log", "scratch", "scratch/", "temporary/out.log", "temporary/.cache", "temporary//out.log", "temporary/*.log", "temporary/'own dir'/out.log", 'temporary/"$USER"-run/out.log', 'temporary/"$run/out.log', 'temporary/"own dir"/out.log', "temporary/`id -u`/out.log"])
 def test_a_pull_request_body_naming_a_path_under_home_the_scratch_or_the_temporary_directory_is_refused_with_its_line_and_left_unposted(tmp_path: Path, body_file: Path, named: str, prefix: str) -> None:
     text = f"Ran the tests.\nThe log is {prefix}{tmp_path}/{named}\nDone."
     body_file.write_text(text)

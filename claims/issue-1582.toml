@@ -1,8 +1,0 @@
-claim_id = "52376e1deff44e32af73d48310993c46"
-agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
-role = "builder"
-base = "22e203425825b9e20333fcf270000b25db8145ab"
-branch = "claude/issue-1582-met-finding-does-not-fail-the-lane"
-scope = ["docs/ARCHITECTURE.md", "plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests"]
-opened_commit = "5ff56ca53318d91cc9ea41f0f0f5d91d566dbf71"
-whole_reason = "One judgement in the lane's sources, its generated bundle, its documents and its tests."

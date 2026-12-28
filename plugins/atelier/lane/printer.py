@@ -437,9 +437,14 @@ def parent_of(ran: Ran) -> str | None:
     return (parsed(ran, "item") or {}).get("parent")
 
 
+def is_foreign(parent: str) -> bool:
+    """aco names a parent in another repository `OWNER/REPO#<n>` and one in this repository by an id."""
+    return "/" in parent
+
+
 def named_for(parent: str, local: tuple[str, str], foreign: tuple[str, str]) -> tuple[str, str]:
-    """The item's name and the sentence as the parent's repository reads them: aco names a parent in another repository `OWNER/REPO#<n>` and one in this repository by an id."""
-    return foreign if "/" in parent else local
+    """The item's name and the sentence as the parent's repository reads them."""
+    return foreign if is_foreign(parent) else local
 
 
 def aftermath_commands(item: str, name: str, sentence: str, foreign_name: str, foreign_sentence: str) -> Plan:
@@ -1096,7 +1101,7 @@ def aftermath_values(ran: Ran, name: str, foreign_name: str) -> dict[str, Json]:
     named, _ = named_for(parent or "", (name, ""), (foreign_name, ""))
     next_line = (parsed(ran, "parentbody") or {}).get("next") if parent else None
     still_named = bool(named and next_line and named in re.findall(r"(?:[\w.-]+/[\w.-]+)?#\d+", next_line))
-    return {"parent": parent, "foreign": "/" in (parent or ""), "state": shown.get("state"), "parent_next": still_named}
+    return {"parent": parent, "foreign": is_foreign(parent or ""), "state": shown.get("state"), "parent_next": still_named}
 
 
 def finishing_values(step: str, ran: Ran, rest: list[str]) -> dict[str, Json]:

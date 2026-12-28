@@ -268,7 +268,7 @@ esac
     (tools / "land-output").write_text(f"freed: #7\nnext: #8\nmerged: {MERGE_SHA}\n{LONG_HINT}\n")
     (tools / "land-code").write_text("0")
     (tools / "item-json").write_text('{"state": "closed", "parent": "aco-parent"}')
-    (tools / "parent-json").write_text('{"body": "now = \\"x\\"\\nnext = \\"Land #7 and #9.\\""}')
+    (tools / "parent-json").write_text('{"body": "", "next": "Land #7 and #9."}')
     monkeypatch.setenv("PATH", f"{tools}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setattr(printer, "LAND_POLL_INTERVAL_SECONDS", 0.01)
     return tools

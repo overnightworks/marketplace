@@ -25,19 +25,20 @@ async function courierRound(contract = 'a contract\n    an indented line\n\t- a 
   roots.push(root)
   const [home, scratch] = ['home', 'scratch'].map(name => fs.mkdirSync(path.join(root, name)) ?? path.join(root, name))
   const { agentCalls } = await runLane({ ...resumedLane, contract, scratch, risk: 'material' }, { 'r0-review': APPROVE }, options)
+  const configuration = options.configurationDirectory && path.join(root, options.configurationDirectory)
   const prompt = agentCalls['r0-gate'].prompt
   const startLine = commandLinesOf(indented(prompt)).find(line => line.includes('atelier_relay.py '))
   const [command] = startLine.match(/atelier_relay\.py [0-9a-f]{40}(?: '[^']*')+ [0-9a-f]{8}/)
   const [, , token, briefFile] = [...command.matchAll(/'([^']*)'/g)].map(quoted => quoted[1])
   const place = (relative, content, { ageSeconds = 0 } = {}) => {
-    const file = path.join(home, '.claude', relative)
+    const file = path.join(configuration ?? path.join(home, '.claude'), relative)
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, content)
     const moment = new Date(Date.now() - ageSeconds * 1000)
     fs.utimesSync(file, moment, moment)
   }
   const cut = (line = command) => {
-    const ran = spawnSync('bash', ['-c', underCoverage(relayCommandOf(line, options.printerTransform))], { env: { ...process.env, HOME: home }, encoding: 'utf8' })
+    const ran = spawnSync('bash', ['-c', underCoverage(relayCommandOf(line, options.printerTransform))], { env: { ...process.env, HOME: home, CLAUDE_CONFIG_DIR: configuration }, encoding: 'utf8' })
     return { ...ran, briefFile, written: fs.existsSync(briefFile) ? fs.readFileSync(briefFile, 'utf8') : null }
   }
   return { prompt, command, token, get brief() { return courierBriefOf(prompt).brief }, place, cut }
@@ -147,6 +148,14 @@ for (const [name, mangle] of [
     assert.match(ran.stderr, noRecordLine)
   })
 }
+
+test('courier-cuts-brief: with CLAUDE_CONFIG_DIR set, the transcript under that directory gives the brief', async () => {
+  const { prompt, brief, place, cut } = await courierRound(undefined, { configurationDirectory: 'claude [work]' })
+  place(AGENT_TRANSCRIPT, record(indented(prompt)))
+  const ran = cut()
+  assert.equal(ran.status, 0, ran.stderr)
+  assert.equal(ran.written, `${brief}\n`)
+})
 
 test('courier-cuts-brief: a transcript not changed in the last hour is not read', async () => {
   const { prompt, place, cut } = await courierRound()

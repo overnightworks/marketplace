@@ -79,13 +79,21 @@ export function readCi({ values, sentPaths, watched, rerun }) {
   const failing = watcherDecides({ watched, sharedRerun, open, stillRunning }) ? watched.failing : failedCheckFindings(open)
   const withheld = withheldAdvisory(failing, files)
   const ownRed = ownFailing({ shared, red: watched.red, failing: failing.filter(entry => !withheld.includes(entry)), files })
-  const { green, unproven, proven, rulesError, runsError, changedError } = greenProof({ watched, sharedRerun, open, rules, missingRequired, listed, headruns, changed })
+  const proof = greenProof({ watched, sharedRerun, open, rules, missingRequired, listed, headruns, changed })
+  const { unproven, rulesError, runsError, changedError } = proof
+  const readError = ciReadError({ runsError, changedError, rulesError, verdictLogError: sharedGate ? verdictLogError(jobLog, door) : null })
+  // A watcher that is not green and names nothing, over a listing without a failed check, leaves this read alone to settle the round: green, pending, or neither.
+  const unnamed = !watched.green && !watched.failing?.length && !open.some(c => c.bucket === 'fail')
+  const readGreen = unnamed && !listed && !readError && !(headruns.open || []).length
+  const green = proof.green || readGreen
+  const proven = proof.proven || readGreen
   const names = failing.map(f => `"${f.where}"`).join(', ')
   const state = ciState(proven, names)
   const pending = pendingOf({ checks, headruns, open, missingRequired, green, failing })
-  const readError = ciReadError({ runsError, changedError, rulesError, verdictLogError: sharedGate ? verdictLogError(jobLog, door) : null })
   return withDoor({
-    head, uncovered, unclosedParent, shared, withheld, failing, ownRed, green, unproven, readError, pending, proven,
+    head, uncovered, unclosedParent, shared, withheld, failing, ownRed, green, unproven, pending, proven,
+    readError: unnamed ? null : readError,
+    unshown: unnamed && !proven && !pending ? readError || listed : null,
     verdict: ciVerdict(proven, pending),
     sharedOnly: shared.length + withheld.length > 0 && ownRed.length === 0,
     state,

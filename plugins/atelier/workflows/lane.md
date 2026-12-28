@@ -437,7 +437,13 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   but a pending one, a run of the head not completed (the watcher's cap ended
   in a queue) or a required context missing from the listing, whatever failing
   entry the watcher answers, unless it is `mergeable`, is pending: no fixer starts,
-  no fix round is spent and the history records the step as `PENDING`. A green answer whose listing
+  no fix round is spent and the history records the step as `PENDING`. When the answer is
+  not green, names no failing entry and the listing shows no failed check, the CI read
+  alone settles the round, so no fixer starts without a finding: it is green when every
+  listed check passed or was skipped, every required check is listed and passed, no run
+  of the head is open and every reading succeeded; `PENDING` when something is pending or
+  missing; else the run ends awaiting-head at `ci`, its reason naming the failed reading
+  or the check that is neither passed nor pending. A green answer whose listing
   lacks every required context is `PENDING` too: a check such as the verdict
   appears only after the others finish. The watch is bounded, and a bound that is
   spent with a context missing or a check pending is reported as not driven, never
@@ -589,10 +595,11 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   the builder's `body`), and runs `aco check <pr>` once. One refusal lets the
   lane go on: the pull request closes the last open child of its parent (below,
   at the paths outside the claim). A failed or unreachable
-  call, or any other `aco check` refusal, ends awaiting-head at stage `open` with the
-  command the head runs, and the resume is `tip` (`pr` and `tip` when the branch
-  already has a pull request; a pull request list that cannot be read leaves `pr`
-  out), which adopts the pull request that exists. A run with `pr` and `tip` opens nothing.
+  call, or any other `aco check` refusal, ends awaiting-head at stage `open` with what
+  the head does. When the pull request exists, the reason and the resume name `pr` and
+  `tip`, so the next run reads its live body. When none is known, the reason says to open
+  it by hand and start with `pr` and `tip`, or to start with the tip alone, the resume,
+  so that the lane opens it. A run with `pr` and `tip` opens nothing.
 - The local-path check: before `gh pr create` and before a patch the printer rewrites an absolute
   path under the worktree in the body file to its repository-relative form and
   refuses a body that names another path under HOME, the scratch directory or the

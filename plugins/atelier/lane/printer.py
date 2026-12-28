@@ -665,9 +665,14 @@ def run_step_commands(step: str, rest: list[str], commands: Commands) -> Ran:
     return ran
 
 
+def claude_configuration() -> Path:
+    """Claude Code's configuration directory: the one CLAUDE_CONFIG_DIR names, else ~/.claude."""
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+
 # --- the courier's brief ---
 
-TRANSCRIPT_PATTERN = "~/.claude/projects/*/*/subagents/workflows/*/agent-*.jsonl"
+TRANSCRIPT_PATTERN = "projects/*/*/subagents/workflows/*/agent-*.jsonl"
 TRANSCRIPT_MAX_AGE_SECONDS = 3600
 
 
@@ -678,7 +683,7 @@ def brief_checksum(content: bytes) -> str:
 
 def recent_transcripts() -> list[str]:
     """The transcripts of the workflow agents that changed within the hour, newest first; a head session's transcript lies one level up and is never read."""
-    found = glob.glob(os.path.expanduser(TRANSCRIPT_PATTERN))
+    found = glob.glob(os.path.join(glob.escape(str(claude_configuration())), TRANSCRIPT_PATTERN))
     return sorted((path for path in found if time.time() - os.path.getmtime(path) < TRANSCRIPT_MAX_AGE_SECONDS), key=os.path.getmtime, reverse=True)
 
 
@@ -1042,8 +1047,7 @@ def refusal_values(ran: Ran, step: str, nonce: str) -> dict[str, Json]:
 
 def installed_lane() -> dict[str, Json]:
     """The path and build mark of the installed plugin's lane.js, found through the plugin list Claude Code keeps and read only from beneath Claude Code's plugin directory; `err` says why they cannot be read."""
-    configuration = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
-    plugins = os.path.realpath(configuration / "plugins")
+    plugins = os.path.realpath(claude_configuration() / "plugins")
     path = ""
     try:
         listed = json.loads((Path(plugins) / "installed_plugins.json").read_text(encoding="utf-8"))
@@ -1079,9 +1083,8 @@ def aftermath_values(ran: Ran, item: str) -> dict[str, Json]:
     """The item's parent and state, and whether the parent's next line names the item."""
     shown = parsed(ran, "item") or {}
     parent = shown.get("parent")
-    body = (parsed(ran, "parentbody") or {}).get("body", "") if parent else ""
-    next_line = re.search(r'^next = "(.*)"$', body, re.MULTILINE)
-    return {"parent": parent, "state": shown.get("state"), "parent_next": bool(next_line and re.search(rf"#{item}(?!\d)", next_line[1]))}
+    next_line = (parsed(ran, "parentbody") or {}).get("next") if parent else None
+    return {"parent": parent, "state": shown.get("state"), "parent_next": bool(next_line and re.search(rf"#{item}(?!\d)", next_line))}
 
 
 def finishing_values(step: str, ran: Ran, rest: list[str]) -> dict[str, Json]:

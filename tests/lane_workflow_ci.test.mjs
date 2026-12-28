@@ -119,12 +119,6 @@ test('a red watcher answer without findings reaches the fixer with one finding p
   for (const name of failed) assert.match(agentCalls['fix-2'].prompt, new RegExp(`CI check ${name}`))
 })
 
-test('green false with all checks passing does not become ready-to-land', async () => {
-  const { result } = await driveCi(ciAnswer([check(required, 'pass')], { green: false }))
-  assert.notEqual(result.status, 'ready-to-land')
-  assert.equal(result.history.at(-1).verdict, 'RED')
-})
-
 test('ci-relay-line: the CI brief keeps the registration wait, the re-watch rule and the rules read for pacing only, and returns no listing', async () => {
   const { agentCalls } = await driveCi(ciAnswer([check(required, 'pass')]), { ...lane, repo: 'o/n' })
   const brief = agentCalls['ci-0'].prompt

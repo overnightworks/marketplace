@@ -143,14 +143,16 @@ for (const [name, scenario, reason] of [
   ['an aco check refusal', { check_error: refusal }, new RegExp(`aco check ${OPENED_PULL} refused.*${refusal}`)],
   ['an aco check refusal of closing a parent that still holds a slice row', { check_error: `REFUSED: pull request #${OPENED_PULL} closes parent o/n#231 although its body still holds an uncut slice row; cut it or delete the row first` }, /aco check \d+ refused.*uncut slice row/],
 ]) {
-  test(`${name} stops awaiting-head at open with the command to run and a resume of the tip alone`, async () => {
+  test(`${name} stops awaiting-head at open with the command to run and the resume that reads what exists`, async () => {
     const { result, launchedAgents } = await runLane(builtLane, { ...builtApproved, open: scenario }, noWait)
-    assert.deepEqual([result.status, result.stage, result.pr], ['awaiting-head', 'open', null])
+    const pr = scenario?.check_error ? OPENED_PULL : null
+    assert.deepEqual([result.status, result.stage, result.pr], ['awaiting-head', 'open', pr])
     assert.match(result.reason, reason)
     const repair = scenario?.check_error ? new RegExp(`Pull request #${OPENED_PULL} exists: edit its body`) : /gh pr create --head b --title "\$\(gh issue view 1 --json title --jq \.title\)" --body-file \S+pr-body\.md/
     assert.match(result.reason, repair)
     if (scenario?.check_error) assert.doesNotMatch(result.reason, /gh pr create/)
-    assert.deepEqual(result.resume, { tip: resumeTip })
+    assert.match(result.reason, pr ? new RegExp(`start a new run with pr ${pr} and tip ${resumeTip}`) : new RegExp(`open it by hand[\\s\\S]*start a new run with pr and tip, or with tip ${resumeTip} alone so that the lane opens it`, 'i'))
+    assert.deepEqual(result.resume, pr ? { pr, tip: resumeTip } : { tip: resumeTip })
     assert.ok(!launchedAgents.includes('ci-0'))
   })
 }

@@ -227,7 +227,7 @@ test('an aftermath step whose line cannot be read twice leaves the run landed wi
 })
 
 test('a parent whose next still names the landed item says so among the actions', async () => {
-  const { result } = await landingRun({ aftermath: { parent_body: 'next = "Land #1 and dispatch #9."' } })
+  const { result } = await landingRun({ aftermath: { parent_next: 'Land #1 and dispatch #9.' } })
   assert.ok(result.requiredHeadActions.some(action => /next of the parent still names #1/.test(action)), JSON.stringify(result.requiredHeadActions))
 })
 

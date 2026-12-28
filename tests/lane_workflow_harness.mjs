@@ -707,7 +707,16 @@ export const testerFails = { verdict: 'FAIL', blocking: [defectWithoutDraft], fo
 
 export const satisfied = (item, evidence = 'tests/x_test.py already pins it', finding, foldIn = 1) => ({ where: item.where, text: item.text, evidence, ...(finding ? { finding } : { foldIn }) })
 
-export const reachesTheEnd = { 'r1-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
+export const passesTestAndCi = { 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
+export const reachesTheEnd = { 'r1-review': APPROVE, ...passesTestAndCi }
+
+export const reviseOnce = { verdict: 'REVISE', blocking: [{ ...defectWithoutDraft, kind: 'docs' }], followups: [] }
+
+export const productionFix = { 'fix-1': { ...resumeFix, files: ['src/x.py'] } }
+
+export const surfaceLane = { touched_surfaces: ['frontend/src/app.tsx'] }
+
+export const weeklyLimit = "You've hit your weekly limit · resets Nov 20"
 
 export const testGap = { ...finding('t.py:1', 'a behaviour has no test'), kind: 'test-gap' }
 

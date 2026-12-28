@@ -1,7 +1,7 @@
 // A network failure of a relayed printer call is retried; a call that stays unreachable ends the lane awaiting-head, any other error still ends it failed.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, resumeArgs, resumeTip, resumeFix, unchangedFix, resumeFixedTip, defectWithoutDraft, APPROVE, PASS, greenCi, mergeOnlyFix, mergedOnlyTip, noWait, NO_WAIT, withConstants } from './lane_workflow_harness.mjs'
+import { runLane, resumeArgs, resumeTip, resumeFix, unchangedFix, resumeFixedTip, defectWithoutDraft, APPROVE, PASS, greenCi, mergeOnlyFix, mergedOnlyTip, noWait, NO_WAIT, withConstants, reviseOnce } from './lane_workflow_harness.mjs'
 import { MAX_RATE_LIMIT_PAUSES as MAX_PAUSES, MAX_RATE_LIMIT_WAIT_CALLS as MAX_WAIT_CALLS, RATE_LIMIT_PAUSE_SECONDS as FIRST_PAUSE, RATE_LIMIT_RESET_SKEW_SECONDS as WAIT_SKEW, RATE_LIMIT_WAIT_BOUND_SECONDS as WAIT_BOUND } from '../plugins/atelier/lane/relay.js'
 
 const acoMarker = 'error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com'
@@ -34,7 +34,6 @@ test('a scope call that fails every time ends the lane awaiting-head, unreachabl
 
 const forgeDown = { ...acoDown, network_fails: 'always' }
 
-const reviseOnce = { verdict: 'REVISE', blocking: [{ ...defectWithoutDraft, kind: 'docs' }], followups: [] }
 const unreachableAfterFix = [
   ['a fix that commits resumes with the tip before the fix as deltaFrom', { ...resumeFix, regression: [] }, resumeFixedTip, resumeTip],
   ['a fix that commits nothing resumes with no deltaFrom at the unchanged tip', { ...unchangedFix, outside: [{ finding: 1, where: 'PR body' }] }, resumeTip, undefined],

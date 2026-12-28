@@ -1,7 +1,7 @@
 // A fresh reviewer stands in for a gate whose re-check is limited, and for an Opus gate.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, storedLane, APPROVE, PASS, greenCi, finding, resumeArgs, resumeTip, resumeFixedTip, resumeFix, secondFix, tidy, limitLine, limited, reviewFinding, gateFinding } from './lane_workflow_harness.mjs'
+import { runLane, storedLane, APPROVE, PASS, greenCi, finding, resumeArgs, resumeTip, resumeFixedTip, resumeFix, secondFix, tidy, limitLine, limited, reviewFinding, gateFinding, productionFix } from './lane_workflow_harness.mjs'
 
 // ---- a limited gate re-check of a test-only delta is stood in for by a fresh reviewer at the review routing
 const gateRevise = { verdict: 'REVISE', blocking: [gateFinding], followups: [], codexExit: 0 }
@@ -130,7 +130,6 @@ test('gate-stand-in: a lane whose gate was never limited carries no gateUnseen',
 // ---- an Opus gate stand-in runs as a fresh Claude reviewer, retried and repeated like any Claude reviewer
 const opusGateLane = { ...resumeArgs, risk: 'material', productionPaths: ['src/'], routing: { gate: { model: 'opus', effort: 'high' } } }
 const everyGateRun = (launchedAgents) => launchedAgents.filter(label => label.includes('-gate'))
-const productionFix = { 'fix-1': { ...resumeFix, files: ['src/x.py'] } }
 const claudeGateRevise = { verdict: 'REVISE', blocking: [gateFinding], followups: [] }
 const afterProductionFix = { 'e2e-0': PASS, 'ci-0': greenCi(resumeFixedTip), ...productionFix, 'r1-gate': APPROVE }
 

@@ -1,9 +1,8 @@
 // A Claude agent that fails with its account usage limit ends the lane awaiting-head at its stage; any other failure stays failed.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, resumedLane, builtLane, APPROVE, PASS, greenCi, finding } from './lane_workflow_harness.mjs'
+import { runLane, resumedLane, builtLane, APPROVE, PASS, greenCi, finding, weeklyLimit } from './lane_workflow_harness.mjs'
 
-const weeklyLimit = "You've hit your weekly limit · resets Nov 20"
 const limitWordings = [
   ["You've hit your limit · resets 5pm (Europe/Berlin)", '5pm (Europe/Berlin)'],
   ['Opus limit reached', null],

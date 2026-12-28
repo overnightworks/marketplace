@@ -1098,9 +1098,11 @@ def aftermath_values(ran: Ran, name: str, foreign_name: str) -> dict[str, Json]:
     """The item's parent and state, whether that parent sits in another repository, and whether its next line names the item as its repository does."""
     shown = parsed(ran, "item") or {}
     parent = shown.get("parent")
-    named, _ = named_for(parent or "", (name, ""), (foreign_name, ""))
-    next_line = (parsed(ran, "parentbody") or {}).get("next") if parent else None
-    still_named = bool(named and next_line and named in re.findall(r"(?:[\w.-]+/[\w.-]+)?#\d+", next_line))
+    # A parent in this repository may name the item bare or with this repository, whose name GitHub reads without regard to case.
+    names = (foreign_name,) if is_foreign(parent or "") else (name, foreign_name)
+    next_line = ((parsed(ran, "parentbody") or {}).get("next") or "") if parent else ""
+    mentions = {mention.casefold() for mention in re.findall(r"(?:[\w.-]+/[\w.-]+)?#\d+", next_line)}
+    still_named = any(known.casefold() in mentions for known in names if known)
     return {"parent": parent, "foreign": is_foreign(parent or ""), "state": shown.get("state"), "parent_next": still_named}
 
 

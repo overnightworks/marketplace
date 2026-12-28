@@ -399,12 +399,14 @@ def test_the_land_step_names_a_landing_that_is_still_running_and_a_later_read_pr
         ("aco-parent", "Land #7 and #9.", "#7 landed.", True),
         ("aco-parent", "Land acme/agents#7 and #9.", "#7 landed.", False),
         ("aco-parent", "Dispatch #6/#7.", "#7 landed.", True),
+        ("aco-parent", "Land Acme/Child#7.", "#7 landed.", True),
         ("acme/program#3", "Land acme/child#7.", "acme/child#7 landed.", True),
+        ("acme/program#3", "Land Acme/Child#7.", "acme/child#7 landed.", True),
         ("acme/program#3", "Land #7 and acme/child#70.", "acme/child#7 landed.", False),
     ],
-    ids=["local-bare", "local-another-repository", "local-after-a-slash", "foreign-qualified", "foreign-own-number"],
+    ids=["local-bare", "local-another-repository", "local-after-a-slash", "local-own-qualified", "foreign-qualified", "foreign-qualified-other-case", "foreign-own-number"],
 )
-def test_the_aftermath_step_appends_the_sentence_that_names_the_item_as_the_parent_s_repository_does(
+def test_the_aftermath_step_appends_and_checks_the_next_by_the_name_the_parent_s_repository_reads(
     tmp_path: Path, landing_tools: Path, capsys: pytest.CaptureFixture[str], parent: str, parent_next: str, appended: str, still_named: bool
 ) -> None:
     (landing_tools / "item-json").write_text(json.dumps({"state": "closed", "parent": parent}))

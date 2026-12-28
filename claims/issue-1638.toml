@@ -1,0 +1,8 @@
+claim_id = "85632dab683945fea6855c8c5f2890a7"
+agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
+role = "builder"
+base = "020b0cc42d1b641da1fb799b84ea9e2f2cdd81ec"
+branch = "claude/issue-1638-pc-scripts-carry-no-pragma"
+scope = ["plugins/atelier/skills/pc-security/scripts", "plugins/atelier/skills/pc-tidy/scripts", "tests"]
+opened_commit = "0d0db71d53fc81038fc39fef3a78fb2485474974"
+whole_reason = "The three PC scripts and the one test that starts programs as files."

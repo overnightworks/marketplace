@@ -1,7 +1,0 @@
-claim_id = "a3f98dd423e74ab7934008a2d7332118"
-agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
-role = "builder"
-base = "c2f311b92ab04c9bef30e57ce91b8fe2c90e693a"
-branch = "claude/issue-1655-plans-name-gate-loosenings"
-scope = ["docs/contract/HEAD.md", "plugins/atelier/skills/plan-review/SKILL.md"]
-opened_commit = "a47a1804f374bc89d8ce258506c88fd7840db074"

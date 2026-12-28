@@ -1,0 +1,8 @@
+claim_id = "2a73d094367341e5b3740e8a9079483e"
+agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
+role = "builder"
+base = "abb1376abdb0500cbe672f0ff6d35bbc75f2aae5"
+branch = "claude/issue-1566-landing-names-a-foreign-child"
+scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests/lane_workflow_fakes.mjs", "tests/lane_workflow_land.test.mjs", "tests/test_lane_printer.py"]
+opened_commit = "2450d17c1e3003b8c0f2457947d1e798708ac418"
+whole_reason = "The sentence, the check on the parent's next and the bundle built from both name one item in one way."

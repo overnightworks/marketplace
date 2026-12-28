@@ -105,25 +105,30 @@ function headActions({ head: landedHead, merge }, read) {
   return sameCommit(landedHead, run.tip) ? [] : [`pull request #${run.pr} merged at ${landedHead}, not the approved tip ${run.tip}: roll the merge back at once`]
 }
 
+// What the parent's now still lacks: the sentence nothing could write, this repository's name being unread, or the sentence whose write failed.
+function appendActions({ parent, edit }, sentence, localSentence) {
+  if (!parent) return []
+  if (!sentence) return [`the sentence was not appended to the parent ${parent} and its next was not checked: the name of this repository could not be read after the merge; check that its next no longer names item #${A.item}, and append with aco item edit ${parent} --now-append, naming the item and the pull request with their repository (OWNER/REPO#<n>): ${localSentence}`]
+  return edit.code !== 0 ? [`the sentence was not appended to the parent ${parent}: aco item edit exited ${edit.code}: ${edit.err}; append the sentence yourself: aco item edit ${parent} --now-append ${shellQuoted(sentence)}`] : []
+}
+
 // What the aftermath step read and wrote, as the actions the head still owes: the sentence a failed or unresolved write left out, an item still open, a claim still held, a parent whose next still names the item, and each read that failed, which answers nothing.
 // While the parent is unread, the sentence with the repository's name is the one that reads right in every repository.
 function aftermathActions(after, local, foreign) {
   const anywhere = foreign.sentence || `${local.sentence} (when the parent sits in another repository, name the item and the pull request with their repository, OWNER/REPO#<n>)`
   if (!after || after.problem) return [`the aftermath step ${after ? after.problem : 'returned no result'}${printedLine(after)}; read item #${A.item} and its parent, close what is open, and append to the parent's now: ${anywhere}`]
-  const { item, edit, parent, foreign: elsewhere, parentbody, brief, state, claimed, parent_next: parentNext } = after.values
+  const { item, parent, foreign: elsewhere, parentbody, brief, state, claimed, parent_next: parentNext } = after.values
   const claimActions = [
     ...(brief.code !== 0 ? [`the claim of item #${A.item} could not be read after the landing: aco brief exited ${brief.code}: ${brief.err}; read aco status and release it if it is still live`] : []),
     ...(claimed ? [`the claim of item #${A.item} is still live after the landing: read aco status and release it`] : []),
   ]
   if (item.code !== 0) return [`reading item #${A.item} after the merge failed: aco item show exited ${item.code}: ${item.err}; read its state and its parent, and append to the parent's now: ${anywhere}`, ...claimActions]
   const { name, sentence } = elsewhere ? foreign : local
-  const unnamed = parent && !sentence
   return [
-    ...(unnamed ? [`the sentence was not appended to the parent ${parent} and its next was not checked: the name of this repository could not be read after the merge; check that its next no longer names item #${A.item}, and append with aco item edit ${parent} --now-append, naming the item and the pull request with their repository (OWNER/REPO#<n>): ${local.sentence}`] : []),
-    ...(parent && edit.code !== 0 ? [`the sentence was not appended to the parent ${parent}: aco item edit exited ${edit.code}: ${edit.err}; append the sentence yourself: aco item edit ${parent} --now-append ${shellQuoted(sentence)}`] : []),
+    ...appendActions(after.values, sentence, local.sentence),
     ...(state !== 'closed' ? [`item #${A.item} is still open after the merge (state ${state}): the pull request's closing reference should have closed it; find out why and close it`] : []),
     ...claimActions,
-    ...(parent && !unnamed && parentbody.code !== 0 ? [`the next of the parent ${parent} could not be read: aco item show exited ${parentbody.code}: ${parentbody.err}; check that it no longer names ${name}`] : []),
+    ...(parent && sentence && parentbody.code !== 0 ? [`the next of the parent ${parent} could not be read: aco item show exited ${parentbody.code}: ${parentbody.err}; check that it no longer names ${name}`] : []),
     ...(parentNext ? [`the next of the parent still names ${name}: set it to what follows the landing`] : []),
   ]
 }

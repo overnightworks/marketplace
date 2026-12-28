@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import os
+import signal
 from pathlib import Path
 
 import pytest
-from hook_fixtures import HookMachine
+from hook_fixtures import HookMachine, is_running
 
 
 @pytest.fixture
@@ -22,3 +23,12 @@ def real_machine(tmp_path: Path) -> dict[str, str]:
         "PROBE_RUN_LOADAVG_FILE": str(tmp_path / "loadavg"),
         "PROBE_RUN_POLL_SECONDS": "1",
     }
+
+
+@pytest.fixture
+def child_marker(tmp_path: Path):
+    """Where a fake records its child's pid; a child still running after the test is killed."""
+    marker = tmp_path / "child.pid"
+    yield marker
+    if marker.exists() and is_running(pid := int(marker.read_text())):
+        os.kill(pid, signal.SIGKILL)

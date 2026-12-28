@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from hook_fixtures import hanging_tool_with_a_child, install_fake, process_is_gone
+from hook_fixtures import hanging_tool_with_a_child, install_fake, start_returns_once_recorded, wait_until_gone
 from script_under_test import REPOSITORY_ROOT, load_script
 
 scripts = REPOSITORY_ROOT / "plugins" / "atelier" / "skills" / "pc-security" / "scripts"
@@ -102,11 +102,11 @@ def test_a_failing_or_hanging_tool_reads_not_checked_with_its_reason_and_shows_n
     assert "boom" not in str(facts)
 
 
-def test_a_hanging_tool_leaves_no_process_of_its_own_behind(machine, tmp_path):
-    marker = tmp_path / "grandchild.pid"
-    install_fake(tmp_path / "bin", "ss", hanging_tool_with_a_child(marker))
-    facts_by_heading(machine, ss_checks_timing_out_after(5.0))
-    assert process_is_gone(int(marker.read_text()))
+def test_a_hanging_tool_leaves_no_process_of_its_own_behind(machine, tmp_path, monkeypatch, child_marker):
+    install_fake(tmp_path / "bin", "ss", hanging_tool_with_a_child(child_marker))
+    start_returns_once_recorded(monkeypatch, child_marker)
+    facts_by_heading(machine, ss_checks_timing_out_after(0.5))
+    wait_until_gone(int(child_marker.read_text()))
 
 
 def test_a_long_list_is_cut_and_says_how_many_lines_are_left(machine, monkeypatch, tmp_path):

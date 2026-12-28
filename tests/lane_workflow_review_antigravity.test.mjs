@@ -25,7 +25,7 @@ exit "$FAKE_AGY_EXIT"
 // The lane's worktree as a repository: origin/main holds one file, the lane's commit changes it and adds another.
 const LANE_DIFF = { changedLine: 'let answer = 42', addedFile: 'lane-added.txt' }
 function laneRepository(worktree, bulkBytes = 0) {
-  const git = (...args) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: worktree, encoding: 'utf8' })
+  const git = (...args) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: worktree, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: os.devNull } })
   git('init', '-q', '-b', 'main')
   fs.writeFileSync(path.join(worktree, 'src.txt'), 'let answer = 1\n')
   git('add', '.'); git('commit', '-q', '-m', 'base')

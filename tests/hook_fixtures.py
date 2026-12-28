@@ -1,4 +1,4 @@
-"""Arrangement the hook tests and the fake-command tests share: a contract, the delegated line, a hook driver, fake executables and a check whether a process still runs."""
+"""Arrangement the hook tests and the fake-command tests share: a contract, the delegated line, a hook driver, fake executables and the one wait for a condition."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
@@ -135,11 +136,17 @@ def is_running(pid: int) -> bool:
         return False
 
 
-def process_is_gone(pid: int, deadline: float = 10.0) -> bool:
-    end = time.monotonic() + deadline
-    while is_running(pid) and time.monotonic() < end:
+def wait_for(condition: Callable[[], object], what: str, seconds: float = 20) -> None:
+    """Return once `condition` holds; raise an `AssertionError` naming `what` when it does not within `seconds`."""
+    deadline = time.monotonic() + seconds
+    while not condition():
+        if time.monotonic() >= deadline:
+            raise AssertionError(f"waited {seconds} seconds for {what}")
         time.sleep(0.05)
-    return not is_running(pid)
+
+
+def wait_until_gone(pid: int) -> None:
+    wait_for(lambda: not is_running(pid), f"process {pid} to end", 10)
 
 
 def hanging_tool_with_a_child(marker: Path) -> str:
@@ -150,3 +157,24 @@ def hanging_tool_with_a_child(marker: Path) -> str:
         f"open({str(marker)!r}, 'w').write(f'{{child.pid}}\\n')\n"
         "time.sleep(300)\n"
     )
+
+
+def start_returns_once_recorded(monkeypatch: pytest.MonkeyPatch, marker: Path) -> None:
+    """A process counts as started only once it has ended or a pid stands in `marker`, so a time limit that begins
+    with the start cannot run out before the program has recorded its child."""
+
+    class StartedOnceRecorded(subprocess.Popen):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            try:
+                wait_for(
+                    lambda: self.poll() is not None or (marker.exists() and marker.read_text().endswith("\n")),
+                    "the program to record its child",
+                    30,
+                )
+            except AssertionError:
+                with self:
+                    self.kill()
+                raise
+
+    monkeypatch.setattr(subprocess, "Popen", StartedOnceRecorded)

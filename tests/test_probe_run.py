@@ -12,14 +12,13 @@ from pathlib import Path
 
 import pytest
 
-from hook_fixtures import install_fake, is_running
+from hook_fixtures import install_fake, is_running, wait_for, wait_until_gone
 from probe_run_fixtures import (
     INTERRUPTED_STATUS,
     PROBE_RUN,
     end_probe_run,
     free_port,
     live_session_members,
-    wait_for,
     with_system_tool_ahead,
 )
 
@@ -547,24 +546,35 @@ def test_hands_help_after_the_command_on_to_the_command(machine):
     assert result.stdout.split()[-2:] == ["my-stack", "--help"]
 
 
+SLEEPS_AFTER_ANNOUNCING = "#!/bin/sh\ntouch {announcement}\nexec /bin/sleep {seconds}\n"
+
+
 def test_ends_a_wait_without_starting_once_the_process_that_started_it_is_gone(machine, tmp_path):
     set_load(machine, LOAD_LIMIT + 5)
-    install_fake(Path(machine["PATH"].split(":")[0]), "sleep", "#!/bin/sh\n/bin/sleep 0.05\n")
-    output = tmp_path / "orphan.out"
-    starter = subprocess.run(
-        ["sh", "-c", f'{PROBE_RUN} my-stack > {output} 2>&1 & echo $!; /bin/sleep 1'],
-        env=machine, capture_output=True, text=True, timeout=30, check=True,
+    announcement, output = tmp_path / "waiting", tmp_path / "orphan.out"
+    install_fake(
+        Path(machine["PATH"].split(":")[0]), "sleep", SLEEPS_AFTER_ANNOUNCING.format(announcement=announcement, seconds=0.05)
     )
-    orphan = int(starter.stdout)
+    starter = subprocess.Popen(
+        ["sh", "-c", f"{PROBE_RUN} my-stack > {output} 2>&1 & echo $!; wait"], env=machine, stdout=subprocess.PIPE, text=True
+    )
+    orphan = int(starter.stdout.readline())
 
-    wait_for(lambda: not is_running(orphan))
+    try:
+        wait_for(announcement.exists, "probe-run to wait for the load")
+        starter.kill()
+        starter.communicate(timeout=30)
+        wait_until_gone(orphan)
+    finally:
+        starter.kill()
+        starter.wait()
+        if is_running(orphan):
+            os.kill(orphan, signal.SIGKILL)
 
-    assert not is_running(orphan)
     assert "ended during the wait" in output.read_text()
     assert "my-stack" not in output.read_text().splitlines()
 
 
-SLEEPS_AFTER_ANNOUNCING = "#!/bin/sh\ntouch {announcement}\nexec /bin/sleep 30\n"
 ENDS_ITS_STARTER_BEFORE_ARMING = """#!/bin/sh
 starter=$PPID
 kill -9 "$starter"
@@ -605,13 +615,13 @@ def test_ends_a_wait_at_once_on_sigint_without_starting_the_command(machine, tmp
     bin_directory = Path(machine["PATH"].split(":")[0])
     (bin_directory / "timeout").unlink()
     announcement, marker = tmp_path / "waiting", tmp_path / "command-ran"
-    install_fake(bin_directory, "sleep", SLEEPS_AFTER_ANNOUNCING.format(announcement=announcement))
+    install_fake(bin_directory, "sleep", SLEEPS_AFTER_ANNOUNCING.format(announcement=announcement, seconds=30))
     probe = subprocess.Popen(
         [str(PROBE_RUN), "sh", "-c", f"touch {marker}"], env=machine, stderr=subprocess.PIPE, text=True
     )
-    wait_for(announcement.exists)
 
     try:
+        wait_for(announcement.exists, "probe-run to wait for the load")
         probe.send_signal(signal.SIGINT)
         _, stderr = probe.communicate(timeout=10)
     finally:

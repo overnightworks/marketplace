@@ -495,19 +495,20 @@ def command_argument(argument: str) -> str:
     return argument
 
 
-def local_path_pattern(root: str) -> re.Pattern[str]:
-    """The root as a whole path prefix: it starts a path (or a file:// URL) and ends at a separator or the end of a name."""
-    return re.compile(r"(?:(?<![\w./-])|(?<=file://))" + re.escape(root.rstrip("/")) + r"(?![\w-]|\.\w)")
+def local_path_pattern(root: str, ending: str = r"(?![\w-]|\.\w)") -> re.Pattern[str]:
+    """The root as a whole path prefix: it starts a path (or a file:// URL) and, unless another ending is named, ends at a separator or the end of a name."""
+    return re.compile(r"(?:(?<![\w./-])|(?<=file://))" + re.escape(root.rstrip("/")) + ending)
 
 
-def local_path_roots(scratch: str, temporary: str) -> list[str]:
-    """The directories a public text never names: the operator's home, the lane's scratch and the system temporary directory."""
-    held = {os.path.expanduser("~"), scratch, temporary, os.path.realpath(temporary)}
-    return sorted(root for root in held if root.rstrip("/"))
+def local_path_patterns(scratch: str, temporary: str) -> list[re.Pattern[str]]:
+    """What a public text never names: the operator's home and the lane's scratch, bare or not, and a path beneath the system temporary directory, whose bare name says nothing about this machine."""
+    # Slashes followed only by punctuation and then a space, a closing mark or the line's end name no entry.
+    beneath = r"(?=/+(?!/|[.,;:!?]*(?:[\s'\"`)\]}>]|$)))"
+    held = [(os.path.expanduser("~"),), (scratch,), (temporary, beneath), (os.path.realpath(temporary), beneath)]
+    return [local_path_pattern(root, *ending) for root, *ending in held if root.rstrip("/")]
 
 
-def first_local_path_line(text: str, roots: list[str]) -> str | None:
-    patterns = [local_path_pattern(root) for root in roots]
+def first_local_path_line(text: str, patterns: list[re.Pattern[str]]) -> str | None:
     return next((f"line {number}: {line.strip()}" for number, line in enumerate(text.splitlines(), 1) if any(pattern.search(line) for pattern in patterns)), None)
 
 
@@ -523,7 +524,7 @@ def screened_body(file: str, worktrees: list[str], temporary: str) -> Outcome:
     with open(file, encoding="utf-8") as body:
         text = body.read()
     relative = repository_relative(text, worktrees)
-    leak = first_local_path_line(relative, local_path_roots(os.path.dirname(os.path.abspath(file)), temporary))
+    leak = first_local_path_line(relative, local_path_patterns(os.path.dirname(os.path.abspath(file)), temporary))
     if leak:
         return Outcome(stand_in(("screen", file), 1, leak))
     if relative != text:

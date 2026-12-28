@@ -193,14 +193,29 @@ def test_a_pull_request_body_naming_the_worktree_by_the_symlinked_name_it_was_st
 
 
 @pytest.mark.parametrize("prefix", ["", "file://"], ids=["path", "file-url"])
-@pytest.mark.parametrize("directory", ["home", "scratch", "temporary"])
-def test_a_pull_request_body_naming_a_path_under_home_the_scratch_or_the_temporary_directory_is_refused_with_its_line_and_left_unposted(tmp_path: Path, body_file: Path, directory: str, prefix: str) -> None:
-    text = f"Ran the tests.\nThe log is {prefix}{tmp_path / directory}/out.log\nDone."
+@pytest.mark.parametrize("named", ["home/out.log", "home", "home/", "scratch/out.log", "scratch", "scratch/", "temporary/out.log", "temporary/.cache", "temporary//out.log", "temporary/*.log"])
+def test_a_pull_request_body_naming_a_path_under_home_the_scratch_or_the_temporary_directory_is_refused_with_its_line_and_left_unposted(tmp_path: Path, body_file: Path, named: str, prefix: str) -> None:
+    text = f"Ran the tests.\nThe log is {prefix}{tmp_path}/{named}\nDone."
     body_file.write_text(text)
 
     outcome = printer.screened_body(str(body_file), [str(tmp_path / "worktree")], str(tmp_path / "temporary"))
 
-    assert (outcome.returncode, outcome.stderr) == (1, f"line 2: The log is {prefix}{tmp_path / directory}/out.log")
+    assert (outcome.returncode, outcome.stderr) == (1, f"line 2: The log is {prefix}{tmp_path}/{named}")
+    assert body_file.read_text() == text
+
+
+@pytest.mark.parametrize(
+    "template",
+    ["Nothing outside {temporary} changed.", "Nothing outside {temporary}/ changed.", "It works in {temporary}.", "It works in `{temporary}/`, as before.", "See file://{temporary}"],
+    ids=["bare", "trailing-slash", "sentence-end", "quoted", "file-url"],
+)
+def test_a_pull_request_body_naming_the_bare_temporary_directory_passes_unchanged(tmp_path: Path, body_file: Path, template: str) -> None:
+    text = template.format(temporary=tmp_path / "temporary")
+    body_file.write_text(text)
+
+    outcome = printer.screened_body(str(body_file), [str(tmp_path / "worktree")], str(tmp_path / "temporary"))
+
+    assert (outcome.returncode, outcome.stderr) == (0, "")
     assert body_file.read_text() == text
 
 

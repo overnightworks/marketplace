@@ -78,10 +78,13 @@ rest and say so in the report.
   now; when it is not done, add one sentence "reopen when <trigger>".
 - Caller: an open item whose block names no `[caller]`, under an installed aco
   that knows the field (`aco item new --help` lists `--caller`): `type the caller`.
-- Label: an open work item that `HEAD.md` ("Items", Order) names and that
-  `aco board --json` shows at `normal`: `label first`, naming the source; an item
-  carrying `priority:first` whose body names no source in force:
-  `drop the label`.
+- Label (`HEAD.md`, Items, Order): an item carrying `priority:first` whose body
+  names no source in force: `drop the label`. An open work item that
+  `aco board --json` shows at `normal` and whose body names a release it must
+  build in, a fleet standard whose adoption trigger is due, a `MEDIUM` finding
+  that breaks a ruled sentence, or a ruling in force or word of the operator
+  that orders it ahead: `label first`, naming the source. A quoted wish alone
+  gives no verdict; the head that opens the item sets its label.
 - Point: does the problem the item names still exist? If not, `close`.
 - Landed, its only rest a live check only the operator can give: `close` with
   "reopen when <the live fact fails>", clear; the head gives the check its step
@@ -142,6 +145,8 @@ the bracketed field.
   holds — ruling orders plumbing ahead of vision; this item stays pullable`.
 - A label verdict is appended likewise:
   `… — label first|drop the label — <source, or that the body names none>`.
+  The trailing block counts them in one line, zeros included:
+  `labels: <n> label first, <m> drop the label`.
 - Evidence: the merged PR or sha, the overtaking ruling or landing with its
   link, or the false sentence and why it is false. Terse references
   (file:line, PR, sha) suffice. Empty `recovery`/`uncut` lists give no line.

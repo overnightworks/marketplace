@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, resumedLane, APPROVE, finding, resumeArgs, resumeTip, olderTip, limitLine, limited, materialLane, failedAtReview, reviewFinding, gateFinding, failedCourier, productionFix } from './lane_workflow_harness.mjs'
+import { runLane, resumedLane, APPROVE, finding, resumeArgs, resumeTip, olderTip, resumeFix, limitLine, limited, materialLane, failedAtReview, reviewFinding, gateFinding, failedCourier, productionFix } from './lane_workflow_harness.mjs'
 
 // ---- a Codex reviewer or gate that hits its usage limit makes the lane wait
 const limitedGate = { 'r0-review': APPROVE, 'r0-gate': limited() }

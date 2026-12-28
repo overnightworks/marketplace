@@ -6,6 +6,7 @@ import { tip, lane, required, check, ciAnswer, driveCi, briefStates, runLane, re
 const stillQueued = [
   ['only pending checks in the listing', [check(required, 'pending'), check('Python: tests', 'pending'), check('lint', 'pass')], undefined, /"Python: tests", "quality \/ verdict"/],
   ['a head run not completed and a required check missing', [check('lint', 'pass')], [{ status: 'queued', name: 'quality' }], /"quality"/],
+  ['every listed check passed and a head run not completed', [check(required, 'pass')], [{ status: 'queued', name: 'quality' }], /"quality"/],
 ]
 for (const [what, checks, head_runs, named] of stillQueued) {
   test(`ci-pending: a not green answer without failing checks and ${what} ends awaiting-head at ci with no fixer`, async () => {
@@ -69,6 +70,14 @@ test('ci-pending: a not green answer that names no red check over a listing that
   assert.deepEqual(launchedAgents.filter(label => /^fix-/.test(label)), [])
   assert.equal(result.spent.total, 0)
   assert.deepEqual(result.history.filter(entry => entry.by.startsWith('ci-')).map(entry => [entry.verdict, entry.blocking]), [['GREEN', []]])
+})
+
+test('ci-pending: a not green answer that names no red check, with a check pending and a reading failed, ends awaiting-head at ci as PENDING', async () => {
+  const unnamed = unnamedRed([check(required, 'pending')])
+  const read = { changed_code: 1, changed_error: 'HTTP 503' }
+  const { result } = await driveCi(unnamed, lane, read, { 'ci-1': unnamed, 'ci-read-1': read })
+  assert.deepEqual([result.status, result.stage], ['awaiting-head', 'ci'], result.reason)
+  assert.equal(result.history.at(-1).verdict, 'PENDING')
 })
 
 const unshownReads = [

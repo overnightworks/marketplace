@@ -1095,7 +1095,7 @@ def aftermath_values(ran: Ran, name: str, foreign_name: str) -> dict[str, Json]:
     parent = shown.get("parent")
     named, _ = named_for(parent or "", (name, ""), (foreign_name, ""))
     next_line = (parsed(ran, "parentbody") or {}).get("next") if parent else None
-    still_named = bool(named and next_line and re.search(rf"(?<![\w./-]){re.escape(named)}(?!\d)", next_line))
+    still_named = bool(named and next_line and named in re.findall(r"(?:[\w.-]+/[\w.-]+)?#\d+", next_line))
     return {"parent": parent, "foreign": "/" in (parent or ""), "state": shown.get("state"), "parent_next": still_named}
 
 

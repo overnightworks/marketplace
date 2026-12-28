@@ -16,7 +16,7 @@ export const conflictedPathsOf = (blocking) => blocking.filter(isSyncConflictFin
 // or every conflicted path is one the sync's own rules resolve and the list is complete.
 export function syncConflictOf(values, covered) {
   const read = values.conflict
-  if (read?.code !== 1 || !FULL_SHA.test(read.tree || '') || !read.paths?.length) return null
+  if (read?.code !== 1 || !FULL_SHA.test(read.tree) || !read.paths?.length) return null
   const cut = read.count > read.paths.length
   return !cut && read.paths.every(path => covered.includes(path)) ? null : { paths: read.paths, cut }
 }

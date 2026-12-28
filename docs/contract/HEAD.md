@@ -148,9 +148,10 @@ it from its branch and claims after adoption.
   pictured and cut, afresh: elaborated but unpulled work is inventory that rots
   while the vision moves on.
 - **Order.** The label `priority:first` puts an item ahead of new feature work,
-  and only these carry it: a wish the item quotes in the operator's words, a
-  release item, a due conformance item, the item of a `MEDIUM` finding that
-  breaks a ruled sentence, and what a ruling in force or his word orders ahead.
+  and only these carry it: an item opened on the operator's wish, which it
+  quotes, a release item or a due conformance item (Other repositories), the
+  item of a `MEDIUM` finding that breaks a ruled sentence, and what a ruling in
+  force or his word orders ahead.
   The head that opens the item or learns of the order sets the label instead of
   passing `--out-of-order`, names its source in the body, and drops it when the
   source ends. Among labelled items his wish goes first (`--out-of-order` when

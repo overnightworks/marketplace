@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -105,12 +105,12 @@ class TrashScene(HomeScene):
 
 
 @pytest.fixture
-def scene(tmp_path, monkeypatch, capsys) -> TrashScene:
+def scene(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> TrashScene:
     return TrashScene(tmp_path, monkeypatch, capsys)
 
 
 @pytest.fixture
-def stale(scene) -> Path:
+def stale(scene: TrashScene) -> Path:
     """An unplaced entry of the home that every refusal test mixes in and that must stay in place."""
     return scene.plant("old-dir/data.bin").parent
 
@@ -127,7 +127,7 @@ def refusal(path: Path | str, reason: str) -> str:
     return f"{path}: {reason}"
 
 
-def test_listed_entries_of_the_home_of_git_and_of_kept_files_land_in_the_trash_with_their_info(scene):
+def test_listed_entries_of_the_home_of_git_and_of_kept_files_land_in_the_trash_with_their_info(scene: TrashScene):
     entries = [
         scene.plant("old-dir/data.bin").parent,
         scene.plant("git/loose/a.txt").parent,
@@ -152,7 +152,7 @@ def test_listed_entries_of_the_home_of_git_and_of_kept_files_land_in_the_trash_w
     "a-readme-place", "a-checkout", "the-home", "the-git-directory", "a-path-below-a-listed-entry", "a-missing-path",
     "a-path-only-the-kept-page-names",
 ])
-def test_a_path_the_listing_does_not_name_refuses_the_whole_batch(scene, stale, named):
+def test_a_path_the_listing_does_not_name_refuses_the_whole_batch(scene: TrashScene, stale: Path, named: str):
     kept_page = scene.root / "state" / "pc-security" / "tidy.md"
     kept_page.parent.mkdir(parents=True)
     kept_page.write_text("### ~/now-placed\n\n- proposal: move to the Trash\n")
@@ -163,7 +163,7 @@ def test_a_path_the_listing_does_not_name_refuses_the_whole_batch(scene, stale, 
     assert_refused(scene, status, [refusal(path, trash_entries.NOT_LISTED)], [stale])
 
 
-def test_a_relative_path_refuses_the_whole_batch(scene, stale, monkeypatch):
+def test_a_relative_path_refuses_the_whole_batch(scene: TrashScene, stale: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.chdir(scene.home)
 
     status = scene.trash(stale, "old-dir")
@@ -201,7 +201,9 @@ def host_path_links_into_the_entry(scene: TrashScene, entry: Path) -> Path:
     host_path_is_the_entry, host_path_lies_in_the_entry, entry_lies_under_the_host_path, entry_links_into_the_host_path,
     host_path_links_into_the_entry,
 ])
-def test_an_entry_that_touches_a_host_path_refuses_the_whole_batch(scene, stale, arrange):
+def test_an_entry_that_touches_a_host_path_refuses_the_whole_batch(
+    scene: TrashScene, stale: Path, arrange: Callable[[TrashScene, Path], Path],
+):
     entry = scene.plant("git/loose/inner/a.txt").parents[1]
     host_path = arrange(scene, entry)
     scene.print_host_paths(scene.root / "elsewhere" / "other", host_path)
@@ -239,7 +241,9 @@ def host_paths_prints_a_relative_path(scene: TrashScene) -> str:
 @pytest.mark.parametrize("arrange", [
     no_platform_checkout, two_platform_checkouts, mise_missing, host_paths_fails, host_paths_prints_a_relative_path,
 ])
-def test_a_host_path_list_that_cannot_be_read_refuses_the_whole_batch_naming_its_cause(scene, stale, arrange):
+def test_a_host_path_list_that_cannot_be_read_refuses_the_whole_batch_naming_its_cause(
+    scene: TrashScene, stale: Path, arrange: Callable[[TrashScene], str],
+):
     cause = arrange(scene)
 
     status = scene.trash(stale)
@@ -253,7 +257,9 @@ def test_a_host_path_list_that_cannot_be_read_refuses_the_whole_batch_naming_its
     ("browser-data/Default/Cookies", "browser-data"),
     ("apps/chat/profiles/Default/Local State", "apps"),
 ], ids=["is-a-key-store", "holds-a-key-store", "holds-a-profile-at-depth-two", "holds-a-profile-deeper"])
-def test_an_entry_that_is_or_holds_a_key_store_or_a_browser_profile_refuses_the_whole_batch(scene, stale, planted, entry):
+def test_an_entry_that_is_or_holds_a_key_store_or_a_browser_profile_refuses_the_whole_batch(
+    scene: TrashScene, stale: Path, planted: str, entry: str,
+):
     scene.plant(planted)
 
     status = scene.trash(stale, scene.home / entry)
@@ -281,7 +287,9 @@ def stash(scene: TrashScene) -> tuple[Path, Path]:
 
 
 @pytest.mark.parametrize("arrange", [unpushed_nested_repository, unpushed_branch, stash])
-def test_an_entry_holding_a_commit_no_remote_tracking_ref_reaches_refuses_the_whole_batch(scene, stale, arrange):
+def test_an_entry_holding_a_commit_no_remote_tracking_ref_reaches_refuses_the_whole_batch(
+    scene: TrashScene, stale: Path, arrange: Callable[[TrashScene], tuple[Path, Path]],
+):
     entry, repository = arrange(scene)
 
     status = scene.trash(stale, entry)
@@ -289,7 +297,7 @@ def test_an_entry_holding_a_commit_no_remote_tracking_ref_reaches_refuses_the_wh
     assert_refused(scene, status, [refusal(entry, trash_entries.UNPUSHED.format(repository=repository))], [stale])
 
 
-def test_an_entry_holding_a_repository_git_cannot_read_refuses_the_whole_batch(scene, stale):
+def test_an_entry_holding_a_repository_git_cannot_read_refuses_the_whole_batch(scene: TrashScene, stale: Path):
     broken = scene.plant("broken/.git/HEAD", "not a ref\n").parents[1]
 
     status = scene.trash(stale, broken)
@@ -297,7 +305,7 @@ def test_an_entry_holding_a_repository_git_cannot_read_refuses_the_whole_batch(s
     assert_refused(scene, status, [refusal(broken, trash_entries.UNREADABLE_REPOSITORY.format(repository=broken))], [stale])
 
 
-def test_a_repository_git_cannot_read_inside_a_pushed_clone_refuses_the_whole_batch(scene, stale):
+def test_a_repository_git_cannot_read_inside_a_pushed_clone_refuses_the_whole_batch(scene: TrashScene, stale: Path):
     clone = scene.pushed_clone("old-clone")
     broken = clone / "vendor" / "broken"
     (broken / ".git").mkdir(parents=True)
@@ -308,7 +316,7 @@ def test_a_repository_git_cannot_read_inside_a_pushed_clone_refuses_the_whole_ba
     assert_refused(scene, status, [refusal(clone, trash_entries.UNREADABLE_REPOSITORY.format(repository=broken))], [stale])
 
 
-def test_a_pushed_clone_and_a_worktree_whose_git_directory_is_gone_are_moved(scene):
+def test_a_pushed_clone_and_a_worktree_whose_git_directory_is_gone_are_moved(scene: TrashScene):
     clone = scene.pushed_clone("old-clone")
     orphan = scene.plant("old-worktree/.git", f"gitdir: {scene.root / 'gone' / 'worktrees' / 'old'}\n").parent
 
@@ -319,14 +327,16 @@ def test_a_pushed_clone_and_a_worktree_whose_git_directory_is_gone_are_moved(sce
 
 
 @pytest.fixture
-def other_filesystem(scene) -> Iterator[Path]:
+def other_filesystem(scene: TrashScene) -> Iterator[Path]:
     directory = Path(tempfile.mkdtemp(dir="/dev/shm"))
     assert directory.stat().st_dev != scene.home.stat().st_dev, "the test needs /dev/shm on another filesystem than the home"
     yield directory
     shutil.rmtree(directory)
 
 
-def test_a_home_trash_on_another_filesystem_refuses_the_whole_batch(scene, stale, monkeypatch, other_filesystem):
+def test_a_home_trash_on_another_filesystem_refuses_the_whole_batch(
+    scene: TrashScene, stale: Path, monkeypatch: pytest.MonkeyPatch, other_filesystem: Path,
+):
     monkeypatch.setenv("XDG_DATA_HOME", str(other_filesystem))
 
     status = scene.trash(stale)
@@ -340,7 +350,7 @@ def escaped_mount_line(mount_point: Path) -> str:
 
 
 @pytest.mark.parametrize("mounted", ["", "inner"], ids=["is-a-mount-point", "holds-a-mount-point"])
-def test_an_entry_that_is_or_holds_a_mount_point_refuses_the_whole_batch(scene, stale, mounted):
+def test_an_entry_that_is_or_holds_a_mount_point_refuses_the_whole_batch(scene: TrashScene, stale: Path, mounted: str):
     entry = scene.plant("old dir with spaces/inner/a.txt").parents[1]
     scene.mountinfo.write_text(ROOT_MOUNT + escaped_mount_line(Path(os.path.realpath(entry)) / mounted))
 
@@ -350,14 +360,14 @@ def test_an_entry_that_is_or_holds_a_mount_point_refuses_the_whole_batch(scene, 
 
 
 @pytest.fixture
-def unreadable(scene) -> Iterator[Path]:
+def unreadable(scene: TrashScene) -> Iterator[Path]:
     directory = scene.plant("locked-dir/inner/a.txt").parent
     directory.chmod(0)
     yield directory
     directory.chmod(0o755)
 
 
-def test_an_entry_with_a_subtree_it_cannot_read_refuses_the_whole_batch(scene, stale, unreadable):
+def test_an_entry_with_a_subtree_it_cannot_read_refuses_the_whole_batch(scene: TrashScene, stale: Path, unreadable: Path):
     entry = unreadable.parent
 
     status = scene.trash(stale, entry)
@@ -366,14 +376,14 @@ def test_an_entry_with_a_subtree_it_cannot_read_refuses_the_whole_batch(scene, s
 
 
 @pytest.fixture
-def read_only_kept_files(scene) -> Iterator[Path]:
+def read_only_kept_files(scene: TrashScene) -> Iterator[Path]:
     wanderer = scene.plant("git/tmp/wanderer/a.txt").parent
     wanderer.parent.chmod(0o555)
     yield wanderer
     wanderer.parent.chmod(0o755)
 
 
-def test_a_failed_move_stops_the_batch_and_reports_moved_and_not_moved(scene, read_only_kept_files):
+def test_a_failed_move_stops_the_batch_and_reports_moved_and_not_moved(scene: TrashScene, read_only_kept_files: Path):
     first = scene.plant("old-dir/a.txt").parent
     third = scene.plant("later-dir/a.txt").parent
 
@@ -389,7 +399,7 @@ def test_a_failed_move_stops_the_batch_and_reports_moved_and_not_moved(scene, re
     assert f"not moved: {third}" in printed
 
 
-def test_a_missing_gio_moves_and_deletes_nothing(scene, stale):
+def test_a_missing_gio_moves_and_deletes_nothing(scene: TrashScene, stale: Path):
     (scene.bin / "gio").unlink()
 
     status = scene.trash(stale)
@@ -401,7 +411,7 @@ def test_a_missing_gio_moves_and_deletes_nothing(scene, stale):
     assert scene.trashed == set()
 
 
-def test_a_run_outside_claude_code_moves_nothing(scene, stale, monkeypatch):
+def test_a_run_outside_claude_code_moves_nothing(scene: TrashScene, stale: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("CLAUDECODE")
 
     status = scene.trash(stale)
@@ -413,7 +423,7 @@ def test_a_run_outside_claude_code_moves_nothing(scene, stale, monkeypatch):
 
 
 @pytest.mark.parametrize("missing", ["README.md", "mountinfo"], ids=["a-home-without-readme", "an-unreadable-mount-table"])
-def test_a_batch_that_cannot_be_checked_moves_nothing(scene, stale, missing):
+def test_a_batch_that_cannot_be_checked_moves_nothing(scene: TrashScene, stale: Path, missing: str):
     (scene.home / missing if missing == "README.md" else scene.mountinfo).unlink()
 
     status = scene.trash(stale)

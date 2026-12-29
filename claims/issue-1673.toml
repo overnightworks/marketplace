@@ -1,0 +1,8 @@
+claim_id = "19114fc39e114617a42eaf880b29755d"
+agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
+role = "builder"
+base = "cb8e01ee20304d0b7fd98e27d2cddd1387667a97"
+branch = "claude/issue-1673-shared-tests-clean-under-pyright"
+scope = ["pyproject.toml", "tests"]
+opened_commit = "8566a0788189817a8ba3b71dfad7e3b684a427f5"
+whole_reason = "The shared helpers and the tests that take their types from them change together, and no production line changes."

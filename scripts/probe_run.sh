@@ -141,12 +141,17 @@ requested_status=""
 stop_requested=""
 term_sent=""
 first_finished=""
-first_status=0
 # The namespace's first process once it has started the command, which proves its TERM trap is
 # set.
 started_namespace_init() {
   local namespace_init
   namespace_init=$(pgrep -P "$child") && pgrep -P "$namespace_init" >/dev/null && echo "$namespace_init"
+}
+# A signal to the process group ends a sleep at any point. That must not end the shell under set -e,
+# and the sleep's stderr is dropped to keep Bash's report of the killed job off probe-run's.
+sleep_a_stop_may_end() {
+  local seconds=$1
+  { sleep "$seconds"; } 2>/dev/null || true
 }
 # A stop is translated into one TERM: timeout forwards each TERM it gets, so every further one
 # would reach the command as another.
@@ -156,12 +161,12 @@ send_term_once() {
   local target=$child
   # pasta would end at once on TERM, and the namespace's first process, as the init of its pid
   # namespace, drops a TERM it has no handler for, so the TERM waits until that process has started
-  # the command and goes to it; once pasta or the status has ended there is nothing left to wait
-  # for.
+  # the command and goes to it; once pasta or the status reader has ended there is nothing left to
+  # wait for.
   if [[ -n $relay_through_pasta ]]; then
     until target=$(started_namespace_init); do
-      kill -0 "$child" "$status_reader" 2>/dev/null || return 0
-      sleep 0.01
+      kill -0 "$child" 2>/dev/null && kill -0 "$status_reader" 2>/dev/null || return 0
+      sleep_a_stop_may_end 0.01
     done
   fi
   kill -TERM "$target" 2>/dev/null || true
@@ -223,12 +228,16 @@ start_status_reader() {
   status_reader=$!
 }
 
-# wait -n returns early for each trap, so it repeats until one of the children has ended. The
-# ended child's pid and status are left in first_finished and first_status.
+# Returns once one of the children has ended, its pid in first_finished. It tests each child and
+# sleeps between the tests: Bash can miss a child's end around a trap and then block on the other
+# child, and in its POSIX mode wait -n discards the status it saw. A caller collects a status once
+# no child can block it.
 wait_for_first_of() {
-  first_finished=""
-  while [[ -z ${first_finished:-} ]]; do
-    wait -n -p first_finished "$@" && first_status=0 || first_status=$?
+  while true; do
+    for first_finished in "$@"; do
+      kill -0 "$first_finished" 2>/dev/null || return 0
+    done
+    sleep_a_stop_may_end 0.1
   done
 }
 
@@ -245,18 +254,20 @@ command_status() {
 # Reports the command's status once it came through the FIFO, else pasta's own.
 await_command_status() {
   wait_for_first_of "$child" "$status_reader"
-  local pasta_status=$first_status
-  if [[ ${first_finished:-} == "$child" ]]; then
+  local pasta_status
+  if [[ $first_finished == "$child" ]]; then
     # Once the first process has started it holds the FIFO open for writing, so its death ends the
     # reader; before that nothing holds it and the relay opens it itself.
     [[ -e $status_fifo.started ]] || : <>"$status_fifo"
+    wait_for_first_of "$status_reader"
     wait "$status_reader"
+    wait "$child" && pasta_status=0 || pasta_status=$?
     exit "${requested_status:-$(command_status "$pasta_status")}"
   fi
   sleep "$PASTA_GRACE_SECONDS" &
   local grace=$!
   wait_for_first_of "$child" "$grace"
-  if [[ ${first_finished:-} == "$grace" ]]; then
+  if [[ $first_finished == "$grace" ]]; then
     kill -TERM "$child" 2>/dev/null || true
   else
     kill "$grace" 2>/dev/null || true
@@ -275,7 +286,9 @@ supervise() {
   [[ -z $stop_requested ]] || send_term_once
   [[ -z $relay_through_pasta ]] || await_command_status
   wait_for_first_of "$child"
-  exit "${requested_status:-$first_status}"
+  local child_status
+  wait "$child" && child_status=0 || child_status=$?
+  exit "${requested_status:-$child_status}"
 }
 
 # The first argument marks the supervisor that probe-run executes itself as once the wait is over,

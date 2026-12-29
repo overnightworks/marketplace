@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import os
 import signal
 import subprocess
@@ -8,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from hook_fixtures import is_running, wait_for, wait_until_gone
+from hook_fixtures import install_fake, is_running, wait_for, wait_until_gone
 from probe_run_fixtures import (
     INTERRUPTED_STATUS,
     PROBE_RUN,
@@ -31,6 +32,17 @@ trap 'echo term >> {terms}' TERM
 touch {ready}
 for _ in $(seq 40); do /bin/sleep 0.05; done
 """
+HOLDS_ITS_TEARDOWN_UNTIL_RELEASED = """#!/bin/sh
+tear_down() {{
+    touch {terms}
+    while [ ! -e {released} ]; do /bin/sleep 0.05; done
+    touch {torn_down}
+    exit 0
+}}
+trap tear_down TERM
+touch {ready}
+while true; do /bin/sleep 0.05; done
+"""
 IGNORES_TERM = """#!/bin/sh
 trap '' TERM
 touch {ready}
@@ -43,6 +55,11 @@ KILLED_STATUS = 137
 # A cap far beyond DEATH_SIGNAL_WINDOW, so that only a death signal can end the stack inside it.
 LONG_CAP = "120"
 DEATH_SIGNAL_WINDOW = 10
+# A stop to the process group ends probe-run's sleeps; this stand-in makes sure of it whatever a
+# sleep was told to ignore.
+DIES_OF_A_STOP_SIGNAL = """#!/bin/sh
+exec env --default-signal=HUP,TERM /bin/sleep "$@"
+"""
 
 
 @pytest.mark.parametrize(
@@ -56,24 +73,27 @@ DEATH_SIGNAL_WINDOW = 10
         pytest.param(signal.SIGTERM, TERMINATED_STATUS, True, id="term-to-the-process-group"),
     ],
 )
-def test_tears_the_stack_down_on_a_signal_and_reports_it(
+def test_tears_the_stack_down_on_a_signal_and_reports_it_without_a_job_report(
     real_machine: dict[str, str], tmp_path: Path, signal_number: signal.Signals, status: int, to_process_group: bool
 ):
     stack = Stack(tmp_path, TEARS_DOWN_ON_EXIT_AND_TERM)
-    probe = start_stack_under_probe_run(real_machine, stack)
+    machine = with_system_tool_ahead(real_machine, tmp_path, "sleep", DIES_OF_A_STOP_SIGNAL)
+    probe = start_stack_under_probe_run(machine, stack)
 
     try:
         if to_process_group:
             os.killpg(probe.pid, signal_number)
         else:
             probe.send_signal(signal_number)
-        probe.communicate(timeout=10)
+        _, error_output = probe.communicate(timeout=10)
         wait_for(lambda: not live_session_members(probe.pid), "every process of probe-run to end", DEATH_SIGNAL_WINDOW)
     finally:
         end_probe_run(probe)
 
     assert probe.returncode == status
     assert stack.torn_down.exists()
+    # Bash's report of a killed job names the command it ran.
+    assert "sleep" not in error_output
 
 
 HIDES_CHILDREN_UNTIL_VISIBLE = """#!/bin/sh
@@ -102,6 +122,103 @@ def test_a_term_before_pasta_has_a_visible_child_still_reaches_the_command(real_
         end_probe_run(probe)
 
     assert stack.torn_down.exists()
+
+
+ENDS_ONCE_RELEASED = """#!/bin/sh
+echo "$PPID" > {relay}
+touch {ready}
+while [ ! -e {released} ]; do /bin/sleep 0.05; done
+"""
+SHOWS_NO_CHILDREN = """#!/bin/sh
+touch {asked}
+exit 1
+"""
+# The first sleep the relay takes once it has looked for pasta's children lasts until a signal ends it.
+HOLDS_ONE_SLEEP_OF_THE_RELAY = """#!/bin/sh
+if [ -e {asked} ] && [ ! -e {held} ] && [ "$PPID" = "$(cat {relay})" ]; then
+  touch {held}
+  exec env --default-signal=HUP /bin/sleep 60
+fi
+exec /bin/sleep "$@"
+"""
+
+
+@pytest.mark.parametrize(
+    ("hung_up_too", "status"),
+    [
+        pytest.param(False, TERMINATED_STATUS, id="term"),
+        pytest.param(True, HUNG_UP_STATUS, id="term-then-hangup-to-the-process-group"),
+    ],
+)
+def test_a_term_ends_probe_run_when_pasta_ends_before_it_starts_the_command(
+    real_machine: dict[str, str], tmp_path: Path, hung_up_too: bool, status: int
+) -> None:
+    """The stand-in pasta never starts the command. It ends once the relay, which the TERM reached,
+    looks for the command inside it, or once a hangup has ended the relay's sleep between two looks."""
+    stack = Stack(tmp_path, TEARS_DOWN_ON_EXIT_AND_TERM)
+    relay, asked, held = tmp_path / "relay", tmp_path / "relay-asked-for-children", tmp_path / "relay-sleeps"
+    released = tmp_path / "pasta-may-end" if hung_up_too else asked
+    temporary = tmp_path / "temporary"
+    temporary.mkdir()
+    machine = with_system_tool_ahead(
+        real_machine, tmp_path, "pasta", ENDS_ONCE_RELEASED.format(relay=relay, ready=stack.ready, released=released)
+    )
+    install_fake(tmp_path / "bin", "pgrep", SHOWS_NO_CHILDREN.format(asked=asked))
+    if hung_up_too:
+        install_fake(tmp_path / "bin", "sleep", HOLDS_ONE_SLEEP_OF_THE_RELAY.format(relay=relay, asked=asked, held=held))
+    kill_after = str(DEATH_SIGNAL_WINDOW)
+    probe = start_stack_under_probe_run({**machine, "TMPDIR": str(temporary)}, stack, kill_after, LONG_CAP)
+
+    try:
+        probe.send_signal(signal.SIGTERM)
+        if hung_up_too:
+            wait_for(held.exists, "the relay to sleep between two looks")
+            os.killpg(probe.pid, signal.SIGHUP)
+            released.touch()
+        probe.communicate(timeout=DEATH_SIGNAL_WINDOW)
+        wait_for(lambda: not live_session_members(probe.pid), "every process of probe-run to end", DEATH_SIGNAL_WINDOW)
+    finally:
+        end_probe_run(probe)
+
+    assert probe.returncode == status
+    assert list(temporary.iterdir()) == []
+
+
+RUNS_UNTIL_SIGNALLED = """#!/bin/sh
+echo "$PPID $$" > {processes}
+touch {ready}
+while true; do /bin/sleep 0.05; done
+"""
+
+
+# Bash misses the end only in some runs, about one in three, so the arrangement repeats.
+@pytest.mark.parametrize("attempt", range(25))
+def test_a_term_ends_probe_run_when_pasta_ends_together_with_it(
+    real_machine: dict[str, str], tmp_path: Path, attempt: int
+) -> None:
+    """The stopped relay finds pasta's end and the TERM pending at once when it continues."""
+    stack = Stack(tmp_path, TEARS_DOWN_ON_EXIT_AND_TERM)
+    processes = tmp_path / "relay-and-pasta"
+    temporary = tmp_path / "temporary"
+    temporary.mkdir()
+    machine = with_system_tool_ahead(
+        real_machine, tmp_path, "pasta", RUNS_UNTIL_SIGNALLED.format(processes=processes, ready=stack.ready)
+    )
+    probe = start_stack_under_probe_run({**machine, "TMPDIR": str(temporary)}, stack)
+
+    try:
+        relay, pasta = map(int, processes.read_text().split())
+        os.kill(relay, signal.SIGSTOP)
+        os.killpg(probe.pid, signal.SIGTERM)
+        wait_until_gone(pasta)
+        os.kill(relay, signal.SIGCONT)
+        probe.communicate(timeout=3)
+        wait_for(lambda: not live_session_members(probe.pid), "every process of probe-run to end", DEATH_SIGNAL_WINDOW)
+    finally:
+        end_probe_run(probe)
+
+    assert probe.returncode == TERMINATED_STATUS
+    assert list(temporary.iterdir()) == []
 
 
 def namespace_first_process(session: int) -> int:
@@ -155,6 +272,32 @@ def test_sends_one_term_however_many_stop_signals_arrive(real_machine: dict[str,
         end_probe_run(probe)
 
     assert stack.terms.read_text().splitlines() == ["term"]
+
+
+def test_waits_for_the_teardown_however_many_terms_reach_the_process_group(
+    real_machine: dict[str, str], tmp_path: Path
+) -> None:
+    stack = Stack(tmp_path, HOLDS_ITS_TEARDOWN_UNTIL_RELEASED)
+    probe = start_stack_under_probe_run(real_machine, stack, str(DEATH_SIGNAL_WINDOW), LONG_CAP)
+
+    try:
+        os.killpg(probe.pid, signal.SIGTERM)
+        wait_for(stack.terms.exists, "the teardown to start")
+        # Nothing shows when probe-run has begun to wait for the teardown, so several TERMs follow.
+        for _ in range(5):
+            os.killpg(probe.pid, signal.SIGTERM)
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                probe.wait(timeout=0.3)
+                break
+        ended_during_the_teardown = probe.poll() is not None
+        stack.released.touch()
+        probe.communicate(timeout=DEATH_SIGNAL_WINDOW)
+    finally:
+        end_probe_run(probe)
+
+    assert not ended_during_the_teardown
+    assert stack.torn_down.exists()
+    assert probe.returncode == TERMINATED_STATUS
 
 
 def test_tears_the_stack_down_and_ends_it_when_the_cap_expires(real_machine: dict[str, str], tmp_path: Path):

@@ -392,8 +392,14 @@ def test_a_run_under_the_machine_fixture_never_waits_on_the_systems_pasta(machin
 LINGERS_AFTER_THE_REAL_PASTA = '#!/bin/sh\nPATH=${PATH#*:}\npasta "$@"\nexec /bin/sleep 3600\n'
 
 
-def test_reports_the_commands_status_when_pasta_outlives_its_command(real_machine: dict[str, str], tmp_path: Path):
+@pytest.mark.parametrize(
+    "environment", [pytest.param({}, id="bash-default"), pytest.param({"POSIXLY_CORRECT": "1"}, id="bash-posix-mode")]
+)
+def test_reports_the_commands_status_when_pasta_outlives_its_command(
+    real_machine: dict[str, str], tmp_path: Path, environment: dict[str, str]
+):
     machine = with_system_tool_ahead(real_machine, tmp_path, "pasta", LINGERS_AFTER_THE_REAL_PASTA)
+    machine = {**machine, **environment}
 
     probe = subprocess.Popen(
         [str(PROBE_RUN), "sh", "-c", "exit 7"], env=machine, stderr=subprocess.PIPE, text=True, start_new_session=True

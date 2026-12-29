@@ -183,7 +183,7 @@ def test_a_record_without_a_process_is_stale(machine, capsys):
     assert "stale record 412.json" in printed
 
 
-def test_a_record_of_the_kept_session_with_a_pid_that_is_text_ends_the_run_before_any_signal(machine, capsys):
+def test_a_record_of_the_kept_session_with_a_pid_that_is_text_ends_the_run_before_that_session_is_terminated(machine, capsys):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     machine.record_the_pid_as_text(KEEPER_PID)
 

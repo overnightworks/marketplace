@@ -26,6 +26,7 @@ from agent_line import Refusal
 # The plugin's hooks directory owns how a child process starts; the antigravity tree stages it too.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins" / "atelier" / "hooks"))
 import child_process
+from json_value import Json, JsonObject, json_collection, json_object
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -53,7 +54,7 @@ class OwnedSetting:
 
     path: tuple[str, ...]
     description: str
-    holds: Callable[[object], bool]
+    holds: Callable[[Json], bool]
 
 
 # The shipped file may hold nothing else, and the install removes exactly these from the user file.
@@ -202,31 +203,37 @@ def install_managed_settings(home: Path) -> None:
         print(f"  sudo rm {quoted_drop_in}")
 
 
-def find_unowned_settings(settings: dict) -> list[str]:
+def find_unowned_settings(settings: JsonObject) -> list[str]:
     """Name every shipped path outside OWNED_SETTINGS; a nested key that is not an object counts as unowned."""
-    unowned = []
+    unowned: list[str] = []
     for key, value in settings.items():
         owned_keys = OWNED_SETTINGS.get(key, ())
-        if key not in OWNED_SETTINGS or (owned_keys is not None and not isinstance(value, dict)):
+        if key not in OWNED_SETTINGS:
             unowned.append(key)
         elif owned_keys is not None:
-            unowned.extend(f"{key}.{nested}" for nested in value if nested not in owned_keys)
+            if isinstance(value, dict):
+                unowned.extend(f"{key}.{nested}" for nested in value if nested not in owned_keys)
+            else:
+                unowned.append(key)
     return unowned
 
 
-def find_mistyped_settings(settings: dict) -> list[str]:
+def find_mistyped_settings(settings: JsonObject) -> list[str]:
     """Name every owned shipped value whose type is wrong; only paths that hold a value count."""
-    mistyped = []
+    mistyped: list[str] = []
     for setting in OWNED:
-        value = settings
+        value: Json = settings
         for part in setting.path:
-            value = value.get(part, ABSENT) if isinstance(value, dict) else ABSENT
-        if value is not ABSENT and not setting.holds(value):
-            mistyped.append(f"{'.'.join(setting.path)} must be {setting.description}")
+            if not isinstance(value, dict) or part not in value:
+                break
+            value = value[part]
+        else:
+            if not setting.holds(value):
+                mistyped.append(f"{'.'.join(setting.path)} must be {setting.description}")
     return mistyped
 
 
-def strip_owned_settings_from_user_file(user_file: Path, settings: dict, *, linked: bool) -> None:
+def strip_owned_settings_from_user_file(user_file: Path, settings: JsonObject, *, linked: bool) -> None:
     """Remove the owned settings from the user file once the drop-in links the installed copy, so a value is never in neither layer; writes only when one was there."""
     removed = [path for key, owned_keys in OWNED_SETTINGS.items() for path in remove_owned(settings, key, owned_keys)]
     if not removed:
@@ -238,7 +245,7 @@ def strip_owned_settings_from_user_file(user_file: Path, settings: dict, *, link
     print(f"removed from {user_file}, now shipped: {', '.join(removed)}")
 
 
-def remove_owned(settings: dict, key: str, owned_keys: tuple[str, ...] | None) -> list[str]:
+def remove_owned(settings: JsonObject, key: str, owned_keys: tuple[str, ...] | None) -> list[str]:
     """Delete one owned entry from settings and return its dotted paths; a container this empties goes too."""
     if owned_keys is None:
         return [key] if settings.pop(key, ABSENT) is not ABSENT else []
@@ -251,9 +258,9 @@ def remove_owned(settings: dict, key: str, owned_keys: tuple[str, ...] | None) -
     return removed
 
 
-def read_json_object(path: Path) -> dict:
+def read_json_object(path: Path) -> JsonObject:
     try:
-        settings = json.loads(path.read_text(encoding="utf-8"))
+        settings: Json = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         raise InstallError(f"{path} cannot be read as JSON: {error}") from error
     if not isinstance(settings, dict):
@@ -294,15 +301,15 @@ def install_codex(*, from_checkout: bool) -> None:
         print("codex: not on PATH, skipped")
         return
     wait_for_codex_gap()
+    listed = json_object(run_json([codex, "plugin", "marketplace", "list", "--json"]))
     marketplaces = {
-        entry["name"]: entry
-        for entry in run_json([codex, "plugin", "marketplace", "list", "--json"])["marketplaces"]
+        str(entry["name"]): entry for entry in map(json_object, json_collection(listed["marketplaces"]))
     }
     existing = marketplaces.get(MARKETPLACE)
     if existing is None:
         source = [str(REPO_ROOT)] if from_checkout else [GITHUB_URL, "--ref", "main"]
         run([codex, "plugin", "marketplace", "add", *source])
-    elif existing.get("marketplaceSource", {}).get("sourceType") != "local":
+    elif json_object(existing.get("marketplaceSource", {})).get("sourceType") != "local":
         run([codex, "plugin", "marketplace", "upgrade", MARKETPLACE])
     run([codex, "plugin", "add", PLUGIN])
     print(f"codex: {MARKETPLACE} installed or updated. {CODEX_WAIT_NOTE}")
@@ -461,7 +468,7 @@ def stage_antigravity_plugin(target_dir: Path) -> None:
     )
     # Skill scripts import these hook modules from the sibling hooks directory.
     (target_dir / "hooks").mkdir()
-    for module in ("contract_change.py", "child_process.py"):
+    for module in ("contract_change.py", "child_process.py", "json_value.py"):
         shutil.copy2(ATELIER_PLUGIN / "hooks" / module, target_dir / "hooks" / module)
     agents_dir = target_dir / "agents"
     agents_dir.mkdir()
@@ -491,13 +498,15 @@ def build_antigravity_manifest(source: Path) -> dict[str, object]:
 
 def build_antigravity_mcp_config(source: Path) -> dict[str, object]:
     raw = read_json_object(source)
+    refusal = InstallError(f"{source} field `mcpServers` must be an object of server objects")
     servers = raw.get("mcpServers")
-    if not isinstance(servers, dict) or not all(isinstance(config, dict) for config in servers.values()):
-        raise InstallError(f"{source} field `mcpServers` must be an object of server objects")
-    cleaned = {
-        name: {key: value for key, value in config.items() if not (key == "type" and value == "stdio")}
-        for name, config in servers.items()
-    }
+    if not isinstance(servers, dict):
+        raise refusal
+    cleaned: dict[str, JsonObject] = {}
+    for name, config in servers.items():
+        if not isinstance(config, dict):
+            raise refusal
+        cleaned[name] = {key: value for key, value in config.items() if not (key == "type" and value == "stdio")}
     return {"mcpServers": cleaned}
 
 
@@ -506,12 +515,14 @@ def install_claude(*, from_checkout: bool) -> None:
     if claude is None:
         print("claude: not on PATH, skipped")
         return
-    marketplaces = {entry["name"] for entry in run_json([claude, "plugin", "marketplace", "list", "--json"])}
+    listed = json_collection(run_json([claude, "plugin", "marketplace", "list", "--json"]))
+    marketplaces = {str(json_object(entry)["name"]) for entry in listed}
     if MARKETPLACE in marketplaces:
         run([claude, "plugin", "marketplace", "update", MARKETPLACE])
     else:
         run([claude, "plugin", "marketplace", "add", str(REPO_ROOT) if from_checkout else GITHUB_URL])
-    installed = {entry["id"] for entry in run_json([claude, "plugin", "list", "--json"])}
+    plugins = json_collection(run_json([claude, "plugin", "list", "--json"]))
+    installed = {str(json_object(entry)["id"]) for entry in plugins}
     run([claude, "plugin", "update" if PLUGIN in installed else "install", PLUGIN])
     print(f"claude: {MARKETPLACE} installed or updated")
 
@@ -528,7 +539,7 @@ def run(command: list[str], *, show_output: bool = True) -> subprocess.Completed
     return result
 
 
-def run_json(command: list[str]) -> dict | list:
+def run_json(command: list[str]) -> Json:
     return json.loads(run(command, show_output=False).stdout)
 
 

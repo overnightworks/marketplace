@@ -49,7 +49,7 @@ def pending_updates(output: str) -> list[str]:
 
 
 def disk_volumes(output: str) -> list[str]:
-    volumes = []
+    volumes: list[str] = []
     for row in (line.split() for line in output.splitlines()):
         name, kind, filesystem = (row + ["", ""])[:3]
         if kind in VOLUME_TYPES:

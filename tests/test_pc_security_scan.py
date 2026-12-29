@@ -504,7 +504,12 @@ def test_a_full_scan_runs_on_request_after_quality_changed_and_when_the_last_one
     assert scene.handed() == ["a.txt"]
 
 
-@pytest.mark.parametrize("damage", ["not json", json.dumps({"version": 99})], ids=["unreadable", "other version"])
+@pytest.mark.parametrize(
+    "damage",
+    ["not json", json.dumps({"version": 99}),
+     json.dumps({"version": scan_home.STATE_VERSION, "scanner": "0.30.0", "last_full": "today", "mark": 0, "found": [], "unread": []})],
+    ids=["unreadable", "other version", "a field of another type"],
+)
 def test_a_state_file_that_is_not_this_scripts_stops_the_run_and_is_left_alone(scene, damage):
     scene.state.mkdir()
     (scene.state / scan_home.STATE_FILE).write_text(damage)

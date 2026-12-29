@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from agent_line import Refusal, read_agent_file
+from json_value import Json, text_list
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -72,7 +73,7 @@ def main() -> int:
 
 
 def write_changed_codex_agents(expected: dict[Path, str], *, write: bool) -> list[Path]:
-    changed = []
+    changed: list[Path] = []
     for path, content in expected.items():
         current = path.read_text(encoding="utf-8") if path.exists() else None
         if current == content:
@@ -210,16 +211,17 @@ def load_markdown_agent(path: Path, *, repo_root: Path | None = None) -> Agent |
     )
 
 
-def require_tools(value: object, source: str) -> tuple[str, ...]:
-    if not isinstance(value, list) or not all(isinstance(tool, str) and tool for tool in value):
+def require_tools(value: str | list[str] | None, source: str) -> tuple[str, ...]:
+    if not isinstance(value, list) or not all(value):
         raise Refusal(f"{source} field `tools` must be a list of strings.")
     return tuple(value)
 
 
-def require_nickname_candidates(value: object, source: str) -> tuple[str, ...]:
-    if not isinstance(value, list) or not all(isinstance(item, str) and item.strip() for item in value):
+def require_nickname_candidates(value: Json, source: str) -> tuple[str, ...]:
+    candidates = text_list(value)
+    if candidates is None or not all(candidate.strip() for candidate in candidates):
         raise Refusal(f"{source} metadata `codex_nickname_candidates` must be strings.")
-    return tuple(value)
+    return tuple(candidates)
 
 
 def require_non_empty_string(
@@ -317,7 +319,7 @@ def toml_array(values: tuple[str, ...]) -> str:
 
 def find_stale_generated_codex_files(expected: dict[Path, str]) -> list[Path]:
     expected_paths = set(expected)
-    stale = []
+    stale: list[Path] = []
     if not CODEX_TARGET_DIR.exists():
         return stale
     for path in sorted(CODEX_TARGET_DIR.glob("*.toml")):

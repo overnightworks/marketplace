@@ -17,7 +17,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from command_words import command_of, segments_of
-from pre_tool_use import Answer, Permission, run_pre_tool_use
+from json_value import Json
+from pre_tool_use import Answer, Permission, run_pre_tool_use, tool_input_of
 
 SCRIPT_NAME = "trash_entries.py"
 PYTHON = "python3"
@@ -71,9 +72,9 @@ def literal_paths(command: str) -> list[str] | None:
     return arguments
 
 
-def decide(payload: dict[str, object]) -> Answer | None:
+def decide(payload: Json) -> Answer | None:
     """Return the answer for one Bash event, or None when it does not name the trash script."""
-    command = str(payload["tool_input"].get("command", ""))
+    command = str(tool_input_of(payload).get("command", ""))
     if not names_script(command):
         return None
     paths = literal_paths(command)

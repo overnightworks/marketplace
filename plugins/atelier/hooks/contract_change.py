@@ -23,6 +23,7 @@ from enum import StrEnum
 from pathlib import Path
 
 import child_process
+from json_value import Json, JsonObject, json_object, json_text
 
 BASELINE_SOURCES = frozenset({"startup", "resume", "clear", "fork"})
 COMPACTION_SOURCE = "compact"
@@ -162,13 +163,13 @@ def changes_since(directory: Path, old: Snapshot) -> tuple[str | None, Snapshot]
     return (describe_change(directory, old, new, changed) if changed else None), new
 
 
-def start_session(directory: Path, source: str, previous: SessionState | None) -> SessionState:
+def start_session(directory: Path, source: Json, previous: SessionState | None) -> SessionState:
     role = previous.role if previous and source == "resume" else None
     return SessionState(take_snapshot(directory), role, None)
 
 
 def follow_session(
-    payload: dict[str, object], contract_file: Path, previous: SessionState | None
+    payload: JsonObject, contract_file: Path, previous: SessionState | None
 ) -> tuple[str | None, SessionState]:
     directory = contract_file.parent
     state = previous or SessionState(None, None, None)
@@ -199,17 +200,21 @@ def report_failure(message: str, previous: SessionState | None) -> tuple[str | N
 
 def read_state(state_file: Path) -> SessionState | None:
     try:
-        raw = json.loads(state_file.read_text())
+        raw = json_object(json.loads(state_file.read_text()))
         seen = raw["seen"]
+        last_failure = raw["last_failure"]
         return SessionState(
-            None
-            if seen is None
-            else Snapshot(seen["commit"], dict(seen["blobs"])),
+            None if seen is None else read_snapshot(json_object(seen)),
             None if raw["role"] is None else Role(raw["role"]),
-            raw["last_failure"],
+            last_failure if isinstance(last_failure, str) else None,
         )
     except (OSError, ValueError, KeyError, TypeError):
         return None
+
+
+def read_snapshot(seen: JsonObject) -> Snapshot:
+    blobs = json_object(seen["blobs"])
+    return Snapshot(json_text(seen["commit"]), {name: json_text(blob) for name, blob in blobs.items()})
 
 
 def write_state(state_file: Path, state: Mapping[str, object]) -> None:
@@ -232,7 +237,7 @@ def prune_stale_states(state_directory: Path) -> None:
                 state_file.unlink(missing_ok=True)
 
 
-def print_hint(event: str, hint: str) -> None:
+def print_hint(event: Json, hint: str) -> None:
     sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": hint}}))
     sys.stdout.flush()
 
@@ -245,14 +250,14 @@ def session_state_file(state_directory: Path, session_id: str) -> Path:
 
 
 def main() -> None:
-    payload = json.load(sys.stdin)
+    payload = json_object(json.load(sys.stdin))
     event = payload["hook_event_name"]
     source = payload["source"] if event == "SessionStart" else None
     compacted = source == COMPACTION_SOURCE
     if "agent_id" in payload or (event == "SessionStart" and not compacted and source not in BASELINE_SOURCES):
         return
     state_directory = Path(os.environ["CLAUDE_PLUGIN_DATA"]) / "contract-change"
-    state_file = session_state_file(state_directory, payload["session_id"])
+    state_file = session_state_file(state_directory, json_text(payload["session_id"]))
     previous = read_state(state_file)
     if (compacted or event != "SessionStart") and previous and previous.role is Role.HELPER:
         return

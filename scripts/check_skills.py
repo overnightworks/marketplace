@@ -97,7 +97,7 @@ def read_frontmatter(lines: list[str]) -> dict[str, str]:
         if key in fields:
             raise FrontmatterError(f"frontmatter field {key!r} appears twice")
         if value == FOLDED_BLOCK_MARKER:
-            folded = []
+            folded: list[str] = []
             while index < len(lines) and lines[index].startswith(" "):
                 folded.append(lines[index].strip())
                 index += 1
@@ -123,7 +123,7 @@ def frontmatter_problems(skill: Skill) -> list[str]:
 
 def name_problems(skill: Skill) -> list[str]:
     declared = skill.frontmatter.get("name", "")
-    problems = []
+    problems: list[str] = []
     if not SKILL_NAME_PATTERN.fullmatch(declared):
         problems.append(f"{skill.name}: name {declared!r} does not match {SKILL_NAME_PATTERN.pattern}")
     for word in RESERVED_NAME_WORDS:
@@ -136,7 +136,7 @@ def name_problems(skill: Skill) -> list[str]:
 
 def description_problems(skill: Skill) -> list[str]:
     description = skill.frontmatter.get("description", "")
-    problems = []
+    problems: list[str] = []
     if not description.strip():
         problems.append(f"{skill.name}: description is empty")
     if len(description) > DESCRIPTION_LIMIT:
@@ -151,7 +151,8 @@ def is_relative_file_link(target: str) -> bool:
 
 
 def text_outside_code_fences(body: str) -> str:
-    prose, inside_fence = [], False
+    prose: list[str] = []
+    inside_fence = False
     for line in body.splitlines():
         if line.lstrip().startswith(CODE_FENCE_MARKERS):
             inside_fence = not inside_fence
@@ -161,7 +162,7 @@ def text_outside_code_fences(body: str) -> str:
 
 
 def link_problems(skill: Skill) -> list[str]:
-    problems = []
+    problems: list[str] = []
     for match in MARKDOWN_LINK.finditer(text_outside_code_fences(skill.body)):
         target = match["target"]
         if is_relative_file_link(target) and not (skill.directory / target.partition("#")[0]).exists():

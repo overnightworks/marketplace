@@ -47,6 +47,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "hooks"))
 import child_process
+from json_value import Json, JsonObject, json_collection, json_int, json_number, json_object, json_text
 from system_facts import Fact, collect
 
 QUALITY = "quality"
@@ -112,7 +113,7 @@ PAGE_HEADING = re.compile(r"## ([^(]+)(?: \(.*)?")  # the heading's words before
 STATE_KEY = re.compile(r' *\{?"([a-z_]+)": ')  # a file's line opens its record with the key
 NOT_A_NAME = re.compile(r"[^a-z0-9]+")
 # What a refused keep leaves behind, by the files it kept.
-KEEP_OUTCOMES = {
+KEEP_OUTCOMES: dict[tuple[str, ...], str] = {
     (): "nothing was kept, the next run repeats the scan",
     (STATE_FILE,): "the state was kept, the earlier page was not replaced",
 }
@@ -156,7 +157,7 @@ class State:
     scanner: str = ""
     last_full: float | None = None
     mark: int = 0
-    found: dict[Key, Found] = field(default_factory=dict)
+    found: dict[Key, Found] = field(default_factory=dict[Key, Found])
     unread: frozenset[Key] = frozenset()
 
 
@@ -195,7 +196,7 @@ def escaped(text: str) -> str:
     )
 
 
-def listing(directory: Path) -> list[os.DirEntry]:
+def listing(directory: Path) -> list[os.DirEntry[str]]:
     with os.scandir(directory) as entries:
         return list(entries)
 
@@ -265,7 +266,7 @@ class Survey:
         elif (info.st_dev, info.st_ino) in self.previous.found:
             self.seen[(info.st_dev, info.st_ino)] = path
 
-    def visit(self, entry: os.DirEntry, pending: list[tuple[Path, os.stat_result]], locating: bool) -> None:
+    def visit(self, entry: os.DirEntry[str], pending: list[tuple[Path, os.stat_result]], locating: bool) -> None:
         try:
             info = entry.stat(follow_symlinks=False)
         except FileNotFoundError:
@@ -444,20 +445,31 @@ def load_state(path: Path) -> State:
     if not path.exists():
         return State()
     try:
-        record = json.loads(path.read_text())
+        record = json_object(json.loads(path.read_text()))
         if record["version"] == PER_HIT_STATE_VERSION:
             return State()
         if record["version"] != STATE_VERSION:
             raise ValueError("version")
-        found = {
-            (entry["device"], entry["inode"]): Found(
-                Path(entry["path"]), tuple(RuleHits(rule, count, tuple(lines)) for rule, count, lines in entry["rules"]))
-            for entry in record["found"]
-        }
-        return State(record["scanner"], record["last_full"], record["mark"], found,
-                     frozenset((device, inode) for device, inode in record["unread"]))
-    except (ValueError, KeyError, TypeError):
+        found = dict(read_found(json_object(entry)) for entry in json_collection(record["found"]))
+        last_full = record["last_full"]
+        return State(str(record["scanner"]), None if last_full is None else json_number(last_full),
+                     json_int(record["mark"]), found, frozenset(map(read_key, json_collection(record["unread"]))))
+    except (ValueError, KeyError, TypeError, OverflowError):
         raise ScanFailed(f"the state file {path.name} is not this script's; remove it to start over") from None
+
+
+def read_found(entry: JsonObject) -> tuple[Key, Found]:
+    rules: list[RuleHits] = []
+    for hits in json_collection(entry["rules"]):
+        rule, count, lines = json_collection(hits)
+        rules.append(RuleHits(str(rule), json_int(count), tuple(map(json_int, json_collection(lines)))))
+    key = (json_int(entry["device"]), json_int(entry["inode"]))
+    return key, Found(Path(json_text(entry["path"])), tuple(rules))
+
+
+def read_key(value: Json) -> Key:
+    device, inode = json_collection(value)
+    return json_int(device), json_int(inode)
 
 
 def dump_state(state: State) -> str:
@@ -533,7 +545,7 @@ def skipped_text(skipped: Mapping[str, int]) -> list[str]:
     return [f"{reason}: {count}" for reason, count in sorted(skipped.items())]
 
 
-def render_page(home: Path, state: State, survey: Survey, kind: str, owner_names: Callable[[int], str],
+def render_page(home: Path, state: State, survey: Survey, kind: str, last_full: float, owner_names: Callable[[int], str],
                 facts: Sequence[Fact] = ()) -> str:
     places = findings_by_place(home, list(state.found.values()))
     totals = [
@@ -549,7 +561,7 @@ def render_page(home: Path, state: State, survey: Survey, kind: str, owner_names
     lines = [
         "# pc-security", "", "## Secrets in the home", "",
         f"- scan: {kind}",
-        f"- last full scan: {stamp(state.last_full)}",
+        f"- last full scan: {stamp(last_full)}",
         f"- files handed to quality: {len(survey.handed)}; unchanged since the mark and not handed: {survey.unchanged}",
         "", "## Places with findings (files and hits per top-level entry of the home)", "",
         *(totals or ["- none"]),
@@ -665,15 +677,17 @@ def scan(home: Path, state_directory: Path, requested_full: bool, clock: Callabl
         survey = Survey(home, previous, reason is not None, state_directory).walk()
         judged = judge(survey, scratch)
         full = reason is not None
+        # `why_full` calls a full scan due when no earlier one is recorded, so an earlier time exists otherwise.
+        last_full = started if full or previous.last_full is None else previous.last_full
         state = State(
             version if full else previous.scanner,
-            started if full else previous.last_full,
+            last_full,
             int((started - MARK_SLACK_SECONDS) * 1e9),
             next_found(previous, survey, judged),
             frozenset(candidate.key for candidate, rules in judged.items() if rules is None),
         )
         kind = f"full ({reason})" if full else f"changed files since {stamp(previous.mark / 1e9)}"
-        page = render_page(home, state, survey, kind, owner_name, collect_facts(home))
+        page = render_page(home, state, survey, kind, last_full, owner_name, collect_facts(home))
         keep(state_directory, scratch, {PAGE_FILE: page, STATE_FILE: dump_state(state)})
     finally:
         shutil.rmtree(scratch, ignore_errors=True)

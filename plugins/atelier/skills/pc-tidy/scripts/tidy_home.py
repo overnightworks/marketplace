@@ -144,7 +144,7 @@ def misplaced_kept_files(home: Path, owners: dict[str, Path]) -> list[Entry]:
     kept = home / GIT / KEPT_FILES
     if not kept.is_dir():
         return []
-    misplaced = []
+    misplaced: list[Entry] = []
     for path in child_names(kept):
         if path.name not in owners or not path.is_dir():
             misplaced.append(Entry(path, f"in ~/{GIT}/{KEPT_FILES}, which holds `<repository>/<item>`, and names no repository", True))
@@ -214,7 +214,7 @@ def activity(checkout: Path) -> float:
 
 
 def creator_hints(entry: Path, extent: Extent, owners: dict[str, Path]) -> list[str]:
-    hints = []
+    hints: list[str] = []
     if entry.name in TOOL_STATE:
         hints.append(f"{TOOL_STATE[entry.name]} keeps this itself")
     for repository, checkout in owners.items():

@@ -107,7 +107,7 @@ def parse_targets(text: str) -> tuple[tuple[str, ...], int] | None:
 
 
 def find_references(text: str, contract_names: Iterable[str]) -> list[Reference]:
-    references = []
+    references: list[Reference] = []
     for opening in reference_opening(contract_names).finditer(text):
         rest = text[opening.end() :]
         parsed = parse_targets(rest)
@@ -177,7 +177,7 @@ def check_checkout(checkout: Path, contract_root: Path = REPOSITORY_ROOT) -> Che
     local = load_sections(local_paths)
     if checkout.resolve() == contract_root.resolve():
         local = {**contract, **local}
-    checks = []
+    checks: list[Check] = []
     for path in tracked_text_files(checkout):
         try:
             text = path.read_text(encoding="utf-8")

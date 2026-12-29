@@ -14,7 +14,7 @@ from types import ModuleType
 from typing import TYPE_CHECKING
 
 import pytest
-from json_value import JsonObject, json_collection, json_object, json_text
+from json_value import Json, JsonObject, json_collection, json_object, json_text
 
 from hook_fixtures import hanging_tool_with_a_child, install_fake, start_returns_once_recorded, wait_until_gone
 from quality_fixtures import FAKE_KEY, HomeScene
@@ -526,30 +526,43 @@ def test_a_full_scan_runs_on_request_after_quality_changed_and_when_the_last_one
     assert scene.handed() == ["a.txt"]
 
 
-@pytest.mark.parametrize("damage", ["not json", json.dumps({"version": 99})], ids=["unreadable", "other version"])
-def test_a_state_file_that_is_not_this_scripts_stops_the_run_and_is_left_alone(scene: Scene, damage: str):
-    scene.state.mkdir()
-    (scene.state / scan_home.STATE_FILE).write_text(damage)
-    assert scene.run() == 2
-    assert "remove it to start over" in scene.streams()
-    assert (scene.state / scan_home.STATE_FILE).read_text() == damage
+def state_text(finding: JsonObject | None = None, **fields: Json) -> str:
+    """A state file of the script's form with one finding, the named fields of the record or of its finding replaced."""
+    entry: JsonObject = {"path": "gone.txt", "device": 1, "inode": 1, "rules": [["a-rule", 1, [1]]]}
+    record: JsonObject = {
+        "version": scan_home.STATE_VERSION, "scanner": "0.30.0", "last_full": 1.0, "mark": 0,
+        "found": [entry | (finding or {})], "unread": [[1, 1]],
+    }
+    return json.dumps(record | fields)
 
 
 @pytest.mark.parametrize(
-    ("mark", "device", "count"),
-    [(None, 1, 1), (0, "a device", 1), (0, 1, "many")],
-    ids=["no mark", "a device that is text", "a hit count that is text"],
+    "damage",
+    [
+        pytest.param("not json", id="unreadable"),
+        pytest.param(state_text(version=99), id="other version"),
+        pytest.param(state_text(version=True), id="a version that is a boolean"),
+        pytest.param(state_text(scanner=30), id="a scanner that is a number"),
+        pytest.param(state_text(last_full=None), id="no time of the last full scan"),
+        pytest.param(state_text(mark=None), id="no mark"),
+        pytest.param(state_text(found={}), id="findings that are no list"),
+        pytest.param(state_text(unread=""), id="unread files that are no list"),
+        pytest.param(state_text(unread=[["a device", 1]]), id="an unread device that is text"),
+        pytest.param(state_text({"path": 1}), id="a path that is a number"),
+        pytest.param(state_text({"device": "a device"}), id="a device that is text"),
+        pytest.param(state_text({"inode": 1.5}), id="an inode that is a fraction"),
+        pytest.param(state_text({"rules": [[1, 1, [1]]]}), id="a rule that is a number"),
+        pytest.param(state_text({"rules": [["a-rule", "many", [1]]]}), id="a hit count that is text"),
+        pytest.param(state_text({"rules": [["a-rule", 1, "1"]]}), id="line numbers that are text"),
+        pytest.param(state_text({"rules": [["a-rule", 1, ["1"]]]}), id="a line number that is text"),
+    ],
 )
-def test_a_state_field_of_another_type_that_no_step_reads_does_not_stop_a_full_scan(
-    scene: Scene, mark: int | None, device: int | str, count: int | str,
-):
+def test_a_state_file_that_is_not_this_scripts_stops_the_run_and_is_left_alone(scene: Scene, damage: str):
     scene.state.mkdir()
-    found = [{"path": str(scene.home / "gone.txt"), "device": device, "inode": 1, "rules": [["a-rule", count, [1]]]}]
-    record = {"version": scan_home.STATE_VERSION, "scanner": "0.30.0", "last_full": None, "mark": mark, "found": found, "unread": []}
-    (scene.state / scan_home.STATE_FILE).write_text(json.dumps(record))
-
-    assert scene.run() == 0
-    assert "findings standing: 0;" in scene.streams()
+    (scene.state / scan_home.STATE_FILE).write_text(damage)
+    assert scene.run("--full") == 2
+    assert "remove it to start over" in scene.streams()
+    assert (scene.state / scan_home.STATE_FILE).read_text() == damage
 
 
 @pytest.mark.parametrize(

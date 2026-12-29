@@ -36,7 +36,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "hooks"))
 import child_process
 import contract_change
-from json_value import Json, JsonObject, coerced_integer, json_integer, json_object, json_text
+from json_value import JsonObject, coerced_integer, json_integer, json_object, json_text
 
 # A head waiting on the operator can stay silent for hours, so a repository counts as
 # running at the shutdown when its last session wrote within a day of the last write.
@@ -77,6 +77,10 @@ class SessionStillRunning(RuntimeError):
     pass
 
 
+class DamagedRecord(RuntimeError):
+    """A session record the run cannot act on; the message is the line that names it."""
+
+
 @dataclass(frozen=True)
 class Host:
     """The machine the script acts on: where it reads, and what it does to it."""
@@ -96,7 +100,7 @@ class Host:
 
 @dataclass(frozen=True)
 class LiveSession:
-    pid: Json
+    pid: int
     start: int
     name: str
     session_id: str
@@ -126,7 +130,7 @@ class Repository:
         return self.cwd.is_dir()
 
 
-def process_start(host: Host, pid: Json) -> int | None:
+def process_start(host: Host, pid: int) -> int | None:
     """The start time of the process holding the pid, or None when none does."""
     try:
         stat = (host.proc_root / str(pid) / "stat").read_text()
@@ -135,11 +139,20 @@ def process_start(host: Host, pid: Json) -> int | None:
     return int(stat.rsplit(") ", 1)[1].split()[START_TIME_FIELD])
 
 
-def is_that_session(host: Host, record: JsonObject) -> bool:
+def recorded_pid(record_file: Path, record: JsonObject) -> int:
+    try:
+        return json_integer(record["pid"])
+    except (KeyError, TypeError):
+        raise DamagedRecord(
+            f"session restart: the record {record_file} has no integer pid; nothing was closed or opened"
+        ) from None
+
+
+def is_that_session(host: Host, record: JsonObject, pid: int) -> bool:
     """Whether the pid of the record holds the process that wrote it, in this pid namespace."""
     own_domain = (host.proc_root / "self" / "ns" / "pid").readlink().name
     same_domain = json_text(record["pidDomain"]).split(":", 2)[-1] == own_domain
-    return same_domain and process_start(host, record["pid"]) == coerced_integer(record["procStart"])
+    return same_domain and process_start(host, pid) == coerced_integer(record["procStart"])
 
 
 def is_repository(host: Host, cwd: Path) -> bool:
@@ -147,11 +160,11 @@ def is_repository(host: Host, cwd: Path) -> bool:
     return not cwd.is_relative_to(host.scratch_dir)
 
 
-def session_of(host: Host, record: JsonObject) -> LiveSession:
+def session_of(host: Host, record: JsonObject, pid: int) -> LiveSession:
     cwd = Path(json_text(record["cwd"]))
     transcript = host.projects_dir / str(cwd).replace("/", "-") / f"{record['sessionId']}.jsonl"
     return LiveSession(
-        record["pid"], coerced_integer(record["procStart"]), str(record.get("name", "?")), str(record["sessionId"]), cwd, transcript
+        pid, coerced_integer(record["procStart"]), str(record.get("name", "?")), str(record["sessionId"]), cwd, transcript
     )
 
 
@@ -162,20 +175,23 @@ def live_sessions(host: Host, keep: int) -> tuple[list[LiveSession], list[str]]:
     stale: list[str] = []
     for record_file in host.sessions_dir.glob("*.json"):
         record = json_object(json.loads(record_file.read_text()))
-        if record["pid"] == keep or record.get("kind") != "interactive" or record.get("entrypoint") != "cli":
+        if record.get("kind") != "interactive" or record.get("entrypoint") != "cli":
             continue
-        if not is_repository(host, Path(json_text(record["cwd"]))):
+        pid = recorded_pid(record_file, record)
+        if pid == keep or not is_repository(host, Path(json_text(record["cwd"]))):
             continue
-        if is_that_session(host, record):
-            sessions.append(session_of(host, record))
+        if is_that_session(host, record, pid):
+            sessions.append(session_of(host, record, pid))
         else:
             stale.append(f"stale record {record_file.name} ({record.get('name', '?')}, {record['cwd']}): "
-                         f"pid {record['pid']} is not that session; left alone")
+                         f"pid {pid} is not that session; left alone")
     return sorted(sessions, key=lambda session: str(session.cwd)), sorted(stale)
 
 
 def own_session(host: Host, pid: int) -> LiveSession:
-    return session_of(host, json_object(json.loads((host.sessions_dir / f"{pid}.json").read_text())))
+    record_file = host.sessions_dir / f"{pid}.json"
+    record = json_object(json.loads(record_file.read_text()))
+    return session_of(host, record, recorded_pid(record_file, record))
 
 
 def boot_time(host: Host) -> float:
@@ -291,7 +307,7 @@ def close(host: Host, sessions: tuple[LiveSession, ...]) -> None:
         shell = tab_shell(host, session)
         if shell is not None:
             host.signal(shell, signal.SIGHUP)
-        host.signal(json_integer(session.pid), signal.SIGTERM)
+        host.signal(session.pid, signal.SIGTERM)
     deadline = host.clock() + CLOSE_WAIT_SECONDS
     while True:
         running = [s for s in sessions if process_start(host, s.pid) == s.start]
@@ -466,7 +482,7 @@ def main(argv: list[str] | None = None, host: Host = REAL_HOST) -> int:
     try:
         cutoff = boot_time(host) if arguments.after_reboot else arguments.stopped_at
         plan = plan_live(host, arguments.keep) if cutoff is None else plan_stopped(host, arguments.keep, cutoff)
-    except contract_change.ContractFailure as failure:
+    except (contract_change.ContractFailure, DamagedRecord) as failure:
         print(failure)
         return 1
     print_plan(plan, cutoff is not None)

@@ -14,7 +14,7 @@ from typing import TypedDict, Unpack
 
 import pytest
 
-from json_value import Json, JsonObject
+from json_value import Json, JsonObject, json_object
 
 from hook_fixtures import DELEGATED_LINE, contract_text
 from script_under_test import REPOSITORY_ROOT, load_script
@@ -125,9 +125,13 @@ class Machine:
         (self.sessions / f"{pid}.json").write_text(json.dumps(record))
         return self.transcript(cwd, f"id{pid}")
 
-    def record_the_pid_as_text(self, pid: int) -> None:
+    def damage_the_pid(self, pid: int, stored: JsonObject) -> Path:
+        """Replace the record's pid field by what `stored` holds, which may be nothing; returns the record file."""
         record_file = self.sessions / f"{pid}.json"
-        record_file.write_text(json.dumps(json.loads(record_file.read_text()) | {"pid": str(pid)}))
+        loaded: Json = json.loads(record_file.read_text())
+        record = {name: value for name, value in json_object(loaded).items() if name != "pid"}
+        record_file.write_text(json.dumps(record | stored))
+        return record_file
 
     def transcript(self, cwd: Path, session_id: str, *, written: int = BOOT - 100, user: JsonObject | None = None,
                    content: Json = "hello") -> Path:
@@ -204,31 +208,25 @@ def test_a_record_without_a_process_is_stale(machine: Machine, capsys: pytest.Ca
     assert "stale record 412.json" in printed
 
 
-def test_a_record_of_the_kept_session_with_a_pid_that_is_text_ends_the_run_before_that_session_is_terminated(
-    machine: Machine, capsys: pytest.CaptureFixture[str],
-):
-    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
-    machine.record_the_pid_as_text(KEEPER_PID)
-
-    with pytest.raises(TypeError):
-        machine.run("--apply", capsys=capsys)
-
-    assert (machine.signals, machine.tabs) == ([], [])
-
-
-@pytest.mark.parametrize("arguments", [(), ("--after-reboot", "--apply")], ids=["dry-run", "after-reboot"])
-def test_a_run_that_signals_no_session_completes_beside_a_live_one_whose_pid_is_text(
-    machine: Machine, capsys: pytest.CaptureFixture[str], arguments: tuple[str, ...],
+@pytest.mark.parametrize(
+    "stored",
+    [{"pid": "as-text"}, {"pid": 20.0}, {"pid": True}, {}],
+    ids=["text", "a-fraction", "a-boolean", "none"],
+)
+@pytest.mark.parametrize("arguments", [(), ("--apply",), ("--after-reboot", "--apply")], ids=["dry-run", "apply", "after-reboot"])
+@pytest.mark.parametrize("damaged", [KEEPER_PID, 20], ids=["kept-session", "another-session"])
+def test_a_record_without_an_integer_pid_ends_the_run_naming_the_file_before_any_signal_or_tab(
+    machine: Machine, capsys: pytest.CaptureFixture[str], damaged: int, arguments: tuple[str, ...], stored: JsonObject,
 ):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     machine.session(20, "alpha-1", machine.checkout("alpha"))
-    machine.record_the_pid_as_text(20)
+    record_file = machine.damage_the_pid(damaged, stored)
 
     status, printed = machine.run(*arguments, capsys=capsys)
 
-    assert status == 0
-    assert "alpha-1 (pid 20)" in printed
-    assert (machine.signals, machine.tabs) == ([], [])
+    assert status == 1
+    assert str(record_file) in printed
+    assert (machine.signals, machine.tabs, machine.boards) == ([], [], 0)
 
 
 def test_apply_closes_a_tab_shell_and_the_session_then_opens_one_head_per_repository(machine: Machine, capsys: pytest.CaptureFixture[str]):

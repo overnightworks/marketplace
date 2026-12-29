@@ -1,8 +1,0 @@
-claim_id = "35ce37e3e6524fc589200f7b2ea75090"
-agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
-role = "builder"
-base = "abb8073d731bee201da6c8e4e6940048431e27b5"
-branch = "claude/issue-1666-stops-carry-held-tester-findings"
-scope = ["plugins/atelier/lane", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests/lane_workflow_ci.test.mjs", "tests/lane_workflow_ci_pending.test.mjs", "tests/lane_workflow_harness.mjs", "tests/lane_workflow_network.test.mjs", "tests/lane_workflow_open.test.mjs", "tests/lane_workflow_scope.test.mjs", "tests/test_lane_printer.py"]
-opened_commit = "69433128e64e23f8ac5cd2bcb45ce6c1a012c5cc"
-whole_reason = "One rule moves to its owner, with the lane bundle built from it and the tests that share its harness."

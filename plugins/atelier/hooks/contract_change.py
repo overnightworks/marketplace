@@ -23,7 +23,7 @@ from enum import StrEnum
 from pathlib import Path
 
 import child_process
-from json_value import Json, JsonObject, json_object, json_text
+from json_value import Json, JsonObject, json_collection, json_object, json_text
 
 BASELINE_SOURCES = frozenset({"startup", "resume", "clear", "fork"})
 COMPACTION_SOURCE = "compact"
@@ -47,8 +47,10 @@ UNREADABLE_CONTRACT_ROLE = Role.HEAD
 
 @dataclass(frozen=True)
 class Snapshot:
-    commit: str
-    blobs: dict[str, str]
+    """A stored one holds what its state file held; git's arguments are typed where they are passed."""
+
+    commit: Json
+    blobs: Mapping[str, Json]
 
 
 @dataclass(frozen=True)
@@ -127,28 +129,29 @@ def take_snapshot(directory: Path) -> Snapshot:
 
 
 def describe_change(directory: Path, old: Snapshot, new: Snapshot, changed: list[str]) -> str:
+    before, after = json_text(old.commit), json_text(new.commit)
     lines = [f"The contract in {directory} changed since this session last saw it: {', '.join(changed)}."]
-    if git_run(directory, "merge-base", "--is-ancestor", old.commit, new.commit).returncode == 0:
-        subjects = git_text(directory, "log", "--format=%s", f"{old.commit}..{new.commit}", "--", *changed)
+    if git_run(directory, "merge-base", "--is-ancestor", before, after).returncode == 0:
+        subjects = git_text(directory, "log", "--format=%s", f"{before}..{after}", "--", *changed)
         lines += ["Commits that changed them:", *(f"- {subject}" for subject in subjects.splitlines())]
     else:
-        lines.append(f"The checkout moved to a commit without {old.commit}; no commit list applies.")
+        lines.append(f"The checkout moved to a commit without {before}; no commit list applies.")
     header = "\n".join(lines)
     diffs = [
-        f"Diff of {name}:\n{git_text(directory, 'diff', old.commit, new.commit, '--', name)}" for name in changed
+        f"Diff of {name}:\n{git_text(directory, 'diff', before, after, '--', name)}" for name in changed
     ]
     hint = "\n".join([header, *diffs])
     if len(hint) <= HINT_CHARACTER_LIMIT:
         return hint
     commands = [
-        f"git -C {directory} diff {old.commit} {new.commit} -- {name}" for name in changed
+        f"git -C {directory} diff {before} {after} -- {name}" for name in changed
     ]
     return "\n".join([header, "The diff is too long to show here; these commands print it:", *commands])
 
 
 def stored_snapshot_exists(directory: Path, snapshot: Snapshot) -> bool:
     identifiers = [snapshot.commit, *snapshot.blobs.values()]
-    return all(git_run(directory, "cat-file", "-e", identifier).returncode == 0 for identifier in identifiers)
+    return all(git_run(directory, "cat-file", "-e", json_text(identifier)).returncode == 0 for identifier in identifiers)
 
 
 def changes_since(directory: Path, old: Snapshot) -> tuple[str | None, Snapshot]:
@@ -213,8 +216,15 @@ def read_state(state_file: Path) -> SessionState | None:
 
 
 def read_snapshot(seen: JsonObject) -> Snapshot:
-    blobs = json_object(seen["blobs"])
-    return Snapshot(json_text(seen["commit"]), {name: json_text(blob) for name, blob in blobs.items()})
+    return Snapshot(seen["commit"], read_blobs(seen["blobs"]))
+
+
+def read_blobs(value: Json) -> dict[str, Json]:
+    """What `dict` makes of the stored blobs: an object, or a collection of name and blob pairs."""
+    if isinstance(value, dict):
+        return dict(value)
+    pairs = map(json_collection, json_collection(value))
+    return {str(name): blob for name, blob in pairs}
 
 
 def write_state(state_file: Path, state: Mapping[str, object]) -> None:

@@ -75,7 +75,12 @@ done-when and does not block.
   `quality / verdict` will print, or says it prints none (quality's
   `docs/rules.md`, "The import contracts only tighten" and "The baseline only
   falls"; `docs/gate.md`, "Declared loosenings"), and for each line the
-  operator's ruling or the open card that asks for it; else REVISE.
+  operator's ruling or the open card that asks for it; else REVISE. For an import
+  contract change that quality's `docs/gate.md` (`VERDICT-112`) leaves to a
+  repository's head, the head's decision on the item stands in for the ruling,
+  and the plan also names each import newly allowed and each new ignored import,
+  which stays the operator's although the verdict prints no line for it, unless
+  only a module or library in it was renamed.
 - Deletion/simplification: the plan names what can be removed or simplified when
   the work lands. A migration's second path sits behind one adapter with its
   exit named; a new optional field is justified against a phase or sum type.

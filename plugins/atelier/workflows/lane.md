@@ -74,7 +74,8 @@ starts after its look (`land`, below); the result lists `requiredHeadActions`.
    `touched_surfaces` is not empty stops awaiting-head with "new run with pr, tip and e2e" (a person drives a
    changed surface); an unknown count (`touched_surfaces` absent) does not stop it.
    No run ends while its tester runs: an early stop first waits for the tester,
-   records a usable verdict and carries its findings in `testerAtStop`; a tester
+   records a usable verdict and carries its findings in `testerAtStop`. Every stop
+   carries there the findings of a failed tester that no fix batch took. A tester
    without a usable result (an error, no verdict, a load wait) is named in the
    run's `reason`.
 
@@ -456,8 +457,7 @@ A head that finds a run stopped awaiting-head, or lost, reads `aco lane-record s
   wait that finds the pull request `CONFLICTING` ends at once with the `mergeable` entry.
   The first pending read of a run is watched once more, by the same step under its own
   number (`ci-<n>`), at the same tip and with no new review or fix round; a tester still
-  running stays running and none is started beside that watch, and a stop after it carries
-  the findings of a failed tester that no fix batch took in `testerAtStop`. A
+  running stays running and none is started beside that watch. A
   ready-to-land result whose CI ended only in that second watch says so in
   `ciSecondWatch`. A second pending read ends the lane awaiting-head at `ci`, its reason
   naming the pending checks and both watches. A second watch that is lost (the watcher

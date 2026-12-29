@@ -4,18 +4,17 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { runLane, built, builtLane, builtBody, resumeArgs, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, docsFinding, defectWithoutDraft, goOnLine, OPENED_PULL, courierBriefOf, noWait, homeProbe, withHome, withWorktree, required, check, ciAnswer, verdictLink, verdictFailing, declaredOnly, redOnHead } from './lane_workflow_harness.mjs'
+import { runLane, built, builtLane, builtBody, resumeArgs, resumeFix, resumeFixedTip, resumeTip, APPROVE, PASS, greenCi, docsFinding, defectWithoutDraft, goOnLine, OPENED_PULL, courierBriefOf, noWait, homeProbe, withHome, withWorktree, required, check, ciAnswer, verdictLink, verdictFailing, declaredOnly, redOnHead, resumeReachesTheEnd } from './lane_workflow_harness.mjs'
 
 const tipOnly = { ...resumeArgs, pr: undefined }
-const reviewApproved = { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
-const builtApproved = { build: built, ...reviewApproved }
+const builtApproved = { build: built, ...resumeReachesTheEnd }
 const refusal = 'the lines of the pull request are refused'
 const lastChild = `REFUSED: pull request #${OPENED_PULL} closes the last open child of parent o/n#231; close the parent too`
 
 // The forms of a run with no pull request yet.
 const runFormsWithoutPull = [
   ['build', builtLane, builtApproved],
-  ['tip alone', tipOnly, reviewApproved],
+  ['tip alone', tipOnly, resumeReachesTheEnd],
 ]
 
 test('a build that returns no pull request goes to review with the builder body quoted', async () => {
@@ -44,7 +43,7 @@ test('a fixer before the pull request exists returns an amended body that the re
 })
 
 test('a tip-only run opens with the item lines and names the lane record as its proof', async () => {
-  const { pullBody } = await runLane(tipOnly, reviewApproved)
+  const { pullBody } = await runLane(tipOnly, resumeReachesTheEnd)
   assert.match(pullBody, /^Work-Item: #1\nCloses #1\n\n.*lane record/)
 })
 
@@ -64,7 +63,7 @@ for (const [form, args, answers] of runFormsWithoutPull) {
 
 for (const [form, args, answers, ciCheckError = lastChild] of [
   ['the run that opens the pull request', builtLane, { ...builtApproved, open: { check_error: lastChild } }],
-  ['a run started with pr and tip', resumeArgs, reviewApproved],
+  ['a run started with pr and tip', resumeArgs, resumeReachesTheEnd],
   ['a run whose ci step gets no aco check answer (HTTP 502) after the open step saw the refusal', builtLane, { ...builtApproved, open: { check_error: lastChild } }, 'ERROR: HTTP 502'],
 ]) {
   test(`${form} reaches ready-to-land when aco check refuses only the unclosed parent, and names that parent before the landing`, async () => {
@@ -116,14 +115,14 @@ for (const [answer, ciRead, asksForCheck] of [
 }
 
 test('a run started with pr and tip opens nothing', async () => {
-  const { result, launchedAgents, createdPulls } = await runLane(resumeArgs, reviewApproved)
+  const { result, launchedAgents, createdPulls } = await runLane(resumeArgs, resumeReachesTheEnd)
   assert.equal(result.status, 'ready-to-land', result.reason)
   assert.ok(!launchedAgents.includes('open'))
   assert.deepEqual(createdPulls, [])
 })
 
 test('an open pull request of the branch is adopted, not duplicated, and checked', async () => {
-  const { result, createdPulls, checkedPulls } = await runLane(tipOnly, { ...reviewApproved, open: { open_pulls: [5] } })
+  const { result, createdPulls, checkedPulls } = await runLane(tipOnly, { ...resumeReachesTheEnd, open: { open_pulls: [5] } })
   assert.equal(result.pr, 5)
   assert.deepEqual([createdPulls, checkedPulls], [[], ['check 5', 'check 5']])
 })
@@ -176,14 +175,14 @@ test('a stop before the approval hands back a resume without a pull request', as
 
 for (const [name, repo, suffix] of [['plain', undefined, ''], ['on another repository', 'o/n', ''], ['followed by a zero-width space', 'o/n', '\u200b'], ['followed by a further line', undefined, '\nA further line']]) {
   test(`the number of a created pull request whose URL is printed ${name} is read and checked`, async () => {
-    const { result, checkedPulls } = await runLane({ ...tipOnly, repo }, { ...reviewApproved, open: { created_pull: 100, create_suffix: suffix } })
+    const { result, checkedPulls } = await runLane({ ...tipOnly, repo }, { ...resumeReachesTheEnd, open: { created_pull: 100, create_suffix: suffix } })
     assert.equal(result.pr, 100, result.reason)
     assert.deepEqual(checkedPulls, ['check 100', 'check 100'])
   })
 }
 
 test('a create that exits 0 but prints no pull request number ends awaiting the head at open', async () => {
-  const { result, checkedPulls } = await runLane(tipOnly, { ...reviewApproved, open: { created_pull: '' } })
+  const { result, checkedPulls } = await runLane(tipOnly, { ...resumeReachesTheEnd, open: { created_pull: '' } })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'open'])
   assert.match(result.reason, /gh pr create printed no pull request number/)
   assert.deepEqual(checkedPulls, [])
@@ -191,7 +190,7 @@ test('a create that exits 0 but prints no pull request number ends awaiting the 
 
 test('the opened pull request drops classification and closing lines the proof text repeats and keeps prose that mentions the issue', async () => {
   const proof = 'Work-Item: #1\nCloses #1\nNo-Item: none\nRan the tests; this fixes the bug that item #1 describes.'
-  const { pullBody } = await runLane(builtLane, { build: { ...built, body: proof }, ...reviewApproved })
+  const { pullBody } = await runLane(builtLane, { build: { ...built, body: proof }, ...resumeReachesTheEnd })
   assert.equal(pullBody.trimEnd(), 'Work-Item: #1\nCloses #1\n\nRan the tests; this fixes the bug that item #1 describes.')
 })
 

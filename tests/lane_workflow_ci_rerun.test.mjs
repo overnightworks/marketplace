@@ -1,7 +1,7 @@
 // A red job that failed in its setup, or that the fixer disputes as a flake, is re-run once before the head hears of it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, run, defectWithoutDraft, redOnHead, redJob, advisoryFinding, tip, lane, required, check, ciAnswer, driveCi } from './lane_workflow_harness.mjs'
+import { runLane, run, defectWithoutDraft, redOnHead, redJob, advisoryFinding, tip, lane, required, check, ciAnswer, driveCi, heldTester, tolerates } from './lane_workflow_harness.mjs'
 
 const redWatch = (jobs, checks = jobs.map(job => check(job.name, 'fail'))) => ciAnswer([check(required, 'pass'), ...checks], { green: false, failing: jobs.flatMap(job => job.findings), red: jobs })
 const rerunLabels = (launchedAgents) => launchedAgents.filter(label => label.startsWith('ci-0-rerun'))
@@ -114,6 +114,24 @@ test('ci-flake-rerun: a red after the re-run goes to the head', async () => {
   assert.equal(result.disputed.length, 1)
   assert.deepEqual(launchedAgents.filter(label => label.startsWith('ci-1-rerun')), ['ci-1-rerun-1'])
 })
+
+const failedTester = { verdict: 'FAIL', blocking: [{ ...defectWithoutDraft, where: 'x.py:9', text: 'the save button does nothing' }], followups: [], testedTip: tip }
+for (const [what, rerunAnswer, read, stage] of [
+  ['a pending read after the re-run, with no earlier pending watch,', { ...reranPass, bucket: 'pending' }, { checks: [check(required, 'pass'), check('Node: tests', 'pending')] }, 'ci'],
+  ['a red after the re-run', rerunRed, undefined, 'fix'],
+]) {
+  test(`ci-flake-rerun: ${what} carries the findings of a tester that failed during the re-run`, tolerates, async () => {
+    const tester = heldTester()
+    const ownJob = redJob('Node: tests', 'Run the node tests')
+    const { result } = await driveCi(redWatch([ownJob]), lane, undefined, {
+      'e2e-0': tester.answer, 'fix-2': flakeFix('Node: tests'),
+      'ci-1-rerun-1': () => { tester.resolve(failedTester); return rerunAnswer },
+      ...(read && { 'ci-read-1': read }),
+    })
+    assert.deepEqual([result.status, result.stage], ['awaiting-head', stage], result.reason)
+    assert.deepEqual([result.testerAtStop?.verdict, result.testerAtStop?.blocking[0].text], ['FAIL', 'the save button does nothing'])
+  })
+}
 
 test('ci-flake-rerun: a disputed own flake next to a shared red re-runs only the own job and, once it passes, ends at ci with the shared reason', async () => {
   const sharedJob = redJob('quality / hygiene', 'Run hygiene', ['11', '23'])

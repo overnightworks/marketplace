@@ -4,6 +4,7 @@ import os
 import signal
 import subprocess
 import time
+from pathlib import Path
 
 import pytest
 
@@ -56,7 +57,7 @@ DEATH_SIGNAL_WINDOW = 10
     ],
 )
 def test_tears_the_stack_down_on_a_signal_and_reports_it(
-    real_machine, tmp_path, signal_number, status, to_process_group
+    real_machine: dict[str, str], tmp_path: Path, signal_number: signal.Signals, status: int, to_process_group: bool
 ):
     stack = Stack(tmp_path, TEARS_DOWN_ON_EXIT_AND_TERM)
     probe = start_stack_under_probe_run(real_machine, stack)
@@ -81,7 +82,7 @@ exec /usr/bin/pgrep "$@"
 """
 
 
-def test_a_term_before_pasta_has_a_visible_child_still_reaches_the_command(real_machine, tmp_path):
+def test_a_term_before_pasta_has_a_visible_child_still_reaches_the_command(real_machine: dict[str, str], tmp_path: Path):
     """The TERM must not end pasta, which would leave the command running until the cap."""
     stack = Stack(tmp_path, TEARS_DOWN_ON_EXIT_AND_TERM)
     visible = tmp_path / "children-visible"
@@ -112,7 +113,7 @@ def namespace_first_process(session: int) -> int:
     return next(int(pid) for pid, parent, _ in rows if int(parent) == pasta)
 
 
-def test_a_first_process_killed_after_the_start_ends_probe_run_with_pastas_status(real_machine, tmp_path):
+def test_a_first_process_killed_after_the_start_ends_probe_run_with_pastas_status(real_machine: dict[str, str], tmp_path: Path):
     stack = Stack(tmp_path, TEARS_DOWN_ON_EXIT_AND_TERM)
     probe = start_stack_under_probe_run(real_machine, stack)
 
@@ -129,7 +130,7 @@ def test_a_first_process_killed_after_the_start_ends_probe_run_with_pastas_statu
 
 
 @pytest.mark.parametrize("stop", ["pid-then-hangup", "process-group", "pid-then-first-process"])
-def test_sends_one_term_however_many_stop_signals_arrive(real_machine, tmp_path, stop):
+def test_sends_one_term_however_many_stop_signals_arrive(real_machine: dict[str, str], tmp_path: Path, stop: str):
     """A timeout forwards every TERM it gets, so the one it is sent must stay one."""
     stack = Stack(tmp_path, COUNTS_TERM_FOR_TWO_SECONDS)
     machine = with_system_tool_ahead(
@@ -156,7 +157,7 @@ def test_sends_one_term_however_many_stop_signals_arrive(real_machine, tmp_path,
     assert stack.terms.read_text().splitlines() == ["term"]
 
 
-def test_tears_the_stack_down_and_ends_it_when_the_cap_expires(real_machine, tmp_path):
+def test_tears_the_stack_down_and_ends_it_when_the_cap_expires(real_machine: dict[str, str], tmp_path: Path):
     stack = Stack(tmp_path, TEARS_DOWN_ON_EXIT_AND_TERM)
     probe = start_stack_under_probe_run(real_machine, stack, "2", "1")
 
@@ -169,7 +170,7 @@ def test_tears_the_stack_down_and_ends_it_when_the_cap_expires(real_machine, tmp
     assert stack.torn_down.exists()
 
 
-def test_kills_a_stack_that_ignores_term_only_after_the_kill_delay(real_machine, tmp_path):
+def test_kills_a_stack_that_ignores_term_only_after_the_kill_delay(real_machine: dict[str, str], tmp_path: Path):
     stack = Stack(tmp_path, IGNORES_TERM)
     probe = start_stack_under_probe_run(real_machine, stack, "2", "1")
 
@@ -184,7 +185,7 @@ def test_kills_a_stack_that_ignores_term_only_after_the_kill_delay(real_machine,
     assert elapsed >= 2
 
 
-def test_tears_the_stack_down_once_the_process_that_started_probe_run_is_gone(real_machine, tmp_path):
+def test_tears_the_stack_down_once_the_process_that_started_probe_run_is_gone(real_machine: dict[str, str], tmp_path: Path):
     stack = Stack(tmp_path, TEARS_DOWN_ON_EXIT_AND_TERM)
     pid_file = tmp_path / "probe-run.pid"
     starter = subprocess.Popen(
@@ -208,7 +209,7 @@ def test_tears_the_stack_down_once_the_process_that_started_probe_run_is_gone(re
             os.kill(probe_run_pid, signal.SIGKILL)
 
 
-def test_a_killed_probe_run_tears_the_stack_down_and_leaves_nothing_of_its_own_running(real_machine, tmp_path):
+def test_a_killed_probe_run_tears_the_stack_down_and_leaves_nothing_of_its_own_running(real_machine: dict[str, str], tmp_path: Path):
     stack = Stack(tmp_path, TEARS_DOWN_ON_EXIT_AND_TERM)
     probe = start_stack_under_probe_run(real_machine, stack, SHORT_KILL_AFTER, LONG_CAP)
 

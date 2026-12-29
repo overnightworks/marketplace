@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from json_value import Json, JsonObject, json_collection, json_number, json_object
 from script_under_test import REPOSITORY_ROOT, load_script
 
 
@@ -34,6 +35,10 @@ def recorded_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         fake.chmod(0o755)
     monkeypatch.setenv("PATH", str(bin_directory))
     return record
+
+
+def skip_sleep(_seconds: float) -> None:
+    """Stands in for the printer's wait."""
 
 
 def run_printer(worktree: Path, step: str, *rest: str) -> None:
@@ -85,8 +90,9 @@ def probed_gh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., 
     return answering
 
 
-def printed_line(capsys: pytest.CaptureFixture[str]) -> dict[str, object]:
-    return json.loads(capsys.readouterr().out)["v"]
+def printed_line(capsys: pytest.CaptureFixture[str]) -> JsonObject:
+    printed: Json = json.loads(capsys.readouterr().out)
+    return json_object(json_object(printed)["v"])
 
 
 def test_a_wait_step_with_nothing_exhausted_prints_both_quotas_and_nothing_else_of_the_answers(tmp_path: Path, probed_gh: Callable[..., Path], capsys: pytest.CaptureFixture[str]) -> None:
@@ -107,7 +113,7 @@ def test_a_refused_probe_is_asked_once_and_leaves_its_error_text_out_of_the_line
     assert record.read_text() == "user\ngraphql\n"
     line = printed_line(capsys)
     assert line["exhausted"] == ["core", "graphql"]
-    assert line["until"] - line["now"] == 7200
+    assert json_number(line["until"]) - json_number(line["now"]) == 7200
     assert "44832414" not in json.dumps(line)
 
 
@@ -119,29 +125,29 @@ def test_a_refused_probe_is_asked_once_and_leaves_its_error_text_out_of_the_line
 def test_a_probe_that_fails_leaves_only_a_time_the_other_names(
     tmp_path: Path, probed_gh: Callable[..., Path], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, headers: str, exhausted: list[str] | None, waited: int | None
 ) -> None:
-    monkeypatch.setattr(printer.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(printer.time, "sleep", skip_sleep)
     probed_gh("403 Forbidden", headers, "gh: API rate limit exceeded for user ID 1. (HTTP 403)", failing_probe="graphql")
 
     run_printer(tmp_path, "wait", "0", "60")
 
     line = printed_line(capsys)
     assert line.get("exhausted") == exhausted
-    assert (line["until"] - line["now"] if "until" in line else None) == waited
+    assert (json_number(line["until"]) - json_number(line["now"]) if "until" in line else None) == waited
 
 
 def test_a_named_reset_already_past_is_waited_for_as_no_named_time(tmp_path: Path, probed_gh: Callable[..., Path], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(printer.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(printer.time, "sleep", skip_sleep)
     probed_gh("403 Forbidden", "X-Ratelimit-Remaining: 0\\nX-Ratelimit-Reset: 1\\n", "gh: API rate limit exceeded for user ID 1. (HTTP 403)")
 
     run_printer(tmp_path, "wait", "0", "60")
 
     line = printed_line(capsys)
     assert "exhausted" not in line
-    assert line["until"] - line["now"] == 60
+    assert json_number(line["until"]) - json_number(line["now"]) == 60
 
 
 def test_a_wait_step_that_knows_the_time_asks_github_nothing(tmp_path: Path, recorded_commands: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(printer.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(printer.time, "sleep", skip_sleep)
     until = int(printer.time.time()) + 100
 
     run_printer(tmp_path, "wait", str(until), "0")
@@ -149,7 +155,7 @@ def test_a_wait_step_that_knows_the_time_asks_github_nothing(tmp_path: Path, rec
     assert not recorded_commands.exists()
     line = printed_line(capsys)
     assert line["until"] == until
-    assert 0 < line["slept"] <= 100
+    assert 0 < json_number(line["slept"]) <= 100
 
 
 @pytest.fixture
@@ -292,9 +298,13 @@ esac
     return tools
 
 
-def land_tip_values(tmp_path: Path, capsys: pytest.CaptureFixture[str], run: str = "run-1") -> dict[str, object]:
+def land_tip_values(tmp_path: Path, capsys: pytest.CaptureFixture[str], run: str = "run-1") -> JsonObject:
     run_printer(tmp_path, "land", "1", LANDED_HEAD, str(tmp_path / "scratch"), "", run)
-    return json.loads(capsys.readouterr().out)["v"]
+    return printed_line(capsys)
+
+
+def landing_of(values: JsonObject) -> JsonObject:
+    return json_object(values["landing"])
 
 
 def landing_calls(tools: Path) -> list[str]:
@@ -313,12 +323,12 @@ def test_the_land_step_runs_aco_land_once_on_the_given_head_and_a_second_read_pr
 
     assert landing_calls(landing_tools) == [f"land 1 --head {LANDED_HEAD}"]
     assert second == first
-    assert first["landing"]["merged"] is True
-    assert first["landing"]["head"] == LANDED_HEAD
-    assert first["landing"]["merge"] == MERGE_SHA
-    assert first["landing"]["repository"] == "acme/child"
-    assert first["landing"]["incomplete"] == []
-    assert first["landing"]["lines"] == ["freed: #7", "next: #8", f"merged: {MERGE_SHA}", LONG_HINT]
+    assert landing_of(first)["merged"] is True
+    assert landing_of(first)["head"] == LANDED_HEAD
+    assert landing_of(first)["merge"] == MERGE_SHA
+    assert landing_of(first)["repository"] == "acme/child"
+    assert landing_of(first)["incomplete"] == []
+    assert landing_of(first)["lines"] == ["freed: #7", "next: #8", f"merged: {MERGE_SHA}", LONG_HINT]
 
 
 @pytest.mark.parametrize(
@@ -341,11 +351,11 @@ def test_the_land_step_reports_a_merge_by_the_line_aco_prints_for_it_and_lands_a
     first = land_tip_values(tmp_path, capsys)
     land_tip_values(tmp_path, capsys, run="run-2")
 
-    assert first["landing"]["merged"] is merged
+    assert landing_of(first)["merged"] is merged
     assert len(landing_calls(landing_tools)) == (1 if merged else 2)
-    assert first.get("land", {}).get("code", 0) == int(code)
-    assert first["landing"].get("merge", "") == (MERGE_SHA if merged else "")
-    assert len(first["landing"].get("incomplete", [])) == ("MERGED" in output)
+    assert json_object(first.get("land", {})).get("code", 0) == int(code)
+    assert landing_of(first).get("merge", "") == (MERGE_SHA if merged else "")
+    assert len(json_collection(landing_of(first).get("incomplete", []))) == ("MERGED" in output)
 
 
 def test_a_second_read_of_a_refused_landing_in_the_same_run_prints_the_kept_refusal_without_landing_again(
@@ -405,9 +415,9 @@ def test_the_land_step_names_a_landing_that_is_still_running_and_a_later_read_pr
     monkeypatch.setitem(printer.SHARED, "LAND_POLL_SECONDS", 30)
     finished = land_tip_values(tmp_path, capsys)
 
-    assert running["landing"]["finished"] is False
-    assert finished["landing"]["finished"] is True
-    assert finished["landing"]["merged"] is True
+    assert landing_of(running)["finished"] is False
+    assert landing_of(finished)["finished"] is True
+    assert landing_of(finished)["merged"] is True
     assert len(landing_calls(landing_tools)) == 1
 
 
@@ -460,7 +470,7 @@ VERDICT_SCHEMA = {
     "required": ["verdict", "notes"],
     "properties": {"verdict": {"type": "string", "enum": ["APPROVE", "REVISE"]}, "notes": {"type": "array", "items": {"type": "string"}}},
 }
-CLEAN_ENVELOPE = {"status": "SUCCESS", "denied_actions": [], "structured_output": {"verdict": "APPROVE", "notes": ["read"]}}
+CLEAN_ENVELOPE: JsonObject = {"status": "SUCCESS", "denied_actions": [], "structured_output": {"verdict": "APPROVE", "notes": ["read"]}}
 
 
 def judge(tmp_path: Path, envelope: str | None, schema: str | None) -> Path:
@@ -512,7 +522,7 @@ def test_the_judge_step_ends_non_zero_and_writes_no_verdict_when_it_cannot_read_
     ids=["status-not-success", "denied-action", "output-breaking-the-schema", "output-outside-the-enum",
          "status-not-success-beside-a-schema-that-is-no-object", "denied-action-beside-a-schema-that-is-no-object"],
 )
-def test_the_judge_step_refuses_an_envelope_that_is_no_clean_verdict_naming_its_status_and_denied_actions(tmp_path: Path, change: dict[str, object], schema: str, status: str, denied: str) -> None:
+def test_the_judge_step_refuses_an_envelope_that_is_no_clean_verdict_naming_its_status_and_denied_actions(tmp_path: Path, change: JsonObject, schema: str, status: str, denied: str) -> None:
     with pytest.raises(SystemExit) as refusal:
         judge(tmp_path, json.dumps(CLEAN_ENVELOPE | change), schema)
 
@@ -568,7 +578,7 @@ def test_a_required_check_without_a_name_is_printed_as_missing() -> None:
 
 
 def test_an_approval_without_a_sha_keeps_the_stored_runs_in_view() -> None:
-    earlier = {"run": "a", "record": {"verdicts": [{"stage": "review", "verdict": "approve", "sha": None}]}, "follows": True, "ran": [], "start_tip": "s", "end_tip": "t"}
+    earlier: JsonObject = {"run": "a", "record": {"verdicts": [{"stage": "review", "verdict": "approve", "sha": None}]}, "follows": True, "ran": [], "start_tip": "s", "end_tip": "t"}
     own = earlier | {"run": "b", "record": None}
 
     view = printer.stored_runs_view(json.dumps({"runs": [earlier, own]}), "b")

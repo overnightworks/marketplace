@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from typing import TypedDict
 
 import pytest
 
@@ -15,6 +16,7 @@ from install_fixtures import (
     bind_machine,
     install,
 )
+from json_value import Json, JsonObject
 
 
 VALID_AGENT = """---
@@ -35,14 +37,24 @@ Purpose:
 - Help in tests.
 """
 
-VALID_MANIFEST = {
+VALID_MANIFEST: JsonObject = {
     "name": "atelier",
     "displayName": "Atelier",
     "description": "Test plugin.",
     "author": {"name": "Operator"},
 }
-VALID_MCP = {"mcpServers": {"aco": {"type": "stdio", "command": "aco", "args": ["mcp"]}}}
+VALID_MCP: JsonObject = {"mcpServers": {"aco": {"type": "stdio", "command": "aco", "args": ["mcp"]}}}
 TWO_SECTION_CONTRACT = "# First\nBody one.\n\n# Second\nBody two.\n"
+
+
+class FakePluginParts(TypedDict, total=False):
+    """The parts of `build_fake_plugin` a malformed case replaces."""
+
+    manifest: Json
+    manifest_raw: str
+    mcp: Json
+    mcp_raw: str
+    agent_text: str
 
 
 @pytest.fixture
@@ -53,9 +65,9 @@ def machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Machine:
 def build_fake_plugin(
     root: Path,
     *,
-    manifest: object = VALID_MANIFEST,
+    manifest: Json = VALID_MANIFEST,
     manifest_raw: str | None = None,
-    mcp: object = VALID_MCP,
+    mcp: Json = VALID_MCP,
     mcp_raw: str | None = None,
     agent_text: str = VALID_AGENT,
 ) -> Path:
@@ -258,7 +270,7 @@ def test_staging_excludes_pycache_and_preserves_non_stdio_mcp_and_string_author(
     ],
 )
 def test_staging_rejects_malformed_plugin_source(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kwargs: dict[str, object], expected: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kwargs: FakePluginParts, expected: str
 ) -> None:
     plugin = build_fake_plugin(tmp_path, **kwargs)
     monkeypatch.setattr(install, "ATELIER_PLUGIN", plugin)

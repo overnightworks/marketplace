@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import contextlib
 import socket
+from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import NamedTuple
 
 import pytest
@@ -39,7 +41,7 @@ while True:
 
 # What each case of the serving stack names with -p, from its two loopback ports.
 NO_PORT_NAMED = "no-port-named"
-PORTS_NAMED = {
+PORTS_NAMED: dict[str, Callable[[int, int], tuple[int, ...]]] = {
     "one-port-named": lambda first, second: (first,),
     "two-ports-named-the-first-twice": lambda first, second: (first, second, first),
 }
@@ -86,7 +88,7 @@ def ask_by_datagram(address: str, port: int) -> str | None:
 
 
 @pytest.fixture
-def serving_stack(real_machine, tmp_path, request):
+def serving_stack(real_machine: dict[str, str], tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[ServingStack]:
     """A stack that serves on two loopback ports and a wildcard port; request.param says what -p names."""
     first, second, wildcard = free_port(), free_port(), free_port()
     forwarded_ports = () if request.param == NO_PORT_NAMED else PORTS_NAMED[request.param](first, second)
@@ -108,14 +110,14 @@ def served_but_not_named(address: str, stack: ServingStack) -> list[str]:
 
 
 @pytest.mark.parametrize("serving_stack", PORTS_NAMED, indirect=True)
-def test_every_named_loopback_listener_answers_a_host_loopback_client_that_it_sees_as_loopback(serving_stack):
+def test_every_named_loopback_listener_answers_a_host_loopback_client_that_it_sees_as_loopback(serving_stack: ServingStack):
     answers = {port: ask("127.0.0.1", port) for port in serving_stack.named_ports}
 
     assert answers == {port: "ok from 127.0.0.1" for port in serving_stack.named_ports}
 
 
 @pytest.mark.parametrize("serving_stack", PORTS_NAMED, indirect=True)
-def test_a_named_loopback_listener_is_refused_on_the_hosts_other_address(serving_stack):
+def test_a_named_loopback_listener_is_refused_on_the_hosts_other_address(serving_stack: ServingStack):
     other_address = host_address_beyond_loopback()
 
     assert [port for port in serving_stack.named_ports if ask(other_address, port) is not None] == []
@@ -123,7 +125,7 @@ def test_a_named_loopback_listener_is_refused_on_the_hosts_other_address(serving
 
 @pytest.mark.parametrize("serving_stack", [NO_PORT_NAMED, *PORTS_NAMED], indirect=True)
 @pytest.mark.parametrize("address", ["loopback", "beyond-loopback"])
-def test_no_listener_or_datagram_echo_beyond_the_named_tcp_ports_is_reached_from_the_host(serving_stack, address):
+def test_no_listener_or_datagram_echo_beyond_the_named_tcp_ports_is_reached_from_the_host(serving_stack: ServingStack, address: str):
     host_address = "127.0.0.1" if address == "loopback" else host_address_beyond_loopback()
 
     # The pass is the wait running out: it ends early only once an unnamed listener is reached.

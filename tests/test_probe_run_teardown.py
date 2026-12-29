@@ -43,6 +43,11 @@ KILLED_STATUS = 137
 # A cap far beyond DEATH_SIGNAL_WINDOW, so that only a death signal can end the stack inside it.
 LONG_CAP = "120"
 DEATH_SIGNAL_WINDOW = 10
+# A stop can reach a sleep of probe-run's before that sleep protects itself; this one gives up any
+# protection it was started with, so every stop to the process group finds it so.
+DIES_OF_A_STOP_SIGNAL = """#!/bin/sh
+exec env --default-signal=HUP,TERM /bin/sleep "$@"
+"""
 
 
 @pytest.mark.parametrize(
@@ -56,24 +61,27 @@ DEATH_SIGNAL_WINDOW = 10
         pytest.param(signal.SIGTERM, TERMINATED_STATUS, True, id="term-to-the-process-group"),
     ],
 )
-def test_tears_the_stack_down_on_a_signal_and_reports_it(
+def test_tears_the_stack_down_on_a_signal_and_reports_it_without_a_job_report(
     real_machine: dict[str, str], tmp_path: Path, signal_number: signal.Signals, status: int, to_process_group: bool
 ):
     stack = Stack(tmp_path, TEARS_DOWN_ON_EXIT_AND_TERM)
-    probe = start_stack_under_probe_run(real_machine, stack)
+    machine = with_system_tool_ahead(real_machine, tmp_path, "sleep", DIES_OF_A_STOP_SIGNAL)
+    probe = start_stack_under_probe_run(machine, stack)
 
     try:
         if to_process_group:
             os.killpg(probe.pid, signal_number)
         else:
             probe.send_signal(signal_number)
-        probe.communicate(timeout=10)
+        _, error_output = probe.communicate(timeout=10)
         wait_for(lambda: not live_session_members(probe.pid), "every process of probe-run to end", DEATH_SIGNAL_WINDOW)
     finally:
         end_probe_run(probe)
 
     assert probe.returncode == status
     assert stack.torn_down.exists()
+    # Bash's report of a killed job names the command it ran.
+    assert "sleep" not in error_output
 
 
 HIDES_CHILDREN_UNTIL_VISIBLE = """#!/bin/sh

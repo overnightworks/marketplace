@@ -78,9 +78,9 @@ done-when and does not block.
   operator's ruling or the open card that asks for it; else REVISE. For an import
   contract change that quality's `docs/gate.md` (`VERDICT-112`) leaves to a
   repository's head, the head's decision on the item stands in for the ruling,
-  and the plan also names each import newly allowed and each new ignored import,
-  which stays the operator's although the verdict prints no line for it, unless
-  only a module or library in it was renamed.
+  and the plan also names each import newly allowed and each new ignored import.
+  A new ignored import that `docs/gate.md` keeps with the operator needs his
+  ruling even when the verdict prints no line for it.
 - Deletion/simplification: the plan names what can be removed or simplified when
   the work lands. A migration's second path sits behind one adapter with its
   exit named; a new optional field is justified against a phase or sum type.

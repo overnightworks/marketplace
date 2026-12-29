@@ -1,0 +1,8 @@
+claim_id = "661b91c2cf30467681f2fa8906d6642e"
+agent = "Claude 9b25d528-ec7f-4351-ad67-fb873ba445dd"
+role = "builder"
+base = "95d85590230bcd2a51959a9da11ee418a57b3cd5"
+branch = "claude/issue-1683-a-head-decides-its-import-contracts"
+scope = ["docs/contract/HEAD.md", "plugins/atelier/.codex/agents/code-reviewer.toml", "plugins/atelier/agents/code-reviewer.md", "plugins/atelier/skills/plan-review/SKILL.md"]
+opened_commit = "cbf4e61521b70008372a2f23e2e3e7e04dcd0cc3"
+whole_reason = "One ruling worded in the three texts that apply it, with one generated copy."

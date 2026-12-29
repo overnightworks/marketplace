@@ -122,6 +122,12 @@ def permission_answer(output: JsonObject) -> tuple[str, str] | None:
     return json_text(specific["permissionDecision"]), json_text(specific["permissionDecisionReason"])
 
 
+def asked(answer: tuple[str, str] | None) -> tuple[str, str]:
+    """The decision and reason of a call the hook answered."""
+    assert answer is not None
+    return answer
+
+
 def injected_context(output: JsonObject, event: str) -> str:
     """Return the `additionalContext` of a hook's output, or an empty string when it printed nothing."""
     if not output:

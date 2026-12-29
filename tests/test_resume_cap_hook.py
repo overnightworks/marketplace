@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from hook_fixtures import fire_hook, permission_answer
+from hook_fixtures import asked, fire_hook, permission_answer
 from json_value import JsonObject
 from script_under_test import HOOKS_DIRECTORY, load_script
 
@@ -68,12 +68,6 @@ def subagents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.Ca
     return Subagents(tmp_path, monkeypatch, capsys)
 
 
-def decision(output: JsonObject) -> tuple[str, str]:
-    answer = permission_answer(output)
-    assert answer is not None
-    return answer
-
-
 # Each case is (transcript lines, meta file, recipient, message); the recipient defaults to the arranged agent.
 REFUSED = {
     "context one token over the cap": ([assistant_line(usage_of_total(CAP + 1))], FINISHED, AGENT, "Revise."),
@@ -123,7 +117,7 @@ def test_refuses_a_resume_of_a_finished_subagent_that_is_over_or_unreadable(suba
 
     output = subagents.send(recipient, message)
 
-    verdict, reason = decision(output)
+    verdict, reason = asked(permission_answer(output))
     assert verdict == "deny"
     assert "HEAD.md, Steps" in reason
     assert "fresh agent" in reason

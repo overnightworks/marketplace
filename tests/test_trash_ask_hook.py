@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 import pytest
 
-from hook_fixtures import fire_hook, permission_answer
+from hook_fixtures import asked, fire_hook, permission_answer
 from script_under_test import HOOKS_DIRECTORY, REPOSITORY_ROOT, load_script
 
 trash_ask = load_script("trash_ask", HOOKS_DIRECTORY)
@@ -69,12 +69,6 @@ def bash(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) ->
         return permission_answer(output)
 
     return run
-
-
-def asked(answer: tuple[str, str] | None) -> tuple[str, str]:
-    """The decision and reason of a call the hook answered."""
-    assert answer is not None
-    return answer
 
 
 @pytest.mark.parametrize(

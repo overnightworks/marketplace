@@ -27,7 +27,7 @@ dev = [
 
 # `include` holds the tracked Python files strict mode finds clean, a folder
 # only when all of its files are. `extraPaths` names the script folders that
-# files import from after putting them on `sys.path` at run time.
+# files import from, after putting them on `sys.path` at run time or for types only.
 [tool.pyright]
 typeCheckingMode = "strict"
 include = [

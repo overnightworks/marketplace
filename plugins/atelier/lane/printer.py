@@ -809,9 +809,9 @@ def judge_envelope(envelope_file: str, out_file: str, schema_file: str) -> None:
     Fail closed: any other envelope, and a file that cannot be read or parsed, ends non-zero and writes nothing.
     """
     envelope = object_of(json.loads(Path(envelope_file).read_text(encoding="utf-8")))
-    schema = object_of(json.loads(Path(schema_file).read_text(encoding="utf-8")))
+    schema: Json = json.loads(Path(schema_file).read_text(encoding="utf-8"))
     verdict = envelope.get("structured_output")
-    if envelope.get("status") != "SUCCESS" or envelope.get("denied_actions") or not satisfies(verdict, schema):
+    if envelope.get("status") != "SUCCESS" or envelope.get("denied_actions") or not satisfies(verdict, object_of(schema)):
         sys.exit(f"the envelope is no clean verdict: status={envelope.get('status')} denied_actions={envelope.get('denied_actions')}")
     Path(out_file).write_text(json.dumps(verdict), encoding="utf-8")
 

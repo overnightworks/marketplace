@@ -500,18 +500,21 @@ def test_the_judge_step_ends_non_zero_and_writes_no_verdict_when_it_cannot_read_
 
 
 @pytest.mark.parametrize(
-    ("change", "status", "denied"),
+    ("change", "schema", "status", "denied"),
     [
-        ({"status": "ERROR"}, "ERROR", "[]"),
-        ({"denied_actions": ["Bash"]}, "SUCCESS", "['Bash']"),
-        ({"structured_output": {"verdict": "APPROVE", "notes": [1]}}, "SUCCESS", "[]"),
-        ({"structured_output": {"verdict": "approved", "notes": []}}, "SUCCESS", "[]"),
+        ({"status": "ERROR"}, json.dumps(VERDICT_SCHEMA), "ERROR", "[]"),
+        ({"denied_actions": ["Bash"]}, json.dumps(VERDICT_SCHEMA), "SUCCESS", "['Bash']"),
+        ({"structured_output": {"verdict": "APPROVE", "notes": [1]}}, json.dumps(VERDICT_SCHEMA), "SUCCESS", "[]"),
+        ({"structured_output": {"verdict": "approved", "notes": []}}, json.dumps(VERDICT_SCHEMA), "SUCCESS", "[]"),
+        ({"status": "ERROR"}, "[]", "ERROR", "[]"),
+        ({"denied_actions": ["Bash"]}, "[]", "SUCCESS", "['Bash']"),
     ],
-    ids=["status-not-success", "denied-action", "output-breaking-the-schema", "output-outside-the-enum"],
+    ids=["status-not-success", "denied-action", "output-breaking-the-schema", "output-outside-the-enum",
+         "status-not-success-beside-a-schema-that-is-no-object", "denied-action-beside-a-schema-that-is-no-object"],
 )
-def test_the_judge_step_refuses_an_envelope_that_is_no_clean_verdict_naming_its_status_and_denied_actions(tmp_path: Path, change: dict[str, object], status: str, denied: str) -> None:
+def test_the_judge_step_refuses_an_envelope_that_is_no_clean_verdict_naming_its_status_and_denied_actions(tmp_path: Path, change: dict[str, object], schema: str, status: str, denied: str) -> None:
     with pytest.raises(SystemExit) as refusal:
-        judge(tmp_path, json.dumps(CLEAN_ENVELOPE | change), json.dumps(VERDICT_SCHEMA))
+        judge(tmp_path, json.dumps(CLEAN_ENVELOPE | change), schema)
 
     assert refusal.value.code == f"the envelope is no clean verdict: status={status} denied_actions={denied}"
     assert not (tmp_path / "out.json").exists()

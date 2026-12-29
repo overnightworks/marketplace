@@ -249,6 +249,7 @@ await_command_status() {
     # Once the first process has started it holds the FIFO open for writing, so its death ends the
     # reader; before that nothing holds it and the relay opens it itself.
     [[ -e $status_fifo.started ]] || : <>"$status_fifo"
+    wait_for_first_of "$status_reader"
     wait "$status_reader"
     wait "$child" && pasta_status=0 || pasta_status=$?
     exit "${requested_status:-$(command_status "$pasta_status")}"

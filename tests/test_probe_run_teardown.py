@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import os
 import signal
 import subprocess
@@ -30,6 +31,17 @@ COUNTS_TERM_FOR_TWO_SECONDS = """#!/bin/sh
 trap 'echo term >> {terms}' TERM
 touch {ready}
 for _ in $(seq 40); do /bin/sleep 0.05; done
+"""
+HOLDS_ITS_TEARDOWN_UNTIL_RELEASED = """#!/bin/sh
+tear_down() {{
+    touch {terms}
+    while [ ! -e {released} ]; do /bin/sleep 0.05; done
+    touch {torn_down}
+    exit 0
+}}
+trap tear_down TERM
+touch {ready}
+while true; do /bin/sleep 0.05; done
 """
 IGNORES_TERM = """#!/bin/sh
 trap '' TERM
@@ -260,6 +272,32 @@ def test_sends_one_term_however_many_stop_signals_arrive(real_machine: dict[str,
         end_probe_run(probe)
 
     assert stack.terms.read_text().splitlines() == ["term"]
+
+
+def test_waits_for_the_teardown_however_many_terms_reach_the_process_group(
+    real_machine: dict[str, str], tmp_path: Path
+) -> None:
+    stack = Stack(tmp_path, HOLDS_ITS_TEARDOWN_UNTIL_RELEASED)
+    probe = start_stack_under_probe_run(real_machine, stack, str(DEATH_SIGNAL_WINDOW), LONG_CAP)
+
+    try:
+        os.killpg(probe.pid, signal.SIGTERM)
+        wait_for(stack.terms.exists, "the teardown to start")
+        # Nothing shows when probe-run has begun to wait for the teardown, so several TERMs follow.
+        for _ in range(5):
+            os.killpg(probe.pid, signal.SIGTERM)
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                probe.wait(timeout=0.3)
+                break
+        ended_during_the_teardown = probe.poll() is not None
+        stack.released.touch()
+        probe.communicate(timeout=DEATH_SIGNAL_WINDOW)
+    finally:
+        end_probe_run(probe)
+
+    assert not ended_during_the_teardown
+    assert stack.torn_down.exists()
+    assert probe.returncode == TERMINATED_STATUS
 
 
 def test_tears_the_stack_down_and_ends_it_when_the_cap_expires(real_machine: dict[str, str], tmp_path: Path):

@@ -32,9 +32,11 @@ class Stack:
 
     def __init__(self, tmp_path: Path, script: str) -> None:
         self.ready, self.torn_down = tmp_path / "ready", tmp_path / "torn-down"
-        self.terms = tmp_path / "terms"
+        self.terms, self.released = tmp_path / "terms", tmp_path / "released"
         self.script = tmp_path / "stack.sh"
-        self.script.write_text(script.format(ready=self.ready, torn_down=self.torn_down, terms=self.terms))
+        self.script.write_text(
+            script.format(ready=self.ready, torn_down=self.torn_down, terms=self.terms, released=self.released)
+        )
         self.script.chmod(0o755)
 
     def wait_until_ready(self) -> None:

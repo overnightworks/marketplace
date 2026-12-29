@@ -27,12 +27,13 @@ def machine(request: RequestingModule, tmp_path: Path, monkeypatch: pytest.Monke
 
 @pytest.fixture
 def real_machine(tmp_path: Path) -> dict[str, str]:
-    """An environment with the system setpriv and timeout and a load that leaves room."""
+    """An environment with the system setpriv and timeout, a load that leaves room and a gate of its own."""
     (tmp_path / "loadavg").write_text("0.00 0.00 0.00 1/100 1\n")
     return {
         "PATH": os.environ["PATH"],
         "PROBE_RUN_LOADAVG_FILE": str(tmp_path / "loadavg"),
         "PROBE_RUN_POLL_SECONDS": "1",
+        "PROBE_RUN_GATE_DIRECTORY": str(tmp_path / "gate"),
     }
 
 

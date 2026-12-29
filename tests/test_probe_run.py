@@ -8,6 +8,7 @@ import signal
 import socket
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -465,7 +466,7 @@ def test_a_wait_bound_ends_the_wait_with_the_load_timeout_status_and_its_reason(
     result = probe_run(environment, *arguments)
 
     assert result.returncode == LOAD_TIMEOUT_STATUS
-    assert "for 20s" in result.stderr
+    assert "within 20s" in result.stderr
     assert len(polls.read_text().split()) == 4
 
 
@@ -661,3 +662,194 @@ def test_starts_the_command_with_interrupt_and_quit_handled_by_default(real_mach
 
     ignored = int(result.stdout.split()[1], 16)
     assert ignored & ((1 << (signal.SIGINT - 1)) | (1 << (signal.SIGQUIT - 1))) == 0
+
+
+def gate_stamp(machine: dict[str, str]) -> Path:
+    return Path(machine["PROBE_RUN_GATE_DIRECTORY"]) / "stamp"
+
+
+def set_release_age(machine: dict[str, str], seconds: float) -> None:
+    """Dates the last release `seconds` before now; a negative age puts it in the future."""
+    stamp = gate_stamp(machine)
+    stamp.parent.mkdir(exist_ok=True)
+    stamp.touch()
+    released = time.time() - seconds
+    os.utime(stamp, (released, released))
+
+
+def test_one_of_several_waiters_that_start_together_is_released(real_machine: dict[str, str]):
+    set_release_age(real_machine, 3600)
+    waiters: list[subprocess.Popen[str]] = []
+
+    try:
+        for _ in range(5):
+            waiters.append(
+                subprocess.Popen(
+                    [str(PROBE_RUN), "-w", "1", "--wait-only"],
+                    env=real_machine, stderr=subprocess.PIPE, text=True, start_new_session=True,
+                )
+            )
+        for waiter in waiters:
+            waiter.communicate(timeout=60)
+    finally:
+        for waiter in waiters:
+            end_probe_run(waiter)
+
+    assert sorted(waiter.returncode for waiter in waiters) == [0] + [LOAD_TIMEOUT_STATUS] * 4
+
+
+@pytest.mark.parametrize(
+    ("age", "released"),
+    [
+        pytest.param(0, False, id="just-released"),
+        pytest.param(15, False, id="released-within-the-settling-time"),
+        pytest.param(60, True, id="released-before-the-settling-time"),
+        pytest.param(-15, False, id="slightly-in-the-future"),
+        pytest.param(-3600, True, id="far-in-the-future-counts-as-old"),
+    ],
+)
+def test_a_waiter_is_released_only_a_settling_time_away_from_the_last_release(
+    machine: dict[str, str], age: int, released: bool
+):
+    set_release_age(machine, age)
+    before = gate_stamp(machine).stat().st_mtime
+
+    result = probe_run(machine, "-w", "1", "--wait-only")
+
+    assert result.returncode == (0 if released else LOAD_TIMEOUT_STATUS), result.stderr
+    assert (gate_stamp(machine).stat().st_mtime == before) is not released
+    assert ("turn" in result.stderr) is not released
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [(("--wait-only",), ("my-stack",)), (("my-stack",), ("--wait-only",))],
+    ids=["wait-only-then-command", "command-then-wait-only"],
+)
+def test_wait_only_and_a_command_take_the_same_turn(
+    machine: dict[str, str], first: tuple[str, ...], second: tuple[str, ...]
+):
+    assert probe_run(machine, *first).returncode == 0
+
+    result = probe_run(machine, "-w", "1", *second)
+
+    assert result.returncode == LOAD_TIMEOUT_STATUS
+    assert "turn" in result.stderr
+    assert result.stdout == ""
+
+
+def test_a_waiter_held_for_its_turn_stays_held_when_the_load_has_risen_by_the_time_it_comes(machine: dict[str, str]):
+    set_release_age(machine, 0)
+    age_the_release_and_raise_the_load = (
+        f"#!/bin/sh\ntouch -d '1 hour ago' {gate_stamp(machine)}\n"
+        f"echo '{LOAD_LIMIT} 0 0 1/1 1' > {machine['PROBE_RUN_LOADAVG_FILE']}\n"
+    )
+    install_fake(Path(machine["PATH"].split(":")[0]), "sleep", age_the_release_and_raise_the_load)
+
+    result = probe_run(machine, "-w", "30", "my-stack")
+
+    assert result.returncode == LOAD_TIMEOUT_STATUS
+    assert "1-minute load" in result.stderr
+    assert result.stdout == ""
+
+
+def test_a_load_that_rose_between_the_first_reading_and_the_turn_releases_nobody(machine: dict[str, str]):
+    raise_the_load_then_lock = (
+        f"#!/bin/sh\necho '{LOAD_LIMIT} 0 0 1/1 1' > {machine['PROBE_RUN_LOADAVG_FILE']}\n"
+        f'exec {shutil.which("flock")} "$@"\n'
+    )
+    install_fake(Path(machine["PATH"].split(":")[0]), "flock", raise_the_load_then_lock)
+
+    result = probe_run(machine, "-w", "1", "--wait-only")
+
+    assert result.returncode == LOAD_TIMEOUT_STATUS
+    assert "1-minute load" in result.stderr
+    assert not gate_stamp(machine).exists()
+
+
+# Stands in for a tool probe-run calls while it holds the lock, and keeps it held.
+ANNOUNCES_AND_HANGS = "#!/bin/sh\n: > {announcement}\nexec /bin/sleep 600\n"
+
+
+def test_a_waiter_killed_while_it_holds_the_lock_holds_nobody_up(real_machine: dict[str, str], tmp_path: Path):
+    announcement = tmp_path / "holding"
+    hanging = with_system_tool_ahead(real_machine, tmp_path, "touch", ANNOUNCES_AND_HANGS.format(announcement=announcement))
+    holder = subprocess.Popen(
+        [str(PROBE_RUN), "--wait-only"], env=hanging, stderr=subprocess.PIPE, text=True, start_new_session=True
+    )
+    try:
+        wait_for(announcement.exists, "probe-run to hold the lock")
+        while_held = probe_run(real_machine, "-w", "1", "--wait-only")
+    finally:
+        end_probe_run(holder)
+
+    after_the_kill = probe_run(real_machine, "-w", "1", "--wait-only")
+
+    assert while_held.returncode == LOAD_TIMEOUT_STATUS
+    assert "turn" in while_held.stderr
+    assert after_the_kill.returncode == 0, after_the_kill.stderr
+
+
+def test_the_started_command_holds_no_lock(machine: dict[str, str]):
+    (Path(machine["PATH"].split(":")[0]) / "timeout").unlink()
+    lock = Path(machine["PROBE_RUN_GATE_DIRECTORY"]) / "lock"
+
+    result = probe_run(machine, "flock", "--nonblock", str(lock), "true")
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_an_interrupt_during_the_turn_check_ends_as_interrupted(real_machine: dict[str, str], tmp_path: Path):
+    announcement = tmp_path / "checking"
+    hanging = with_system_tool_ahead(real_machine, tmp_path, "flock", ANNOUNCES_AND_HANGS.format(announcement=announcement))
+    probe = subprocess.Popen(
+        [str(PROBE_RUN), "--wait-only"], env=hanging, stderr=subprocess.PIPE, text=True, start_new_session=True
+    )
+    try:
+        wait_for(announcement.exists, "probe-run to check for its turn")
+        os.killpg(probe.pid, signal.SIGINT)
+        _, stderr = probe.communicate(timeout=30)
+    finally:
+        end_probe_run(probe)
+
+    assert probe.returncode == INTERRUPTED_STATUS, stderr
+    assert "interrupted during the wait" in stderr
+
+
+@pytest.mark.parametrize(
+    "broken",
+    ["the-directory-cannot-be-made", "the-lock-cannot-be-opened", "the-stamp-cannot-be-written"],
+)
+def test_ends_with_the_bad_input_status_naming_a_gate_that_cannot_be_used(
+    machine: dict[str, str], tmp_path: Path, broken: str
+):
+    gate = Path(machine["PROBE_RUN_GATE_DIRECTORY"])
+    if broken == "the-directory-cannot-be-made":
+        gate.write_text("a file where the directory belongs")
+    elif broken == "the-lock-cannot-be-opened":
+        (gate / "lock").mkdir(parents=True)
+    else:
+        gate.mkdir()
+        gate_stamp(machine).symlink_to(tmp_path / "missing" / "stamp")
+
+    result = probe_run(machine, "my-stack")
+
+    assert result.returncode == BAD_INPUT_STATUS
+    assert f"gate {gate}" in result.stderr
+    assert "no probe stack was started" in result.stderr
+    assert result.stdout == ""
+
+
+def test_ends_with_the_bad_input_status_when_flock_is_missing(real_machine: dict[str, str], tmp_path: Path):
+    bin_directory = tmp_path / "bare-bin"
+    bin_directory.mkdir()
+    for tool in ("bash", "nproc", "mkdir", "stat", "touch"):
+        found = shutil.which(tool)
+        assert found is not None
+        (bin_directory / tool).symlink_to(found)
+
+    result = probe_run({**real_machine, "PATH": str(bin_directory)}, "--wait-only")
+
+    assert result.returncode == BAD_INPUT_STATUS
+    assert "flock" in result.stderr
+    assert f"gate {real_machine['PROBE_RUN_GATE_DIRECTORY']}" in result.stderr

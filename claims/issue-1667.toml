@@ -1,8 +1,0 @@
-claim_id = "b50667e2caa145c7b55b223f63ebff03"
-agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
-role = "builder"
-base = "abb8073d731bee201da6c8e4e6940048431e27b5"
-branch = "claude/issue-1667-pyright-strict-over-clean-files"
-scope = [".github/workflows/ci.yml", "AGENTS.md", "pyproject.toml", "uv.lock"]
-opened_commit = "1670c4794dae0153d1ac6accc9ba0a7672e01150"
-whole_reason = "One new check: its dependency, its settings, its CI step and its command line belong together."

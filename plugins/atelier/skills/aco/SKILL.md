@@ -89,8 +89,7 @@ claimed, reviewed and landed; this says *how*.
   not read, is started with `ACO_AGENT` in its environment (`ACO_AGENT=<name no other
   running head uses> codex`), so every command and agent it starts carries it; a prefix
   on single commands does not reach its delegated agents. A Codex session already
-  running without it prefixes every aco command with `ACO_AGENT=<name>` rather than
-  `--agent`, so there is one form everywhere and Claude's auto mode does not trip: the
+  running without it prefixes every aco command with `ACO_AGENT=<name>`: the
   name is the holder of its existing claims when they share one (`aco status` shows it),
   otherwise one new name, and each old claim is landed or released under its own holder.
   Every brief names the same prefix for every aco command the agent runs, because native
@@ -151,7 +150,8 @@ contract and this skill.
   whose checkout sits directly under aco's configured root, under that repository's storage and rules; one
   it cannot find is refused by name and nothing is written. It prints only the
   item id, so name the repository with it when you report. Only `item new` takes
-  a foreign `--repo` this way; every other command acts on the checkout it runs in.
+  a foreign `--repo` this way; `aco item show` and `aco item edit --now-append` take
+  another repository's item as `OWNER/REPO#<n>` (`docs/specs/item.spec.md` ITEM-108).
 - Pulling an idea is a decision, not an idle step: remove the board's
   idea label and replace the body with a work-item body (the fenced `aco`
   block); `aco start` refuses an idea whose body still lacks the
@@ -240,9 +240,11 @@ contract and this skill.
   the field to fix. It does not refuse a placeholder such as `scp <file> host:/x`, so the
   head keeps the rest: nothing to fill in, no secret, an irreversible paste says so in
   its step line, and anything longer is a script an agent writes first and the paste
-  calls. `read_inbox` marks a step that is not of the one-paste form with `form` `old`
-  (the table lacks `paste`, or a field breaks the tool's rules); its head rewrites it
-  with the tool, which keeps its `since`. The
+  calls. A `wait` that names `operator` needs a `[step]` table of `purpose`, `paste`,
+  `expected` and optionally `asked_by`, no other key; otherwise the body is malformed
+  (`docs/specs/body-block.spec.md` BODY-127, BODY-182): `aco check`, `start`, `item new`
+  and `item edit` refuse it, `aco next` lists it under SKIPPED and `read_inbox` under
+  `unread_items`. `aco item edit <n> --base <hash>` repairs it. The `step`
   tool writes the block's `wait.operator`, which alone makes the item wait on him,
   and the label `needs-operator` as its view; it removes neither. An answer he gives
   on the board (`aco serve`) removes the `wait` and the label and writes `now` itself
@@ -309,14 +311,14 @@ A workflow lane lands through its landing run: after its look the head starts th
 
 Gates are green, or red only as step 2 allows, and you hold the tip the reviewers saw. After a merge of the default branch into a ready-to-land lane the tip changed, so the head re-runs the lane with `pr`, the new `tip` and `deltaFrom` the judged tip, which yields a fresh stored record; aco refuses a landing on a claim with no stored run. A run that stopped awaiting-head or was lost may already be approved at the head: the landing path is in `workflows/lane.md`, Awaiting-head results. Landing is delegated as a
 named task, but the precondition is aco's. The landing task runs under the claim's
-identity. A subagent of the claiming head's own provider inherits it and passes neither
-`ACO_AGENT` nor `--agent`; an agent started through another provider's CLI (`grok`,
+identity. A subagent of the claiming head's own provider inherits it and sets no
+`ACO_AGENT`; an agent started through another provider's CLI (`grok`,
 `codex`) can carry its own session variable, so the head does not hand the landing to
 one. Any other identity is refused. A later session resuming an issue lane whose claim
 an earlier session holds (`aco status` prints the holder before its `(role)`) first runs
 `aco handover <n> --from '<holder>' --reason '<why, e.g. the operator restarted the head>'`
 once, then lands, releases and rescopes as the holder (`docs/specs/handover.spec.md`); never
-`--agent` or `ACO_AGENT='<holder>'`. A successor head takes an issue-less lane claim the same way with
+`ACO_AGENT='<holder>'`. A successor head takes an issue-less lane claim the same way with
 `aco handover --branch <branch> --from '<holder>' --reason '<why>'`, then lands,
 releases and rescopes it as the holder with no override (docs/specs/handover.spec.md HANDOVER-16..HANDOVER-22).
 

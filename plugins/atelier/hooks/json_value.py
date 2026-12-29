@@ -42,6 +42,13 @@ def json_int(value: Json) -> int:
     return int(value)
 
 
+def json_integer(value: Json) -> int:
+    """The value when it already is an integer; a numeric string is none."""
+    if not isinstance(value, int):
+        raise TypeError(f"expected a JSON integer, not {type(value).__name__}")
+    return value
+
+
 def text_list(value: Json) -> list[str] | None:
     """The value when it is a list of strings, else None."""
     if not isinstance(value, list):

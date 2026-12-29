@@ -179,6 +179,17 @@ def test_a_record_without_a_process_is_stale(machine, capsys):
     assert "stale record 412.json" in printed
 
 
+def test_a_record_of_the_kept_session_with_a_pid_that_is_text_ends_the_run_before_any_signal(machine, capsys):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    record_file = machine.sessions / f"{KEEPER_PID}.json"
+    record_file.write_text(json.dumps(json.loads(record_file.read_text()) | {"pid": str(KEEPER_PID)}))
+
+    with pytest.raises(TypeError):
+        machine.run("--apply", capsys=capsys)
+
+    assert (machine.signals, machine.tabs) == ([], [])
+
+
 def test_apply_closes_a_tab_shell_and_the_session_then_opens_one_head_per_repository(machine, capsys):
     machine.session(20, "alpha-1", machine.checkout("alpha"), tab_command="claude 'x'; exec bash")
     machine.session(21, "alpha-2", machine.checkout("alpha"), tab_command="other command")

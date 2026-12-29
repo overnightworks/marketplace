@@ -2,10 +2,14 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from script_under_test import load_script
+
+if TYPE_CHECKING:
+    from check_references import Section
 
 
 check_references = load_script("check_references")
@@ -23,14 +27,14 @@ HEAD_CONTRACT = "## Lanes\n\n## Landing\n"
 
 
 @pytest.fixture
-def contract() -> dict:
+def contract() -> dict[str, Section]:
     return {
         "CONTRACT.md": check_references.parse_section(CONTRACT),
         "HEAD.md": check_references.parse_section(HEAD_CONTRACT),
     }
 
 
-def problems_in(text: str, contract: dict) -> list[str]:
+def problems_in(text: str, contract: dict[str, Section]) -> list[str]:
     return check_references.check_text("doc.md", text, contract, contract).problems
 
 
@@ -49,7 +53,7 @@ def problems_in(text: str, contract: dict) -> list[str]:
         pytest.param('`CONTRACT.md`, Code ("Ruled sentences, specs and item\n bodies bind")', id="quote-ignoring-line-breaks"),
     ],
 )
-def test_resolving_reference_forms_raise_no_problem(reference: str, contract: dict) -> None:
+def test_resolving_reference_forms_raise_no_problem(reference: str, contract: dict[str, Section]) -> None:
     assert problems_in(f"See ({reference}) here.", contract) == []
 
 
@@ -63,21 +67,21 @@ def test_resolving_reference_forms_raise_no_problem(reference: str, contract: di
         pytest.param("`CONTRACT.md`, Code ('A sentence nobody wrote')", "does not hold the quote 'A sentence nobody wrote'", id="misquoted-sentence"),
     ],
 )
-def test_broken_references_name_their_line_and_reason(reference: str, reason: str, contract: dict) -> None:
+def test_broken_references_name_their_line_and_reason(reference: str, reason: str, contract: dict[str, Section]) -> None:
     found = problems_in(f"line one\nSee ({reference}).", contract)
     assert len(found) == 1
     assert found[0].startswith("doc.md:2: ")
     assert reason in found[0]
 
 
-def test_bare_contract_file_missing_from_the_checkout_is_reported(contract: dict) -> None:
+def test_bare_contract_file_missing_from_the_checkout_is_reported(contract: dict[str, Section]) -> None:
     local = {"CONTRACT.md": contract["CONTRACT.md"]}
     assert check_references.check_text("doc.md", "(" + "HEAD.md, Lanes)", contract, local).problems == [
         "doc.md:1: HEAD.md is not in the checkout's root"
     ]
 
 
-def test_bare_reference_in_another_checkout_resolves_against_its_own_file(contract: dict) -> None:
+def test_bare_reference_in_another_checkout_resolves_against_its_own_file(contract: dict[str, Section]) -> None:
     local = {"AGENTS.md": check_references.parse_section("## Rules\n")}
     text = "(" + "AGENTS.md, Rules) and (" + "docs/contract/CONTRACT.md, Rules)"
     assert check_references.check_text("doc.md", text, contract, local).problems == [
@@ -165,7 +169,7 @@ def test_checkout_scan_skips_tracked_files_it_cannot_read_as_text(tmp_path: Path
     assert check_references.check_checkout(checkout, contract_root).problems == []
 
 
-def test_main_exits_one_on_a_problem_and_zero_on_a_clean_checkout(tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
+def test_main_exits_one_on_a_problem_and_zero_on_a_clean_checkout(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     broken = git_checkout(tmp_path / "broken", {"README.md": "(" + "docs/contract/CONTRACT.md, Gone)\n"})
     clean = git_checkout(tmp_path / "clean", {"README.md": "(" + "docs/contract/CONTRACT.md, Code)\n"})
 
@@ -175,7 +179,7 @@ def test_main_exits_one_on_a_problem_and_zero_on_a_clean_checkout(tmp_path: Path
     assert capsys.readouterr().out == f"reference check passed: 1 references in {clean}\n"
 
 
-def test_main_refuses_a_checkout_that_holds_no_reference(tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
+def test_main_refuses_a_checkout_that_holds_no_reference(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     empty = git_checkout(tmp_path / "empty", {"README.md": "nothing\n"})
 
     assert check_references.main([str(empty)]) == 1
@@ -183,7 +187,7 @@ def test_main_refuses_a_checkout_that_holds_no_reference(tmp_path: Path, capsys:
 
 
 @pytest.mark.parametrize("flag", ["-h", "--help"])
-def test_main_prints_its_usage_for_help(flag: str, capsys: pytest.CaptureFixture) -> None:
+def test_main_prints_its_usage_for_help(flag: str, capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as excinfo:
         check_references.main([flag])
 

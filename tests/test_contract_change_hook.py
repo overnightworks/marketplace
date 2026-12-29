@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 import json
-import os
 import shlex
 import subprocess
-import time
+from collections.abc import Callable
 
 import pytest
 
 from hook_fixtures import CONTRACT_MARKER, DELEGATED_LINE, HookMachine, age_past_pruning, contract_text, fire_hook, injected_context
+from json_value import Json, JsonObject, json_object
 from script_under_test import HOOKS_DIRECTORY, load_script
 
 
@@ -34,7 +34,7 @@ class Machine(HookMachine):
         assert self.prompt(session=session) == ""
 
 
-def read_events(machine: Machine) -> dict[str, object]:
+def read_events(machine: Machine) -> dict[str, Callable[[], str]]:
     return {"prompt": machine.prompt, "batch": machine.batch}
 
 
@@ -104,15 +104,20 @@ def test_a_commit_that_leaves_the_contract_files_alone_prints_nothing(machine: M
     assert machine.batch() == ""
 
 
+def subagent_batch(machine: Machine) -> str:
+    return machine.batch("shared-session", agent_id="agent-1")
+
+
+def subagent_prompt(machine: Machine) -> str:
+    return machine.prompt(session="shared-session", agent_id="agent-1")
+
+
 @pytest.mark.parametrize(
     "helper_event",
-    [
-        lambda machine: machine.batch("shared-session", agent_id="agent-1"),
-        lambda machine: machine.prompt(session="shared-session", agent_id="agent-1"),
-    ],
+    [subagent_batch, subagent_prompt],
     ids=["subagent batch", "subagent prompt"],
 )
-def test_a_subagent_gets_nothing_and_leaves_the_head_baseline_alone(machine: Machine, helper_event) -> None:
+def test_a_subagent_gets_nothing_and_leaves_the_head_baseline_alone(machine: Machine, helper_event: Callable[[Machine], str]) -> None:
     machine.running_head("shared-session")
     machine.commit({"CONTRACT.md": contract_text("rule two")}, "Change the rule")
 
@@ -200,16 +205,26 @@ def test_a_stored_commit_that_is_no_text_ends_the_hook_loudly_and_leaves_the_sta
     assert state_file.read_text() == damaged
 
 
+def as_an_empty_array(_blobs: JsonObject) -> Json:
+    return []
+
+
+def as_a_list_of_pairs(blobs: JsonObject) -> Json:
+    return [[name, blob] for name, blob in blobs.items()]
+
+
 @pytest.mark.parametrize(
     "stored_as",
-    [lambda blobs: [], lambda blobs: list(blobs.items())],
+    [as_an_empty_array, as_a_list_of_pairs],
     ids=["an empty array", "a list of pairs"],
 )
-def test_a_stored_baseline_whose_blobs_are_pairs_is_still_compared(machine: Machine, stored_as) -> None:
+def test_a_stored_baseline_whose_blobs_are_pairs_is_still_compared(machine: Machine, stored_as: Callable[[JsonObject], Json]) -> None:
     machine.running_head()
     state_file = machine.state_files[0]
-    state = json.loads(state_file.read_text())
-    state["seen"]["blobs"] = stored_as(state["seen"]["blobs"])
+    loaded: Json = json.loads(state_file.read_text())
+    state = json_object(loaded)
+    seen = json_object(state["seen"])
+    seen["blobs"] = stored_as(json_object(seen["blobs"]))
     state_file.write_text(json.dumps(state))
     machine.commit({"HEAD.md": "a changed head rule\n"}, "Change the head file")
 
@@ -267,7 +282,7 @@ def session_without_state(machine: Machine) -> None:
     [Machine.running_head, unprompted_session, session_without_state],
     ids=["decided head", "no role yet", "no state"],
 )
-def test_a_compacted_head_is_ordered_to_read_the_whole_head_file(machine: Machine, arrange_session) -> None:
+def test_a_compacted_head_is_ordered_to_read_the_whole_head_file(machine: Machine, arrange_session: Callable[[Machine], None]) -> None:
     arrange_session(machine)
 
     hint = machine.start(source="compact")
@@ -408,7 +423,7 @@ def unborn_the_contract_branch(machine: Machine) -> None:
         drop_the_delegated_line,
     ],
 )
-def test_a_failed_contract_read_gives_one_line_once_per_session(machine: Machine, break_contract) -> None:
+def test_a_failed_contract_read_gives_one_line_once_per_session(machine: Machine, break_contract: Callable[[Machine], None]) -> None:
     machine.start()
     break_contract(machine)
 
@@ -421,7 +436,7 @@ def test_a_failed_contract_read_gives_one_line_once_per_session(machine: Machine
 
 
 @pytest.mark.parametrize("break_contract", [break_the_link, link_another_file_name, link_outside_a_work_tree])
-def test_a_contract_that_cannot_be_located_is_told_once_at_a_compaction(machine: Machine, break_contract) -> None:
+def test_a_contract_that_cannot_be_located_is_told_once_at_a_compaction(machine: Machine, break_contract: Callable[[Machine], None]) -> None:
     machine.running_head()
     break_contract(machine)
 

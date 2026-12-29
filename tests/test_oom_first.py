@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -47,7 +48,7 @@ def run_hook(proc_root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.Ca
     return capsys.readouterr().out
 
 
-def test_the_session_behind_a_shell_layer_gets_the_first_rank(proc_root, monkeypatch, capsys):
+def test_the_session_behind_a_shell_layer_gets_the_first_rank(proc_root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
     printed = run_hook(proc_root, monkeypatch, capsys, str(SESSION_PID))
 
     assert score_of(proc_root, SESSION_PID) == "1000"
@@ -75,7 +76,7 @@ def drop_parent_line(status: Path) -> None:
     ],
     ids=["absent", "malformed", "unknown", "not-an-ancestor", "unreadable-link", "link-without-parent"],
 )
-def test_a_missing_or_foreign_session_pid_is_said_and_writes_nothing(proc_root, monkeypatch, capsys, claude_pid, damage_to_shell_status):
+def test_a_missing_or_foreign_session_pid_is_said_and_writes_nothing(proc_root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], claude_pid: str | None, damage_to_shell_status: Callable[[Path], None]):
     damage_to_shell_status(proc_root / str(SHELL_PID) / "status")
 
     printed = run_hook(proc_root, monkeypatch, capsys, claude_pid)
@@ -84,7 +85,7 @@ def test_a_missing_or_foreign_session_pid_is_said_and_writes_nothing(proc_root, 
     assert {score_of(proc_root, pid) for pid in (SESSION_PID, SHELL_PID, HOOK_PID, UNRELATED_PID)} == {DEFAULT_SCORE}
 
 
-def test_a_refused_write_is_said(proc_root, monkeypatch, capsys):
+def test_a_refused_write_is_said(proc_root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
     score_file = proc_root / str(SESSION_PID) / "oom_score_adj"
     score_file.unlink()
     score_file.mkdir()

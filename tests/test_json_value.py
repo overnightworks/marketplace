@@ -1,5 +1,6 @@
 import pytest
 
+from json_value import Json
 from script_under_test import REPOSITORY_ROOT, load_script
 
 json_value = load_script("json_value", REPOSITORY_ROOT / "plugins" / "atelier" / "hooks")
@@ -18,7 +19,7 @@ json_value = load_script("json_value", REPOSITORY_ROOT / "plugins" / "atelier" /
         pytest.param("json_scalar", [], id="scalar-refuses-a-list"),
     ],
 )
-def test_a_narrowing_refuses_a_value_of_another_shape_with_a_type_error(narrowing, value):
+def test_a_narrowing_refuses_a_value_of_another_shape_with_a_type_error(narrowing: str, value: Json):
     with pytest.raises(TypeError):
         getattr(json_value, narrowing)(value)
 
@@ -31,5 +32,5 @@ def test_a_narrowing_refuses_a_value_of_another_shape_with_a_type_error(narrowin
         pytest.param("ab", None, id="no-list"),
     ],
 )
-def test_text_list_answers_only_a_list_of_strings(value, texts):
+def test_text_list_answers_only_a_list_of_strings(value: Json, texts: list[str] | None):
     assert json_value.text_list(value) == texts

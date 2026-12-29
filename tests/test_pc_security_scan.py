@@ -7,14 +7,21 @@ import re
 import shutil
 import stat
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from types import ModuleType
+from typing import TYPE_CHECKING
 
 import pytest
+from json_value import JsonObject, json_collection, json_object, json_text
 
 from hook_fixtures import hanging_tool_with_a_child, install_fake, start_returns_once_recorded, wait_until_gone
 from quality_fixtures import FAKE_KEY, HomeScene
 from script_under_test import REPOSITORY_ROOT, load_script
+
+if TYPE_CHECKING:
+    from system_facts import Fact
 
 
 SKILLS = REPOSITORY_ROOT / "plugins" / "atelier" / "skills"
@@ -44,22 +51,29 @@ class Scene(HomeScene):
     def __init__(self, root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
         super().__init__(root, monkeypatch, capsys)
         self.clock_offset = scan_home.MARK_SLACK_SECONDS  # the mark is then the real moment the run starts
-        self.facts: tuple[scan_home.Fact, ...] = ()
+        self.facts: tuple[Fact, ...] = ()
 
     def run(self, *arguments: str, state: Path | None = None) -> int:
         self.log.write_text("")
         self.capsys.readouterr()  # the streams then hold only this run's output
         code = scan_home.main(["--home", str(self.home), "--state", str(state or self.state), *arguments],
-                              clock=lambda: time.time() + self.clock_offset, collect_facts=lambda home: self.facts)
+                              clock=lambda: time.time() + self.clock_offset, collect_facts=self.collected_facts)
         return code
 
-    def calls(self) -> list[dict]:
-        return [json.loads(line) for line in self.log.read_text().splitlines()]
+    def collected_facts(self, home: Path) -> tuple[Fact, ...]:
+        return self.facts
+
+    def calls(self) -> list[JsonObject]:
+        return [json_object(json.loads(line)) for line in self.log.read_text().splitlines()]
+
+    def batches(self) -> list[list[str]]:
+        """The names handed to each call of the last run."""
+        return [[json_text(name) for name in json_collection(call["names"])] for call in self.calls()]
 
     def handed(self) -> list[str]:
         """The home-relative names of the files handed over in the last run, in order, the page and state left out."""
         return [Path(name).relative_to(self.home).as_posix()
-                for call in self.calls() for name in call["names"] if Path(name).is_relative_to(self.home)]
+                for batch in self.batches() for name in batch if Path(name).is_relative_to(self.home)]
 
     @property
     def page(self) -> str:
@@ -79,7 +93,7 @@ class Scene(HomeScene):
 
 
 @pytest.fixture
-def scene(tmp_path, monkeypatch, capsys) -> Scene:
+def scene(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> Scene:
     scene = Scene(tmp_path, monkeypatch, capsys)
     scene.install_fake()
     return scene
@@ -98,7 +112,9 @@ def assert_value_free(value: str, *texts: str) -> None:
     ],
     ids=["one-line key", "multi-line private key"],
 )
-def test_a_planted_key_is_reported_as_file_line_and_rule_and_no_value_is_written(scene, relative, text, value, row):
+def test_a_planted_key_is_reported_as_file_line_and_rule_and_no_value_is_written(
+    scene: Scene, relative: str, text: str, value: str, row: str,
+):
     scene.plant(relative, text)
     code = scene.run()
     streams = scene.streams()
@@ -107,13 +123,13 @@ def test_a_planted_key_is_reported_as_file_line_and_rule_and_no_value_is_written
     assert not (scene.state / scan_home.SCRATCH_DIRECTORY).exists()
 
 
-def test_a_finding_quality_gives_no_line_for_is_shown_with_its_rule_and_count_only(scene):
+def test_a_finding_quality_gives_no_line_for_is_shown_with_its_rule_and_count_only(scene: Scene):
     scene.plant("lineless.txt", f"token = {FAKE_KEY}\n")
     assert scene.run() == 1
     assert "- ~/lineless.txt  aws-access-token ×1" in scene.page.splitlines()
 
 
-def test_a_run_on_a_github_runner_is_judged_like_any_other(scene, monkeypatch):
+def test_a_run_on_a_github_runner_is_judged_like_any_other(scene: Scene, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
     scene.plant("notes/config.txt", f"token = {FAKE_KEY}\n")
     assert scene.run() == 1
@@ -123,7 +139,7 @@ def test_a_run_on_a_github_runner_is_judged_like_any_other(scene, monkeypatch):
 @pytest.mark.parametrize(
     "mode", ["interrupt", "interrupt-as-it-finishes"], ids=["while-quality-runs", "as-quality-finishes"]
 )
-def test_an_interrupted_scan_says_so_in_one_line_keeps_the_earlier_state_and_empties_the_scratch(scene, mode):
+def test_an_interrupted_scan_says_so_in_one_line_keeps_the_earlier_state_and_empties_the_scratch(scene: Scene, mode: str):
     scene.plant("notes/config.txt", f"token = {FAKE_KEY}\n")
     scene.run()
     kept = (scene.page, (scene.state / scan_home.STATE_FILE).read_text())
@@ -142,7 +158,7 @@ def test_an_interrupted_scan_says_so_in_one_line_keeps_the_earlier_state_and_emp
     ["garbage", "invalid-utf8", "exit-three", "interrupted", "empty-failure", "silent-clean", "clean-with-row",
      "finding-without-closing", "stranger", "miscount-clean", "miscount-findings"],
 )
-def test_a_hostile_scanner_makes_the_script_fail_keep_no_state_and_quote_nothing(scene, monkeypatch, mode):
+def test_a_hostile_scanner_makes_the_script_fail_keep_no_state_and_quote_nothing(scene: Scene, monkeypatch: pytest.MonkeyPatch, mode: str):
     scene.plant("notes/config.txt", f"token = {FAKE_KEY}\n")
     monkeypatch.setenv("FAKE_MODE", mode)
     code = scene.run()
@@ -154,7 +170,7 @@ def test_a_hostile_scanner_makes_the_script_fail_keep_no_state_and_quote_nothing
     assert "surprise" not in streams
 
 
-def test_a_hostile_scanner_leaves_the_earlier_page_and_state_as_they_were(scene, monkeypatch):
+def test_a_hostile_scanner_leaves_the_earlier_page_and_state_as_they_were(scene: Scene, monkeypatch: pytest.MonkeyPatch):
     scene.plant("notes/config.txt", f"token = {FAKE_KEY}\n")
     scene.run()
     kept = (scene.page, (scene.state / scan_home.STATE_FILE).read_text())
@@ -168,7 +184,9 @@ def test_a_hostile_scanner_leaves_the_earlier_page_and_state_as_they_were(scene,
     [(scan_home.main, scan_home), (tidy_home.main, tidy_home.scan_home)],
     ids=["pc-security scan", "pc-tidy list"],
 )
-def test_a_scanner_that_does_not_finish_a_batch_in_time_fails_the_run(scene, monkeypatch, main, scanner):
+def test_a_scanner_that_does_not_finish_a_batch_in_time_fails_the_run(
+    scene: Scene, monkeypatch: pytest.MonkeyPatch, main: Callable[[list[str]], int], scanner: ModuleType,
+):
     scene.plant("README.md", "| Ordner | Inhalt |\n|---|---|\n| `notes` | writing |\n")
     scene.plant("stray.txt")
     monkeypatch.setenv("FAKE_MODE", "hang")
@@ -178,7 +196,7 @@ def test_a_scanner_that_does_not_finish_a_batch_in_time_fails_the_run(scene, mon
     assert not (scene.state / scan_home.SCRATCH_DIRECTORY).exists()
 
 
-def test_quality_out_of_time_leaves_no_process_it_started_behind(tmp_path, monkeypatch, child_marker):
+def test_quality_out_of_time_leaves_no_process_it_started_behind(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, child_marker: Path):
     bin_directory, scratch = tmp_path / "bin", tmp_path / "scratch"
     bin_directory.mkdir()
     scratch.mkdir()
@@ -192,7 +210,9 @@ def test_quality_out_of_time_leaves_no_process_it_started_behind(tmp_path, monke
 
 
 @pytest.mark.parametrize("problem", ["missing", "not startable", "old"])
-def test_a_missing_or_older_quality_exits_two_naming_the_upgrade_and_writes_no_state(scene, monkeypatch, problem):
+def test_a_missing_or_older_quality_exits_two_naming_the_upgrade_and_writes_no_state(
+    scene: Scene, monkeypatch: pytest.MonkeyPatch, problem: str,
+):
     if problem == "missing":
         monkeypatch.setenv("PATH", str(scene.root))
     elif problem == "not startable":
@@ -211,7 +231,7 @@ def test_a_missing_or_older_quality_exits_two_naming_the_upgrade_and_writes_no_s
      ".config/sops/age/keys.txt", ".claude/.credentials.json", ".codex/auth.json", ".pki/nssdb/key4.db",
      ".config/mozilla/firefox/abc.default/logins.json", ".config/Code/Cookies", "snap/some-browser/profile/Login Data"],
 )
-def test_a_store_planted_readable_is_never_handed_over_and_is_listed_by_name_mode_owner_and_date(scene, store):
+def test_a_store_planted_readable_is_never_handed_over_and_is_listed_by_name_mode_owner_and_date(scene: Scene, store: str):
     path = scene.plant(store, f"token = {FAKE_KEY}\n")
     path.chmod(0o640)
     assert scene.run() == 0
@@ -223,14 +243,14 @@ def test_a_store_planted_readable_is_never_handed_over_and_is_listed_by_name_mod
     assert datetime.fromtimestamp(path.stat().st_mtime, UTC).strftime("%Y-%m-%d") in listed[0]
 
 
-def test_a_directory_store_is_one_line_however_many_files_it_holds(scene):
+def test_a_directory_store_is_one_line_however_many_files_it_holds(scene: Scene):
     for number in range(3):
         scene.plant(f".ssh/key{number}")
     scene.run()
     assert len([line for line in scene.page.splitlines() if "~/.ssh" in line]) == 1
 
 
-def test_directories_links_big_and_special_files_are_left_unopened_and_counted_by_reason(scene):
+def test_directories_links_big_and_special_files_are_left_unopened_and_counted_by_reason(scene: Scene):
     scene.plant(".cache/pip/key.txt", FAKE_KEY)
     scene.plant("project/node_modules/lib/key.txt", FAKE_KEY)
     scene.plant("project/.git/config", FAKE_KEY)
@@ -252,7 +272,7 @@ def test_directories_links_big_and_special_files_are_left_unopened_and_counted_b
     } <= set(scene.page.splitlines())
 
 
-def test_only_changed_files_are_handed_over_and_a_new_status_change_time_counts(scene):
+def test_only_changed_files_are_handed_over_and_a_new_status_change_time_counts(scene: Scene):
     for name in ("a.txt", "b.txt", "c.txt"):
         scene.plant(name)
     assert scene.run() == 0
@@ -264,7 +284,7 @@ def test_only_changed_files_are_handed_over_and_a_new_status_change_time_counts(
     assert "- scan: changed files since " in scene.page
 
 
-def test_a_finding_stands_at_the_new_path_after_a_parent_rename_and_leaves_when_its_file_is_clean_or_gone(scene):
+def test_a_finding_stands_at_the_new_path_after_a_parent_rename_and_leaves_when_its_file_is_clean_or_gone(scene: Scene):
     scene.plant("old/config.txt", f"token = {FAKE_KEY}\n")
     scene.plant("keep/other.txt", f"token = {FAKE_KEY}\n")
     scene.plant("gone/third.txt", f"token = {FAKE_KEY}\n")
@@ -292,7 +312,7 @@ def test_a_finding_stands_at_the_new_path_after_a_parent_rename_and_leaves_when_
     ids=["pruned cache", "pruned dependencies", "directory that became a profile"],
 )
 def test_a_finding_stands_when_its_file_moves_where_the_walk_does_not_open_or_its_directory_stops_being_opened(
-    scene, destination, row,
+    scene: Scene, destination: str | None, row: str,
 ):
     scene.plant("work/key.txt", f"token = {FAKE_KEY}\n")
     assert scene.run() == 1
@@ -311,7 +331,7 @@ def test_a_finding_stands_when_its_file_moves_where_the_walk_does_not_open_or_it
     [".ssh", "profile", ".cache/app/profile"],
     ids=["key store", "browser profile", "profile inside a pruned tree"],
 )
-def test_a_finding_leaves_when_its_file_moves_into_a_store_the_walk_never_opens(scene, destination):
+def test_a_finding_leaves_when_its_file_moves_into_a_store_the_walk_never_opens(scene: Scene, destination: str):
     scene.plant("work/key.txt", f"token = {FAKE_KEY}\n")
     assert scene.run() == 1
     scene.plant(f"{destination}/other.txt")
@@ -322,7 +342,7 @@ def test_a_finding_leaves_when_its_file_moves_into_a_store_the_walk_never_opens(
     assert scene.handed() == []
 
 
-def test_a_finding_leaves_when_another_file_takes_its_path_and_the_scan_finds_it_clean(scene):
+def test_a_finding_leaves_when_another_file_takes_its_path_and_the_scan_finds_it_clean(scene: Scene):
     scene.plant("work/key.txt", f"token = {FAKE_KEY}\n")
     assert scene.run() == 1
     (scene.home / "work" / "saved.txt").write_text("clean now\n")
@@ -331,7 +351,7 @@ def test_a_finding_leaves_when_another_file_takes_its_path_and_the_scan_finds_it
     assert "key.txt" not in scene.page
 
 
-def test_a_finding_leaves_when_its_file_is_gone_although_directories_stay_unopened(scene):
+def test_a_finding_leaves_when_its_file_is_gone_although_directories_stay_unopened(scene: Scene):
     scene.plant(".cache/other.txt")
     scene.plant("work/key.txt", f"token = {FAKE_KEY}\n")
     assert scene.run() == 1
@@ -345,7 +365,7 @@ def test_a_finding_leaves_when_its_file_is_gone_although_directories_stay_unopen
     ("mode", "counted"), [(0, "directories not readable"), (0o600, "entries not readable")],
     ids=["no access", "listable but not enterable"],
 )
-def test_a_finding_leaves_when_the_locating_pass_meets_an_unreadable_directory_under_a_pruned_one(scene, mode, counted):
+def test_a_finding_leaves_when_the_locating_pass_meets_an_unreadable_directory_under_a_pruned_one(scene: Scene, mode: int, counted: str):
     scene.plant(".cache/locked/other.txt")
     scene.plant("work/key.txt", f"token = {FAKE_KEY}\n")
     assert scene.run() == 1
@@ -359,7 +379,7 @@ def test_a_finding_leaves_when_the_locating_pass_meets_an_unreadable_directory_u
         (scene.home / ".cache" / "locked").chmod(0o700)
 
 
-def test_a_file_the_scanner_could_not_read_is_counted_and_handed_again_on_the_next_run(scene):
+def test_a_file_the_scanner_could_not_read_is_counted_and_handed_again_on_the_next_run(scene: Scene):
     scene.plant("vanishing.txt")
     scene.plant("kept.txt")
     assert scene.run() == 0
@@ -376,16 +396,16 @@ def test_a_file_the_scanner_could_not_read_is_counted_and_handed_again_on_the_ne
                      id="copies"),
     ],
 )
-def test_the_scan_runs_in_batches_bounded_by_the_size_of_the_copies(scene, files):
+def test_the_scan_runs_in_batches_bounded_by_the_size_of_the_copies(scene: Scene, files: list[tuple[str, int]]):
     for name, size in files:
         with (scene.home / name).open("wb") as handle:
             handle.truncate(size)
     assert scene.run() == 0
-    batches = [call["names"] for call in scene.calls() if call["names"] and Path(call["names"][0]).is_relative_to(scene.home)]
+    batches = [batch for batch in scene.batches() if batch and Path(batch[0]).is_relative_to(scene.home)]
     assert [len(batch) for batch in batches] == [len(files) - 1, 1]
 
 
-def test_quality_runs_with_its_scratch_in_a_private_directory_the_script_empties_at_its_start(scene):
+def test_quality_runs_with_its_scratch_in_a_private_directory_the_script_empties_at_its_start(scene: Scene):
     scene.plant("a.txt")
     stale = scene.state / scan_home.SCRATCH_DIRECTORY / "stale-copy"
     stale.parent.mkdir(parents=True)
@@ -398,7 +418,7 @@ def test_quality_runs_with_its_scratch_in_a_private_directory_the_script_empties
     assert stat.S_IMODE((scene.state / scan_home.PAGE_FILE).stat().st_mode) == 0o600
 
 
-def test_a_page_refused_for_a_key_in_a_fact_line_names_its_section_and_the_kept_state_makes_the_next_run_short(scene):
+def test_a_page_refused_for_a_key_in_a_fact_line_names_its_section_and_the_kept_state_makes_the_next_run_short(scene: Scene):
     scene.plant("a.txt")
     assert scene.run() == 0
     earlier_page = scene.page
@@ -416,7 +436,7 @@ def test_a_page_refused_for_a_key_in_a_fact_line_names_its_section_and_the_kept_
     assert scene.handed() == ["c.txt"]
 
 
-def test_a_file_named_with_a_key_refuses_page_and_state_by_section_and_field_and_keeps_nothing(scene):
+def test_a_file_named_with_a_key_refuses_page_and_state_by_section_and_field_and_keeps_nothing(scene: Scene):
     scene.plant("a.txt")
     assert scene.run() == 0
     earlier = scene.kept()
@@ -439,7 +459,7 @@ def test_a_file_named_with_a_key_refuses_page_and_state_by_section_and_field_and
     ids=["an unchecked page keeps the state", "an unchecked state keeps nothing"],
 )
 def test_a_kept_file_quality_could_not_check_is_named_unchecked_and_the_earlier_page_stays(
-    scene, monkeypatch, unchecked, outcome, handed_next,
+    scene: Scene, monkeypatch: pytest.MonkeyPatch, unchecked: str, outcome: str, handed_next: list[str],
 ):
     scene.plant("a.txt")
     assert scene.run() == 0
@@ -466,7 +486,9 @@ def test_a_kept_file_quality_could_not_check_is_named_unchecked_and_the_earlier_
     ],
     ids=["too large", "an errno", "a link"],
 )
-def test_the_refusal_names_the_reason_quality_gave_for_an_unchecked_file_as_a_name(scene, monkeypatch, reason, name):
+def test_the_refusal_names_the_reason_quality_gave_for_an_unchecked_file_as_a_name(
+    scene: Scene, monkeypatch: pytest.MonkeyPatch, reason: str, name: str,
+):
     scene.plant("a.txt")
     monkeypatch.setenv("FAKE_MODE", f"unchecked:{scan_home.PAGE_FILE}")
     monkeypatch.setenv("FAKE_REASON", reason)
@@ -474,7 +496,7 @@ def test_the_refusal_names_the_reason_quality_gave_for_an_unchecked_file_as_a_na
     assert f"refused page.md (unchecked: {name}); " in scene.refusal()
 
 
-def test_the_state_directory_inside_the_home_is_not_scanned(scene):
+def test_the_state_directory_inside_the_home_is_not_scanned(scene: Scene):
     scene.plant("a.txt")
     inside = scene.home / ".local" / "state" / "pc-security"
     assert scene.run(state=inside) == 0
@@ -489,7 +511,7 @@ def test_the_state_directory_inside_the_home_is_not_scanned(scene):
      ("the last full scan is over 30 days old", [], scan_home.FULL_SCAN_AGE_SECONDS + 1)],
 )
 def test_a_full_scan_runs_on_request_after_quality_changed_and_when_the_last_one_is_old(
-    scene, monkeypatch, reason, arguments, advance
+    scene: Scene, monkeypatch: pytest.MonkeyPatch, reason: str, arguments: list[str], advance: int
 ):
     scene.plant("a.txt")
     assert scene.run() == 0
@@ -505,7 +527,7 @@ def test_a_full_scan_runs_on_request_after_quality_changed_and_when_the_last_one
 
 
 @pytest.mark.parametrize("damage", ["not json", json.dumps({"version": 99})], ids=["unreadable", "other version"])
-def test_a_state_file_that_is_not_this_scripts_stops_the_run_and_is_left_alone(scene, damage):
+def test_a_state_file_that_is_not_this_scripts_stops_the_run_and_is_left_alone(scene: Scene, damage: str):
     scene.state.mkdir()
     (scene.state / scan_home.STATE_FILE).write_text(damage)
     assert scene.run() == 2
@@ -518,7 +540,9 @@ def test_a_state_file_that_is_not_this_scripts_stops_the_run_and_is_left_alone(s
     [(None, 1, 1), (0, "a device", 1), (0, 1, "many")],
     ids=["no mark", "a device that is text", "a hit count that is text"],
 )
-def test_a_state_field_of_another_type_that_no_step_reads_does_not_stop_a_full_scan(scene, mark, device, count):
+def test_a_state_field_of_another_type_that_no_step_reads_does_not_stop_a_full_scan(
+    scene: Scene, mark: int | None, device: int | str, count: int | str,
+):
     scene.state.mkdir()
     found = [{"path": str(scene.home / "gone.txt"), "device": device, "inode": 1, "rules": [["a-rule", count, [1]]]}]
     record = {"version": scan_home.STATE_VERSION, "scanner": "0.30.0", "last_full": None, "mark": mark, "found": found, "unread": []}
@@ -538,7 +562,7 @@ def test_a_state_field_of_another_type_that_no_step_reads_does_not_stop_a_full_s
     ],
     ids=["a hit on each of many lines", "several hits on the first of three lines", "every hit on one line"],
 )
-def test_many_hits_in_one_file_are_one_finding_with_their_count_and_first_three_line_numbers(scene, text, row, hits):
+def test_many_hits_in_one_file_are_one_finding_with_their_count_and_first_three_line_numbers(scene: Scene, text: str, row: str, hits: int):
     scene.plant("notes/keys.txt", text)
     assert scene.run() == 1
     assert [line for line in scene.page.splitlines() if line.startswith("- ~/notes/")] == [f"- ~/notes/keys.txt  {row}"]
@@ -550,7 +574,7 @@ def test_many_hits_in_one_file_are_one_finding_with_their_count_and_first_three_
     assert kept.split("## Places", 1)[1] == scene.page.split("## Places", 1)[1]
 
 
-def test_a_place_shows_twenty_files_most_rules_first_counts_the_rest_and_shows_them_once_the_earlier_ones_are_fixed(scene):
+def test_a_place_shows_twenty_files_most_rules_first_counts_the_rest_and_shows_them_once_the_earlier_ones_are_fixed(scene: Scene):
     for number in range(22):
         scene.plant(f"notes/key{number:02}.txt", f"token = {FAKE_KEY}\n")
     scene.plant("notes/zz.txt", f"token = {FAKE_KEY}\n" + pem_key())
@@ -574,7 +598,7 @@ def test_a_place_shows_twenty_files_most_rules_first_counts_the_rest_and_shows_t
     assert part()[-3:] == [f"- ~/notes/key{number:02}.txt  aws-access-token ×1 (line 1)" for number in range(19, 22)]
 
 
-def test_a_state_of_version_1_is_read_as_no_earlier_scan(scene):
+def test_a_state_of_version_1_is_read_as_no_earlier_scan(scene: Scene):
     scene.plant("a.txt", f"token = {FAKE_KEY}\n")
     scene.state.mkdir()
     (scene.state / scan_home.STATE_FILE).write_text(json.dumps(
@@ -590,7 +614,7 @@ def test_a_state_of_version_1_is_read_as_no_earlier_scan(scene):
     ("mode", "counted"), [(0, "directories not readable"), (0o600, "entries not readable")],
     ids=["no access", "listable but not enterable"],
 )
-def test_an_unreadable_directory_is_counted_and_keeps_the_findings_below_it(scene, mode, counted):
+def test_an_unreadable_directory_is_counted_and_keeps_the_findings_below_it(scene: Scene, mode: int, counted: str):
     scene.plant("locked/config.txt", f"token = {FAKE_KEY}\n")
     scene.run()
     (scene.home / "locked").chmod(mode)
@@ -602,7 +626,7 @@ def test_an_unreadable_directory_is_counted_and_keeps_the_findings_below_it(scen
         (scene.home / "locked").chmod(0o700)
 
 
-def test_a_missing_home_exits_two_and_leaves_the_earlier_page(scene):
+def test_a_missing_home_exits_two_and_leaves_the_earlier_page(scene: Scene):
     scene.plant("a.txt")
     scene.run()
     kept = scene.page
@@ -613,7 +637,7 @@ def test_a_missing_home_exits_two_and_leaves_the_earlier_page(scene):
 
 
 @pytest.mark.parametrize("foreign", ["scratch/mine.txt", "notes.txt"], ids=["a scratch of the operator's", "a stray file"])
-def test_a_state_directory_holding_anything_not_the_scripts_is_refused_and_left_untouched(scene, foreign):
+def test_a_state_directory_holding_anything_not_the_scripts_is_refused_and_left_untouched(scene: Scene, foreign: str):
     kept = scene.state / foreign
     kept.parent.mkdir(parents=True)
     kept.write_text("mine")
@@ -625,21 +649,24 @@ def test_a_state_directory_holding_anything_not_the_scripts_is_refused_and_left_
     assert not (scene.state / scan_home.PAGE_FILE).exists()
 
 
-def test_control_and_bidi_characters_in_a_name_are_escaped_on_the_page(scene):
+def test_control_and_bidi_characters_in_a_name_are_escaped_on_the_page(scene: Scene):
     scene.plant(HOSTILE_NAME, f"token = {FAKE_KEY}\n")
     assert scene.run() == 1
     assert "~/k\\x1b\\u202e.txt  aws-access-token ×1 (line 1)" in scene.page
     assert not {"\x1b", "\u202e"} & set(scene.page)
 
 
-def test_a_file_that_vanishes_during_the_walk_is_counted(scene, monkeypatch):
+def test_a_file_that_vanishes_during_the_walk_is_counted(scene: Scene, monkeypatch: pytest.MonkeyPatch):
     class Vanished:
         name, path = "ghost.txt", str(scene.home / "ghost.txt")
 
-        def stat(self, follow_symlinks):
+        def stat(self, follow_symlinks: bool):
             raise FileNotFoundError(self.path)
 
-    monkeypatch.setattr(scan_home, "listing", lambda directory: [Vanished()])
+    def vanished_listing(directory: Path) -> list[Vanished]:
+        return [Vanished()]
+
+    monkeypatch.setattr(scan_home, "listing", vanished_listing)
     assert scene.run() == 0
     assert "- gone during the walk: 1" in scene.page
 
@@ -649,7 +676,9 @@ def test_an_owner_without_a_name_is_shown_by_number():
 
 
 @pytest.mark.scanner
-def test_the_installed_quality_finds_a_planted_key_and_judges_the_repeat_run_the_same(tmp_path, monkeypatch, capsys):
+def test_the_installed_quality_finds_a_planted_key_and_judges_the_repeat_run_the_same(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+):
     assert shutil.which("quality"), "quality is not installed: CI installs the gate's release, a PC gets it from platform's bootstrap:hook"
     scene = Scene(tmp_path, monkeypatch, capsys)
     scene.plant("project/config.txt", f"first\nsecret = {FAKE_KEY}\n")

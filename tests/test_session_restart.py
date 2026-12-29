@@ -7,10 +7,14 @@ import re
 import signal
 import subprocess
 import time
+from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import TypedDict, Unpack
 
 import pytest
+
+from json_value import Json, JsonObject
 
 from hook_fixtures import DELEGATED_LINE, contract_text
 from script_under_test import REPOSITORY_ROOT, load_script
@@ -24,6 +28,21 @@ BOOT = 2_000_000
 HOUR = 3600
 TODAY = BOOT + 7 * 24 * HOUR
 KEEPER_PID = 10
+
+
+class SessionFields(TypedDict, total=False):
+    """The fields of a session record a test makes stale."""
+
+    record_start: int
+    namespace: str
+
+
+class TranscriptFields(TypedDict, total=False):
+    """What a test chooses about a transcript."""
+
+    written: int
+    user: JsonObject
+    content: Json
 
 
 class Machine:
@@ -110,8 +129,8 @@ class Machine:
         record_file = self.sessions / f"{pid}.json"
         record_file.write_text(json.dumps(json.loads(record_file.read_text()) | {"pid": str(pid)}))
 
-    def transcript(self, cwd: Path, session_id: str, *, written: int = BOOT - 100, user: dict | None = None,
-                   content: object = "hello") -> Path:
+    def transcript(self, cwd: Path, session_id: str, *, written: int = BOOT - 100, user: JsonObject | None = None,
+                   content: Json = "hello") -> Path:
         directory = self.projects / str(cwd).replace("/", "-")
         directory.mkdir(parents=True, exist_ok=True)
         path = directory / f"{session_id}.jsonl"
@@ -135,7 +154,7 @@ def tabbed(machine: Machine) -> set[str]:
     return {cwd.name for cwd, _ in machine.tabs}
 
 
-def test_a_dry_run_lists_the_live_sessions_and_signals_nothing(machine, capsys):
+def test_a_dry_run_lists_the_live_sessions_and_signals_nothing(machine: Machine, capsys: pytest.CaptureFixture[str]):
     machine.session(20, "alpha-1", machine.checkout("alpha"))
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     machine.session(30, "helper", machine.checkout("helper"), kind="bg")
@@ -160,7 +179,9 @@ def test_a_dry_run_lists_the_live_sessions_and_signals_nothing(machine, capsys):
         pytest.param({"namespace": OTHER_NAMESPACE}, id="another-pid-namespace"),
     ],
 )
-def test_a_record_whose_process_is_not_that_session_is_named_stale_and_never_signalled(machine, capsys, stale):
+def test_a_record_whose_process_is_not_that_session_is_named_stale_and_never_signalled(
+    machine: Machine, capsys: pytest.CaptureFixture[str], stale: SessionFields,
+):
     machine.session(20, "alpha-1", machine.checkout("alpha"))
     machine.session(412, "leftover", machine.checkout("zeta"), **stale)
 
@@ -173,7 +194,7 @@ def test_a_record_whose_process_is_not_that_session_is_named_stale_and_never_sig
     assert tabbed(machine) == {"alpha"}
 
 
-def test_a_record_without_a_process_is_stale(machine, capsys):
+def test_a_record_without_a_process_is_stale(machine: Machine, capsys: pytest.CaptureFixture[str]):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     machine.session(412, "gone", machine.checkout("zeta"))
     (machine.proc / "412" / "stat").unlink()
@@ -183,7 +204,9 @@ def test_a_record_without_a_process_is_stale(machine, capsys):
     assert "stale record 412.json" in printed
 
 
-def test_a_record_of_the_kept_session_with_a_pid_that_is_text_ends_the_run_before_that_session_is_terminated(machine, capsys):
+def test_a_record_of_the_kept_session_with_a_pid_that_is_text_ends_the_run_before_that_session_is_terminated(
+    machine: Machine, capsys: pytest.CaptureFixture[str],
+):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     machine.record_the_pid_as_text(KEEPER_PID)
 
@@ -194,7 +217,9 @@ def test_a_record_of_the_kept_session_with_a_pid_that_is_text_ends_the_run_befor
 
 
 @pytest.mark.parametrize("arguments", [(), ("--after-reboot", "--apply")], ids=["dry-run", "after-reboot"])
-def test_a_run_that_signals_no_session_completes_beside_a_live_one_whose_pid_is_text(machine, capsys, arguments):
+def test_a_run_that_signals_no_session_completes_beside_a_live_one_whose_pid_is_text(
+    machine: Machine, capsys: pytest.CaptureFixture[str], arguments: tuple[str, ...],
+):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     machine.session(20, "alpha-1", machine.checkout("alpha"))
     machine.record_the_pid_as_text(20)
@@ -206,7 +231,7 @@ def test_a_run_that_signals_no_session_completes_beside_a_live_one_whose_pid_is_
     assert (machine.signals, machine.tabs) == ([], [])
 
 
-def test_apply_closes_a_tab_shell_and_the_session_then_opens_one_head_per_repository(machine, capsys):
+def test_apply_closes_a_tab_shell_and_the_session_then_opens_one_head_per_repository(machine: Machine, capsys: pytest.CaptureFixture[str]):
     machine.session(20, "alpha-1", machine.checkout("alpha"), tab_command="claude 'x'; exec bash")
     machine.session(21, "alpha-2", machine.checkout("alpha"), tab_command="other command")
     machine.session(22, "beta-1", machine.checkout("beta"))
@@ -226,7 +251,7 @@ def test_apply_closes_a_tab_shell_and_the_session_then_opens_one_head_per_reposi
     assert machine.boards == 1
 
 
-def test_a_session_that_needs_a_moment_to_exit_is_waited_for(machine, capsys):
+def test_a_session_that_needs_a_moment_to_exit_is_waited_for(machine: Machine, capsys: pytest.CaptureFixture[str]):
     machine.session(20, "alpha-1", machine.checkout("alpha"))
     machine.exit_delay[20] = 2.0
 
@@ -236,7 +261,7 @@ def test_a_session_that_needs_a_moment_to_exit_is_waited_for(machine, capsys):
     assert tabbed(machine) == {"alpha"}
 
 
-def test_a_transcript_that_does_not_exist_is_marked_missing(machine, capsys):
+def test_a_transcript_that_does_not_exist_is_marked_missing(machine: Machine, capsys: pytest.CaptureFixture[str]):
     machine.session(20, "alpha-1", machine.checkout("alpha")).unlink()
 
     _, printed = machine.run(capsys=capsys)
@@ -245,7 +270,7 @@ def test_a_transcript_that_does_not_exist_is_marked_missing(machine, capsys):
     assert "id20.jsonl" in printed
 
 
-def test_a_live_session_without_a_directory_is_marked_closed_and_gets_no_tab(machine, capsys):
+def test_a_live_session_without_a_directory_is_marked_closed_and_gets_no_tab(machine: Machine, capsys: pytest.CaptureFixture[str]):
     machine.session(20, "alpha-1", machine.checkouts / "deleted")
     machine.session(21, "beta-1", machine.checkout("beta"))
 
@@ -261,16 +286,34 @@ def test_a_live_session_without_a_directory_is_marked_closed_and_gets_no_tab(mac
     assert "no new head for deleted: the directory is gone; the old transcripts are" in applied
 
 
+def fail_the_signal(machine: Machine) -> None:
+    machine.failing_signal.add(20)
+
+
+def keep_the_session_running(machine: Machine) -> None:
+    machine.exit_delay[20] = None
+
+
+def remove_the_tab_shells_command(machine: Machine) -> None:
+    (machine.proc / "5020" / "cmdline").unlink()
+
+
+def fail_the_tab(machine: Machine) -> None:
+    machine.failing_tab.add("alpha")
+
+
 FAILURES = [
-    pytest.param(lambda machine: machine.failing_signal.add(20), "PermissionError", id="failed-signal"),
-    pytest.param(lambda machine: machine.exit_delay.update({20: None}), "SessionStillRunning", id="session-does-not-exit"),
-    pytest.param(lambda machine: (machine.proc / "5020" / "cmdline").unlink(), "FileNotFoundError", id="tab-shell-unreadable"),
-    pytest.param(lambda machine: machine.failing_tab.add("alpha"), "CalledProcessError", id="failed-open"),
+    pytest.param(fail_the_signal, "PermissionError", id="failed-signal"),
+    pytest.param(keep_the_session_running, "SessionStillRunning", id="session-does-not-exit"),
+    pytest.param(remove_the_tab_shells_command, "FileNotFoundError", id="tab-shell-unreadable"),
+    pytest.param(fail_the_tab, "CalledProcessError", id="failed-open"),
 ]
 
 
 @pytest.mark.parametrize(("break_it", "named"), FAILURES)
-def test_a_failure_in_one_repository_leaves_the_others_restarted_and_names_how_to_reopen_it(machine, capsys, break_it, named):
+def test_a_failure_in_one_repository_leaves_the_others_restarted_and_names_how_to_reopen_it(
+    machine: Machine, capsys: pytest.CaptureFixture[str], break_it: Callable[[Machine], None], named: str,
+):
     machine.session(20, "alpha-1", machine.checkout("alpha"), tab_command="claude 'x'; exec bash")
     transcript = machine.session(21, "beta-1", machine.checkout("beta"))
     machine.session(22, "gamma-1", machine.checkout("gamma"))
@@ -288,7 +331,7 @@ def test_a_failure_in_one_repository_leaves_the_others_restarted_and_names_how_t
     assert transcript.name not in printed.split("restarted 2 of 3")[1]
 
 
-def stopped(machine: Machine, name: str, session_id: str, **options) -> Path:
+def stopped(machine: Machine, name: str, session_id: str, **options: Unpack[TranscriptFields]) -> Path:
     return machine.transcript(machine.checkout(name), session_id, **options)
 
 
@@ -317,7 +360,7 @@ def arrange_stopped_repositories(machine: Machine) -> None:
     ],
 )
 def test_stopped_sessions_are_reopened_per_repository_the_sessions_that_ran_within_a_day_of_the_last_write(
-    machine, capsys, arguments, after_the_boot
+    machine: Machine, capsys: pytest.CaptureFixture[str], arguments: tuple[str, ...], after_the_boot: bool
 ):
     arrange_stopped_repositories(machine)
 
@@ -337,7 +380,7 @@ def test_stopped_sessions_are_reopened_per_repository_the_sessions_that_ran_with
     assert "sdk" not in printed
 
 
-def test_a_live_session_is_replaced_and_the_stopped_selection_does_not_run(machine, capsys):
+def test_a_live_session_is_replaced_and_the_stopped_selection_does_not_run(machine: Machine, capsys: pytest.CaptureFixture[str]):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     machine.session(20, "alpha-1", machine.checkout("alpha"))
     stopped(machine, "beta", "beta-old")
@@ -357,7 +400,7 @@ def test_a_live_session_is_replaced_and_the_stopped_selection_does_not_run(machi
     ],
 )
 def test_the_role_of_a_stopped_session_is_decided_by_the_contracts_delegated_line(
-    machine, capsys, first_message, reopened
+    machine: Machine, capsys: pytest.CaptureFixture[str], first_message: str, reopened: bool
 ):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     stopped(machine, "alpha", "alpha-1", content=first_message)
@@ -367,14 +410,25 @@ def test_the_role_of_a_stopped_session_is_decided_by_the_contracts_delegated_lin
     assert ("alpha: reopens" in printed) is reopened
 
 
+def remove_the_contract_link(machine: Machine) -> None:
+    machine.contract = None
+
+
+def drop_the_delegated_section(machine: Machine) -> None:
+    assert machine.contract is not None
+    machine.contract.write_text("# Contract\n")
+
+
 @pytest.mark.parametrize(
     "break_contract",
     [
-        pytest.param(lambda machine: setattr(machine, "contract", None), id="no-contract-link"),
-        pytest.param(lambda machine: machine.contract.write_text("# Contract\n"), id="no-delegated-section"),
+        pytest.param(remove_the_contract_link, id="no-contract-link"),
+        pytest.param(drop_the_delegated_section, id="no-delegated-section"),
     ],
 )
-def test_a_machine_without_a_readable_contract_refuses_before_reopening_anything(machine, capsys, break_contract):
+def test_a_machine_without_a_readable_contract_refuses_before_reopening_anything(
+    machine: Machine, capsys: pytest.CaptureFixture[str], break_contract: Callable[[Machine], None],
+):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     stopped(machine, "alpha", "alpha-1")
     break_contract(machine)
@@ -387,7 +441,7 @@ def test_a_machine_without_a_readable_contract_refuses_before_reopening_anything
     assert machine.boards == 0
 
 
-def test_after_reboot_finds_nothing_when_no_transcript_predates_the_boot(machine, capsys):
+def test_after_reboot_finds_nothing_when_no_transcript_predates_the_boot(machine: Machine, capsys: pytest.CaptureFixture[str]):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     stopped(machine, "alpha", "after-1", written=BOOT + 50)
 
@@ -397,7 +451,7 @@ def test_after_reboot_finds_nothing_when_no_transcript_predates_the_boot(machine
     assert "alpha" not in printed
 
 
-def test_after_reboot_takes_the_window_from_before_the_boot_not_from_a_later_session(machine, capsys):
+def test_after_reboot_takes_the_window_from_before_the_boot_not_from_a_later_session(machine: Machine, capsys: pytest.CaptureFixture[str]):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     stopped(machine, "alpha", "alpha-1", written=BOOT - 100)
     stopped(machine, "later", "after-1", written=BOOT + 25 * 3600)
@@ -407,7 +461,7 @@ def test_after_reboot_takes_the_window_from_before_the_boot_not_from_a_later_ses
     assert "alpha: reopens alpha-1.jsonl" in printed
 
 
-def test_a_proc_without_boot_time_fails_loud(machine, capsys):
+def test_a_proc_without_boot_time_fails_loud(machine: Machine, capsys: pytest.CaptureFixture[str]):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     (machine.proc / "stat").write_text("cpu 1 2 3\n")
 
@@ -425,7 +479,9 @@ def test_a_proc_without_boot_time_fails_loud(machine, capsys):
                      id="with-only-a-harness-written-user-record"),
     ],
 )
-def test_a_newer_transcript_that_is_no_operator_session_does_not_move_the_window(machine, capsys, newest):
+def test_a_newer_transcript_that_is_no_operator_session_does_not_move_the_window(
+    machine: Machine, capsys: pytest.CaptureFixture[str], newest: TranscriptFields | None,
+):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     stopped(machine, "alpha", "alpha-1", written=BOOT - 5 * 24 * 3600)
     later = stopped(machine, "other", "later", **(newest or {}))
@@ -439,7 +495,9 @@ def test_a_newer_transcript_that_is_no_operator_session_does_not_move_the_window
     assert "other: reopens" not in printed
 
 
-def test_a_typed_message_after_a_harness_written_user_record_makes_an_operator_session(machine, capsys):
+def test_a_typed_message_after_a_harness_written_user_record_makes_an_operator_session(
+    machine: Machine, capsys: pytest.CaptureFixture[str],
+):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     transcript = stopped(machine, "alpha", "alpha-1", user={"isMeta": True})
     typed = json.loads(transcript.read_text().splitlines()[-1]) | {"isMeta": False}
@@ -459,7 +517,9 @@ def test_a_typed_message_after_a_harness_written_user_record_makes_an_operator_s
         pytest.param(("--after-reboot",), False, id="after-reboot-call-has-no-hint"),
     ],
 )
-def test_an_empty_plan_says_that_it_is_empty(machine, capsys, arguments, hinted):
+def test_an_empty_plan_says_that_it_is_empty(
+    machine: Machine, capsys: pytest.CaptureFixture[str], arguments: tuple[str, ...], hinted: bool,
+):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
 
     status, printed = machine.run(*arguments, capsys=capsys)
@@ -485,7 +545,9 @@ def arrange_an_earlier_common_stop(machine: Machine) -> None:
     stopped(machine, "ran-on", "ran-on-1", written=BOOT - 100)
 
 
-def test_stopped_at_plans_the_heads_of_an_earlier_common_stop_while_a_later_session_ran_on(machine, capsys):
+def test_stopped_at_plans_the_heads_of_an_earlier_common_stop_while_a_later_session_ran_on(
+    machine: Machine, capsys: pytest.CaptureFixture[str],
+):
     arrange_an_earlier_common_stop(machine)
 
     status, printed = machine.run("--stopped-at", moment(COMMON_STOP), "--apply", capsys=capsys)
@@ -503,7 +565,9 @@ def test_stopped_at_plans_the_heads_of_an_earlier_common_stop_while_a_later_sess
         pytest.param(("--after-reboot",), id="after-reboot"),
     ],
 )
-def test_a_plan_that_leaves_out_older_stops_names_the_moment_that_plans_them(machine, capsys, arguments):
+def test_a_plan_that_leaves_out_older_stops_names_the_moment_that_plans_them(
+    machine: Machine, capsys: pytest.CaptureFixture[str], arguments: tuple[str, ...],
+):
     arrange_an_earlier_common_stop(machine)
     _, first = machine.run(*arguments, capsys=capsys)
     [hinted] = re.findall(r'--stopped-at "([^"]+)"', first)
@@ -517,7 +581,7 @@ def test_a_plan_that_leaves_out_older_stops_names_the_moment_that_plans_them(mac
 
 
 @pytest.fixture
-def berlin_time(monkeypatch):
+def berlin_time(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("TZ", "Europe/Berlin")
     time.tzset()
     yield
@@ -525,7 +589,7 @@ def berlin_time(monkeypatch):
     time.tzset()
 
 
-def test_a_moment_of_the_repeated_autumn_hour_covers_both_passes(berlin_time):
+def test_a_moment_of_the_repeated_autumn_hour_covers_both_passes(berlin_time: None):
     second_pass = datetime(2026, 10, 25, 1, 30, tzinfo=timezone.utc).timestamp()
 
     cutoff = restart.stop_cutoff(moment(second_pass), second_pass)
@@ -533,7 +597,7 @@ def test_a_moment_of_the_repeated_autumn_hour_covers_both_passes(berlin_time):
     assert cutoff > second_pass
 
 
-def test_a_minute_the_spring_clock_skips_is_refused(berlin_time):
+def test_a_minute_the_spring_clock_skips_is_refused(berlin_time: None):
     clock_reads_01_45 = datetime(2026, 3, 29, 0, 45, tzinfo=timezone.utc).timestamp()
 
     with pytest.raises(argparse.ArgumentTypeError):
@@ -544,17 +608,19 @@ def test_a_minute_the_spring_clock_skips_is_refused(berlin_time):
     "older",
     [
         pytest.param(None, id="nothing-older"),
-        pytest.param({"name": "ran-on"}, id="only-a-predecessor-in-a-listed-repository"),
-        pytest.param({"name": "alpha", "content": f"{DELEGATED_LINE} x"}, id="only-a-helper"),
-        pytest.param({"name": "keeper"}, id="only-in-the-keepers-repository"),
+        pytest.param(("ran-on", TranscriptFields()), id="only-a-predecessor-in-a-listed-repository"),
+        pytest.param(("alpha", {"content": f"{DELEGATED_LINE} x"}), id="only-a-helper"),
+        pytest.param(("keeper", TranscriptFields()), id="only-in-the-keepers-repository"),
     ],
 )
-def test_a_plan_that_leaves_out_no_older_head_names_no_moment(machine, capsys, older):
+def test_a_plan_that_leaves_out_no_older_head_names_no_moment(
+    machine: Machine, capsys: pytest.CaptureFixture[str], older: tuple[str, TranscriptFields] | None,
+):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     stopped(machine, "ran-on", "ran-on-2", written=BOOT - 100)
     if older:
-        options = dict(older)
-        stopped(machine, options.pop("name"), "older", written=COMMON_STOP, **options)
+        name, fields = older
+        stopped(machine, name, "older", **(TranscriptFields(written=COMMON_STOP) | fields))
 
     _, printed = machine.run(capsys=capsys)
 
@@ -568,7 +634,9 @@ def test_a_plan_that_leaves_out_no_older_head_names_no_moment(machine, capsys, o
         pytest.param(("--after-reboot",), id="after-reboot"),
     ],
 )
-def test_a_repository_with_an_idle_live_head_is_left_alone(machine, capsys, arguments):
+def test_a_repository_with_an_idle_live_head_is_left_alone(
+    machine: Machine, capsys: pytest.CaptureFixture[str], arguments: tuple[str, ...],
+):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     machine.session(20, "alpha-1", machine.checkout("alpha"))
     stopped(machine, "alpha", "alpha-old", written=BOOT - 200)
@@ -582,7 +650,7 @@ def test_a_repository_with_an_idle_live_head_is_left_alone(machine, capsys, argu
     assert tabbed(machine) == {"beta"}
 
 
-def test_a_second_live_head_in_the_keepers_repository_is_not_named_as_left_alone(machine, capsys):
+def test_a_second_live_head_in_the_keepers_repository_is_not_named_as_left_alone(machine: Machine, capsys: pytest.CaptureFixture[str]):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     machine.session(20, "keeper-2", machine.checkout("keeper"))
     stopped(machine, "keeper", "keeper-old", written=COMMON_STOP)
@@ -593,7 +661,7 @@ def test_a_second_live_head_in_the_keepers_repository_is_not_named_as_left_alone
     assert "left alone" not in printed
 
 
-def test_the_transcript_of_a_live_head_does_not_move_the_window(machine, capsys):
+def test_the_transcript_of_a_live_head_does_not_move_the_window(machine: Machine, capsys: pytest.CaptureFixture[str]):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     machine.session(20, "alpha-1", machine.checkout("alpha"))
     stopped(machine, "beta", "beta-1", written=COMMON_STOP)
@@ -610,7 +678,9 @@ def test_the_transcript_of_a_live_head_does_not_move_the_window(machine, capsys)
         pytest.param(("--after-reboot",), id="stopped-plan"),
     ],
 )
-def test_a_directory_under_the_scratch_directory_is_no_repository(machine, capsys, arguments):
+def test_a_directory_under_the_scratch_directory_is_no_repository(
+    machine: Machine, capsys: pytest.CaptureFixture[str], arguments: tuple[str, ...],
+):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     scratch = machine.scratch / "kept-files"
     scratch.mkdir(parents=True)
@@ -641,7 +711,7 @@ def test_a_directory_under_the_scratch_directory_is_no_repository(machine, capsy
         pytest.param(("--stopped-at", moment(BOOT), "--after-reboot"), id="together-with-after-reboot"),
     ],
 )
-def test_the_parser_refuses_a_stop_moment_it_cannot_plan(machine, capsys, arguments):
+def test_the_parser_refuses_a_stop_moment_it_cannot_plan(machine: Machine, capsys: pytest.CaptureFixture[str], arguments: tuple[str, ...]):
     with pytest.raises(SystemExit) as refusal:
         machine.run(*arguments, "--apply", capsys=capsys)
 
@@ -677,7 +747,7 @@ def recorded(bin_directory: Path, name: str) -> list[str] | None:
     ],
 )
 def test_the_board_opens_in_the_browser_when_aco_names_its_address(
-    tmp_path, monkeypatch, capsys, aco, printed, opened
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], aco: str, printed: str, opened: list[str] | None
 ):
     bin_directory = fake_commands(tmp_path, monkeypatch, aco=aco, **{"xdg-open": "true"})
 
@@ -687,12 +757,13 @@ def test_the_board_opens_in_the_browser_when_aco_names_its_address(
     assert recorded(bin_directory, "xdg-open") == opened
 
 
-def test_a_tab_opens_in_the_directory_with_the_message_quoted(tmp_path, monkeypatch):
+def test_a_tab_opens_in_the_directory_with_the_message_quoted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     bin_directory = fake_commands(tmp_path, monkeypatch, **{"gnome-terminal": "true"})
 
     restart.open_tab(Path("/work/alpha"), "it's the order")
 
     arguments = recorded(bin_directory, "gnome-terminal")
+    assert arguments is not None
     assert "--working-directory=/work/alpha" in arguments
     assert arguments[-1] == "claude 'it'\"'\"'s the order'; exec bash"
 
@@ -701,7 +772,7 @@ def test_a_tab_opens_in_the_directory_with_the_message_quoted(tmp_path, monkeypa
     "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID", "CLAUDECODE", "CLAUDE_PID", "ACO_ROLE",
     "GIT_EDITOR", "COREPACK_ENABLE_AUTO_PIN", "NoDefaultCurrentDirectoryInExePath",
 ])
-def test_a_new_tab_does_not_inherit_the_session_variables_of_its_opener(tmp_path, monkeypatch, variable):
+def test_a_new_tab_does_not_inherit_the_session_variables_of_its_opener(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variable: str):
     environment = tmp_path / "environment"
     fake_commands(tmp_path, monkeypatch, **{"gnome-terminal": f'/usr/bin/env > "{environment}"'})
     monkeypatch.setenv(variable, "the-opener")

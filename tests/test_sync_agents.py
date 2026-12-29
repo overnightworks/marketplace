@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from json_value import Json, JsonObject
 from script_under_test import load_script
 
 
@@ -19,7 +20,7 @@ DEFAULT_FRONTMATTER_LINES = [
     'description: "Demo agent for tests."',
 ]
 DEFAULT_TOOLS = list(sync_agents.READ_TOOLS)
-DEFAULT_METADATA = {
+DEFAULT_METADATA: JsonObject = {
     "codex_name": "demo_agent",
     "codex_sandbox_mode": "read-only",
     "codex_nickname_candidates": ["Ada", "Grace"],
@@ -27,13 +28,13 @@ DEFAULT_METADATA = {
 DEFAULT_INSTRUCTIONS = "Purpose:\n- Demonstrate the fixture agent."
 
 
-def metadata_overrides(**overrides: object) -> dict[str, object]:
+def metadata_overrides(**overrides: Json) -> JsonObject:
     merged = dict(DEFAULT_METADATA)
     merged.update(overrides)
     return merged
 
 
-def metadata_without(*keys: str) -> dict[str, object]:
+def metadata_without(*keys: str) -> JsonObject:
     return {key: value for key, value in DEFAULT_METADATA.items() if key not in keys}
 
 
@@ -43,7 +44,7 @@ def agent_markdown(
     model: str | None = "haiku",
     effort: str | None = "medium",
     tools: list[str] | str | None = None,
-    metadata: dict[str, object] | None = None,
+    metadata: JsonObject | None = None,
     metadata_raw: str | None = None,
     body_metadata_raw: str | None = None,
     instructions: str | None = DEFAULT_INSTRUCTIONS,

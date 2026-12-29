@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 import pytest
 
-from hook_fixtures import fire_hook, permission_answer
+from hook_fixtures import asked, fire_hook, permission_answer
 from script_under_test import HOOKS_DIRECTORY, REPOSITORY_ROOT, load_script
 
 trash_ask = load_script("trash_ask", HOOKS_DIRECTORY)
@@ -76,17 +76,17 @@ def bash(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) ->
     ["python3 {script}", "{script}"],
     ids=["through python3", "as an executable"],
 )
-def test_a_literal_call_asks_once_with_the_count_only(bash, call):
+def test_a_literal_call_asks_once_with_the_count_only(bash: Callable[[str], tuple[str, str] | None], call: str):
     paths = [f"/home/someone/old-dir-{number:03d}" for number in range(100)]
 
-    decision, reason = bash(" ".join([call.format(script=SCRIPT), *paths]))
+    decision, reason = asked(bash(" ".join([call.format(script=SCRIPT), *paths])))
 
     assert decision == "ask"
     assert reason == trash_ask.QUESTION.format(count=100)
 
 
-def test_a_call_with_one_path_asks_about_that_one_entry(bash):
-    decision, reason = bash(f"python3 {SCRIPT} /home/someone/old-dir")
+def test_a_call_with_one_path_asks_about_that_one_entry(bash: Callable[[str], tuple[str, str] | None]):
+    decision, reason = asked(bash(f"python3 {SCRIPT} /home/someone/old-dir"))
 
     assert decision == "ask"
     assert reason == trash_ask.QUESTION_FOR_ONE
@@ -98,18 +98,18 @@ def call_of_length(length: int, path_count: int) -> str:
     return command + "x" * (length - len(command))
 
 
-def test_a_literal_call_of_exactly_the_limit_asks_with_the_count(bash):
+def test_a_literal_call_of_exactly_the_limit_asks_with_the_count(bash: Callable[[str], tuple[str, str] | None]):
     command = call_of_length(trash_ask.MAX_COMMAND_LENGTH, path_count=3)
     assert len(command) == trash_ask.MAX_COMMAND_LENGTH
 
-    decision, reason = bash(command)
+    decision, reason = asked(bash(command))
 
     assert decision == "ask"
     assert reason == trash_ask.QUESTION.format(count=3)
 
 
-def test_a_literal_call_one_character_over_the_limit_is_denied_naming_the_limit(bash):
-    decision, reason = bash(call_of_length(trash_ask.MAX_COMMAND_LENGTH + 1, path_count=1))
+def test_a_literal_call_one_character_over_the_limit_is_denied_naming_the_limit(bash: Callable[[str], tuple[str, str] | None]):
+    decision, reason = asked(bash(call_of_length(trash_ask.MAX_COMMAND_LENGTH + 1, path_count=1)))
 
     assert decision == "deny"
     assert str(trash_ask.MAX_COMMAND_LENGTH) in reason
@@ -118,20 +118,20 @@ def test_a_literal_call_one_character_over_the_limit_is_denied_naming_the_limit(
 
 
 @pytest.mark.parametrize("template", DENIED_FORMS.values(), ids=DENIED_FORMS.keys())
-def test_any_other_form_that_names_the_script_is_denied(bash, template):
-    decision, reason = bash(template.format(script=SCRIPT, directory=SCRIPTS))
+def test_any_other_form_that_names_the_script_is_denied(bash: Callable[[str], tuple[str, str] | None], template: str):
+    decision, reason = asked(bash(template.format(script=SCRIPT, directory=SCRIPTS)))
 
     assert decision == "deny"
     assert trash_ask.SCRIPT_NAME in reason
 
 
 @pytest.mark.parametrize("template", SPELLINGS_WITHOUT_THE_NAME.values(), ids=SPELLINGS_WITHOUT_THE_NAME.keys())
-def test_a_spelling_of_the_script_without_its_literal_name_gets_no_answer(bash, template):
+def test_a_spelling_of_the_script_without_its_literal_name_gets_no_answer(bash: Callable[[str], tuple[str, str] | None], template: str):
     assert bash(template.format(directory=SCRIPTS)) is None
 
 
 @pytest.mark.parametrize("command", UNRELATED_COMMANDS.values(), ids=UNRELATED_COMMANDS.keys())
-def test_a_bash_call_that_does_not_name_the_script_gets_no_answer(bash, command):
+def test_a_bash_call_that_does_not_name_the_script_gets_no_answer(bash: Callable[[str], tuple[str, str] | None], command: str):
     assert bash(command) is None
 
 

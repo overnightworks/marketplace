@@ -95,7 +95,7 @@ def probe_run(
     return subprocess.CompletedProcess(probe.args, probe.returncode, stdout, stderr)
 
 
-def test_starts_the_command_capped_within_the_total_limit_when_the_load_is_below_the_limit(machine):
+def test_starts_the_command_capped_within_the_total_limit_when_the_load_is_below_the_limit(machine: dict[str, str]):
     set_load(machine, LOAD_LIMIT - 0.5)
 
     result = probe_run(machine, "my-stack", "--flag")
@@ -110,7 +110,7 @@ def test_starts_the_command_capped_within_the_total_limit_when_the_load_is_below
     assert (command, flag) == ("my-stack", "--flag")
 
 
-def test_starts_the_command_with_the_given_kill_after_and_cap(machine):
+def test_starts_the_command_with_the_given_kill_after_and_cap(machine: dict[str, str]):
     set_load(machine, 0.0)
 
     result = probe_run(machine, "-k", "60", "1700", "--", "my-stack")
@@ -118,7 +118,7 @@ def test_starts_the_command_with_the_given_kill_after_and_cap(machine):
     assert timeout_arguments(result) == ["-k", "60", "1700", "my-stack"]
 
 
-def test_runs_the_command_in_a_network_namespace_of_its_own(real_machine):
+def test_runs_the_command_in_a_network_namespace_of_its_own(real_machine: dict[str, str]):
     starters_namespace = os.readlink("/proc/self/ns/net")
 
     result = probe_run(real_machine, "readlink", "/proc/self/ns/net")
@@ -128,14 +128,14 @@ def test_runs_the_command_in_a_network_namespace_of_its_own(real_machine):
     assert result.stdout.strip() != starters_namespace
 
 
-def test_the_command_keeps_the_starters_uid_and_gid(real_machine):
+def test_the_command_keeps_the_starters_uid_and_gid(real_machine: dict[str, str]):
     result = probe_run(real_machine, "sh", "-c", "id -u; id -g")
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.split() == [str(os.getuid()), str(os.getgid())]
 
 
-def test_a_file_the_command_creates_belongs_to_the_starter_on_the_host(real_machine, tmp_path):
+def test_a_file_the_command_creates_belongs_to_the_starter_on_the_host(real_machine: dict[str, str], tmp_path: Path):
     created = tmp_path / "created"
 
     result = probe_run(real_machine, "touch", str(created))
@@ -161,7 +161,7 @@ sys.exit(1)
 
 @pytest.mark.parametrize("forwards_a_port", [False, True], ids=["no-port-forwarded", "a-port-forwarded"])
 def test_a_client_that_tries_ipv6_localhost_first_exchanges_data_with_a_host_ipv4_listener(
-    real_machine, forwards_a_port
+    real_machine: dict[str, str], forwards_a_port: bool
 ):
     with socket.create_server(("127.0.0.1", 0)) as listener:
         port = listener.getsockname()[1]
@@ -187,12 +187,14 @@ def test_a_client_that_tries_ipv6_localhost_first_exchanges_data_with_a_host_ipv
     ids=["pasta-missing", "pgrep-missing", "unshare-missing", "unshare-without-map-user"],
 )
 def test_fails_loud_without_starting_when_a_network_tool_is_missing(
-    real_machine, tmp_path, missing_tool, present_tools
+    real_machine: dict[str, str], tmp_path: Path, missing_tool: str, present_tools: tuple[str, ...]
 ):
     bin_directory = tmp_path / "bare-bin"
     bin_directory.mkdir()
     for tool in ("bash", *present_tools):
-        (bin_directory / tool).symlink_to(shutil.which("bash"))
+        bash = shutil.which("bash")
+        assert bash is not None
+        (bin_directory / tool).symlink_to(bash)
 
     result = probe_run({**real_machine, "PATH": str(bin_directory)}, "my-stack")
 
@@ -201,7 +203,7 @@ def test_fails_loud_without_starting_when_a_network_tool_is_missing(
     assert "no probe stack was started" in result.stderr
 
 
-def test_ends_without_starting_when_the_load_stays_at_the_limit(machine):
+def test_ends_without_starting_when_the_load_stays_at_the_limit(machine: dict[str, str]):
     set_load(machine, LOAD_LIMIT)
 
     result = probe_run(machine, "-w", "1", "my-stack")
@@ -211,7 +213,7 @@ def test_ends_without_starting_when_the_load_stays_at_the_limit(machine):
     assert result.stdout == ""
 
 
-def test_starts_once_the_load_falls_below_the_limit_while_it_waits(machine):
+def test_starts_once_the_load_falls_below_the_limit_while_it_waits(machine: dict[str, str]):
     set_load(machine, LOAD_LIMIT + 5)
     bin_directory = Path(machine["PATH"].split(":")[0])
     install_fake(bin_directory, "sleep", f"#!/bin/sh\necho '0.10 0 0 1/1 1' > {machine['PROBE_RUN_LOADAVG_FILE']}\n")
@@ -222,7 +224,7 @@ def test_starts_once_the_load_falls_below_the_limit_while_it_waits(machine):
     assert result.stdout.split()[-1] == "my-stack"
 
 
-def test_decides_the_load_without_calling_awk(machine):
+def test_decides_the_load_without_calling_awk(machine: dict[str, str]):
     set_load(machine, LOAD_LIMIT - 0.5)
     install_fake(Path(machine["PATH"].split(":")[0]), "awk", "#!/bin/sh\necho 'awk: broken' >&2\nexit 2\n")
 
@@ -242,7 +244,7 @@ def test_decides_the_load_without_calling_awk(machine):
         pytest.param("0", True, id="zero"),
     ],
 )
-def test_starts_only_when_the_exact_load_is_below_the_limit(machine, load, starts):
+def test_starts_only_when_the_exact_load_is_below_the_limit(machine: dict[str, str], load: str, starts: bool):
     Path(machine["PROBE_RUN_LOADAVG_FILE"]).write_text(f"{load} 0.50 0.50 1/100 1\n")
 
     result = probe_run(machine, "-w", "1", "my-stack")
@@ -250,7 +252,7 @@ def test_starts_only_when_the_exact_load_is_below_the_limit(machine, load, start
     assert (result.returncode == 0) is starts
 
 
-def test_reads_a_load_with_a_leading_zero_as_decimal(machine):
+def test_reads_a_load_with_a_leading_zero_as_decimal(machine: dict[str, str]):
     Path(machine["PROBE_RUN_LOADAVG_FILE"]).write_text("012345678 0.50 0.50 1/100 1\n")
 
     result = probe_run(machine, "-w", "1", "my-stack")
@@ -258,7 +260,7 @@ def test_reads_a_load_with_a_leading_zero_as_decimal(machine):
     assert result.returncode == LOAD_TIMEOUT_STATUS
 
 
-def test_wait_only_returns_at_once_for_a_load_below_the_limit(machine):
+def test_wait_only_returns_at_once_for_a_load_below_the_limit(machine: dict[str, str]):
     set_load(machine, LOAD_LIMIT / 3)
 
     result = probe_run(machine, "--wait-only")
@@ -267,7 +269,7 @@ def test_wait_only_returns_at_once_for_a_load_below_the_limit(machine):
     assert result.stdout == ""
 
 
-def test_wait_only_ends_with_the_load_timeout_status_when_the_load_stays_at_the_limit(machine):
+def test_wait_only_ends_with_the_load_timeout_status_when_the_load_stays_at_the_limit(machine: dict[str, str]):
     set_load(machine, LOAD_LIMIT)
 
     result = probe_run(machine, "-w", "1", "--wait-only")
@@ -277,7 +279,7 @@ def test_wait_only_ends_with_the_load_timeout_status_when_the_load_stays_at_the_
     assert result.stdout == ""
 
 
-def test_wait_only_fails_loud_on_an_unreadable_load(machine):
+def test_wait_only_fails_loud_on_an_unreadable_load(machine: dict[str, str]):
     Path(machine["PROBE_RUN_LOADAVG_FILE"]).write_text("")
 
     result = probe_run(machine, "--wait-only")
@@ -290,7 +292,7 @@ def test_wait_only_fails_loud_on_an_unreadable_load(machine):
     [("--wait-only", "-k", "30", "100"), ("-k", "1", "2", "--wait-only"), ("--wait-only", "-p", "8080")],
     ids=["kill-after-after", "kill-after-before", "port"],
 )
-def test_wait_only_with_a_stack_option_is_a_usage_error(machine, arguments):
+def test_wait_only_with_a_stack_option_is_a_usage_error(machine: dict[str, str], arguments: tuple[str, ...]):
     set_load(machine, 0.0)
 
     result = probe_run(machine, *arguments)
@@ -300,7 +302,7 @@ def test_wait_only_with_a_stack_option_is_a_usage_error(machine, arguments):
     assert result.stdout == ""
 
 
-def test_wait_only_with_a_command_is_a_usage_error(machine):
+def test_wait_only_with_a_command_is_a_usage_error(machine: dict[str, str]):
     set_load(machine, 0.0)
 
     result = probe_run(machine, "--wait-only", "my-stack")
@@ -319,7 +321,7 @@ def test_wait_only_with_a_command_is_a_usage_error(machine):
         pytest.param("-1.0 0 0 1/1 1\n", id="negative"),
     ],
 )
-def test_fails_loud_without_starting_when_the_load_reading_is_not_a_number(machine, content):
+def test_fails_loud_without_starting_when_the_load_reading_is_not_a_number(machine: dict[str, str], content: str):
     Path(machine["PROBE_RUN_LOADAVG_FILE"]).write_text(content)
 
     result = probe_run(machine, "my-stack")
@@ -349,7 +351,7 @@ def test_fails_loud_without_starting_when_the_load_reading_is_not_a_number(machi
         pytest.param(("-p", "8080"), "no command", id="port-without-command"),
     ],
 )
-def test_fails_loud_on_malformed_arguments_without_starting_anything(machine, arguments, complaint):
+def test_fails_loud_on_malformed_arguments_without_starting_anything(machine: dict[str, str], arguments: tuple[str, ...], complaint: str):
     set_load(machine, 0.0)
 
     result = probe_run(machine, *arguments)
@@ -359,7 +361,7 @@ def test_fails_loud_on_malformed_arguments_without_starting_anything(machine, ar
     assert result.stdout == ""
 
 
-def test_accepts_the_largest_allowed_cap(machine):
+def test_accepts_the_largest_allowed_cap(machine: dict[str, str]):
     set_load(machine, 0.0)
 
     result = probe_run(machine, "-k", "30", "1800", "my-stack")
@@ -372,7 +374,7 @@ def test_accepts_the_largest_allowed_cap(machine):
 OUTLIVES_ITS_COMMAND = '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\n"$@"\nexec /bin/sleep 3600\n'
 
 
-def test_a_run_under_the_machine_fixture_never_waits_on_the_systems_pasta(machine, tmp_path):
+def test_a_run_under_the_machine_fixture_never_waits_on_the_systems_pasta(machine: dict[str, str], tmp_path: Path):
     set_load(machine, 0.0)
     system_bin = tmp_path / "system-bin"
     system_bin.mkdir()
@@ -389,7 +391,7 @@ def test_a_run_under_the_machine_fixture_never_waits_on_the_systems_pasta(machin
 LINGERS_AFTER_THE_REAL_PASTA = '#!/bin/sh\nPATH=${PATH#*:}\npasta "$@"\nexec /bin/sleep 3600\n'
 
 
-def test_reports_the_commands_status_when_pasta_outlives_its_command(real_machine, tmp_path):
+def test_reports_the_commands_status_when_pasta_outlives_its_command(real_machine: dict[str, str], tmp_path: Path):
     machine = with_system_tool_ahead(real_machine, tmp_path, "pasta", LINGERS_AFTER_THE_REAL_PASTA)
 
     probe = subprocess.Popen(
@@ -405,7 +407,7 @@ def test_reports_the_commands_status_when_pasta_outlives_its_command(real_machin
     assert left_running == []
 
 
-def test_removes_the_status_directory_after_a_run_with_a_lingering_pasta(real_machine, tmp_path):
+def test_removes_the_status_directory_after_a_run_with_a_lingering_pasta(real_machine: dict[str, str], tmp_path: Path):
     temporary_directory = tmp_path / "tmp"
     temporary_directory.mkdir()
     machine = with_system_tool_ahead(real_machine, tmp_path, "pasta", LINGERS_AFTER_THE_REAL_PASTA)
@@ -416,7 +418,7 @@ def test_removes_the_status_directory_after_a_run_with_a_lingering_pasta(real_ma
     assert list(temporary_directory.iterdir()) == []
 
 
-def test_reports_pastas_own_status_when_it_ends_without_the_commands_status(real_machine, tmp_path):
+def test_reports_pastas_own_status_when_it_ends_without_the_commands_status(real_machine: dict[str, str], tmp_path: Path):
     machine = with_system_tool_ahead(real_machine, tmp_path, "pasta", "#!/bin/sh\nexit 1\n")
 
     result = probe_run(machine, "sh", "-c", "exit 7")
@@ -436,7 +438,7 @@ def test_reports_pastas_own_status_when_it_ends_without_the_commands_status(real
         pytest.param("12345", id="too-large"),
     ],
 )
-def test_fails_loud_on_a_malformed_poll_value(machine, value):
+def test_fails_loud_on_a_malformed_poll_value(machine: dict[str, str], value: str):
     set_load(machine, 0.0)
 
     result = probe_run({**machine, "PROBE_RUN_POLL_SECONDS": value}, "my-stack")
@@ -454,7 +456,7 @@ def count_polls(machine: dict[str, str], tmp_path: Path) -> Path:
 
 
 @pytest.mark.parametrize("mode", [(), ("--wait-only",)], ids=["with-a-command", "wait-only"])
-def test_a_wait_bound_ends_the_wait_with_the_load_timeout_status_and_its_reason(machine, tmp_path, mode):
+def test_a_wait_bound_ends_the_wait_with_the_load_timeout_status_and_its_reason(machine: dict[str, str], tmp_path: Path, mode: tuple[str, ...]):
     set_load(machine, LOAD_LIMIT)
     polls = count_polls(machine, tmp_path)
     environment = {**machine, "PROBE_RUN_POLL_SECONDS": "5"}
@@ -467,7 +469,7 @@ def test_a_wait_bound_ends_the_wait_with_the_load_timeout_status_and_its_reason(
     assert len(polls.read_text().split()) == 4
 
 
-def test_a_wait_bound_that_is_no_multiple_of_the_poll_ends_the_wait_on_the_bound(machine, tmp_path):
+def test_a_wait_bound_that_is_no_multiple_of_the_poll_ends_the_wait_on_the_bound(machine: dict[str, str], tmp_path: Path):
     set_load(machine, LOAD_LIMIT)
     polls = count_polls(machine, tmp_path)
 
@@ -477,7 +479,7 @@ def test_a_wait_bound_that_is_no_multiple_of_the_poll_ends_the_wait_on_the_bound
     assert polls.read_text().split() == ["5", "2"]
 
 
-def test_a_wait_bound_lets_a_command_start_once_the_load_falls_within_it(machine):
+def test_a_wait_bound_lets_a_command_start_once_the_load_falls_within_it(machine: dict[str, str]):
     set_load(machine, LOAD_LIMIT + 5)
     bin_directory = Path(machine["PATH"].split(":")[0])
     install_fake(bin_directory, "sleep", f"#!/bin/sh\necho '0.10 0 0 1/1 1' > {machine['PROBE_RUN_LOADAVG_FILE']}\n")
@@ -488,7 +490,7 @@ def test_a_wait_bound_lets_a_command_start_once_the_load_falls_within_it(machine
     assert result.stdout.split()[-1] == "my-stack"
 
 
-def test_the_wait_bound_is_at_most_an_hour(machine):
+def test_the_wait_bound_is_at_most_an_hour(machine: dict[str, str]):
     set_load(machine, 0.0)
 
     assert probe_run(machine, "-w", "3600", "my-stack").returncode == 0
@@ -510,7 +512,7 @@ def test_the_wait_bound_is_at_most_an_hour(machine):
         pytest.param("12345", id="too-large"),
     ],
 )
-def test_fails_loud_on_a_malformed_wait_bound(machine, value):
+def test_fails_loud_on_a_malformed_wait_bound(machine: dict[str, str], value: str):
     set_load(machine, 0.0)
 
     result = probe_run(machine, "-w", value, "my-stack")
@@ -519,7 +521,7 @@ def test_fails_loud_on_a_malformed_wait_bound(machine, value):
     assert "-w must be" in result.stderr
 
 
-def test_fails_loud_on_a_wait_bound_without_a_value(machine):
+def test_fails_loud_on_a_wait_bound_without_a_value(machine: dict[str, str]):
     result = probe_run(machine, "-w")
 
     assert result.returncode == BAD_INPUT_STATUS
@@ -527,7 +529,7 @@ def test_fails_loud_on_a_wait_bound_without_a_value(machine):
 
 
 @pytest.mark.parametrize("flag", ["-h", "--help"])
-def test_prints_its_own_usage_for_help_without_waiting_or_starting(machine, flag):
+def test_prints_its_own_usage_for_help_without_waiting_or_starting(machine: dict[str, str], flag: str):
     set_load(machine, LOAD_LIMIT + 5)
 
     result = probe_run(machine, flag)
@@ -538,7 +540,7 @@ def test_prints_its_own_usage_for_help_without_waiting_or_starting(machine, flag
     assert "Exit status" in result.stdout
 
 
-def test_hands_help_after_the_command_on_to_the_command(machine):
+def test_hands_help_after_the_command_on_to_the_command(machine: dict[str, str]):
     set_load(machine, 0.0)
 
     result = probe_run(machine, "my-stack", "--help")
@@ -549,7 +551,7 @@ def test_hands_help_after_the_command_on_to_the_command(machine):
 SLEEPS_AFTER_ANNOUNCING = "#!/bin/sh\ntouch {announcement}\nexec /bin/sleep {seconds}\n"
 
 
-def test_ends_a_wait_without_starting_once_the_process_that_started_it_is_gone(machine, tmp_path):
+def test_ends_a_wait_without_starting_once_the_process_that_started_it_is_gone(machine: dict[str, str], tmp_path: Path):
     set_load(machine, LOAD_LIMIT + 5)
     announcement, output = tmp_path / "waiting", tmp_path / "orphan.out"
     install_fake(
@@ -558,6 +560,7 @@ def test_ends_a_wait_without_starting_once_the_process_that_started_it_is_gone(m
     starter = subprocess.Popen(
         ["sh", "-c", f"{PROBE_RUN} my-stack > {output} 2>&1 & echo $!; wait"], env=machine, stdout=subprocess.PIPE, text=True
     )
+    assert starter.stdout is not None
     orphan = int(starter.stdout.readline())
 
     try:
@@ -584,7 +587,7 @@ exec {real_setpriv} "$@"
 PR_SET_CHILD_SUBREAPER = 36
 
 
-def test_ends_without_starting_when_the_starter_ends_before_the_signal_is_armed(machine, tmp_path):
+def test_ends_without_starting_when_the_starter_ends_before_the_signal_is_armed(machine: dict[str, str], tmp_path: Path):
     set_load(machine, 0.0)
     install_fake(
         Path(machine["PATH"].split(":")[0]),
@@ -599,6 +602,7 @@ def test_ends_without_starting_when_the_starter_ends_before_the_signal_is_armed(
             ["sh", "-c", f'{PROBE_RUN} sh -c "touch {marker}" > {output} 2>&1 & echo $!; wait'],
             env=machine, stdout=subprocess.PIPE, text=True,
         )
+        assert starter.stdout is not None
         orphan = int(starter.stdout.readline())
         starter.wait(timeout=30)
         _, status = os.waitpid(orphan, 0)
@@ -610,7 +614,7 @@ def test_ends_without_starting_when_the_starter_ends_before_the_signal_is_armed(
     assert not marker.exists()
 
 
-def test_ends_a_wait_at_once_on_sigint_without_starting_the_command(machine, tmp_path):
+def test_ends_a_wait_at_once_on_sigint_without_starting_the_command(machine: dict[str, str], tmp_path: Path):
     set_load(machine, LOAD_LIMIT + 5)
     bin_directory = Path(machine["PATH"].split(":")[0])
     (bin_directory / "timeout").unlink()
@@ -634,7 +638,7 @@ def test_ends_a_wait_at_once_on_sigint_without_starting_the_command(machine, tmp
     assert not marker.exists()
 
 
-def test_runs_the_command_under_timeout_while_the_starter_lives(machine, tmp_path):
+def test_runs_the_command_under_timeout_while_the_starter_lives(machine: dict[str, str], tmp_path: Path):
     set_load(machine, 0.0)
     (Path(machine["PATH"].split(":")[0]) / "timeout").unlink()
     marker = tmp_path / "command-ran"
@@ -645,14 +649,14 @@ def test_runs_the_command_under_timeout_while_the_starter_lives(machine, tmp_pat
     assert marker.exists()
 
 
-def test_hands_its_stdin_to_the_command(real_machine):
+def test_hands_its_stdin_to_the_command(real_machine: dict[str, str]):
     result = probe_run(real_machine, "cat", input="a piped scenario\n")
 
     assert result.returncode == 0
     assert result.stdout == "a piped scenario\n"
 
 
-def test_starts_the_command_with_interrupt_and_quit_handled_by_default(real_machine):
+def test_starts_the_command_with_interrupt_and_quit_handled_by_default(real_machine: dict[str, str]):
     result = probe_run(real_machine, "grep", "^SigIgn:", "/proc/self/status")
 
     ignored = int(result.stdout.split()[1], 16)

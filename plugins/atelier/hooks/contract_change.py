@@ -23,7 +23,7 @@ from enum import StrEnum
 from pathlib import Path
 
 import child_process
-from json_value import Json, JsonObject, json_collection, json_object, json_text
+from json_value import Json, JsonObject, json_collection, json_object, json_scalar, json_text
 
 BASELINE_SOURCES = frozenset({"startup", "resume", "clear", "fork"})
 COMPACTION_SOURCE = "compact"
@@ -224,7 +224,7 @@ def read_blobs(value: Json) -> dict[str, Json]:
     if isinstance(value, dict):
         return dict(value)
     pairs = map(json_collection, json_collection(value))
-    return {str(name): blob for name, blob in pairs}
+    return {str(json_scalar(name)): blob for name, blob in pairs}
 
 
 def write_state(state_file: Path, state: Mapping[str, object]) -> None:

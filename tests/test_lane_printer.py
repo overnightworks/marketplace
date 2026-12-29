@@ -541,9 +541,11 @@ def answered(name: str, answer: object) -> dict[str, object]:
 
 
 def test_checks_without_a_name_are_listed_as_gh_answered_them() -> None:
-    listing = printer.sorted_checks(answered("checks", [{"name": None, "bucket": "pass"}, {"name": None, "bucket": "fail"}]))
+    failed = {"name": None, "bucket": "fail"}
 
-    assert printer.open_values(listing) == {"count": 2, "open": [{"name": None, "bucket": "fail"}]}
+    listing = printer.sorted_checks(answered("checks", [{"name": None, "bucket": "pass"}, failed, failed]))
+
+    assert printer.open_values(listing) == {"count": 3, "open": [failed, failed]}
 
 
 def test_checks_named_by_a_number_are_listed_in_the_order_of_their_numbers() -> None:

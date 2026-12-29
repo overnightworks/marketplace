@@ -1,7 +1,7 @@
 // A CI answer that is not green while checks are still pending is watched once more and ends the lane awaiting-head on the second pending read; a failed check with a pending one goes to a fixer.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { tip, lane, required, check, ciAnswer, driveCi, briefStates, runLane, resumeArgs, resumeTip, APPROVE, PASS, greenCi, heldTester, testerLabels, tolerates, redJob, roundTip, reviewedRoundFix, answeredInTheBody, testerFails } from './lane_workflow_harness.mjs'
+import { tip, lane, required, check, ciAnswer, driveCi, briefStates, runLane, resumeArgs, resumeTip, APPROVE, PASS, greenCi, heldTester, testerLabels, tolerates, redJob, roundTip, reviewedRoundFix, answeredInTheBody, testerFails, weeklyLimit } from './lane_workflow_harness.mjs'
 
 const stillQueued = [
   ['only pending checks in the listing', [check(required, 'pending'), check('Python: tests', 'pending'), check('lint', 'pass')], undefined, /"Python: tests", "quality \/ verdict"/],
@@ -249,7 +249,7 @@ for (const [what, secondWatch, cause] of lostSecondWatches) {
   })
 }
 
-const limitReached = () => { throw new Error("You've hit your weekly limit · resets Nov 20") }
+const limitReached = () => { throw new Error(weeklyLimit) }
 const limitedSecondWatches = [
   ['watcher', { 'ci-1': limitReached }],
   ['CI read', { 'ci-1': pendingAtTip, 'ci-read-1': limitReached }],

@@ -5,11 +5,10 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, courierBriefOf, relayCommandOf, underCoverage, writeCourierTranscript, installFake, storedLane, APPROVE, PASS, greenCi, resumeFix, resumeFixedTip, resumeTip, materialLane, failedAtReview, failedCourier, gateFinding } from './lane_workflow_harness.mjs'
+import { runLane, courierBriefOf, relayCommandOf, underCoverage, writeCourierTranscript, installFake, storedLane, APPROVE, PASS, greenCi, resumeFixedTip, materialLane, failedAtReview, failedCourier, gateFinding, passesTestAndCi, productionFix } from './lane_workflow_harness.mjs'
 
 const antigravityGate = { model: 'gemini-4-neon', effort: 'high' }
 const antigravityLane = { ...materialLane, routing: { gate: antigravityGate } }
-const reachesTheEnd = { 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
 const schemaFinding = { ...gateFinding, kind: 'defect' }
 const approvedVerdict = { verdict: 'APPROVE', blocking: [], followups: [], checked_correct: 'everything' }
 const successEnvelope = (structuredOutput) => ({ conversation_id: 'c1', status: 'SUCCESS', response: '', denied_actions: [], structured_output: structuredOutput })
@@ -71,7 +70,7 @@ function scene({ bulkBytes, itemBodyBytes = 0 } = {}) {
   return { lane, seat, startFailures, fileAtStart: (name) => fs.readFileSync(path.join(root, name), 'utf8'), addedFiles: () => fs.readdirSync(path.join(root, 'added-at-start')) }
 }
 
-const gatedBy = (courier) => ({ 'r0-review': APPROVE, 'r0-gate': courier, ...reachesTheEnd })
+const gatedBy = (courier) => ({ 'r0-review': APPROVE, 'r0-gate': courier, ...passesTestAndCi })
 
 test('antigravity-gate: an APPROVE envelope of a clean run approves the round at the tip and starts no Codex courier, Claude gate or stand-in', async () => {
   const { lane, seat } = scene()
@@ -161,7 +160,7 @@ test('antigravity-gate: a REVISE envelope sends its findings to the fix round ve
   const { lane, seat } = scene()
   const revise = successEnvelope({ ...approvedVerdict, verdict: 'REVISE', blocking: [schemaFinding] })
   const { result, agentCalls } = await runLane(lane, {
-    'r0-review': APPROVE, 'r0-gate': seat(revise), 'fix-1': { ...resumeFix, files: ['src/x.py'] }, 'r1-review': APPROVE, 'r1-gate': seat(successEnvelope(approvedVerdict)), 'e2e-0': PASS, 'ci-0': greenCi(resumeFixedTip),
+    'r0-review': APPROVE, 'r0-gate': seat(revise), ...productionFix, 'r1-review': APPROVE, 'r1-gate': seat(successEnvelope(approvedVerdict)), 'e2e-0': PASS, 'ci-0': greenCi(resumeFixedTip),
   })
   assert.equal(result.status, 'ready-to-land')
   assert.ok(agentCalls['fix-1'].prompt.includes(gateFinding.text))
@@ -219,7 +218,7 @@ test('antigravity-gate: the record and the result name gemini-4-neon/high as the
 
 test('antigravity-gate: a normal lane starts no gate for a routed Antigravity gate and the review stays a Claude reviewer', async () => {
   const { lane } = scene()
-  const { launchedAgents, agentCalls } = await runLane({ ...lane, risk: 'normal' }, { 'r0-review': APPROVE, ...reachesTheEnd })
+  const { launchedAgents, agentCalls } = await runLane({ ...lane, risk: 'normal' }, { 'r0-review': APPROVE, ...passesTestAndCi })
   assert.ok(!launchedAgents.some(label => label.includes('gate')))
   assert.equal(agentCalls['r0-review'].options.agentType, 'atelier:code-reviewer')
 })

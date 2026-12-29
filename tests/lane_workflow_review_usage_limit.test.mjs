@@ -5,11 +5,10 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, resumedLane, APPROVE, finding, resumeArgs, resumeTip, olderTip, resumeFix, limitLine, limited, materialLane, failedAtReview, reviewFinding, gateFinding, failedCourier } from './lane_workflow_harness.mjs'
+import { runLane, resumedLane, APPROVE, finding, resumeArgs, resumeTip, olderTip, resumeFix, limitLine, limited, materialLane, failedAtReview, reviewFinding, gateFinding, failedCourier, productionFix } from './lane_workflow_harness.mjs'
 
 // ---- a Codex reviewer or gate that hits its usage limit makes the lane wait
 const limitedGate = { 'r0-review': APPROVE, 'r0-gate': limited() }
-const fixedOnce = { 'fix-1': { ...resumeFix, files: ['src/x.py'] } }
 
 test('usage-limit: a limited gate beside an approving review makes the lane await the head with the limit and starts nothing else', async () => {
   const { result, launchedAgents } = await runLane(materialLane, limitedGate)
@@ -67,7 +66,7 @@ test('usage-limit: an empty REVISE beside a limit fails the lane at review', asy
 
 test('usage-limit: a limited review beside a gate REVISE after a fix hands back the fixer held tip, the gate findings and the review findings it answers', async () => {
   const { result } = await runLane({ ...resumeArgs, risk: 'material', reviewer: 'codex' }, {
-    'r0-review': { verdict: 'REVISE', blocking: [reviewFinding], followups: [], codexExit: 0 }, 'r0-gate': { ...APPROVE, codexExit: 0 }, ...fixedOnce,
+    'r0-review': { verdict: 'REVISE', blocking: [reviewFinding], followups: [], codexExit: 0 }, 'r0-gate': { ...APPROVE, codexExit: 0 }, ...productionFix,
     'r1-review': limited(), 'r1-gate': { verdict: 'REVISE', blocking: [gateFinding], followups: [], codexExit: 0 },
   })
   assert.equal(result.status, 'awaiting-head')
@@ -78,7 +77,7 @@ test('usage-limit: a limited review beside a gate REVISE after a fix hands back 
 
 test('usage-limit: a limited gate re-check after a fix hands back the tip before the fix and the gate findings it answers', async () => {
   const { result } = await runLane({ ...resumeArgs, risk: 'material', productionPaths: ['src/'] }, {
-    'r0-review': APPROVE, 'r0-gate': { verdict: 'REVISE', blocking: [gateFinding], followups: [], codexExit: 0 }, ...fixedOnce, 'r1-gate': limited(),
+    'r0-review': APPROVE, 'r0-gate': { verdict: 'REVISE', blocking: [gateFinding], followups: [], codexExit: 0 }, ...productionFix, 'r1-gate': limited(),
   })
   assert.equal(result.resume.deltaFrom, resumeTip)
   assert.match(result.resume.answers, /gate finding/)

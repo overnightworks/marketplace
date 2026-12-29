@@ -7,6 +7,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import vm from 'node:vm'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
+import { routingTables } from '../plugins/atelier/lane/choice.js'
 import { blobId } from '../scripts/build_lane.mjs'
 import { fakeFile, installFake, installFakePrograms, loggedLines, printerEnvironment } from './lane_workflow_fakes.mjs'
 
@@ -707,7 +708,22 @@ export const testerFails = { verdict: 'FAIL', blocking: [defectWithoutDraft], fo
 
 export const satisfied = (item, evidence = 'tests/x_test.py already pins it', finding, foldIn = 1) => ({ where: item.where, text: item.text, evidence, ...(finding ? { finding } : { foldIn }) })
 
-export const reachesTheEnd = { 'r1-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
+// A routed cell is a model and an effort: what an agent ran on, the model's provider and the effort's rank among those the provider accepts.
+const { modelProvider, providerEfforts } = routingTables({ operatorWord: 'every model and effort' })
+export const ranOn = ({ options }) => ({ model: options.model, effort: options.effort })
+export const providerOf = ({ model }) => modelProvider[model]
+export const effortRank = (cell) => providerEfforts[providerOf(cell)].indexOf(cell.effort)
+
+export const passesTestAndCi = { 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
+export const reachesTheEnd = { 'r1-review': APPROVE, ...passesTestAndCi }
+
+export const reviseOnce = { verdict: 'REVISE', blocking: [{ ...defectWithoutDraft, kind: 'docs' }], followups: [] }
+
+export const productionFix = { 'fix-1': { ...resumeFix, files: ['src/x.py'] } }
+
+export const surfaceLane = { touched_surfaces: ['frontend/src/app.tsx'] }
+
+export const weeklyLimit = "You've hit your weekly limit · resets Nov 20"
 
 export const testGap = { ...finding('t.py:1', 'a behaviour has no test'), kind: 'test-gap' }
 

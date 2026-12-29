@@ -1,7 +1,7 @@
 // Drives the atelier lane workflow script through the fold-in rules of a fixer: what a fold-in asks, when it counts as satisfied and what the delta re-check reads, with a stub agent runner.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, APPROVE, PASS, greenCi, finding, followup, webauthTips, webauthReplay, agentProvidersReplay, replays, answersWith, outOfRange, mainMovedTip, mergedOnlyTip, resumeTip, olderTip, resumeFixedTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, testGap, built, secondFix, docsFinding, gateRaises, briefStates, proofOf } from './lane_workflow_harness.mjs'
+import { runLane, APPROVE, PASS, greenCi, finding, followup, webauthTips, webauthReplay, agentProvidersReplay, replays, answersWith, outOfRange, mainMovedTip, mergedOnlyTip, resumeTip, olderTip, resumeFixedTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, testGap, built, secondFix, docsFinding, gateRaises, briefStates, proofOf, ranOn } from './lane_workflow_harness.mjs'
 
 const proofsByKind = [
   ['a resumed run whose findings carry no kind stops at the fix as before', { kind: undefined, testDraft: true, mutation: true }, false],
@@ -88,15 +88,15 @@ test('a stopped fix reports the fold-ins its fixer found already done, and leave
 })
 
 const fixBatchRouting = [
-  ['only docs findings', { fixFirst: [docsFinding] }, 'haiku', 'low'],
-  ['docs findings plus a defect', { fixFirst: [docsFinding, defectWithoutDraft] }, 'sonnet', 'medium'],
-  ['docs findings plus a fold-in', { fixFirst: [docsFinding], foldIn: [tidy] }, 'sonnet', 'medium'],
+  ['only docs findings', { fixFirst: [docsFinding] }, 'mechanical'],
+  ['docs findings plus a defect', { fixFirst: [docsFinding, defectWithoutDraft] }, 'fix'],
+  ['docs findings plus a fold-in', { fixFirst: [docsFinding], foldIn: [tidy] }, 'fix'],
 ]
 
-for (const [batch, handedOver, model, effort] of fixBatchRouting) {
-  test(`a fix batch with ${batch} runs on ${model} at ${effort} effort`, async () => {
-    const { agentCalls } = await runLane({ ...resumeArgs, ...handedOver }, { 'fix-1': resumeFix })
-    assert.deepEqual([agentCalls['fix-1'].options.model, agentCalls['fix-1'].options.effort], [model, effort])
+for (const [batch, handedOver, role] of fixBatchRouting) {
+  test(`a fix batch with ${batch} runs on the ${role} cell`, async () => {
+    const { agentCalls, result } = await runLane({ ...resumeArgs, ...handedOver }, { 'fix-1': resumeFix })
+    assert.deepEqual(ranOn(agentCalls['fix-1']), result.routing[role])
   })
 }
 

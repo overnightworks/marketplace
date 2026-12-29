@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { runLane, resumedLane, resumeTip, MERGE_SHA, goOnLine, noWait, withConstants, waitFor, rereadAgents } from './lane_workflow_harness.mjs'
+import { runLane, resumedLane, resumeTip, MERGE_SHA, goOnLine, noWait, withConstants, waitFor, rereadAgents, weeklyLimit } from './lane_workflow_harness.mjs'
 
 const PRIMARY_CHECKOUT = { branch: { common_dir: '/repo/.git' } }
 const READS = ['land-checkout', 'land', 'aftermath']
@@ -12,7 +12,6 @@ const READS = ['land-checkout', 'land', 'aftermath']
 const WORKTREE_GONE = { branch_code: 128 }
 const SENTENCE = new RegExp(`^aco-parent #1 landed on \\d{4}-\\d{2}-\\d{2} with PR #1 \\(${MERGE_SHA.slice(0, 7)}\\); freed: #7 and #8\\.$`)
 const SENTENCE_OF_NOTHING_FREED = new RegExp(`with PR #1 \\(${MERGE_SHA.slice(0, 7)}\\); freed: unknown\\.$`)
-const weeklyLimit = "You've hit your weekly limit · resets Nov 20"
 const resumeOfTheLandingRun = { land: true, pr: resumedLane.pr, tip: resumeTip }
 
 // A landing run in a scratch directory of its own, which holds aco's kept output; a second run in the same directory finds what the first kept.

@@ -1,16 +1,14 @@
 // Drives the design advice of a lane that changes a surface: which agents are told, and that a design observation never blocks.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, resumedLane, resumeArgs, resumeFixedTip, resumeFix, APPROVE, PASS, greenCi, defectWithoutDraft, built, builtLane } from './lane_workflow_harness.mjs'
+import { runLane, resumeArgs, resumeFixedTip, resumeFix, APPROVE, PASS, greenCi, defectWithoutDraft, built, builtLane, reviseOnce, surfaceLane } from './lane_workflow_harness.mjs'
 
 const SKILL = /atelier:design-interface/
-const surfaceLane = { touched_surfaces: ['frontend/src/app.tsx'] }
 const lanes = [
   ['a lane with touched surfaces', surfaceLane, true],
   ['a lane with an empty touched_surfaces', { touched_surfaces: [] }, false],
   ['a lane whose aco prints no touched_surfaces', { touched_surfaces: undefined }, false],
 ]
-const reviseOnce = { verdict: 'REVISE', blocking: [{ ...defectWithoutDraft, kind: 'docs' }], followups: [] }
 const aFix = { ...resumeFix, regression: [] }
 const passing = (design) => ({ ...PASS, ...(design && { design }) })
 const finishes = (scope, e2e = PASS) => ({ build: built, 'scope-0': scope, 'r0-review': APPROVE, 'e2e-0': e2e, 'ci-0': greenCi(built.tip) })

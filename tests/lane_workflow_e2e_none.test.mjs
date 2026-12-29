@@ -1,12 +1,11 @@
 // With e2eNone the head declares that no entry point is driven: no tester starts, CI and the review are the proof.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { testerLabels, runLane, resumeArgs, resumeTip, roundTip, roundRed, roundFix, roundReviews, APPROVE, greenCi, ciAnswer, tolerates } from './lane_workflow_harness.mjs'
+import { testerLabels, runLane, resumeArgs, resumeTip, roundTip, roundRed, roundFix, roundReviews, APPROVE, greenCi, ciAnswer, tolerates, surfaceLane } from './lane_workflow_harness.mjs'
 
 const reason = 'only tests change'
 const { e2e: _drives, ...withoutE2e } = resumeArgs
 const none = { ...withoutE2e, e2eNone: reason }
-const surfaceScope = { touched_surfaces: ['frontend/src/app.tsx'] }
 const finishes = { 'r0-review': APPROVE, 'ci-0': greenCi(resumeTip) }
 
 test('e2eNone: a green CI is ready-to-land and no tester is launched', tolerates, async () => {
@@ -46,7 +45,7 @@ for (const [name, extra] of [
 }
 
 test('e2eNone: touched surfaces stop the lane awaiting-head asking for a run with e2e', tolerates, async () => {
-  const { result, launchedAgents } = await runLane(none, { ...finishes, 'scope-resume': surfaceScope })
+  const { result, launchedAgents } = await runLane(none, { ...finishes, 'scope-resume': surfaceLane })
   assert.deepEqual([result.status, result.stage], ['awaiting-head', 'scope'])
   assert.match(result.reason, /new run with pr \S+ and tip \S+ and e2e/)
   assert.ok(result.resume.pr && result.resume.tip, 'the stop carries a resume with pr and tip')

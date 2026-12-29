@@ -1,7 +1,7 @@
 // The builder runs as laneBuild inside the lane script; a crash fails the lane at build naming it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, built, partReplaced, resumeArgs, resumeFixedTip, resumeTip, olderTip, defectWithoutDraft, unchangedFix, reachesTheEnd, greenCi, APPROVE, builtLane, briefStates } from './lane_workflow_harness.mjs'
+import { runLane, built, partReplaced, resumeArgs, resumeFixedTip, resumeTip, olderTip, defectWithoutDraft, unchangedFix, reachesTheEnd, greenCi, APPROVE, builtLane, briefStates, weeklyLimit } from './lane_workflow_harness.mjs'
 
 test('a builder part that throws fails the lane at build naming the error', async () => {
   const { result } = await runLane(builtLane, { build: built }, { transform: partReplaced('laneBuild', "throw new Error('the builder part exploded')") })
@@ -39,7 +39,6 @@ test('neither the builder prompt nor the checkpoint prompt lets an agent open a 
 // A builder or fixer without a result: the lane's checkpoint step saves what the worktree holds.
 const checkpointTip = 'c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1'
 const blocking = defectWithoutDraft
-const weeklyLimit = "You've hit your weekly limit · resets Nov 20"
 const limitedBuilder = () => { throw new Error(weeklyLimit) }
 const cutBuild = { build: null, 'checkpoint-build': { work: true, head: checkpointTip } }
 const limitedBuild = { build: limitedBuilder, 'checkpoint-build': { work: true, head: checkpointTip } }

@@ -1,9 +1,8 @@
 // Drives the recording of a surface lane: the tester's brief names the file, the lane's relay step stores it with aco, and the tester's history entry keeps the printed digest or the gap.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, resumeArgs, APPROVE, PASS, greenCi, defectWithoutDraft, STORED_DIGEST } from './lane_workflow_harness.mjs'
+import { runLane, resumeArgs, APPROVE, PASS, greenCi, defectWithoutDraft, STORED_DIGEST, surfaceLane } from './lane_workflow_harness.mjs'
 
-const surfaceLane = { touched_surfaces: ['frontend/src/app.tsx'] }
 const recorded = { recorded: true }
 const driven = (extra = {}, scope = surfaceLane) => ({ 'scope-resume': scope, 'r0-review': APPROVE, 'e2e-0': { ...PASS, recording: recorded }, 'ci-0': greenCi(resumeArgs.tip), ...extra })
 const entryOf = (result) => result.history.find(entry => entry.by === 'e2e-0')

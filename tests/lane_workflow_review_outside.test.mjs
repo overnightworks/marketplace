@@ -1,10 +1,9 @@
 // Drives the lane's review and gate over claim findings, which aco's scope check decides and the lane drops.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, APPROVE, PASS, greenCi, finding, built, builtLane, resumeTip, defectWithoutDraft } from './lane_workflow_harness.mjs'
+import { runLane, APPROVE, finding, built, builtLane, defectWithoutDraft, passesTestAndCi } from './lane_workflow_harness.mjs'
 
 const outsidePath = 'src/skat/table/lobby.py'
-const endsGreen = { 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
 const reviseWith = (...blocking) => ({ verdict: 'REVISE', blocking, followups: [] })
 const claimOn = (where) => ({ ...finding(where, 'the path lies outside the claim'), kind: 'claim' })
 const defectOn = (where) => ({ ...defectWithoutDraft, where })
@@ -23,7 +22,7 @@ const decided = [
 
 for (const [behaviour, args, answers, label, claimDecided] of decided) {
   test(`a claim finding with ${behaviour} is dropped and no fixer runs`, async () => {
-    const { result, launchedAgents } = await runLane(args, { build: built, ...answers, ...endsGreen })
+    const { result, launchedAgents } = await runLane(args, { build: built, ...answers, ...passesTestAndCi })
     assert.equal(result.status, 'ready-to-land', result.reason)
     assert.ok(!launchedAgents.some(name => name.startsWith('fix-')), launchedAgents.join(' '))
     const entry = result.history.find(row => row.by === label)
@@ -48,7 +47,7 @@ test('a claim finding beside a defect keeps the round REVISE with only the defec
 })
 
 test('the review prompt names kind claim and lane-shared paths as inside and names no rescope', async () => {
-  const { agentCalls } = await runLane(builtLane, { build: built, 'r0-review': APPROVE, ...endsGreen })
+  const { agentCalls } = await runLane(builtLane, { build: built, 'r0-review': APPROVE, ...passesTestAndCi })
   const prompt = agentCalls['r0-review'].prompt
   assert.match(prompt, /scope check decides the claim/)
   assert.match(prompt, /kind \*\*claim\*\*/)
@@ -57,6 +56,6 @@ test('the review prompt names kind claim and lane-shared paths as inside and nam
 })
 
 test('the tester prompt does not tell the tester its claim finding is dropped', async () => {
-  const { agentCalls } = await runLane(builtLane, { build: built, 'r0-review': APPROVE, ...endsGreen })
+  const { agentCalls } = await runLane(builtLane, { build: built, 'r0-review': APPROVE, ...passesTestAndCi })
   assert.doesNotMatch(agentCalls['e2e-0'].prompt, /(?<!gate's claim finding) is dropped/)
 })

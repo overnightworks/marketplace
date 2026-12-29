@@ -6,7 +6,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { reachesToCi, laneSource, keepsBundleLength, runLane, storedLane, partReplaced, courierBriefOf, resumedLane, APPROVE, PASS, greenCi, finding, webauthTips, webauthReplay, agentProvidersReplay, answersWith, resumeTip, olderTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, secondFix, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, delegatedLineOfContract, noWait, briefStates, failedCourier, contradictoryCourier } from './lane_workflow_harness.mjs'
+import { GATE_STAND_IN, routingTables } from '../plugins/atelier/lane/choice.js'
+import { reachesToCi, laneSource, keepsBundleLength, runLane, storedLane, partReplaced, courierBriefOf, resumedLane, APPROVE, PASS, greenCi, finding, webauthTips, webauthReplay, agentProvidersReplay, answersWith, resumeTip, olderTip, tidy, defectWithoutDraft, resumeFix, resumeArgs, unchangedFix, satisfied, reachesTheEnd, secondFix, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, delegatedLineOfContract, noWait, briefStates, failedCourier, contradictoryCourier, ranOn, providerOf, effortRank } from './lane_workflow_harness.mjs'
 
 const misspelledChoices = [
   ['risk', 'Material'], ['risk', 'MATERIAL'], ['risk', 'high'],
@@ -114,50 +115,57 @@ for (const item of refusedItems) {
   })
 }
 
-const defaultRoutingByRole = [
-  ['sync', 'haiku', 'low'],
-]
+test('the sync step runs on the reported mechanical cell, at a lower effort than the writers', async () => {
+  const { agentCalls, result } = await runLane({ ...resumedLane, risk: 'material' })
+  assert.deepEqual(ranOn(agentCalls.sync), result.routing.mechanical)
+  assert.ok(effortRank(result.routing.mechanical) < effortRank(result.routing.fix))
+})
 
-for (const [label, model, effort] of defaultRoutingByRole) {
-  test(`${label} runs on ${model} at ${effort} effort by default`, async () => {
-    const { agentCalls } = await runLane({ ...resumedLane, risk: 'material' })
-    assert.deepEqual([agentCalls[label].options.model, agentCalls[label].options.effort], [model, effort])
-  })
+const codexCellOf = (prompt) => {
+  const [, model, effort] = prompt.match(/-m (\S+) -c model_reasoning_effort=(\w+)/)
+  return { model, effort }
 }
 
-const reviewRoutingByRisk = [
-  ['normal', 'claude', 'sonnet', 'high'], ['material', 'claude', 'opus', 'medium'],
-  ['normal', 'codex', 'gpt-6-astra', 'medium'], ['material', 'codex', 'gpt-6-astra', 'high'],
+const reviewers = [
+  ['claude', ({ agentCalls }) => ranOn(agentCalls['r0-review']), 'another model', (material, normal) => material.model !== normal.model],
+  ['codex', ({ agentCalls }) => codexCellOf(agentCalls['r0-review'].prompt), 'a higher effort', (material, normal) => effortRank(material) > effortRank(normal)],
 ]
 
-for (const [risk, reviewer, model, effort] of reviewRoutingByRisk) {
-  test(`a ${risk} lane's ${reviewer} review runs on ${model} at ${effort} effort by default`, async () => {
-    const { agentCalls, result } = await runLane({ ...resumedLane, risk, reviewer })
-    assert.deepEqual(result.routing.review, { model, effort })
-    const call = agentCalls['r0-review']
-    const ran = reviewer === 'codex' ? call.prompt.match(/-m (\S+) -c model_reasoning_effort=(\w+)/).slice(1) : [call.options.model, call.options.effort]
-    assert.deepEqual(ran, [model, effort])
-  })
-}
-
-const writerRoutingByRisk = [
-  ['normal', { build: ['sonnet', 'medium'], 'fix-1': ['sonnet', 'medium'], 'e2e-0': ['sonnet', 'medium'] }],
-  ['material', { build: ['sonnet', 'high'], 'fix-1': ['sonnet', 'high'], 'e2e-0': ['sonnet', 'high'] }],
-]
-
-for (const [risk, expected] of writerRoutingByRisk) {
-  test(`a ${risk} lane's build, fix and test agents run on ${JSON.stringify(expected)}`, async () => {
-    const { agentCalls } = await runLane({ ...webauthReplay.args, build: 'b', risk }, answersWith(webauthReplay, { kind: 'test-gap', mutation: true }))
-    for (const [label, modelAndEffort] of Object.entries(expected)) {
-      assert.deepEqual([agentCalls[label].options.model, agentCalls[label].options.effort], modelAndEffort, label)
+for (const [reviewer, ranReview, raisedTo, isRaised] of reviewers) {
+  test(`a ${reviewer} review runs on the reported cell of a ${reviewer} model, a material lane's on ${raisedTo} than a normal lane's`, async () => {
+    const [normal, material] = await Promise.all(['normal', 'material'].map(risk => runLane({ ...resumedLane, risk, reviewer })))
+    for (const run of [normal, material]) {
+      assert.deepEqual(ranReview(run), run.result.routing.review)
+      assert.equal(providerOf(run.result.routing.review), reviewer)
     }
+    assert.ok(isRaised(material.result.routing.review, normal.result.routing.review))
   })
 }
 
-test('a Claude builder gets the Codex gpt-6-astra gate at high effort', async () => {
-  const { agentCalls } = await runLane({ ...resumedLane, risk: 'material' })
+const writerRoles = { build: 'build', 'fix-1': 'fix', 'e2e-0': 'test' }
+const writersRun = (risk) => runLane({ ...webauthReplay.args, build: 'b', risk }, answersWith(webauthReplay, { kind: 'test-gap', mutation: true }))
+
+for (const risk of ['normal', 'material']) {
+  test(`a ${risk} lane's build, fix and test agents run on the reported cells`, async () => {
+    const { agentCalls, result } = await writersRun(risk)
+    for (const [label, role] of Object.entries(writerRoles)) assert.deepEqual(ranOn(agentCalls[label]), result.routing[role], label)
+  })
+}
+
+test('a material lane\'s writers run at a higher effort than a normal lane\'s', async () => {
+  const [normal, material] = await Promise.all(['normal', 'material'].map(writersRun))
+  for (const role of Object.values(writerRoles)) {
+    assert.ok(effortRank(material.result.routing[role]) > effortRank(normal.result.routing[role]), role)
+  }
+})
+
+test('a Claude builder gets a Codex gate on the reported cell, at an effort no lower than its own', async () => {
+  const { agentCalls, result } = await runLane({ ...resumedLane, risk: 'material' })
   const gatePrompt = agentCalls['r0-gate'].prompt
-  assert.match(gatePrompt, /-m gpt-6-astra -c model_reasoning_effort=high/)
+  const { build, gate } = result.routing
+  assert.deepEqual(codexCellOf(gatePrompt), gate)
+  assert.deepEqual([providerOf(build), providerOf(gate)], ['claude', 'codex'])
+  assert.ok(effortRank(gate) >= effortRank(build))
   assert.doesNotMatch(gatePrompt, /terra|sol/i)
 })
 
@@ -173,14 +181,14 @@ for (const [what, gate] of standInRoutings) {
     const run = await runLane({ ...resumeArgs, risk: 'material', routing: { gate } }, { 'r0-review': APPROVE, 'r0-gate': APPROVE, 'e2e-0': reachesTheEnd['e2e-0'], 'ci-0': reachesTheEnd['ci-0'] })
     const { agentCalls, launchedAgents, result } = run
     const call = agentCalls['r0-gate']
-    assert.deepEqual([call.options.agentType, call.options.model, call.options.effort], [agentCalls['r0-review'].options.agentType, 'opus', 'high'])
+    assert.deepEqual([call.options.agentType, call.options.model, call.options.effort], [agentCalls['r0-review'].options.agentType, GATE_STAND_IN.model, GATE_STAND_IN.effort])
     assert.match(call.prompt, /final gate \(architecture, data safety, public contract\)/)
     assert.doesNotMatch(call.prompt, /codex exec|courier/)
     assert.deepEqual(launchedAgents.filter(label => label.startsWith('r0-')), ['r0-review', 'r0-gate'])
-    assert.deepEqual(result.routing.gate, { model: 'opus', effort: 'high' })
+    assert.deepEqual(result.routing.gate, GATE_STAND_IN)
     assert.equal(result.status, 'ready-to-land')
     assert.equal(result.requiredHeadActions.filter(action => /stand-in/.test(action)).length, 1)
-    assert.equal(storedLane(run).stages.gate, 'opus/high')
+    assert.equal(storedLane(run).stages.gate, `${GATE_STAND_IN.model}/${GATE_STAND_IN.effort}`)
   })
 }
 
@@ -194,7 +202,7 @@ test('a normal lane starts no gate even when routing.gate names the stand-in', a
 test('without a routing override the gate stays the Codex courier and the result shows it', async () => {
   const { agentCalls, result } = await runLane({ ...resumedLane, risk: 'material' })
   assert.equal(agentCalls['r0-gate'].options.agentType, agentCalls.sync.options.agentType)
-  assert.deepEqual(result.routing.gate, { model: 'gpt-6-astra', effort: 'high' })
+  assert.equal(providerOf(result.routing.gate), 'codex')
 })
 
 test('the courier brief returns a REVISE from a clean Codex exit unchanged and never as failed', async () => {
@@ -211,9 +219,8 @@ test('a routing override sets a role\'s model and effort within the model\'s cap
 test('every lane result records each role\'s model and effort and which stage found each blocking finding', async () => {
   const replay = webauthReplay
   const { result } = await runLane(replay.args, answersWith(replay, { kind: 'test-gap', mutation: true }))
-  assert.deepEqual(result.routing.gate, { model: 'gpt-6-astra', effort: 'high' })
-  assert.deepEqual(result.routing.build, { model: 'sonnet', effort: 'high' })
-  assert.deepEqual(result.routing.rework, { model: 'sonnet', effort: 'high' })
+  assert.deepEqual(Object.keys(result.routing).sort(), Object.keys(routingTables(replay.args).defaults).sort())
+  for (const [role, cell] of Object.entries(result.routing)) assert.ok(effortRank(cell) >= 0, role)
   assert.deepEqual(result.history.find(entry => entry.by === 'gate').blocking, ['src/webauth/oidc.py:315'])
 })
 

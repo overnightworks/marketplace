@@ -1,7 +1,8 @@
 // A fresh reviewer stands in for a gate whose re-check is limited, and for an Opus gate.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, storedLane, APPROVE, PASS, greenCi, finding, resumeArgs, resumeTip, resumeFixedTip, resumeFix, secondFix, tidy, limitLine, limited, reviewFinding, gateFinding } from './lane_workflow_harness.mjs'
+import { GATE_STAND_IN } from '../plugins/atelier/lane/choice.js'
+import { runLane, storedLane, APPROVE, PASS, greenCi, finding, resumeArgs, resumeTip, resumeFixedTip, resumeFix, secondFix, tidy, limitLine, limited, reviewFinding, gateFinding, productionFix } from './lane_workflow_harness.mjs'
 
 // ---- a limited gate re-check of a test-only delta is stood in for by a fresh reviewer at the review routing
 const gateRevise = { verdict: 'REVISE', blocking: [gateFinding], followups: [], codexExit: 0 }
@@ -130,7 +131,6 @@ test('gate-stand-in: a lane whose gate was never limited carries no gateUnseen',
 // ---- an Opus gate stand-in runs as a fresh Claude reviewer, retried and repeated like any Claude reviewer
 const opusGateLane = { ...resumeArgs, risk: 'material', productionPaths: ['src/'], routing: { gate: { model: 'opus', effort: 'high' } } }
 const everyGateRun = (launchedAgents) => launchedAgents.filter(label => label.includes('-gate'))
-const productionFix = { 'fix-1': { ...resumeFix, files: ['src/x.py'] } }
 const claudeGateRevise = { verdict: 'REVISE', blocking: [gateFinding], followups: [] }
 const afterProductionFix = { 'e2e-0': PASS, 'ci-0': greenCi(resumeFixedTip), ...productionFix, 'r1-gate': APPROVE }
 
@@ -143,7 +143,7 @@ for (const [what, firstRound, gateFirst] of [
     assert.equal(result.status, 'ready-to-land', result.reason)
     assert.deepEqual(everyGateRun(launchedAgents), ['r0-gate', 'r1-gate'])
     const { model, effort, agentType } = agentCalls['r1-gate'].options
-    assert.deepEqual({ model, effort, agentType }, { model: 'opus', effort: 'high', agentType: agentCalls['r0-review'].options.agentType })
+    assert.deepEqual({ model, effort, agentType }, { ...GATE_STAND_IN, agentType: agentCalls['r0-review'].options.agentType })
     assert.doesNotMatch(agentCalls['r1-gate'].prompt, /codex exec/)
     assert.deepEqual(result.history.filter(entry => entry.by === 'gate').map(entry => entry.verdict), [gateFirst, 'APPROVE'])
   })

@@ -21,6 +21,11 @@ const testerTreeRule = (worktree, tag, n, tip) => `This overrides the lines abov
   `Before anything else run \`git -C "$tree" status --porcelain\` and \`git -C "$tree" rev-parse HEAD\`: when the status prints anything or HEAD is not ${tip}, measure nothing and return verdict failed with refusal naming what you saw. ` +
   `Run the same two commands again immediately before you report, after your last command: when the status prints anything (a drive that edited a tracked file, an unreverted mutation included) or HEAD is not ${tip}, return verdict failed with refusal naming what you saw and no findings. Otherwise return testedTip, the HEAD of $tree when you report. After your step remove the tree with \`git -C ${worktree} worktree remove --force "$tree"\`, also when you stop early.`
 export const TESTER_FIX_RECHECK_SCOPE_RULE = `Mark a new finding against the lane's whole diff, \`git diff origin/main...HEAD\`, not the fix range.`
+export const TESTER_DRIVE_BOUND_RULE = `Drive what "What to drive" names and the neighbouring cases your setup for it already reaches; an idea that needs a setup or a generator of its own (a generated matrix, a comparison over the whole base) goes into one follow-up and is never driven.`
+// A material lane's re-test repeats the whole drive; on any other lane an isolated fix is driven where it can have changed something.
+const testerRetestRule = (materialRisk, from) => materialRisk
+  ? `Judge whether the repair holds and opened nothing new, and still drive the real flow in full.`
+  : `Judge whether the repair holds and opened nothing new. If \`git rev-list --merges --count ${from}..HEAD\` prints 0, drive again each finding above, every case the files of \`git diff --name-only ${from}..HEAD\` can have changed (names only; the diff stays unread) and the main flow once, and return only the cells you drove: the earlier round's cells stand at ${from}. Otherwise drive the real flow in full.`
 // Runs the explorative end-to-end tester of one pull request tip, with a fallback agent, and returns its answer with the history entry, the follow-ups at the tested tip and the reason an empty verdict is unusable; the lane judges the rest itself.
 export async function laneTest(A) {
   const { pr, tip } = A
@@ -33,7 +38,7 @@ export async function laneTest(A) {
 
   function explore() {
     const fixRange = A.fixRange && `This is a delta re-check of a fix: the fix is \`git diff ${A.fixRange.from}..HEAD\` and answers these findings of your earlier round:\n${A.fixRange.findings}\n` +
-      `Judge whether the repair holds and opened nothing new, and still drive the real flow in full. ${TESTER_FIX_RECHECK_SCOPE_RULE}\n\n`
+      `${testerRetestRule(A.materialRisk, A.fixRange.from)} ${TESTER_FIX_RECHECK_SCOPE_RULE}\n\n`
     const prompt =
       `${A.laneFacts}\nYou test PR #${pr} at its lane tip ${tip} through the real entry point, like a curious user, before it lands. ` +
       `Run the lane's code, not the installed tool. ${testerTreeRule(A.worktree, A.tag, A.n, tip)} What to drive:\n${A.e2e}\n\nContract:\n${A.contract}\n\n${fixRange || ''}${A.blockingLine}${A.surfaceFacts}${A.surfaced ? recordingTesterFacts(names) : ''}\n` +
@@ -41,6 +46,7 @@ export async function laneTest(A) {
       `under your scratch path in testDraft (a live or UI case stays a manual proof; leave testDraft empty then). ` +
       `${scratchFacts(A.scratch)} For any server, browser or E2E run load the atelier:explorative-testing skill and follow its Probe stack section; use a free port above 8790 and keep your pid files in your directory. ` +
       `Never touch another session's server. ` +
+      `${TESTER_DRIVE_BOUND_RULE} ` +
       `${TESTER_CI_PROOF_RULE} ${testerCiTipRule(A.repoApi, tip)} ` +
       `${A.ciRead ? testerCiReadRule(A.ciRead, pr, A.repoFlag) + ' ' : ''}` +
       `The state of a CI check (green, red, pending) is the CI step's to judge and never your finding; a CI test counts only as the proof of one of your cells. ` +

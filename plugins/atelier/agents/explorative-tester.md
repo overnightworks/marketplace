@@ -36,7 +36,6 @@ Procedure:
 - Build the smallest real setup: data in the scratch location the parent names, the environment from the repository's own sync command inside the worktree the parent names.
 - Drive the named area and its neighbours through the real entry point.
 - Repeat commands; probe error paths; check every count and status label the surface claims against its source of truth.
-- Time-box the exploration as the parent briefs.
 - Stop at two thirds of your turn cap and report the cards you have plus what you did not reach.
 
 Hard Limits:

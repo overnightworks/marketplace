@@ -6,7 +6,7 @@ import { restCheckActions } from './pullrequest.js'
 import { storedRecording } from './recording.js'
 import { commandRequest, pathsArgument } from './relay.js'
 import { landingRunText, openResult, runForm, storeProvenPoint } from './result.js'
-import { A, E2E_AFTER_CI, IN_REPO, MECHANICAL, R, REPO_API, TAG, claudeRole, run } from './run.js'
+import { A, E2E_AFTER_CI, IN_REPO, MATERIAL, MECHANICAL, R, REPO_API, TAG, claudeRole, run } from './run.js'
 import { BLOCKING_LINE, FINDING, REPORTED_FOLLOWUP, findingPath } from './schemas.js'
 import { startedStages } from './segment.js'
 import { DELEGATED_LINE, laneFacts, printedLine, relay, runPart } from './step.js'
@@ -17,7 +17,7 @@ let testCalls = 0
 let lockRetried = false
 
 // laneTest returns the tester's answer, null when both agents ended without a result, or a problem the lane stops on.
-const explore = (n, fixRange, ciRead) => runPart('lane-test', laneTest, { fixRange, ciRead, repoFlag: R, delegatedLine: DELEGATED_LINE, n, pr: run.pr, tip: run.tip, worktree: A.worktree, repoApi: REPO_API, roots: run.checkoutRoots, scratch: A.scratch, tag: TAG, e2e: A.e2e, removeTesterTrees: (prefix) => relay(commandRequest({ label: `untree-${n}`, phase: 'Test and CI', step: 'untree', relayArgs: [prefix, 'untree'], nonce: 'untree', facts: laneFacts() })), contract: A.contract, laneFacts: laneFacts(), surfaceFacts: surfaceTesterFacts(), surfaced: surfaced(), blockingLine: BLOCKING_LINE, finding: FINDING, followup: REPORTED_FOLLOWUP, routing: claudeRole('test') })
+const explore = (n, fixRange, ciRead) => runPart('lane-test', laneTest, { fixRange, materialRisk: MATERIAL, ciRead, repoFlag: R, delegatedLine: DELEGATED_LINE, n, pr: run.pr, tip: run.tip, worktree: A.worktree, repoApi: REPO_API, roots: run.checkoutRoots, scratch: A.scratch, tag: TAG, e2e: A.e2e, removeTesterTrees: (prefix) => relay(commandRequest({ label: `untree-${n}`, phase: 'Test and CI', step: 'untree', relayArgs: [prefix, 'untree'], nonce: 'untree', facts: laneFacts() })), contract: A.contract, laneFacts: laneFacts(), surfaceFacts: surfaceTesterFacts(), surfaced: surfaced(), blockingLine: BLOCKING_LINE, finding: FINDING, followup: REPORTED_FOLLOWUP, routing: claudeRole('test') })
 // The paths the watcher's findings name; the printer keeps those among the pull request's changed files.
 const findingPaths = (failing = []) => [...new Set(failing.map(finding => findingPath(finding.where)).filter(Boolean))]
 // The stop's reason names the shared checks and the withheld advisory findings; both are red on main too and fixed there.

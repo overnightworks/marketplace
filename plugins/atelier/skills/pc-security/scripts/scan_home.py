@@ -429,7 +429,8 @@ def scan_entry(home: Path, entry: Path, state_directory: Path, scratch: Path) ->
     return tuple(Found(candidate.path, rules) for candidate, rules in judged.items() if rules), survey.skipped
 
 
-def why_full(previous: State, version: str, now: float, requested: bool) -> str | None:
+def why_full(previous: State, version: str, now: float, requested: bool) -> str | float:
+    """Why a full scan is due, or else the time of the earlier one that still holds."""
     if requested:
         return "requested"
     if previous.last_full is None:
@@ -438,7 +439,7 @@ def why_full(previous: State, version: str, now: float, requested: bool) -> str 
         return "quality changed since the last full scan"
     if now - previous.last_full > FULL_SCAN_AGE_SECONDS:
         return f"the last full scan is over {FULL_SCAN_AGE_SECONDS // (24 * 3600)} days old"
-    return None
+    return previous.last_full
 
 
 def load_state(path: Path) -> State:
@@ -545,9 +546,9 @@ def skipped_text(skipped: Mapping[str, int]) -> list[str]:
     return [f"{reason}: {count}" for reason, count in sorted(skipped.items())]
 
 
-def render_page(home: Path, state: State, survey: Survey, kind: str, last_full: float, owner_names: Callable[[int], str],
-                facts: Sequence[Fact] = ()) -> str:
-    places = findings_by_place(home, list(state.found.values()))
+def render_page(home: Path, found: Mapping[Key, Found], survey: Survey, kind: str, last_full: float,
+                owner_names: Callable[[int], str], facts: Sequence[Fact] = ()) -> str:
+    places = findings_by_place(home, list(found.values()))
     totals = [
         f"- {shown(home, place)}  {counted(len(files), 'file')}, {counted(sum(file.hit_count for file in files), 'hit')}"
         for place, files in places
@@ -673,12 +674,11 @@ def scan(home: Path, state_directory: Path, requested_full: bool, clock: Callabl
     scratch = prepare(state_directory)
     try:
         previous = load_state(state_directory / STATE_FILE)
-        reason = why_full(previous, version, started, requested_full)
-        survey = Survey(home, previous, reason is not None, state_directory).walk()
+        due = why_full(previous, version, started, requested_full)
+        full = isinstance(due, str)
+        survey = Survey(home, previous, full, state_directory).walk()
         judged = judge(survey, scratch)
-        full = reason is not None
-        # `why_full` calls a full scan due when no earlier one is recorded, so an earlier time exists otherwise.
-        last_full = started if full or previous.last_full is None else previous.last_full
+        last_full = started if isinstance(due, str) else due
         state = State(
             version if full else previous.scanner,
             last_full,
@@ -686,8 +686,8 @@ def scan(home: Path, state_directory: Path, requested_full: bool, clock: Callabl
             next_found(previous, survey, judged),
             frozenset(candidate.key for candidate, rules in judged.items() if rules is None),
         )
-        kind = f"full ({reason})" if full else f"changed files since {stamp(previous.mark / 1e9)}"
-        page = render_page(home, state, survey, kind, last_full, owner_name, collect_facts(home))
+        kind = f"full ({due})" if full else f"changed files since {stamp(previous.mark / 1e9)}"
+        page = render_page(home, state.found, survey, kind, last_full, owner_name, collect_facts(home))
         keep(state_directory, scratch, {PAGE_FILE: page, STATE_FILE: dump_state(state)})
     finally:
         shutil.rmtree(scratch, ignore_errors=True)

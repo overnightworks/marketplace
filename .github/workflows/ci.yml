@@ -98,6 +98,8 @@ jobs:
       # of being silently updated.
       - name: Install the test dependencies from the lockfile
         run: uv sync --locked --no-build
+      - name: Check the types
+        run: uv run --locked --no-build pyright
       # The lcov report carries the JavaScript coverage the quality gate's Sonar scan reads.
       # The lane bundle is measured with the scripts; its record is then mapped to the lane sources.
       # The lane's relay calls run the Python printer; the workflow tests measure each of them with coverage.py when

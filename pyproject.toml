@@ -25,44 +25,11 @@ dev = [
     "check-jsonschema>=0.40.0",
 ]
 
-# `include` holds the tracked Python files strict mode finds clean, a folder
-# only when all of its files are. `extraPaths` names the script folders that
-# files import from, after putting them on `sys.path` at run time or for types only.
+# Without an `include`, pyright checks every Python file of the repository, so a new
+# one needs no entry. `extraPaths` names the script folders that files import from,
+# after putting them on `sys.path` at run time or for types only.
 [tool.pyright]
 typeCheckingMode = "strict"
-include = [
-    "plugins",
-    "scripts",
-    "tests/conftest.py",
-    "tests/hook_fixtures.py",
-    "tests/install_fixtures.py",
-    "tests/lane_printer_server.py",
-    "tests/probe_run_fixtures.py",
-    "tests/quality_fixtures.py",
-    "tests/script_under_test.py",
-    "tests/test_atelier_relay.py",
-    "tests/test_check_references.py",
-    "tests/test_check_skills.py",
-    "tests/test_child_process.py",
-    "tests/test_contract_change_hook.py",
-    "tests/test_entry_points.py",
-    "tests/test_fleet_plans_hook.py",
-    "tests/test_hook_fixtures.py",
-    "tests/test_install.py",
-    "tests/test_install_antigravity.py",
-    "tests/test_json_value.py",
-    "tests/test_kill_scope_hook.py",
-    "tests/test_lane_printer.py",
-    "tests/test_oom_first.py",
-    "tests/test_organisation_graph.py",
-    "tests/test_plugin_manifests.py",
-    "tests/test_probe_run.py",
-    "tests/test_probe_run_forwarding.py",
-    "tests/test_probe_run_teardown.py",
-    "tests/test_resume_cap_hook.py",
-    "tests/test_sync_agents.py",
-    "tests/test_trash_ask_hook.py",
-]
 extraPaths = [
     "plugins/atelier/hooks",
     "plugins/atelier/skills/pc-security/scripts",

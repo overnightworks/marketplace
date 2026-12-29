@@ -96,7 +96,7 @@ class Host:
 
 @dataclass(frozen=True)
 class LiveSession:
-    pid: int
+    pid: Json
     start: int
     name: str
     session_id: str
@@ -151,7 +151,7 @@ def session_of(host: Host, record: JsonObject) -> LiveSession:
     cwd = Path(json_text(record["cwd"]))
     transcript = host.projects_dir / str(cwd).replace("/", "-") / f"{record['sessionId']}.jsonl"
     return LiveSession(
-        json_integer(record["pid"]), json_int(record["procStart"]), str(record.get("name", "?")), str(record["sessionId"]), cwd, transcript
+        record["pid"], json_int(record["procStart"]), str(record.get("name", "?")), str(record["sessionId"]), cwd, transcript
     )
 
 
@@ -291,7 +291,7 @@ def close(host: Host, sessions: tuple[LiveSession, ...]) -> None:
         shell = tab_shell(host, session)
         if shell is not None:
             host.signal(shell, signal.SIGHUP)
-        host.signal(session.pid, signal.SIGTERM)
+        host.signal(json_integer(session.pid), signal.SIGTERM)
     deadline = host.clock() + CLOSE_WAIT_SECONDS
     while True:
         running = [s for s in sessions if process_start(host, s.pid) == s.start]

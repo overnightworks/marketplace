@@ -106,6 +106,10 @@ class Machine:
         (self.sessions / f"{pid}.json").write_text(json.dumps(record))
         return self.transcript(cwd, f"id{pid}")
 
+    def record_the_pid_as_text(self, pid: int) -> None:
+        record_file = self.sessions / f"{pid}.json"
+        record_file.write_text(json.dumps(json.loads(record_file.read_text()) | {"pid": str(pid)}))
+
     def transcript(self, cwd: Path, session_id: str, *, written: int = BOOT - 100, user: dict | None = None,
                    content: object = "hello") -> Path:
         directory = self.projects / str(cwd).replace("/", "-")
@@ -181,12 +185,24 @@ def test_a_record_without_a_process_is_stale(machine, capsys):
 
 def test_a_record_of_the_kept_session_with_a_pid_that_is_text_ends_the_run_before_any_signal(machine, capsys):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
-    record_file = machine.sessions / f"{KEEPER_PID}.json"
-    record_file.write_text(json.dumps(json.loads(record_file.read_text()) | {"pid": str(KEEPER_PID)}))
+    machine.record_the_pid_as_text(KEEPER_PID)
 
     with pytest.raises(TypeError):
         machine.run("--apply", capsys=capsys)
 
+    assert (machine.signals, machine.tabs) == ([], [])
+
+
+@pytest.mark.parametrize("arguments", [(), ("--after-reboot", "--apply")], ids=["dry-run", "after-reboot"])
+def test_a_run_that_signals_no_session_completes_beside_a_live_one_whose_pid_is_text(machine, capsys, arguments):
+    machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
+    machine.session(20, "alpha-1", machine.checkout("alpha"))
+    machine.record_the_pid_as_text(20)
+
+    status, printed = machine.run(*arguments, capsys=capsys)
+
+    assert status == 0
+    assert "alpha-1 (pid 20)" in printed
     assert (machine.signals, machine.tabs) == ([], [])
 
 

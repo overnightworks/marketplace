@@ -43,8 +43,8 @@ KILLED_STATUS = 137
 # A cap far beyond DEATH_SIGNAL_WINDOW, so that only a death signal can end the stack inside it.
 LONG_CAP = "120"
 DEATH_SIGNAL_WINDOW = 10
-# A stop can reach a sleep of probe-run's before that sleep protects itself; this one gives up any
-# protection it was started with, so every stop to the process group finds it so.
+# A stop to the process group ends probe-run's sleeps; this stand-in makes sure of it whatever a
+# sleep was told to ignore.
 DIES_OF_A_STOP_SIGNAL = """#!/bin/sh
 exec env --default-signal=HUP,TERM /bin/sleep "$@"
 """

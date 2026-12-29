@@ -1,8 +1,0 @@
-claim_id = "89afd96b3529497b884fd998975d516f"
-agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
-role = "builder"
-base = "5a4614f21dc8d571d8b6a8c1dbd35afc401eaf59"
-branch = "claude/issue-1682-a-tester-keeps-to-its-brief"
-scope = ["plugins/atelier/.codex/agents/explorative-tester.toml", "plugins/atelier/agents/explorative-tester.md", "plugins/atelier/lane/baked.js", "plugins/atelier/lane/test.js", "plugins/atelier/lane/testandci.js", "plugins/atelier/workflows/lane.js", "plugins/atelier/workflows/lane.md", "tests/lane_workflow_tester.test.mjs"]
-opened_commit = "5dd6fa3672ff2f0405f9a02e91a0434395ad2325"
-whole_reason = "One brief, its document and its test change together, with the generated files."

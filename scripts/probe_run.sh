@@ -137,6 +137,11 @@ started_namespace_init() {
   local namespace_init
   namespace_init=$(pgrep -P "$child") && pgrep -P "$namespace_init" >/dev/null && echo "$namespace_init"
 }
+# A signal to the process group ends a sleep at any point. That must not end the shell under set -e,
+# and the sleep's stderr is dropped to keep Bash's report of the killed job off probe-run's.
+sleep_a_stop_may_end() {
+  { sleep "$1"; } 2>/dev/null || true
+}
 # A stop is translated into one TERM: timeout forwards each TERM it gets, so every further one
 # would reach the command as another.
 send_term_once() {
@@ -150,7 +155,7 @@ send_term_once() {
   if [[ -n $relay_through_pasta ]]; then
     until target=$(started_namespace_init); do
       kill -0 "$child" 2>/dev/null && kill -0 "$status_reader" 2>/dev/null || return 0
-      sleep 0.01
+      sleep_a_stop_may_end 0.01
     done
   fi
   kill -TERM "$target" 2>/dev/null || true
@@ -215,14 +220,13 @@ start_status_reader() {
 # Returns once one of the children has ended, its pid in first_finished. It tests each child and
 # sleeps between the tests: Bash can miss a child's end around a trap and then block on the other
 # child, and in its POSIX mode wait -n discards the status it saw. A caller collects a status once
-# no child can block it. A signal to the process group ends the sleep at any point, so the sleep's
-# stderr is dropped to keep Bash's report of that off probe-run's.
+# no child can block it.
 wait_for_first_of() {
   while true; do
     for first_finished in "$@"; do
       kill -0 "$first_finished" 2>/dev/null || return 0
     done
-    { sleep 0.1; } 2>/dev/null || true
+    sleep_a_stop_may_end 0.1
   done
 }
 

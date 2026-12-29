@@ -112,39 +112,63 @@ def test_a_term_before_pasta_has_a_visible_child_still_reaches_the_command(real_
     assert stack.torn_down.exists()
 
 
-ENDS_ONCE_ASKED_FOR_ITS_CHILDREN = """#!/bin/sh
+ENDS_ONCE_RELEASED = """#!/bin/sh
+echo "$PPID" > {relay}
 touch {ready}
-while [ ! -e {asked} ]; do /bin/sleep 0.05; done
+while [ ! -e {released} ]; do /bin/sleep 0.05; done
 """
 SHOWS_NO_CHILDREN = """#!/bin/sh
 touch {asked}
 exit 1
 """
+# The first sleep the relay takes once it has looked for pasta's children lasts until a signal ends it.
+HOLDS_ONE_SLEEP_OF_THE_RELAY = """#!/bin/sh
+if [ -e {asked} ] && [ ! -e {held} ] && [ "$PPID" = "$(cat {relay})" ]; then
+  touch {held}
+  exec env --default-signal=HUP /bin/sleep 60
+fi
+exec /bin/sleep "$@"
+"""
 
 
+@pytest.mark.parametrize(
+    ("hung_up_too", "status"),
+    [
+        pytest.param(False, TERMINATED_STATUS, id="term"),
+        pytest.param(True, HUNG_UP_STATUS, id="term-then-hangup-to-the-process-group"),
+    ],
+)
 def test_a_term_ends_probe_run_when_pasta_ends_before_it_starts_the_command(
-    real_machine: dict[str, str], tmp_path: Path
+    real_machine: dict[str, str], tmp_path: Path, hung_up_too: bool, status: int
 ) -> None:
-    """The stand-in pasta ends only once the relay, which the TERM reached, looks for the command inside it."""
+    """The stand-in pasta never starts the command. It ends once the relay, which the TERM reached,
+    looks for the command inside it, or once a hangup has ended the relay's sleep between two looks."""
     stack = Stack(tmp_path, TEARS_DOWN_ON_EXIT_AND_TERM)
-    asked = tmp_path / "relay-asked-for-children"
+    relay, asked, held = tmp_path / "relay", tmp_path / "relay-asked-for-children", tmp_path / "relay-sleeps"
+    released = tmp_path / "pasta-may-end" if hung_up_too else asked
     temporary = tmp_path / "temporary"
     temporary.mkdir()
     machine = with_system_tool_ahead(
-        real_machine, tmp_path, "pasta", ENDS_ONCE_ASKED_FOR_ITS_CHILDREN.format(ready=stack.ready, asked=asked)
+        real_machine, tmp_path, "pasta", ENDS_ONCE_RELEASED.format(relay=relay, ready=stack.ready, released=released)
     )
     install_fake(tmp_path / "bin", "pgrep", SHOWS_NO_CHILDREN.format(asked=asked))
+    if hung_up_too:
+        install_fake(tmp_path / "bin", "sleep", HOLDS_ONE_SLEEP_OF_THE_RELAY.format(relay=relay, asked=asked, held=held))
     kill_after = str(DEATH_SIGNAL_WINDOW)
     probe = start_stack_under_probe_run({**machine, "TMPDIR": str(temporary)}, stack, kill_after, LONG_CAP)
 
     try:
         probe.send_signal(signal.SIGTERM)
+        if hung_up_too:
+            wait_for(held.exists, "the relay to sleep between two looks")
+            os.killpg(probe.pid, signal.SIGHUP)
+            released.touch()
         probe.communicate(timeout=DEATH_SIGNAL_WINDOW)
         wait_for(lambda: not live_session_members(probe.pid), "every process of probe-run to end", DEATH_SIGNAL_WINDOW)
     finally:
         end_probe_run(probe)
 
-    assert probe.returncode == TERMINATED_STATUS
+    assert probe.returncode == status
     assert list(temporary.iterdir()) == []
 
 

@@ -18,6 +18,7 @@ from pathlib import Path
 import child_process
 import contract_change
 from contract_change import UNREADABLE_CONTRACT_ROLE, ContractFailure, Role
+from json_value import Json, coerced_integer, json_collection, json_object, json_text
 
 ACO_COMMAND = ("aco", "fleet-plans", "--json")
 LIST_ALL_COMMAND = "aco fleet-plans"
@@ -93,18 +94,20 @@ def last_message_line(stderr: str) -> str:
 
 
 def parse_answer(stdout: str) -> tuple[tuple[Plan, ...], int]:
-    answer = json.loads(stdout)
-    plans = tuple(
-        Plan(
-            repository=str(item["repository"]),
-            number=int(item["number"]),
-            title=str(item["title"]),
-            url=None if item["url"] is None else str(item["url"]),
-            updated_on=str(item["updated_on"]),
-        )
-        for item in answer["plans"]
+    answer = json_object(json.loads(stdout))
+    plans = tuple(map(read_plan, json_collection(answer["plans"])))
+    return plans, len(json_collection(answer["unavailable"]))
+
+
+def read_plan(value: Json) -> Plan:
+    item = json_object(value)
+    return Plan(
+        repository=str(item["repository"]),
+        number=coerced_integer(item["number"]),
+        title=str(item["title"]),
+        url=None if item["url"] is None else str(item["url"]),
+        updated_on=str(item["updated_on"]),
     )
-    return plans, len(answer["unavailable"])
 
 
 def read_fleet_plans() -> tuple[tuple[Plan, ...], int]:
@@ -157,22 +160,23 @@ def show_plans(state: SessionState) -> tuple[str | None, SessionState]:
 
 def read_state(state_file: Path) -> SessionState | None:
     try:
-        raw = json.loads(state_file.read_text())
+        raw = json_object(json.loads(state_file.read_text()))
         return SessionState(
             None if raw["role"] is None else Role(raw["role"]),
-            tuple(str(identifier) for identifier in raw["plans_shown"]),
-            tuple(str(code) for code in raw["failures_shown"]),
+            tuple(str(identifier) for identifier in json_collection(raw["plans_shown"])),
+            tuple(str(code) for code in json_collection(raw["failures_shown"])),
         )
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
 
 def main() -> None:
-    payload = json.load(sys.stdin)
-    if "agent_id" in payload:
+    event: Json = json.load(sys.stdin)
+    if "agent_id" in json_collection(event):
         return
+    payload = json_object(event)
     state_directory = Path(os.environ["CLAUDE_PLUGIN_DATA"]) / "fleet-plans"
-    state_file = contract_change.session_state_file(state_directory, payload["session_id"])
+    state_file = contract_change.session_state_file(state_directory, json_text(payload["session_id"]))
     previous = read_state(state_file)
     if previous is None:
         contract_change.prune_stale_states(state_directory)

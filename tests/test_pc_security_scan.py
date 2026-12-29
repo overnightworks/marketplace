@@ -514,6 +514,21 @@ def test_a_state_file_that_is_not_this_scripts_stops_the_run_and_is_left_alone(s
 
 
 @pytest.mark.parametrize(
+    ("mark", "device", "count"),
+    [(None, 1, 1), (0, "a device", 1), (0, 1, "many")],
+    ids=["no mark", "a device that is text", "a hit count that is text"],
+)
+def test_a_state_field_of_another_type_that_no_step_reads_does_not_stop_a_full_scan(scene, mark, device, count):
+    scene.state.mkdir()
+    found = [{"path": str(scene.home / "gone.txt"), "device": device, "inode": 1, "rules": [["a-rule", count, [1]]]}]
+    record = {"version": scan_home.STATE_VERSION, "scanner": "0.30.0", "last_full": None, "mark": mark, "found": found, "unread": []}
+    (scene.state / scan_home.STATE_FILE).write_text(json.dumps(record))
+
+    assert scene.run() == 0
+    assert "findings standing: 0;" in scene.streams()
+
+
+@pytest.mark.parametrize(
     ("text", "row", "hits"),
     [
         ("header\n" + f"token = {FAKE_KEY}\n" * 812, "aws-access-token ×812 (lines 2, 3, 4, ...)", 812),

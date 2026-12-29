@@ -72,7 +72,7 @@ def build_fake_plugin(
     (plugin / "skills" / "demo").mkdir(parents=True)
     (plugin / "skills" / "demo" / "SKILL.md").write_text("# Demo\n", encoding="utf-8")
     (plugin / "hooks").mkdir()
-    for module in ("contract_change.py", "child_process.py"):
+    for module in ("contract_change.py", "child_process.py", "json_value.py"):
         (plugin / "hooks" / module).write_text("", encoding="utf-8")
     (plugin / "agents").mkdir()
     (plugin / "agents" / "sample-helper.md").write_text(agent_text, encoding="utf-8")

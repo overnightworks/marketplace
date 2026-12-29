@@ -36,6 +36,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "hooks"))
 import child_process
 import contract_change
+from json_value import Json, JsonObject, coerced_integer, json_integer, json_object, json_text
 
 # A head waiting on the operator can stay silent for hours, so a repository counts as
 # running at the shutdown when its last session wrote within a day of the last write.
@@ -95,7 +96,7 @@ class Host:
 
 @dataclass(frozen=True)
 class LiveSession:
-    pid: int
+    pid: Json
     start: int
     name: str
     session_id: str
@@ -125,7 +126,7 @@ class Repository:
         return self.cwd.is_dir()
 
 
-def process_start(host: Host, pid: int) -> int | None:
+def process_start(host: Host, pid: Json) -> int | None:
     """The start time of the process holding the pid, or None when none does."""
     try:
         stat = (host.proc_root / str(pid) / "stat").read_text()
@@ -134,11 +135,11 @@ def process_start(host: Host, pid: int) -> int | None:
     return int(stat.rsplit(") ", 1)[1].split()[START_TIME_FIELD])
 
 
-def is_that_session(host: Host, record: dict) -> bool:
+def is_that_session(host: Host, record: JsonObject) -> bool:
     """Whether the pid of the record holds the process that wrote it, in this pid namespace."""
     own_domain = (host.proc_root / "self" / "ns" / "pid").readlink().name
-    same_domain = record["pidDomain"].split(":", 2)[-1] == own_domain
-    return same_domain and process_start(host, record["pid"]) == int(record["procStart"])
+    same_domain = json_text(record["pidDomain"]).split(":", 2)[-1] == own_domain
+    return same_domain and process_start(host, record["pid"]) == coerced_integer(record["procStart"])
 
 
 def is_repository(host: Host, cwd: Path) -> bool:
@@ -146,23 +147,24 @@ def is_repository(host: Host, cwd: Path) -> bool:
     return not cwd.is_relative_to(host.scratch_dir)
 
 
-def session_of(host: Host, record: dict) -> LiveSession:
-    cwd = Path(record["cwd"])
+def session_of(host: Host, record: JsonObject) -> LiveSession:
+    cwd = Path(json_text(record["cwd"]))
     transcript = host.projects_dir / str(cwd).replace("/", "-") / f"{record['sessionId']}.jsonl"
     return LiveSession(
-        record["pid"], int(record["procStart"]), record.get("name", "?"), record["sessionId"], cwd, transcript
+        record["pid"], coerced_integer(record["procStart"]), str(record.get("name", "?")), str(record["sessionId"]), cwd, transcript
     )
 
 
 def live_sessions(host: Host, keep: int) -> tuple[list[LiveSession], list[str]]:
     """The interactive repository sessions that are running, and a line for each record whose process is not
     its session."""
-    sessions, stale = [], []
+    sessions: list[LiveSession] = []
+    stale: list[str] = []
     for record_file in host.sessions_dir.glob("*.json"):
-        record = json.loads(record_file.read_text())
+        record = json_object(json.loads(record_file.read_text()))
         if record["pid"] == keep or record.get("kind") != "interactive" or record.get("entrypoint") != "cli":
             continue
-        if not is_repository(host, Path(record["cwd"])):
+        if not is_repository(host, Path(json_text(record["cwd"]))):
             continue
         if is_that_session(host, record):
             sessions.append(session_of(host, record))
@@ -173,7 +175,7 @@ def live_sessions(host: Host, keep: int) -> tuple[list[LiveSession], list[str]]:
 
 
 def own_session(host: Host, pid: int) -> LiveSession:
-    return session_of(host, json.loads((host.sessions_dir / f"{pid}.json").read_text()))
+    return session_of(host, json_object(json.loads((host.sessions_dir / f"{pid}.json").read_text())))
 
 
 def boot_time(host: Host) -> float:
@@ -183,27 +185,27 @@ def boot_time(host: Host) -> float:
     raise RuntimeError("/proc/stat has no btime line")
 
 
-def message_text(record: dict) -> str:
-    content = record.get("message", {}).get("content", "")
+def message_text(record: JsonObject) -> str:
+    content = json_object(record.get("message", {})).get("content", "")
     if isinstance(content, list):
-        content = " ".join(part.get("text", "") for part in content if isinstance(part, dict))
-    return content
+        content = " ".join(json_text(part.get("text", "")) for part in content if isinstance(part, dict))
+    return json_text(content)
 
 
 def operator_session(transcript: Path, contract_file: Path) -> StoppedSession | None:
     """The transcript as a stopped session, unless it is a helper's or an SDK run's."""
     with transcript.open() as handle:
         for line in handle:
-            record = json.loads(line)
+            record = json_object(json.loads(line))
             if record.get("type") != "user" or record.get("isMeta"):
                 continue
             if record.get("entrypoint") != "cli":
                 return None
             if contract_change.decide_role(message_text(record), contract_file) is contract_change.Role.HELPER:
                 return None
-            started = datetime.fromisoformat(record["timestamp"]).timestamp()
+            started = datetime.fromisoformat(json_text(record["timestamp"])).timestamp()
             return StoppedSession(
-                transcript, Path(record["cwd"]), started, transcript.stat().st_mtime
+                transcript, Path(json_text(record["cwd"])), started, transcript.stat().st_mtime
             )
     return None
 
@@ -249,7 +251,7 @@ def ran_at_the_stop(
     since two sessions may share a repository. A repository where a session ran after the cutoff is
     left alone.
     """
-    stopped = {}
+    stopped: dict[Path, list[StoppedSession]] = {}
     for cwd, sessions in by_cwd.items():
         newest = max(sessions, key=lambda session: session.last_write)
         if newest.last_write >= cutoff:
@@ -289,7 +291,7 @@ def close(host: Host, sessions: tuple[LiveSession, ...]) -> None:
         shell = tab_shell(host, session)
         if shell is not None:
             host.signal(shell, signal.SIGHUP)
-        host.signal(session.pid, signal.SIGTERM)
+        host.signal(json_integer(session.pid), signal.SIGTERM)
     deadline = host.clock() + CLOSE_WAIT_SECONDS
     while True:
         running = [s for s in sessions if process_start(host, s.pid) == s.start]
@@ -368,7 +370,7 @@ def plan_stopped(host: Host, keep: int, cutoff: float) -> list[Repository]:
     for cwd, sessions in live.items():
         if cwd != keeper.cwd:
             print(f"{cwd.name}: left alone, {session_names(sessions)} is live there")
-    plan = []
+    plan: list[Repository] = []
     for cwd, sessions in stopped.items():
         written = ", ".join(
             f"{session.transcript.name} (last write {clock_text(session.last_write)})"
@@ -471,7 +473,7 @@ def main(argv: list[str] | None = None, host: Host = REAL_HOST) -> int:
     if not arguments.apply:
         print("dry run; add --apply to close and restart")
         return 0
-    failed = []
+    failed: list[Repository] = []
     for repository in plan:
         reason = restart_repository(host, repository, arguments.order)
         if reason:

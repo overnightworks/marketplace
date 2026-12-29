@@ -13,7 +13,8 @@ import json
 import re
 from pathlib import Path
 
-from pre_tool_use import run_pre_tool_use
+from json_value import Json, json_number, json_object, json_text
+from pre_tool_use import run_pre_tool_use, tool_input_of
 
 CONTEXT_LIMIT_TOKENS = 200_000
 CONTEXT_USAGE_FIELDS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
@@ -30,7 +31,7 @@ REFUSAL = (
 )
 
 
-def last_context_tokens(transcript: Path) -> int | None:
+def last_context_tokens(transcript: Path) -> float | None:
     """Return the last context size the model reported, or None when it was compacted or cannot be read.
 
     Entries the runtime writes itself, such as the one of a usage-limit stop, report no size of the model's.
@@ -38,21 +39,24 @@ def last_context_tokens(transcript: Path) -> int | None:
     context = None
     try:
         for line in transcript.read_text().splitlines():
-            entry = json.loads(line)
+            entry = json_object(json.loads(line))
             if entry.get("subtype") == COMPACT_SUBTYPE:
                 return None
-            if entry.get("type") == "assistant" and entry["message"].get("model") != RUNTIME_MODEL:
-                usage = entry["message"]["usage"]
-                context = sum(usage[field] for field in CONTEXT_USAGE_FIELDS)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            if entry.get("type") != "assistant":
+                continue
+            message = json_object(entry["message"])
+            if message.get("model") != RUNTIME_MODEL:
+                usage = json_object(message["usage"])
+                context = sum(json_number(usage[field]) for field in CONTEXT_USAGE_FIELDS)
+    except (OSError, ValueError, KeyError, TypeError):
         return None
     return context
 
 
 def is_finished(meta_file: Path) -> bool:
     try:
-        return json.loads(meta_file.read_text()).get("finished") is True
-    except (OSError, ValueError, AttributeError):
+        return json_object(json.loads(meta_file.read_text())).get("finished") is True
+    except (OSError, ValueError, TypeError):
         return False
 
 
@@ -66,14 +70,15 @@ def refusal_cause(subagents: Path, agent: str) -> str | None:
     return None
 
 
-def decide(payload: dict[str, object]) -> str | None:
+def decide(payload: Json) -> str | None:
     """Return the refusal for one SendMessage event, or None when it passes."""
-    tool_input = payload["tool_input"]
+    tool_input = tool_input_of(payload)
     recipient = str(tool_input.get("to"))
     message = str(tool_input.get("message"))
     if not AGENT_ID_PATTERN.fullmatch(recipient) or message.strip().lower().startswith(TURN_CAP_PHRASE):
         return None
-    subagents = Path(payload["transcript_path"]).parent / payload["session_id"] / "subagents"
+    event = json_object(payload)
+    subagents = Path(json_text(event["transcript_path"])).parent / json_text(event["session_id"]) / "subagents"
     if not is_finished(subagents / f"agent-{recipient}.meta.json"):
         return None
     cause = refusal_cause(subagents, recipient)

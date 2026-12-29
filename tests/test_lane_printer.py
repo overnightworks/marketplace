@@ -493,25 +493,148 @@ def test_the_judge_step_writes_the_verdict_of_a_clean_envelope(tmp_path: Path, c
     ids=["missing-envelope", "envelope-not-json", "envelope-not-an-object", "envelope-behind-a-byte-order-mark", "missing-schema", "schema-not-json", "schema-without-a-type"],
 )
 def test_the_judge_step_ends_non_zero_and_writes_no_verdict_when_it_cannot_read_the_envelope_or_the_schema(tmp_path: Path, envelope: str | None, schema: str | None) -> None:
-    with pytest.raises((OSError, ValueError, AttributeError, KeyError)):
+    with pytest.raises((OSError, ValueError, TypeError, KeyError)):
         judge(tmp_path, envelope, schema)
 
     assert not (tmp_path / "out.json").exists()
 
 
 @pytest.mark.parametrize(
-    ("change", "status", "denied"),
+    ("change", "schema", "status", "denied"),
     [
-        ({"status": "ERROR"}, "ERROR", "[]"),
-        ({"denied_actions": ["Bash"]}, "SUCCESS", "['Bash']"),
-        ({"structured_output": {"verdict": "APPROVE", "notes": [1]}}, "SUCCESS", "[]"),
-        ({"structured_output": {"verdict": "approved", "notes": []}}, "SUCCESS", "[]"),
+        ({"status": "ERROR"}, json.dumps(VERDICT_SCHEMA), "ERROR", "[]"),
+        ({"denied_actions": ["Bash"]}, json.dumps(VERDICT_SCHEMA), "SUCCESS", "['Bash']"),
+        ({"structured_output": {"verdict": "APPROVE", "notes": [1]}}, json.dumps(VERDICT_SCHEMA), "SUCCESS", "[]"),
+        ({"structured_output": {"verdict": "approved", "notes": []}}, json.dumps(VERDICT_SCHEMA), "SUCCESS", "[]"),
+        ({"status": "ERROR"}, "[]", "ERROR", "[]"),
+        ({"denied_actions": ["Bash"]}, "[]", "SUCCESS", "['Bash']"),
     ],
-    ids=["status-not-success", "denied-action", "output-breaking-the-schema", "output-outside-the-enum"],
+    ids=["status-not-success", "denied-action", "output-breaking-the-schema", "output-outside-the-enum",
+         "status-not-success-beside-a-schema-that-is-no-object", "denied-action-beside-a-schema-that-is-no-object"],
 )
-def test_the_judge_step_refuses_an_envelope_that_is_no_clean_verdict_naming_its_status_and_denied_actions(tmp_path: Path, change: dict[str, object], status: str, denied: str) -> None:
+def test_the_judge_step_refuses_an_envelope_that_is_no_clean_verdict_naming_its_status_and_denied_actions(tmp_path: Path, change: dict[str, object], schema: str, status: str, denied: str) -> None:
     with pytest.raises(SystemExit) as refusal:
-        judge(tmp_path, json.dumps(CLEAN_ENVELOPE | change), json.dumps(VERDICT_SCHEMA))
+        judge(tmp_path, json.dumps(CLEAN_ENVELOPE | change), schema)
 
     assert refusal.value.code == f"the envelope is no clean verdict: status={status} denied_actions={denied}"
     assert not (tmp_path / "out.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("narrowing", "value"),
+    [
+        pytest.param("object_of", [], id="object-refuses-an-array"),
+        pytest.param("array_of", {}, id="array-refuses-an-object"),
+        pytest.param("objects_of", 1, id="objects-refuse-a-number"),
+        pytest.param("objects_of", ["a"], id="objects-refuse-an-entry-that-is-none"),
+        pytest.param("text_of", None, id="text-refuses-null"),
+        pytest.param("int_of", "1", id="integer-refuses-a-numeric-string"),
+        pytest.param("scalar_of", [], id="scalar-refuses-an-array"),
+        pytest.param("number_of", None, id="number-refuses-null"),
+    ],
+)
+def test_a_narrowing_of_the_printer_refuses_a_value_of_another_shape_with_a_type_error(narrowing: str, value: object) -> None:
+    with pytest.raises(TypeError):
+        getattr(printer, narrowing)(value)
+
+
+def test_a_membership_test_of_the_printer_refuses_a_value_that_is_no_collection_with_a_type_error() -> None:
+    with pytest.raises(TypeError):
+        printer.holds(1, "gate")
+
+
+def answered(name: str, answer: object) -> dict[str, object]:
+    return {name: printer.Outcome(subprocess.CompletedProcess([], 0, json.dumps(answer), ""))}
+
+
+def test_checks_without_a_name_are_listed_as_gh_answered_them() -> None:
+    failed = {"name": None, "bucket": "fail"}
+
+    listing = printer.sorted_checks(answered("checks", [{"name": None, "bucket": "pass"}, failed, failed]))
+
+    assert printer.open_values(listing) == {"count": 3, "open": [failed, failed]}
+
+
+def test_checks_named_by_a_number_are_listed_in_the_order_of_their_numbers() -> None:
+    listing = printer.sorted_checks(answered("checks", [{"name": 10, "bucket": "fail"}, {"name": 9, "bucket": "fail"}]))
+
+    assert [check["name"] for check in printer.open_values(listing)["open"]] == [9, 10]
+
+
+def test_a_required_check_without_a_name_is_printed_as_missing() -> None:
+    required = {"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": None}]}}
+
+    assert json.loads(json.dumps(printer.required_values(answered("rules", [required]), []))) == {"required": {"null": "missing"}}
+
+
+def test_an_approval_without_a_sha_keeps_the_stored_runs_in_view() -> None:
+    earlier = {"run": "a", "record": {"verdicts": [{"stage": "review", "verdict": "approve", "sha": None}]}, "follows": True, "ran": [], "start_tip": "s", "end_tip": "t"}
+    own = earlier | {"run": "b", "record": None}
+
+    view = printer.stored_runs_view(json.dumps({"runs": [earlier, own]}), "b")
+
+    assert (view["approved"], view["follows"], view["gateRan"]) == ([None], True, False)
+
+
+def test_the_aftermath_step_prints_a_parent_that_is_false_as_aco_answered_it(tmp_path: Path, landing_tools: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (landing_tools / "item-json").write_text('{"state": "closed", "parent": false}')
+
+    run_printer(tmp_path, "aftermath", "7", "#7", "#7 landed.", "acme/child#7", "acme/child#7 landed.")
+
+    assert json.loads(capsys.readouterr().out)["v"]["parent"] is False
+
+
+@pytest.fixture
+def answering_gh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[dict[str, object]], None]:
+    """A `gh` that answers each read of the ci step with the given JSON, by the kind of the read."""
+
+    def answering(answers: dict[str, object]) -> None:
+        for kind, answer in answers.items():
+            (tmp_path / kind).write_text(json.dumps(answer))
+        fake = tmp_path / "gh"
+        fake.write_text(
+            "#!/bin/sh\n"
+            'case "$*" in\n'
+            f"  *check-runs*) kind=check-runs;; */files*) kind=files;; */rules/*) kind=rules;; *'/pulls/'*) kind=pulls;;\n"
+            "  'run list'*) kind=list;; 'pr checks'*) kind=checks;; *) exit 0;;\n"
+            "esac\n"
+            f'/bin/cat "{tmp_path}/$kind"\n'
+        )
+        fake.chmod(0o755)
+        monkeypatch.setenv("PATH", str(tmp_path))
+
+    return answering
+
+
+def test_the_ci_step_passes_on_names_that_gh_answered_without_a_string(tmp_path: Path, answering_gh: Callable[[dict[str, object]], None], capsys: pytest.CaptureFixture[str]) -> None:
+    answering_gh(
+        {
+            "pulls": {"headRefOid": "h", "baseRefName": "main", "baseRepo": "o/r"},
+            "files": [[{"filename": None}]],
+            "list": [{"name": None, "status": "in_progress"}],
+            "checks": [{"name": None, "bucket": "fail"}],
+            "rules": [],
+            "check-runs": [{"check_runs": [{"name": None, "status": "completed", "conclusion": "failure", "completed_at": 1, "id": "1"}]}],
+        }
+    )
+
+    run_printer(tmp_path, "ci", "1", "o/r", "[]")
+
+    printed = json.loads(capsys.readouterr().out)["v"]
+    assert (printed["headruns"]["open"], printed["shared"], printed["base_failed"]) == ([None], [None], {"null": []})
+
+
+def test_the_ci_step_fails_on_a_completed_base_run_without_an_id_though_it_is_the_only_one(tmp_path: Path, answering_gh: Callable[[dict[str, object]], None]) -> None:
+    answering_gh(
+        {
+            "pulls": {"headRefOid": "h", "baseRefName": "main", "baseRepo": "o/r"},
+            "files": [[]],
+            "list": [],
+            "checks": [],
+            "rules": [],
+            "check-runs": [{"check_runs": [{"name": "tests", "status": "completed", "conclusion": "failure"}]}],
+        }
+    )
+
+    with pytest.raises(KeyError, match="id"):
+        run_printer(tmp_path, "ci", "1", "o/r", "[]")

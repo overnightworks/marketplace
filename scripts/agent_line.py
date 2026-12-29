@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import json
+import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
+# The plugin's hooks directory owns the type of parsed JSON.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins" / "atelier" / "hooks"))
+from json_value import Json, JsonObject
+
+type Frontmatter = dict[str, str | list[str]]
 
 AGENT_LINE_PREFIX = "# atelier-agent "
 BODY_LINE_PREFIX = "<!-- atelier-agent "
@@ -33,8 +38,8 @@ class Refusal(Exception):
 
 @dataclass(frozen=True)
 class AgentFile:
-    frontmatter: dict[str, Any]
-    line: dict[str, object]
+    frontmatter: Frontmatter
+    line: JsonObject
     body: str
 
 
@@ -54,8 +59,8 @@ def read_agent_file(path: Path, source: str) -> AgentFile:
     return AgentFile(parse_simple_yaml(frontmatter_lines, source), line, body)
 
 
-def parse_simple_yaml(lines: list[str], source: str) -> dict[str, Any]:
-    payload: dict[str, Any] = {}
+def parse_simple_yaml(lines: list[str], source: str) -> Frontmatter:
+    payload: Frontmatter = {}
     index = 0
     while index < len(lines):
         line = lines[index]
@@ -73,7 +78,7 @@ def parse_simple_yaml(lines: list[str], source: str) -> dict[str, Any]:
             payload[key] = parse_scalar(raw_value, source)
             index += 1
             continue
-        values = []
+        values: list[str] = []
         index += 1
         while index < len(lines) and lines[index].startswith("  - "):
             values.append(parse_scalar(lines[index][4:].strip(), source))
@@ -95,7 +100,7 @@ def parse_scalar(value: str, source: str) -> str:
 
 def take_agent_line(
     frontmatter_lines: list[str], body: str, source: str
-) -> tuple[dict[str, object], list[str]]:
+) -> tuple[JsonObject, list[str]]:
     """Return the line's JSON object and the frontmatter lines without it; refuse any other form."""
     line_indexes = [
         index for index, line in enumerate(frontmatter_lines) if line.startswith(AGENT_LINE_PREFIX)
@@ -117,10 +122,10 @@ def take_agent_line(
     return read_line_object(frontmatter_lines[index][len(AGENT_LINE_PREFIX) :], source, AGENT_LINE_KEYS), remaining
 
 
-def read_line_object(raw_json: str, source: str, keys: frozenset[str]) -> dict[str, object]:
+def read_line_object(raw_json: str, source: str, keys: frozenset[str]) -> JsonObject:
     """Return the JSON object of a line; refuse anything else, and any key outside `keys`."""
     try:
-        metadata = json.loads(raw_json)
+        metadata: Json = json.loads(raw_json)
     except json.JSONDecodeError as error:
         raise Refusal(f"{source} has invalid line JSON: {error}") from error
     if not isinstance(metadata, dict):

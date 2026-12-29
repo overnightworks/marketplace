@@ -17,8 +17,9 @@ from collections.abc import Callable
 
 import child_process
 from command_words import command_of, segments_of
+from json_value import Json
 from oom_first import PROC_ROOT, session_pid
-from pre_tool_use import run_pre_tool_use
+from pre_tool_use import run_pre_tool_use, tool_input_of
 
 SIGNAL_OPTION = re.compile(r"-(\d+|(SIG)?[A-Z][A-Z0-9]+)")
 KILLALL_SIGNAL_OPTIONS = frozenset({"-s", "--signal"})
@@ -128,12 +129,12 @@ def foreign_pids(command: str, own_session: int) -> list[int]:
     return sorted(foreign)
 
 
-def decide(payload: dict[str, object]) -> str | None:
+def decide(payload: Json) -> str | None:
     """Return the refusal for one Bash event, or None when it passes."""
     own_session = session_pid(os.environ)
     if own_session is None:
         return None
-    foreign = foreign_pids(str(payload["tool_input"].get("command", "")), own_session)
+    foreign = foreign_pids(str(tool_input_of(payload).get("command", "")), own_session)
     if not foreign:
         return None
     return REFUSAL.format(processes=", ".join(f"{pid} in {working_directory_of(pid)}" for pid in foreign))

@@ -23,6 +23,7 @@ from enum import StrEnum
 from pathlib import Path
 
 import child_process
+from json_value import Json, JsonObject, json_collection, json_object, json_scalar, json_text
 
 BASELINE_SOURCES = frozenset({"startup", "resume", "clear", "fork"})
 COMPACTION_SOURCE = "compact"
@@ -46,8 +47,10 @@ UNREADABLE_CONTRACT_ROLE = Role.HEAD
 
 @dataclass(frozen=True)
 class Snapshot:
-    commit: str
-    blobs: dict[str, str]
+    """A stored one holds what its state file held; git's arguments are typed where they are passed."""
+
+    commit: Json
+    blobs: Mapping[str, Json]
 
 
 @dataclass(frozen=True)
@@ -126,28 +129,29 @@ def take_snapshot(directory: Path) -> Snapshot:
 
 
 def describe_change(directory: Path, old: Snapshot, new: Snapshot, changed: list[str]) -> str:
+    before, after = json_text(old.commit), json_text(new.commit)
     lines = [f"The contract in {directory} changed since this session last saw it: {', '.join(changed)}."]
-    if git_run(directory, "merge-base", "--is-ancestor", old.commit, new.commit).returncode == 0:
-        subjects = git_text(directory, "log", "--format=%s", f"{old.commit}..{new.commit}", "--", *changed)
+    if git_run(directory, "merge-base", "--is-ancestor", before, after).returncode == 0:
+        subjects = git_text(directory, "log", "--format=%s", f"{before}..{after}", "--", *changed)
         lines += ["Commits that changed them:", *(f"- {subject}" for subject in subjects.splitlines())]
     else:
-        lines.append(f"The checkout moved to a commit without {old.commit}; no commit list applies.")
+        lines.append(f"The checkout moved to a commit without {before}; no commit list applies.")
     header = "\n".join(lines)
     diffs = [
-        f"Diff of {name}:\n{git_text(directory, 'diff', old.commit, new.commit, '--', name)}" for name in changed
+        f"Diff of {name}:\n{git_text(directory, 'diff', before, after, '--', name)}" for name in changed
     ]
     hint = "\n".join([header, *diffs])
     if len(hint) <= HINT_CHARACTER_LIMIT:
         return hint
     commands = [
-        f"git -C {directory} diff {old.commit} {new.commit} -- {name}" for name in changed
+        f"git -C {directory} diff {before} {after} -- {name}" for name in changed
     ]
     return "\n".join([header, "The diff is too long to show here; these commands print it:", *commands])
 
 
 def stored_snapshot_exists(directory: Path, snapshot: Snapshot) -> bool:
     identifiers = [snapshot.commit, *snapshot.blobs.values()]
-    return all(git_run(directory, "cat-file", "-e", identifier).returncode == 0 for identifier in identifiers)
+    return all(git_run(directory, "cat-file", "-e", json_text(identifier)).returncode == 0 for identifier in identifiers)
 
 
 def changes_since(directory: Path, old: Snapshot) -> tuple[str | None, Snapshot]:
@@ -162,13 +166,13 @@ def changes_since(directory: Path, old: Snapshot) -> tuple[str | None, Snapshot]
     return (describe_change(directory, old, new, changed) if changed else None), new
 
 
-def start_session(directory: Path, source: str, previous: SessionState | None) -> SessionState:
+def start_session(directory: Path, source: Json, previous: SessionState | None) -> SessionState:
     role = previous.role if previous and source == "resume" else None
     return SessionState(take_snapshot(directory), role, None)
 
 
 def follow_session(
-    payload: dict[str, object], contract_file: Path, previous: SessionState | None
+    payload: JsonObject, contract_file: Path, previous: SessionState | None
 ) -> tuple[str | None, SessionState]:
     directory = contract_file.parent
     state = previous or SessionState(None, None, None)
@@ -199,17 +203,28 @@ def report_failure(message: str, previous: SessionState | None) -> tuple[str | N
 
 def read_state(state_file: Path) -> SessionState | None:
     try:
-        raw = json.loads(state_file.read_text())
+        raw = json_object(json.loads(state_file.read_text()))
         seen = raw["seen"]
+        last_failure = raw["last_failure"]
         return SessionState(
-            None
-            if seen is None
-            else Snapshot(seen["commit"], dict(seen["blobs"])),
+            None if seen is None else read_snapshot(json_object(seen)),
             None if raw["role"] is None else Role(raw["role"]),
-            raw["last_failure"],
+            last_failure if isinstance(last_failure, str) else None,
         )
     except (OSError, ValueError, KeyError, TypeError):
         return None
+
+
+def read_snapshot(seen: JsonObject) -> Snapshot:
+    return Snapshot(seen["commit"], read_blobs(seen["blobs"]))
+
+
+def read_blobs(value: Json) -> dict[str, Json]:
+    """What `dict` makes of the stored blobs: an object, or a collection of name and blob pairs."""
+    if isinstance(value, dict):
+        return dict(value)
+    pairs = map(json_collection, json_collection(value))
+    return {str(json_scalar(name)): blob for name, blob in pairs}
 
 
 def write_state(state_file: Path, state: Mapping[str, object]) -> None:
@@ -232,7 +247,7 @@ def prune_stale_states(state_directory: Path) -> None:
                 state_file.unlink(missing_ok=True)
 
 
-def print_hint(event: str, hint: str) -> None:
+def print_hint(event: Json, hint: str) -> None:
     sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": hint}}))
     sys.stdout.flush()
 
@@ -245,14 +260,14 @@ def session_state_file(state_directory: Path, session_id: str) -> Path:
 
 
 def main() -> None:
-    payload = json.load(sys.stdin)
+    payload = json_object(json.load(sys.stdin))
     event = payload["hook_event_name"]
     source = payload["source"] if event == "SessionStart" else None
     compacted = source == COMPACTION_SOURCE
     if "agent_id" in payload or (event == "SessionStart" and not compacted and source not in BASELINE_SOURCES):
         return
     state_directory = Path(os.environ["CLAUDE_PLUGIN_DATA"]) / "contract-change"
-    state_file = session_state_file(state_directory, payload["session_id"])
+    state_file = session_state_file(state_directory, json_text(payload["session_id"]))
     previous = read_state(state_file)
     if (compacted or event != "SessionStart") and previous and previous.role is Role.HELPER:
         return

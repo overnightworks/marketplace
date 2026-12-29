@@ -138,7 +138,8 @@ def repository_refusal(git_path: Path) -> str | None:
 def walk_refusal(entry: Path, home: Path) -> str | None:
     """Walk the entry, links never followed and `.git` never entered: a key store, a profile, an unreadable
     directory or a repository with a commit no remote reaches refuses it."""
-    pending, repositories = [entry], []
+    pending: list[Path] = [entry]
+    repositories: list[Path] = []
     while pending:
         path = pending.pop()
         if tidy_home.is_key_store_or_profile(path, home):

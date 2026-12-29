@@ -24,8 +24,8 @@ def run(
 ) -> subprocess.CompletedProcess[str]:
     """Run a program with text output, in a process group of its own."""
     pipe = subprocess.PIPE if capture else None
-    completed = _run_in_own_group(
-        argv, None, timeout, stdout=pipe, stderr=pipe, stdin=stdin, text=True, errors="replace", cwd=cwd, env=env
+    completed: subprocess.CompletedProcess[str] = _run_in_own_group(
+        argv, None, timeout, stdin=stdin, output=pipe, text=True, cwd=cwd, env=env
     )
     if check and completed.returncode:
         raise subprocess.CalledProcessError(completed.returncode, completed.args, completed.stdout, completed.stderr)
@@ -42,16 +42,27 @@ def run_bytes(
 ) -> subprocess.CompletedProcess[bytes]:
     """Run a program that is handed bytes on stdin and answers in bytes, in a process group of its own."""
     pipe = subprocess.PIPE
-    return _run_in_own_group(argv, handed, timeout, stdin=pipe, stdout=pipe, stderr=pipe, cwd=cwd, env=env)
+    return _run_in_own_group(argv, handed, timeout, stdin=pipe, output=pipe, text=False, cwd=cwd, env=env)
 
 
-def _run_in_own_group(argv: Sequence[str], handed: bytes | None, timeout: float | None, **popen_options) -> subprocess.CompletedProcess:
+def _run_in_own_group[Stream: (str, bytes)](
+    argv: Sequence[str],
+    handed: Stream | None,
+    timeout: float | None,
+    *,
+    stdin: int | None,
+    output: int | None,
+    text: bool,
+    cwd: Path | None,
+    env: Mapping[str, str] | None,
+) -> subprocess.CompletedProcess[Stream]:
     """The operator's PATH decides which executable the first word names.
 
     The program leads its own process group, so a timeout kills it and every process it started, and reaps them.
     """
     resolved = [shutil.which(argv[0]) or argv[0], *argv[1:]]
-    with subprocess.Popen(resolved, start_new_session=True, **popen_options) as process:  # noqa: S603 - the program runs without a shell and its executable comes from the operator's PATH
+    errors = "replace" if text else None
+    with subprocess.Popen(resolved, start_new_session=True, stdin=stdin, stdout=output, stderr=output, text=text, errors=errors, cwd=cwd, env=env) as process:  # noqa: S603 - the program runs without a shell and its executable comes from the operator's PATH
         try:
             stdout, stderr = process.communicate(handed, timeout=timeout)
         except BaseException:

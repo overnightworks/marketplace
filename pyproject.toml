@@ -31,12 +31,8 @@ dev = [
 [tool.pyright]
 typeCheckingMode = "strict"
 include = [
-    "plugins/atelier/bin",
-    "plugins/atelier/hooks/command_words.py",
-    "plugins/atelier/hooks/contract_change.py",
-    "plugins/atelier/hooks/fleet_plans.py",
-    "plugins/atelier/hooks/oom_first.py",
-    "plugins/atelier/hooks/pre_tool_use.py",
+    "plugins",
+    "scripts",
     "tests/lane_printer_server.py",
     "tests/probe_run_fixtures.py",
     "tests/quality_fixtures.py",

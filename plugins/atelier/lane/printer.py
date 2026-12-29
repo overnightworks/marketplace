@@ -29,8 +29,9 @@ import time
 import urllib.parse
 import uuid
 import zlib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from functools import cmp_to_key
 from pathlib import Path
 
 # scripts/build_lane.mjs bakes this block into the lane script as RELAY_SHARED, so each value that the printer and the
@@ -152,8 +153,60 @@ LANE_BUILD_LINE = re.compile(r"^const LANE_BUILD = '([0-9a-f]+)'$", re.MULTILINE
 QUOTATION_MARKS = (('"', '"'), ("„", "“"), ("“", "”"))
 
 Command = tuple[str, ...]
-# A value parsed from JSON, of any shape.
+# A value parsed from JSON, of any shape. The narrowings below raise TypeError for a value of another shape.
 type Json = None | bool | int | float | str | list[Json] | dict[str, Json]
+type Scalar = None | bool | int | float | str
+
+
+def object_of(value: Json) -> dict[str, Json]:
+    if not isinstance(value, dict):
+        raise TypeError(f"expected a JSON object, not {type(value).__name__}")
+    return value
+
+
+def array_of(value: Json) -> list[Json]:
+    if not isinstance(value, list):
+        raise TypeError(f"expected a JSON array, not {type(value).__name__}")
+    return value
+
+
+def objects_of(value: Json) -> list[dict[str, Json]]:
+    """The objects of a JSON array; an empty object or string holds none."""
+    if not isinstance(value, list | dict | str):
+        raise TypeError(f"expected a JSON array of objects, not {type(value).__name__}")
+    return [object_of(item) for item in value]
+
+
+def holds(value: Json, member: str) -> bool:
+    """Whether `member` is an entry of a list, a key of an object or a part of a string."""
+    if not isinstance(value, list | dict | str):
+        raise TypeError(f"expected a JSON collection, not {type(value).__name__}")
+    return member in value
+
+
+def scalar_of(value: Json) -> Scalar:
+    """The value when it is no list or object, so it can key a dict."""
+    if isinstance(value, list | dict):
+        raise TypeError(f"expected a JSON scalar, not {type(value).__name__}")
+    return value
+
+
+def number_of(value: Json) -> int | float:
+    if not isinstance(value, int | float):
+        raise TypeError(f"expected a JSON number, not {type(value).__name__}")
+    return value
+
+
+def text_of(value: Json) -> str:
+    if not isinstance(value, str):
+        raise TypeError(f"expected a JSON string, not {type(value).__name__}")
+    return value
+
+
+def int_of(value: Json) -> int:
+    if not isinstance(value, int):
+        raise TypeError(f"expected a JSON integer, not {type(value).__name__}")
+    return value
 
 
 @dataclass(frozen=True)
@@ -272,7 +325,7 @@ def opened(ran: Ran) -> list[dict[str, Json]]:
     return json.loads(listed.stdout) if listed.returncode == 0 and listed.stdout.strip() else []
 
 
-def number(ran: Ran) -> int | None:
+def number(ran: Ran) -> Json:
     if "create" not in ran:
         return None
     created = [int(found) for found in re.findall(r"/pull/(\d+)", ran["create"].stdout)]
@@ -433,20 +486,20 @@ def land_commands(pull: str, tip: str, _scratch: str, repository: str, _run: str
     return (("land", ("aco", "land", pull, "--head", tip)), ("merged_head", lambda ran: merged_head if holds_merge(ran["land"].stdout) else ("true",)))
 
 
-def parent_of(ran: Ran) -> str | None:
-    return (parsed(ran, "item") or {}).get("parent")
+def parent_of(ran: Ran) -> Json:
+    return object_of(parsed(ran, "item") or {}).get("parent")
 
 
-def is_foreign(parent: str) -> bool:
+def is_foreign(parent: Json) -> bool:
     """aco names a parent in another repository `OWNER/REPO#<n>` and one in this repository by an id."""
-    return "/" in parent
+    return holds(parent, "/")
 
 
 def aftermath_commands(item: str, _name: str, sentence: str, _foreign_name: str, foreign_sentence: str) -> Plan:
     """The item's parent and state, the sentence appended to the parent's now, the parent's body (for its next) and the claim. A parent in another repository gets nothing appended when the foreign sentence is empty, this repository's name being unread."""
 
     def for_parent(command: Callable[[str], Command]) -> Callable[[Ran], Command]:
-        return lambda ran: command(parent) if (parent := parent_of(ran)) else ("true",)
+        return lambda ran: command(text_of(parent)) if (parent := parent_of(ran)) else ("true",)
 
     def append(parent: str) -> Command:
         appended = foreign_sentence if is_foreign(parent) else sentence
@@ -464,7 +517,7 @@ def recording_commands(file: str) -> Plan:
     return (("add", ("aco", "recording", "add", file)),)
 
 
-STEP_COMMANDS = {
+STEP_COMMANDS: dict[str, Callable[..., Plan]] = {
     "wait": wait_commands,
     "open": open_commands,
     "patch": patch_commands,
@@ -668,10 +721,11 @@ def run_step_commands(step: str, rest: list[str], commands: Commands) -> Ran:
             ran["body"] = screened_body(rest[BODY_FILE_ARGUMENT[step]], commands.worktree_names, tempfile.gettempdir())
         if failed_gate(ran):
             continue
+        resolved = command(ran) if callable(command) else command
         if (step, name) == LANDING_COMMAND:
-            ran[name] = run_landing(command, rest, commands)
+            ran[name] = run_landing(resolved, rest, commands)
         else:
-            ran[name] = commands.run(*(command(ran) if callable(command) else command))
+            ran[name] = commands.run(*resolved)
     return ran
 
 
@@ -697,7 +751,7 @@ def recent_transcripts() -> list[str]:
     return sorted((path for path in found if time.time() - os.path.getmtime(path) < TRANSCRIPT_MAX_AGE_SECONDS), key=os.path.getmtime, reverse=True)
 
 
-def transcript_contents(path: str, start_marker: str) -> Iterator[object]:
+def transcript_contents(path: str, start_marker: str) -> Iterator[Json]:
     """The content of each record of the transcript that mentions the start marker; a line that is not JSON, the host still writing it, is skipped."""
     with open(path, encoding="utf-8") as lines:
         for line in lines:
@@ -707,7 +761,7 @@ def transcript_contents(path: str, start_marker: str) -> Iterator[object]:
                 record = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            yield (record.get("message") or {}).get("content")
+            yield object_of(object_of(record).get("message") or {}).get("content")
 
 
 def cut_brief(token: str, file: str, checksum: str) -> None:
@@ -737,14 +791,15 @@ def cut_brief(token: str, file: str, checksum: str) -> None:
 SCHEMA_KINDS: dict[str, type] = {"object": dict, "array": list, "string": str, "boolean": bool}
 
 
-def satisfies(value: object, shape: dict[str, Json]) -> bool:
+def satisfies(value: Json, shape: dict[str, Json]) -> bool:
     """Whether the value holds the verdict schema in the parts it uses: types, enums, closed objects with their required keys and array items."""
-    if not isinstance(value, SCHEMA_KINDS[shape["type"]]) or value not in shape.get("enum", [value]):
+    if not isinstance(value, SCHEMA_KINDS[text_of(shape["type"])]) or value not in array_of(shape.get("enum", [value])):
         return False
     if isinstance(value, dict):
-        return set(shape["required"]) <= set(value) <= set(shape["properties"]) and all(satisfies(value[key], shape["properties"][key]) for key in value)
+        properties = object_of(shape["properties"])
+        return set(map(text_of, array_of(shape["required"]))) <= set(value) <= set(properties) and all(satisfies(value[key], object_of(properties[key])) for key in value)
     if isinstance(value, list):
-        return all(satisfies(item, shape["items"]) for item in value)
+        return all(satisfies(item, object_of(shape["items"])) for item in value)
     return True
 
 
@@ -753,10 +808,10 @@ def judge_envelope(envelope_file: str, out_file: str, schema_file: str) -> None:
 
     Fail closed: any other envelope, and a file that cannot be read or parsed, ends non-zero and writes nothing.
     """
-    envelope = json.loads(Path(envelope_file).read_text(encoding="utf-8"))
-    schema = json.loads(Path(schema_file).read_text(encoding="utf-8"))
+    envelope = object_of(json.loads(Path(envelope_file).read_text(encoding="utf-8")))
+    schema: Json = json.loads(Path(schema_file).read_text(encoding="utf-8"))
     verdict = envelope.get("structured_output")
-    if envelope.get("status") != "SUCCESS" or envelope.get("denied_actions") or not satisfies(verdict, schema):
+    if envelope.get("status") != "SUCCESS" or envelope.get("denied_actions") or not satisfies(verdict, object_of(schema)):
         sys.exit(f"the envelope is no clean verdict: status={envelope.get('status')} denied_actions={envelope.get('denied_actions')}")
     Path(out_file).write_text(json.dumps(verdict), encoding="utf-8")
 
@@ -782,8 +837,8 @@ def printed_output(name: str, outcome: Outcome) -> str:
     return outcome.stdout.strip()[: None if name in WHOLE_OUTPUT else PRINTED_OUTPUT_LENGTH]
 
 
-def command_values(step: str, ran: Ran) -> dict[str, dict[str, Json]]:
-    values = {}
+def command_values(step: str, ran: Ran) -> dict[str, Json]:
+    values: dict[str, Json] = {}
     for name, outcome in ran.items():
         value: dict[str, Json] = {"code": outcome.returncode}
         error = error_text(name, outcome)
@@ -803,16 +858,16 @@ def unique_lines(outcome: Outcome, skip: int) -> list[str]:
     return list(dict.fromkeys(line for line in outcome.stdout.splitlines()[skip:] if line))
 
 
-def path_values(ran: Ran) -> dict[str, dict[str, Json]]:
+def path_values(ran: Ran) -> dict[str, Json]:
     """The paths a conflicting merge-tree or the merges of a fix touch, cut at the printed limit with their full count."""
-    values: dict[str, dict[str, Json]] = {}
+    values: dict[str, Json] = {}
     if "conflict" in ran and ran["conflict"].returncode:
         conflict = ran["conflict"]
         paths = unique_lines(conflict, 1)
-        values["conflict"] = {"code": conflict.returncode, "tree": (conflict.stdout.splitlines() or [""])[0], "paths": paths[: SHARED["PRINTED_PATH_LIMIT"]], "count": len(paths)}
+        values["conflict"] = {"code": conflict.returncode, "tree": (conflict.stdout.splitlines() or [""])[0], "paths": [*paths[: SHARED["PRINTED_PATH_LIMIT"]]], "count": len(paths)}
     if "merged" in ran and unique_lines(ran["merged"], 0):
         paths = unique_lines(ran["merged"], 0)
-        values["merged"] = {"code": ran["merged"].returncode, "paths": paths[: SHARED["PRINTED_PATH_LIMIT"]], "count": len(paths)}
+        values["merged"] = {"code": ran["merged"].returncode, "paths": [*paths[: SHARED["PRINTED_PATH_LIMIT"]]], "count": len(paths)}
     return values
 
 
@@ -848,7 +903,7 @@ def probed(ran: Ran, now: int, pause: int) -> dict[str, Json] | None:
     paused_until = now + pause if pause else 0
     return {
         "quotas": [f"{name} {headers['x-ratelimit-remaining']}" for name, (headers, _refused) in answers.items() if headers.get("x-ratelimit-remaining", "").isdigit()],
-        "exhausted": sorted(times),
+        "exhausted": [*sorted(times)],
         "until": max(times.values()) if times else paused_until,
     }
 
@@ -856,10 +911,10 @@ def probed(ran: Ran, now: int, pause: int) -> dict[str, Json] | None:
 def wait_values(ran: Ran, commands: Commands, until: int, pause: int) -> dict[str, Json]:
     """The time the lane waits for and the seconds slept toward it, which are cut at the printer's own bound; no value when probed reads none."""
     now = int(time.time())
-    found = {"until": until} if until else probed(ran, now, pause)
+    found: dict[str, Json] | None = {"until": until} if until else probed(ran, now, pause)
     if found is None:
         return {}
-    ahead = found["until"] - now
+    ahead = int_of(found["until"]) - now
     slept = 0
     if ahead <= SHARED["RATE_LIMIT_WAIT_BOUND_SECONDS"] + SHARED["RATE_LIMIT_RESET_SKEW_SECONDS"]:
         slept = max(0, min(ahead, SHARED["RATE_LIMIT_SLEEP_SECONDS"] - int(commands.elapsed())))
@@ -867,65 +922,114 @@ def wait_values(ran: Ran, commands: Commands, until: int, pause: int) -> dict[st
     return {**found, "now": now, "slept": slept}
 
 
-def verdict_job_ids(checked: list[dict[str, Json]]) -> list[str]:
-    jobs = []
+@dataclass(frozen=True)
+class Check:
+    """One check of a pull request's listing, as `gh pr checks` reports it; name and bucket stay as answered, to be printed."""
+
+    name: Json
+    bucket: Json
+    link: str
+
+
+def listed_checks(ran: Ran) -> list[Check] | None:
+    """The checks of the pull request's listing, or None when it was not read."""
+    listing = parsed(ran, "checks")
+    if listing is None:
+        return None
+    return [Check(check["name"], check["bucket"], text_of(check.get("link") or "")) for check in objects_of(listing)]
+
+
+def precedes(left: Json, right: Json) -> bool:
+    """A string sorts among strings and a number among numbers; any other pair raises TypeError."""
+    if isinstance(left, str) and isinstance(right, str):
+        return left < right
+    return number_of(left) < number_of(right)
+
+
+def key_order(left: Sequence[Json], right: Sequence[Json]) -> int:
+    """The order of two sort keys, part by part; equal parts need no order, so keys that differ only later never compare them."""
+    for mine, other in zip(left, right, strict=True):
+        if mine != other:
+            return -1 if precedes(mine, other) else 1
+    return 0
+
+
+def check_order(left: Check, right: Check) -> int:
+    """By name, then bucket, so two checks without a name sort by bucket."""
+    return key_order((left.name, left.bucket), (right.name, right.bucket))
+
+
+def printed_keys(values: Mapping[Scalar, Json]) -> dict[str, Json]:
+    """The printed line's keys are strings; a name that is none is written as `json.dumps` writes such a key."""
+    return {key if isinstance(key, str) else json.dumps(key): value for key, value in values.items()}
+
+
+def verdict_job_ids(checked: list[Check]) -> list[str]:
+    jobs: list[str] = []
     for check in checked:
-        found = re.search(r"/job/(\d+)", check.get("link") or "")
-        if check["name"] == SHARED["VERDICT_CHECK"] and check["bucket"] == "fail" and found:
+        found = re.search(r"/job/(\d+)", check.link)
+        if check.name == SHARED["VERDICT_CHECK"] and check.bucket == "fail" and found:
             jobs.append(found[1])
     return jobs
 
 
 def run_verdict_reads(ran: Ran, rest: list[str], commands: Commands) -> None:
     """A red verdict check gets its job's log read; a red verdict beside only a red Sonar check also gets the merge door's dry run."""
-    checked = parsed(ran, "checks") or []
+    checked = listed_checks(ran) or []
     jobs = verdict_job_ids(checked)
     if not jobs:
         return
     ran["log"] = commands.run("gh", "run", "view", "--job", jobs[0], *target(rest[1]), "--log")
     only_quality_red = all(
-        check["name"] in (SHARED["VERDICT_CHECK"], SHARED["SONAR_CHECK"]) and check["bucket"] == "fail"
+        check.name in (SHARED["VERDICT_CHECK"], SHARED["SONAR_CHECK"]) and check.bucket == "fail"
         for check in checked
-        if check["bucket"] not in ("pass", "skipping")
+        if check.bucket not in ("pass", "skipping")
     )
     if only_quality_red:
         ran["door"] = commands.run("quality", "merge", viewed(ran, "baseRepo") + "#" + rest[0], "--head", viewed(ran, "headRefOid"), "--dry-run")
 
 
-def sorted_checks(ran: Ran) -> list[dict[str, Json]] | None:
+def sorted_checks(ran: Ran) -> list[Check] | None:
     """The checks of the pull request in the order of name and bucket: the order of the listing decides nothing."""
-    listing = parsed(ran, "checks")
-    return listing and sorted(listing, key=lambda check: (check["name"], check["bucket"]))
+    listing = listed_checks(ran)
+    return None if listing is None else sorted(listing, key=cmp_to_key(check_order))
 
 
-def required_values(ran: Ran, listing: list[dict[str, Json]] | None) -> dict[str, Json] | None:
+def required_values(ran: Ran, listing: list[Check] | None) -> dict[str, Json] | None:
     """The required checks the pull request's listing does not show as passed, or no value when the rules cannot be read."""
     rules = parsed(ran, "rules")
     if rules is None:
         return None
-    buckets = {check["name"]: check["bucket"] for check in listing or []}
-    contexts = [context["context"] for rule in rules if rule["type"] == "required_status_checks" for context in rule["parameters"]["required_status_checks"]]
+    buckets = {scalar_of(check.name): check.bucket for check in listing or []}
+    contexts = [
+        scalar_of(context["context"])
+        for rule in objects_of(rules)
+        if rule["type"] == "required_status_checks"
+        for context in objects_of(object_of(rule["parameters"])["required_status_checks"])
+    ]
     unmet = {context: buckets.get(context, "missing") for context in contexts if buckets.get(context, "missing") != "pass"}
-    return {"required": unmet} if unmet else {}
+    return {"required": printed_keys(unmet)} if unmet else {}
 
 
-def open_values(listing: list[dict[str, Json]] | None) -> dict[str, Json] | None:
+def open_values(listing: list[Check] | None) -> dict[str, Json] | None:
     """The count of the listed checks and those not yet passed or skipped, or no value when the listing cannot be read."""
     if listing is None:
         return None
-    return {"count": len(listing), "open": [{"name": check["name"], "bucket": check["bucket"]} for check in listing if check["bucket"] not in ("pass", "skipping")]}
+    return {"count": len(listing), "open": [{"name": check.name, "bucket": check.bucket} for check in listing if check.bucket not in ("pass", "skipping")]}
 
 
-def check_values(ran: Ran, values: dict[str, Json], listing: list[dict[str, Json]] | None) -> dict[str, Json]:
+def check_values(ran: Ran, values: dict[str, Json], listing: list[Check] | None) -> dict[str, Json]:
     """The open and the missing required checks of a pull request's listing."""
     found = (("checks", open_values(listing)), ("rules", required_values(ran, listing)))
-    return {name: {**values[name], **value} for name, value in found if value is not None}
+    return {name: {**object_of(values[name]), **value} for name, value in found if value is not None}
 
 
-def failed_on_base(ran: Ran) -> dict[str, dict[str, Json]]:
+def failed_on_base(ran: Ran) -> dict[Scalar, dict[str, Json]]:
     """The latest completed run on the base tip of each check that failed, by check name."""
-    runs = (check_run for page in parsed(ran, "runs") or [] for check_run in page["check_runs"] if check_run["status"] == "completed")
-    latest = {check_run["name"]: check_run for check_run in sorted(runs, key=lambda check_run: (check_run.get("completed_at") or "", check_run["id"]))}
+    runs = (check_run for page in objects_of(parsed(ran, "runs") or []) for check_run in objects_of(page["check_runs"]) if check_run["status"] == "completed")
+    sort_key = cmp_to_key(key_order)
+    ordered = sorted(runs, key=lambda check_run: sort_key((check_run.get("completed_at") or "", check_run["id"])))
+    latest = {scalar_of(check_run["name"]): check_run for check_run in ordered}
     return {name: check_run for name, check_run in latest.items() if check_run["conclusion"] == "failure"}
 
 
@@ -940,10 +1044,10 @@ def failed_tests(log: str) -> list[str]:
     return sorted({trailer.split(found[1], maxsplit=1)[0] for line in lines for pattern, trailer in FAILED_TEST_LINES if (found := pattern.match(line))})
 
 
-def base_failed_tests(shared: list[str], failed: dict[str, dict[str, Json]], repository: str, commands: Commands) -> dict[str, Json]:
+def base_failed_tests(shared: list[Scalar], failed: dict[Scalar, dict[str, Json]], repository: str, commands: Commands) -> dict[str, Json]:
     """Per red shared check, the tests its job on the base tip failed: one log read each, so a branch failing another test shows."""
     reads = {name: commands.run("gh", "run", "view", "--job", str(failed[name]["id"]), *target(repository), "--log") for name in shared}
-    return {name: failed_tests(read.stdout) for name, read in reads.items() if read.returncode == 0}
+    return printed_keys({name: [*failed_tests(read.stdout)] for name, read in reads.items() if read.returncode == 0})
 
 
 def uncovered_paths(ran: Ran) -> str | None:
@@ -974,26 +1078,27 @@ def aco_check_values(step: str, ran: Ran) -> dict[str, Json]:
     return {}
 
 
-def pull_values(ran: Ran, values: dict[str, Json], paths: list[str], failed: dict[str, dict[str, Json]]) -> dict[str, Json]:
+def pull_values(ran: Ran, values: dict[str, Json], paths: list[str], failed: dict[Scalar, dict[str, Json]]) -> dict[str, Json]:
     listing = sorted_checks(ran)
     found: dict[str, Json] = check_values(ran, values, listing)
-    unfinished = sorted({check_run["name"] for check_run in parsed(ran, "headruns") or [] if check_run["status"] != "completed"})
+    names = {scalar_of(check_run["name"]) for check_run in objects_of(parsed(ran, "headruns") or []) if check_run["status"] != "completed"}
+    unfinished = sorted(names, key=cmp_to_key(lambda left, right: key_order((left,), (right,))))
     if unfinished:
-        found["headruns"] = {**values["headruns"], "open": unfinished}
+        found["headruns"] = {**object_of(values["headruns"]), "open": [*unfinished]}
     view = parsed(ran, "view")
     if view:
-        changed = {file["filename"] for page in parsed(ran, "changed") or [] for file in page}
+        changed = {scalar_of(file["filename"]) for page in array_of(parsed(ran, "changed") or []) for file in objects_of(page)}
         found.update(
-            head=view["headRefOid"],
+            head=object_of(view)["headRefOid"],
             changed_index=[index for index, path in enumerate(paths) if path in changed],
-            shared=[check["name"] for check in listing or [] if check["bucket"] == "fail" and check["name"] in failed],
+            shared=[check.name for check in listing or [] if check.bucket == "fail" and check.name in failed],
         )
     return found
 
 
 def stored_verdicts(others: list[dict[str, Json]]) -> list[dict[str, Json]]:
     """The verdicts the earlier runs of the lane stored."""
-    return [verdict for stored in others for verdict in ((stored["record"] or {}).get("verdicts") or [])]
+    return [verdict for stored in others for verdict in objects_of(object_of(stored["record"] or {}).get("verdicts") or [])]
 
 
 def lost_runs(others: list[dict[str, Json]]) -> bool:
@@ -1004,15 +1109,15 @@ def lost_runs(others: list[dict[str, Json]]) -> bool:
 def stored_runs_view(listing: str, run: str) -> dict[str, Json]:
     """This run's `follows` and what the earlier runs of the lane stored, from `aco lane-record show --json`."""
     try:
-        runs = json.loads(listing)["runs"]
+        runs = objects_of(json.loads(listing)["runs"])
         own = next(stored for stored in runs if stored["run"] == run)
         others = [stored for stored in runs if stored["run"] != run]
         verdicts = stored_verdicts(others)
         gates = [verdict for verdict in verdicts if verdict["stage"] == "gate"]
         return {
             "follows": own["follows"],
-            "approved": list(dict.fromkeys(verdict["sha"] for verdict in verdicts if verdict["stage"] == "review" and verdict["verdict"] == "approve")),
-            "gateRan": any("gate" in (stored["ran"] or []) for stored in others),
+            "approved": [*dict.fromkeys(scalar_of(verdict["sha"]) for verdict in verdicts if verdict["stage"] == "review" and verdict["verdict"] == "approve")],
+            "gateRan": any(holds(stored["ran"] or [], "gate") for stored in others),
             "lastGate": gates[-1]["verdict"] if gates else None,
             "lost": lost_runs(others),
             "ended": runs[-1]["end_tip"],
@@ -1027,7 +1132,7 @@ def log_values(ran: Ran, values: dict[str, Json]) -> dict[str, Json]:
     lines = log_lines(ran["log"].stdout)
     pull_only = any(line.startswith("! red ") and re.search(r"\d (undeclared loosenings?|declarations? unmatched)\b", line) for line in lines)
     loosenings = any(re.search(r"^! red\b", line) and "only declared loosenings" in line for line in lines)
-    return {"log": {**values["log"], "pull_only": pull_only, "loosenings": loosenings}}
+    return {"log": {**object_of(values["log"]), "pull_only": pull_only, "loosenings": loosenings}}
 
 
 def folded(text: str) -> str:
@@ -1045,11 +1150,11 @@ def refusal_values(ran: Ran, step: str, nonce: str) -> dict[str, Json]:
     limited = sorted(name for name, outcome in ran.items() if outcome.rate_limited)
     found: dict[str, Json] = {"nonce": nonce, "step": step}
     if refused:
-        found["unreachable"] = refused
+        found["unreachable"] = [*refused]
     if limited:
-        found["limited"] = limited
+        found["limited"] = [*limited]
     if "brief" in ran:
-        brief = parsed(ran, "brief") or {}
+        brief = object_of(parsed(ran, "brief") or {})
         surfaces = brief.get("touched_surfaces")
         found.update(claimed=brief.get("claim") is not None, surfaces=len(surfaces) if isinstance(surfaces, list) else None)
     return found
@@ -1077,7 +1182,7 @@ def landing_values(ran: Ran, landing: KeptLanding) -> dict[str, Json]:
     output = ran["land"].stdout
     merged = landing.finished() and holds_merge(output)
     lines = [line for line in land_lines(output) if line.startswith(RELAYED_LAND_PREFIXES)]
-    found: dict[str, Json] = {"finished": landing.finished(), "merged": merged, "output": str(landing.output_file), "lines": lines}
+    found: dict[str, Json] = {"finished": landing.finished(), "merged": merged, "output": str(landing.output_file), "lines": [*lines]}
     if merged:
         head, merge_commit, repository = [*(ran["merged_head"].stdout.split() if ran["merged_head"].returncode == 0 else []), "", "", ""][:3]
         found.update(
@@ -1092,7 +1197,7 @@ def landing_values(ran: Ran, landing: KeptLanding) -> dict[str, Json]:
 
 def mentioned_numbers(line: str) -> set[str]:
     """Every `#<n>` of a line, casefolded, with the `OWNER/REPO` written right before it."""
-    mentions = set()
+    mentions: set[str] = set()
     # The number is optional, so no match fails and backtracks: the line is read once.
     for path, number in re.findall(r"([\w./-]*)(#\d+)?", line):
         if number:
@@ -1103,11 +1208,11 @@ def mentioned_numbers(line: str) -> set[str]:
 
 def aftermath_values(ran: Ran, name: str, foreign_name: str) -> dict[str, Json]:
     """The item's parent and state, whether that parent sits in another repository, and whether its next line names the item as its repository does."""
-    shown = parsed(ran, "item") or {}
-    parent = shown.get("parent")
+    shown = object_of(parsed(ran, "item") or {})
+    parent = parent_of(ran)
     # A parent in this repository may name the item bare or with this repository, whose name GitHub reads without regard to case.
     names = (foreign_name,) if is_foreign(parent or "") else (name, foreign_name)
-    next_line = ((parsed(ran, "parentbody") or {}).get("next") or "") if parent else ""
+    next_line = text_of(object_of(parsed(ran, "parentbody") or {}).get("next") or "") if parent else ""
     mentions = mentioned_numbers(next_line)
     still_named = any(known.casefold() in mentions for known in names if known)
     return {"parent": parent, "foreign": is_foreign(parent or ""), "state": shown.get("state"), "parent_next": still_named}
@@ -1126,7 +1231,7 @@ def printed_values(step: str, rest: list[str], word: str | None, nonce: str, com
     ran = run_step_commands(step, rest, commands)
     run_verdict_reads(ran, rest, commands)
     # A probe's error text is GitHub's own, so the wait step prints none of its commands' answers.
-    values = wait_values(ran, commands, *map(int, rest)) if step == "wait" else command_values(step, ran)
+    values: dict[str, Json] = wait_values(ran, commands, *map(int, rest)) if step == "wait" else command_values(step, ran)
     values.update(path_values(ran))
     if step == "open":
         values["number"] = number(ran)
@@ -1138,10 +1243,10 @@ def printed_values(step: str, rest: list[str], word: str | None, nonce: str, com
     values.update(finishing_values(step, ran, rest))
     failed = failed_on_base(ran)
     values.update(pull_values(ran, values, decoded_paths(rest[2]) if step == "ci" else [], failed))
-    if step == "ci" and values.get("shared"):
-        values["base_failed"] = base_failed_tests(values["shared"], failed, rest[1], commands)
+    if step == "ci" and (shared := values.get("shared")):
+        values["base_failed"] = base_failed_tests([*map(scalar_of, array_of(shared))], failed, rest[1], commands)
     if "lane" in ran and ran["lane"].returncode == 0:
-        values["lane"] = {**values["lane"], **stored_runs_view(ran["lane"].stdout, rest[1])}
+        values["lane"] = {**object_of(values["lane"]), **stored_runs_view(ran["lane"].stdout, rest[1])}
     if "log" in ran:
         values.update(log_values(ran, values))
     values.update(refusal_values(ran, step, nonce))
@@ -1155,14 +1260,14 @@ def printed_values(step: str, rest: list[str], word: str | None, nonce: str, com
 
 def cut_errors(values: dict[str, Json]) -> dict[str, Json]:
     """Cuts each failed command's error text to its share of the line's budget, keeping its front (the refusals of aco and GitHub put the reason first)."""
-    errored = [name for name, value in values.items() if isinstance(value, dict) and value.get("err")]
+    errored = {name: value for name, value in values.items() if isinstance(value, dict) and value.get("err")}
     room = SHARED["ERROR_LINE_BUDGET"] // max(1, len(errored))
     marker = SHARED["ERROR_CUT_MARKER"]
-    cut = {name: {**values[name], "err": values[name]["err"][: room - len(marker)] + marker} for name in errored if len(values[name]["err"]) > room}
+    cut = {name: {**value, "err": error[: room - len(marker)] + marker} for name, value in errored.items() if len(error := text_of(value["err"])) > room}
     return {**values, **cut}
 
 
-def same_value(left: object, right: object) -> bool:
+def same_value(left: Json, right: Json) -> bool:
     """Equal as JSON texts, so 0 is not False and 1 is not True; objects equal key by key."""
     if isinstance(left, dict) and isinstance(right, dict):
         return len(left) == len(right) and all(key in right and same_value(value, right[key]) for key, value in left.items())
@@ -1172,7 +1277,7 @@ def same_value(left: object, right: object) -> bool:
 def without_defaults(values: dict[str, Json], defaults: dict[str, Json]) -> dict[str, Json]:
     """The values with every entry that equals its declared default left off; an entry that has defaults of its own is cut key by key."""
     return {
-        key: without_defaults(value, defaults[key]) if isinstance(value, dict) and isinstance(defaults.get(key), dict) else value
+        key: without_defaults(value, default) if isinstance(value, dict) and isinstance(default := defaults.get(key), dict) else value
         for key, value in values.items()
         if not (key in defaults and same_value(defaults[key], value))
     }

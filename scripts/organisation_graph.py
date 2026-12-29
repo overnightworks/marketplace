@@ -19,6 +19,7 @@ from pathlib import Path
 
 from agent_line import AgentFile, Refusal, read_agent_file, read_line_object
 from install_marketplace import CONTRACT, InstallError, read_json_object as read_install_json_object
+from json_value import JsonObject, text_list
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -131,7 +132,7 @@ def main(argv: list[str]) -> int:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=str(__doc__).partition("\n")[0])
     parser.add_argument("--root", type=Path, default=REPO_ROOT, help="The repository to read; defaults to this one.")
     return parser.parse_args(argv)
 
@@ -139,7 +140,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 def read_files[Item](
     paths: Iterable[Path], read: Callable[[Path, Path], Item], root: Path, refusals: list[str]
 ) -> list[Item]:
-    items = []
+    items: list[Item] = []
     for path in paths:
         try:
             items.append(read(path, root))
@@ -193,15 +194,15 @@ def read_tool_list(agent: AgentFile, key: str, source: str) -> tuple[str, ...] |
     names = agent.frontmatter.get(key)
     if names is None:
         return None
-    if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+    if not isinstance(names, list):
         raise Refusal(f"{source} `{key}` must be a list of tool names.")
     return tuple(names)
 
 
 def read_loads(agent: AgentFile, session: bool, root: Path, source: str) -> None:
     """Refuse a `loads` list that is no file under the contract directory or disagrees with the role's kind."""
-    loads = agent.line.get("loads")
-    if not isinstance(loads, list) or not all(isinstance(text, str) for text in loads):
+    loads = text_list(agent.line.get("loads"))
+    if loads is None:
         raise Refusal(f"{source} `loads` must be a list of paths.")
     for text in loads:
         if not (root / text).resolve().is_relative_to((root / CONTRACT_DIRECTORY).resolve()):
@@ -233,7 +234,7 @@ def read_workflow(path: Path, root: Path) -> Workflow:
 
 def read_agent_types(script: str, source: str) -> tuple[str, ...]:
     """Every `agentType` of a workflow script; each must be a string literal, or the check could not see it."""
-    agent_types = []
+    agent_types: list[str] = []
     for match in AGENT_TYPE.finditer(script):
         literal = match["literal"]
         if literal is None:
@@ -243,10 +244,10 @@ def read_agent_types(script: str, source: str) -> tuple[str, ...]:
 
 
 def read_references(
-    line: dict[str, object], key: str, source: str, *, allow_empty: bool = False
+    line: JsonObject, key: str, source: str, *, allow_empty: bool = False
 ) -> tuple[Reference, ...]:
-    texts = line.get(key)
-    if not isinstance(texts, list) or not (texts or allow_empty) or not all(isinstance(text, str) for text in texts):
+    texts = text_list(line.get(key))
+    if texts is None or not (texts or allow_empty):
         raise Refusal(f"{source} `{key}` must be a {'' if allow_empty else 'non-empty '}list of references.")
     return tuple(sorted(parse_reference(text, source) for text in texts))
 
@@ -276,7 +277,7 @@ def workflow_references(names: Iterable[str]) -> tuple[Reference, ...]:
 
 def workflow_refusals(roles: list[Role], workflows: list[Workflow]) -> list[str]:
     """Refuse a role whose `workflows` differ from the workflows naming it, and a starter that cannot start one."""
-    refusals = []
+    refusals: list[str] = []
     for role in roles:
         starting = workflow_references(
             workflow.name for workflow in workflows if Reference(ReferenceKind.ROLE, role.name) in workflow.starter
@@ -398,7 +399,7 @@ def host_name(name: str) -> str:
     return HOST_TOOL_NAME_UNSAFE.sub("_", name)
 
 
-def read_json_object(root: Path, relative_path: Path) -> dict[str, object]:
+def read_json_object(root: Path, relative_path: Path) -> JsonObject:
     try:
         return read_install_json_object(root / relative_path)
     except InstallError as error:

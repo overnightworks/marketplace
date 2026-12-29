@@ -188,6 +188,34 @@ def test_an_unreadable_state_file_means_a_new_baseline_silently(machine: Machine
     assert json.loads(machine.state_files[0].read_text())["role"] is None
 
 
+def test_a_stored_commit_that_is_no_text_ends_the_hook_loudly_and_leaves_the_state_alone(machine: Machine) -> None:
+    machine.running_head()
+    state_file = machine.state_files[0]
+    damaged = json.dumps(json.loads(state_file.read_text()) | {"seen": {"commit": 5, "blobs": {}}})
+    state_file.write_text(damaged)
+
+    with pytest.raises(TypeError):
+        machine.batch()
+
+    assert state_file.read_text() == damaged
+
+
+@pytest.mark.parametrize(
+    "stored_as",
+    [lambda blobs: [], lambda blobs: list(blobs.items())],
+    ids=["an empty array", "a list of pairs"],
+)
+def test_a_stored_baseline_whose_blobs_are_pairs_is_still_compared(machine: Machine, stored_as) -> None:
+    machine.running_head()
+    state_file = machine.state_files[0]
+    state = json.loads(state_file.read_text())
+    state["seen"]["blobs"] = stored_as(state["seen"]["blobs"])
+    state_file.write_text(json.dumps(state))
+    machine.commit({"HEAD.md": "a changed head rule\n"}, "Change the head file")
+
+    assert "Change the head file" in machine.batch()
+
+
 def test_a_stored_baseline_gone_from_history_is_said_once_and_taken_again(machine: Machine) -> None:
     machine.running_head()
     state_file = machine.state_files[0]

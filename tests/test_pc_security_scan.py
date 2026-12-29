@@ -553,7 +553,7 @@ def state_text(finding: JsonObject | None = None, **fields: Json) -> str:
         pytest.param(state_text({"inode": 1.5}), id="an inode that is a fraction"),
         pytest.param(state_text({"rules": [[1, 1, [1]]]}), id="a rule that is a number"),
         pytest.param(state_text({"rules": [["a-rule", "many", [1]]]}), id="a hit count that is text"),
-        pytest.param(state_text({"rules": [["a-rule", 1, "1"]]}), id="line numbers that are text"),
+        pytest.param(state_text({"rules": [["a-rule", 1, {}]]}), id="line numbers that are no list"),
         pytest.param(state_text({"rules": [["a-rule", 1, ["1"]]]}), id="a line number that is text"),
     ],
 )

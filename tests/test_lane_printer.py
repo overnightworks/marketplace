@@ -526,8 +526,50 @@ def test_the_judge_step_refuses_an_envelope_that_is_no_clean_verdict_naming_its_
         pytest.param("objects_of", ["a"], id="objects-refuse-an-entry-that-is-none"),
         pytest.param("text_of", None, id="text-refuses-null"),
         pytest.param("int_of", "1", id="integer-refuses-a-numeric-string"),
+        pytest.param("collection_of", 1, id="collection-refuses-a-number"),
+        pytest.param("scalar_of", [], id="scalar-refuses-an-array"),
+        pytest.param("number_of", None, id="number-refuses-null"),
     ],
 )
 def test_a_narrowing_of_the_printer_refuses_a_value_of_another_shape_with_a_type_error(narrowing: str, value: object) -> None:
     with pytest.raises(TypeError):
         getattr(printer, narrowing)(value)
+
+
+def answered(name: str, answer: object) -> dict[str, object]:
+    return {name: printer.Outcome(subprocess.CompletedProcess([], 0, json.dumps(answer), ""))}
+
+
+def test_checks_without_a_name_are_listed_as_gh_answered_them() -> None:
+    listing = printer.sorted_checks(answered("checks", [{"name": None, "bucket": "pass"}, {"name": None, "bucket": "fail"}]))
+
+    assert printer.open_values(listing) == {"count": 2, "open": [{"name": None, "bucket": "fail"}]}
+
+
+def test_checks_named_by_a_number_are_listed_in_the_order_of_their_numbers() -> None:
+    listing = printer.sorted_checks(answered("checks", [{"name": 10, "bucket": "fail"}, {"name": 9, "bucket": "fail"}]))
+
+    assert [check["name"] for check in printer.open_values(listing)["open"]] == [9, 10]
+
+
+def test_a_required_check_without_a_name_is_printed_as_missing() -> None:
+    required = {"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": None}]}}
+
+    assert json.loads(json.dumps(printer.required_values(answered("rules", [required]), []))) == {"required": {"null": "missing"}}
+
+
+def test_an_approval_without_a_sha_keeps_the_stored_runs_in_view() -> None:
+    earlier = {"run": "a", "record": {"verdicts": [{"stage": "review", "verdict": "approve", "sha": None}]}, "follows": True, "ran": [], "start_tip": "s", "end_tip": "t"}
+    own = earlier | {"run": "b", "record": None}
+
+    view = printer.stored_runs_view(json.dumps({"runs": [earlier, own]}), "b")
+
+    assert (view["approved"], view["follows"], view["gateRan"]) == ([None], True, False)
+
+
+def test_the_aftermath_step_prints_a_parent_that_is_false_as_aco_answered_it(tmp_path: Path, landing_tools: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (landing_tools / "item-json").write_text('{"state": "closed", "parent": false}')
+
+    run_printer(tmp_path, "aftermath", "7", "#7", "#7 landed.", "acme/child#7", "acme/child#7 landed.")
+
+    assert json.loads(capsys.readouterr().out)["v"]["parent"] is False

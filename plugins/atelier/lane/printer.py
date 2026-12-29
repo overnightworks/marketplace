@@ -31,6 +31,7 @@ import uuid
 import zlib
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from functools import cmp_to_key
 from pathlib import Path
 
 # scripts/build_lane.mjs bakes this block into the lane script as RELAY_SHARED, so each value that the printer and the
@@ -154,6 +155,7 @@ QUOTATION_MARKS = (('"', '"'), ("„", "“"), ("“", "”"))
 Command = tuple[str, ...]
 # A value parsed from JSON, of any shape. The narrowings below raise TypeError for a value of another shape.
 type Json = None | bool | int | float | str | list[Json] | dict[str, Json]
+type Scalar = None | bool | int | float | str
 
 
 def object_of(value: Json) -> dict[str, Json]:
@@ -173,6 +175,26 @@ def objects_of(value: Json) -> list[dict[str, Json]]:
     if not isinstance(value, list | dict | str):
         raise TypeError(f"expected a JSON array of objects, not {type(value).__name__}")
     return [object_of(item) for item in value]
+
+
+def collection_of(value: Json) -> list[Json] | dict[str, Json] | str:
+    """What a membership test reads: a list, an object's keys or a string's characters."""
+    if not isinstance(value, list | dict | str):
+        raise TypeError(f"expected a JSON collection, not {type(value).__name__}")
+    return value
+
+
+def scalar_of(value: Json) -> Scalar:
+    """The value when it is no list or object, so it can key a dict."""
+    if isinstance(value, list | dict):
+        raise TypeError(f"expected a JSON scalar, not {type(value).__name__}")
+    return value
+
+
+def number_of(value: Json) -> int | float:
+    if not isinstance(value, int | float):
+        raise TypeError(f"expected a JSON number, not {type(value).__name__}")
+    return value
 
 
 def text_of(value: Json) -> str:
@@ -464,21 +486,20 @@ def land_commands(pull: str, tip: str, _scratch: str, repository: str, _run: str
     return (("land", ("aco", "land", pull, "--head", tip)), ("merged_head", lambda ran: merged_head if holds_merge(ran["land"].stdout) else ("true",)))
 
 
-def parent_of(ran: Ran) -> str | None:
-    parent = object_of(parsed(ran, "item") or {}).get("parent")
-    return None if parent is None else text_of(parent)
+def parent_of(ran: Ran) -> Json:
+    return object_of(parsed(ran, "item") or {}).get("parent")
 
 
-def is_foreign(parent: str) -> bool:
+def is_foreign(parent: Json) -> bool:
     """aco names a parent in another repository `OWNER/REPO#<n>` and one in this repository by an id."""
-    return "/" in parent
+    return "/" in collection_of(parent)
 
 
 def aftermath_commands(item: str, _name: str, sentence: str, _foreign_name: str, foreign_sentence: str) -> Plan:
     """The item's parent and state, the sentence appended to the parent's now, the parent's body (for its next) and the claim. A parent in another repository gets nothing appended when the foreign sentence is empty, this repository's name being unread."""
 
     def for_parent(command: Callable[[str], Command]) -> Callable[[Ran], Command]:
-        return lambda ran: command(parent) if (parent := parent_of(ran)) else ("true",)
+        return lambda ran: command(text_of(parent)) if (parent := parent_of(ran)) else ("true",)
 
     def append(parent: str) -> Command:
         appended = foreign_sentence if is_foreign(parent) else sentence
@@ -903,10 +924,10 @@ def wait_values(ran: Ran, commands: Commands, until: int, pause: int) -> dict[st
 
 @dataclass(frozen=True)
 class Check:
-    """One check of a pull request's listing, as `gh pr checks` reports it."""
+    """One check of a pull request's listing, as `gh pr checks` reports it; name and bucket stay as answered, to be printed."""
 
-    name: str
-    bucket: str
+    name: Json
+    bucket: Json
     link: str
 
 
@@ -915,7 +936,22 @@ def listed_checks(ran: Ran) -> list[Check] | None:
     listing = parsed(ran, "checks")
     if listing is None:
         return None
-    return [Check(text_of(check["name"]), text_of(check["bucket"]), text_of(check.get("link") or "")) for check in objects_of(listing)]
+    return [Check(check["name"], check["bucket"], text_of(check.get("link") or "")) for check in objects_of(listing)]
+
+
+def precedes(left: Json, right: Json) -> bool:
+    """A string sorts among strings and a number among numbers; any other pair raises TypeError."""
+    if isinstance(left, str) and isinstance(right, str):
+        return left < right
+    return number_of(left) < number_of(right)
+
+
+def check_order(left: Check, right: Check) -> int:
+    """By name, then bucket; equal values need no order, so two checks without a name sort by bucket."""
+    for mine, other in ((left.name, right.name), (left.bucket, right.bucket)):
+        if mine != other:
+            return -1 if precedes(mine, other) else 1
+    return 0
 
 
 def verdict_job_ids(checked: list[Check]) -> list[str]:
@@ -946,7 +982,7 @@ def run_verdict_reads(ran: Ran, rest: list[str], commands: Commands) -> None:
 def sorted_checks(ran: Ran) -> list[Check] | None:
     """The checks of the pull request in the order of name and bucket: the order of the listing decides nothing."""
     listing = listed_checks(ran)
-    return None if listing is None else sorted(listing, key=lambda check: (check.name, check.bucket))
+    return None if listing is None else sorted(listing, key=cmp_to_key(check_order))
 
 
 def required_values(ran: Ran, listing: list[Check] | None) -> dict[str, Json] | None:
@@ -954,15 +990,16 @@ def required_values(ran: Ran, listing: list[Check] | None) -> dict[str, Json] | 
     rules = parsed(ran, "rules")
     if rules is None:
         return None
-    buckets = {check.name: check.bucket for check in listing or []}
+    buckets = {scalar_of(check.name): check.bucket for check in listing or []}
     contexts = [
-        text_of(context["context"])
+        scalar_of(context["context"])
         for rule in objects_of(rules)
         if rule["type"] == "required_status_checks"
         for context in objects_of(object_of(rule["parameters"])["required_status_checks"])
     ]
     unmet = {context: buckets.get(context, "missing") for context in contexts if buckets.get(context, "missing") != "pass"}
-    return {"required": {**unmet}} if unmet else {}
+    # The printed line's keys are strings; a context that is none is written as `json.dumps` writes such a key.
+    return {"required": {context if isinstance(context, str) else json.dumps(context): bucket for context, bucket in unmet.items()}} if unmet else {}
 
 
 def open_values(listing: list[Check] | None) -> dict[str, Json] | None:
@@ -1068,8 +1105,8 @@ def stored_runs_view(listing: str, run: str) -> dict[str, Json]:
         gates = [verdict for verdict in verdicts if verdict["stage"] == "gate"]
         return {
             "follows": own["follows"],
-            "approved": [*dict.fromkeys(text_of(verdict["sha"]) for verdict in verdicts if verdict["stage"] == "review" and verdict["verdict"] == "approve")],
-            "gateRan": any("gate" in array_of(stored["ran"] or []) for stored in others),
+            "approved": [*dict.fromkeys(scalar_of(verdict["sha"]) for verdict in verdicts if verdict["stage"] == "review" and verdict["verdict"] == "approve")],
+            "gateRan": any("gate" in collection_of(stored["ran"] or []) for stored in others),
             "lastGate": gates[-1]["verdict"] if gates else None,
             "lost": lost_runs(others),
             "ended": runs[-1]["end_tip"],

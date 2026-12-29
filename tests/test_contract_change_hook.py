@@ -193,42 +193,36 @@ def test_an_unreadable_state_file_means_a_new_baseline_silently(machine: Machine
     assert json.loads(machine.state_files[0].read_text())["role"] is None
 
 
-def test_a_stored_commit_that_is_no_text_ends_the_hook_loudly_and_leaves_the_state_alone(machine: Machine) -> None:
-    machine.running_head()
-    state_file = machine.state_files[0]
-    damaged = json.dumps(json.loads(state_file.read_text()) | {"seen": {"commit": 5, "blobs": {}}})
-    state_file.write_text(damaged)
-
-    with pytest.raises(TypeError):
-        machine.batch()
-
-    assert state_file.read_text() == damaged
+def a_commit_that_is_a_number(seen: JsonObject) -> None:
+    seen["commit"] = 5
 
 
-def as_an_empty_array(_blobs: JsonObject) -> Json:
-    return []
+def a_blob_id_that_is_a_number(seen: JsonObject) -> None:
+    json_object(seen["blobs"])["HEAD.md"] = 5
 
 
-def as_a_list_of_pairs(blobs: JsonObject) -> Json:
-    return [[name, blob] for name, blob in blobs.items()]
+def blobs_as_a_list_of_pairs(seen: JsonObject) -> None:
+    seen["blobs"] = [[name, blob] for name, blob in json_object(seen["blobs"]).items()]
 
 
 @pytest.mark.parametrize(
-    "stored_as",
-    [as_an_empty_array, as_a_list_of_pairs],
-    ids=["an empty array", "a list of pairs"],
+    "damage",
+    [a_commit_that_is_a_number, a_blob_id_that_is_a_number, blobs_as_a_list_of_pairs],
+    ids=["a commit that is a number", "a blob id that is a number", "blobs as a list of pairs"],
 )
-def test_a_stored_baseline_whose_blobs_are_pairs_is_still_compared(machine: Machine, stored_as: Callable[[JsonObject], Json]) -> None:
+def test_a_stored_baseline_with_a_value_of_another_type_is_taken_again_silently(
+    machine: Machine, damage: Callable[[JsonObject], None]
+) -> None:
     machine.running_head()
     state_file = machine.state_files[0]
     loaded: Json = json.loads(state_file.read_text())
     state = json_object(loaded)
-    seen = json_object(state["seen"])
-    seen["blobs"] = stored_as(json_object(seen["blobs"]))
+    damage(json_object(state["seen"]))
     state_file.write_text(json.dumps(state))
     machine.commit({"HEAD.md": "a changed head rule\n"}, "Change the head file")
 
-    assert "Change the head file" in machine.batch()
+    assert machine.batch() == ""
+    assert json.loads(state_file.read_text())["seen"]["commit"] == machine.git("rev-parse", "HEAD")
 
 
 def test_a_stored_baseline_gone_from_history_is_said_once_and_taken_again(machine: Machine) -> None:

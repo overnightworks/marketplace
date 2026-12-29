@@ -47,7 +47,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "hooks"))
 import child_process
-from json_value import Json, JsonObject, Scalar, json_collection, json_number, json_object, json_scalar, json_text
+from json_value import Json, JsonObject, json_integer, json_list, json_number, json_object, json_text
 from system_facts import Fact, collect
 
 QUALITY = "quality"
@@ -118,7 +118,7 @@ KEEP_OUTCOMES: dict[tuple[str, ...], str] = {
     (STATE_FILE,): "the state was kept, the earlier page was not replaced",
 }
 
-Key = tuple[Scalar, Scalar]  # device and inode; a stored one holds what the state file held
+Key = tuple[int, int]  # device and inode
 
 
 class ScanFailed(RuntimeError):
@@ -133,11 +133,9 @@ class Hit:
 
 @dataclass(frozen=True)
 class RuleHits:
-    """A stored one holds what the state file held; its count is typed where it is reckoned with."""
-
-    rule: Json
-    count: Json
-    lines: tuple[Json, ...]  # the first of them
+    rule: str
+    count: int
+    lines: tuple[int, ...]  # the first of them
 
 
 @dataclass(frozen=True)
@@ -148,19 +146,19 @@ class Found:
     rules: tuple[RuleHits, ...]
 
     @property
-    def hit_count(self) -> float:
-        return sum(json_number(hits.count) for hits in self.rules)
+    def hit_count(self) -> int:
+        return sum(hits.count for hits in self.rules)
 
 
 @dataclass(frozen=True)
 class State:
     """What a run keeps for the next: findings by file identity, so a renamed parent keeps them."""
 
-    scanner: Json = ""
-    last_full: Json = None
-    mark: Json = 0
+    scanner: str = ""
+    last_full: float | None = None
+    mark: int = 0
     found: dict[Key, Found] = field(default_factory=dict[Key, Found])
-    unread: frozenset[tuple[float, float]] = frozenset()
+    unread: frozenset[Key] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -307,7 +305,7 @@ class Survey:
             self.seen[key] = path
         if info.st_size > FILE_BYTES_CAP:
             self.skipped[f"files larger than {FILE_BYTES_CAP // 2**20} MiB"] += 1
-        elif self.full or key in self.previous.unread or max(info.st_mtime_ns, info.st_ctime_ns) >= json_number(self.previous.mark):
+        elif self.full or key in self.previous.unread or max(info.st_mtime_ns, info.st_ctime_ns) >= self.previous.mark:
             self.handed.append(Candidate(key, path, info.st_size))
         else:
             self.unchanged += 1
@@ -439,7 +437,7 @@ def why_full(previous: State, version: str, now: float, requested: bool) -> str 
         return "no earlier full scan"
     if previous.scanner != version:
         return "quality changed since the last full scan"
-    earlier = json_number(previous.last_full)
+    earlier = previous.last_full
     if now - earlier > FULL_SCAN_AGE_SECONDS:
         return f"the last full scan is over {FULL_SCAN_AGE_SECONDS // (24 * 3600)} days old"
     return earlier
@@ -450,33 +448,30 @@ def load_state(path: Path) -> State:
         return State()
     try:
         record = json_object(json.loads(path.read_text()))
-        if record["version"] == PER_HIT_STATE_VERSION:
+        version = json_integer(record["version"])
+        if version == PER_HIT_STATE_VERSION:
             return State()
-        if record["version"] != STATE_VERSION:
+        if version != STATE_VERSION:
             raise ValueError("version")
-        found = dict(read_found(json_object(entry)) for entry in json_collection(record["found"]))
-        unread = frozenset(
-            (device, inode)
-            for device, inode in map(read_key, json_collection(record["unread"]))
-            if isinstance(device, int | float) and isinstance(inode, int | float)  # no other key is a file's
-        )
-        return State(record["scanner"], record["last_full"], record["mark"], found, unread)
+        found = dict(read_found(json_object(entry)) for entry in json_list(record["found"]))
+        unread = frozenset(map(read_key, json_list(record["unread"])))
+        return State(json_text(record["scanner"]), json_number(record["last_full"]), json_integer(record["mark"]), found, unread)
     except (ValueError, KeyError, TypeError):
         raise ScanFailed(f"the state file {path.name} is not this script's; remove it to start over") from None
 
 
 def read_found(entry: JsonObject) -> tuple[Key, Found]:
     rules: list[RuleHits] = []
-    for hits in json_collection(entry["rules"]):
-        rule, count, lines = json_collection(hits)
-        rules.append(RuleHits(rule, count, tuple(json_collection(lines))))
-    key = (json_scalar(entry["device"]), json_scalar(entry["inode"]))
+    for hits in json_list(entry["rules"]):
+        rule, count, lines = json_list(hits)
+        rules.append(RuleHits(json_text(rule), json_integer(count), tuple(map(json_integer, json_list(lines)))))
+    key = (json_integer(entry["device"]), json_integer(entry["inode"]))
     return key, Found(Path(json_text(entry["path"])), tuple(rules))
 
 
 def read_key(value: Json) -> Key:
-    device, inode = json_collection(value)
-    return json_scalar(device), json_scalar(inode)
+    device, inode = json_list(value)
+    return json_integer(device), json_integer(inode)
 
 
 def dump_state(state: State) -> str:
@@ -524,7 +519,7 @@ def counted(number: float, noun: str) -> str:
 def rule_text(hits: RuleHits) -> str:
     if not hits.lines:
         return f"{hits.rule} ×{hits.count}"
-    further = len(hits.lines) == SHOWN_LINES and json_number(hits.count) > SHOWN_LINES  # fewer numbers kept are all the lines there are
+    further = len(hits.lines) == SHOWN_LINES and hits.count > SHOWN_LINES  # fewer numbers kept are all the lines there are
     numbers = ", ".join(map(str, hits.lines)) + (", ..." if further else "")
     return f"{hits.rule} ×{hits.count} ({'line' if len(hits.lines) == 1 else 'lines'} {numbers})"
 
@@ -692,7 +687,7 @@ def scan(home: Path, state_directory: Path, requested_full: bool, clock: Callabl
             next_found(previous, survey, judged),
             frozenset(candidate.key for candidate, rules in judged.items() if rules is None),
         )
-        kind = f"full ({due})" if full else f"changed files since {stamp(json_number(previous.mark) / 1e9)}"
+        kind = f"full ({due})" if full else f"changed files since {stamp(previous.mark / 1e9)}"
         page = render_page(home, state.found, survey, kind, last_full, owner_name, collect_facts(home))
         keep(state_directory, scratch, {PAGE_FILE: page, STATE_FILE: dump_state(state)})
     finally:

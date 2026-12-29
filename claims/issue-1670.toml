@@ -1,8 +1,0 @@
-claim_id = "707bfda32e2c442181d10bcd4674396c"
-agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
-role = "builder"
-base = "c5e0b37fe9e7321cfeb1be4226312b6552cda540"
-branch = "claude/issue-1670-production-is-clean-under-pyright"
-scope = ["plugins/atelier", "pyproject.toml", "scripts"]
-opened_commit = "2f8f4f6e187e5291aef9ce5dd60966c3b5e11be6"
-whole_reason = "The production files import each other, so their types are one change with the include that holds them."

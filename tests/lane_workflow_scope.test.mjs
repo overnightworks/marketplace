@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { runLane, APPROVE, PASS, greenCi, finding, agentProvidersReplay, tidy, satisfied, unchangedFix, webauthReplay, answersWith, resumeTip, resumeFixedTip, defectWithoutDraft, resumeFix, resumeArgs, built, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, reachesTheEnd, builtLane, briefStates, webauthTips, contradictoryCourier, bodyLane, courierBriefOf, reviseOnce } from './lane_workflow_harness.mjs'
+import { runLane, APPROVE, PASS, greenCi, finding, agentProvidersReplay, tidy, satisfied, unchangedFix, webauthReplay, answersWith, resumeTip, resumeFixedTip, defectWithoutDraft, resumeFix, resumeArgs, built, mergedOnlyTip, conflictsWithMain, mergeOnlyFix, reachesTheEnd, builtLane, briefStates, webauthTips, contradictoryCourier, bodyLane, courierBriefOf, reviseOnce, resumeReachesTheEnd } from './lane_workflow_harness.mjs'
 import { scratchFacts } from '../plugins/atelier/lane/scratch.js'
 
 const redCi = { head: resumeFixedTip, green: false, failing: [{ ...finding('ci', 'quality / verdict is red'), kind: 'defect' }], checks: [{ name: 'quality / verdict', bucket: 'fail' }], requiredChecks: ['quality / verdict'] }
@@ -68,22 +68,21 @@ test('the ledger conflict path pushes from the worktree too', async () => {
 })
 
 test('the CI watcher enters the worktree when repo is unset and names the repo when it is set', async () => {
-  const reachCi = { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) }
-  const unset = await runLane(resumeArgs, reachCi)
+  const unset = await runLane(resumeArgs, resumeReachesTheEnd)
   const watcherPrompt = unset.agentCalls['ci-0'].prompt
   for (const command of [/gh pr view/, /timeout \d+ gh pr checks \d+ --watch/, /gh run view/]) {
     assert.match(watcherPrompt, new RegExp(`cd '/w' && ${command.source}`))
   }
   assert.doesNotMatch(watcherPrompt, /--fail-fast/)
   assert.doesNotMatch(watcherPrompt, /gh run rerun/)
-  const set = await runLane({ ...resumeArgs, repo: 'owner/name' }, reachCi)
+  const set = await runLane({ ...resumeArgs, repo: 'owner/name' }, resumeReachesTheEnd)
   assert.match(set.agentCalls['ci-0'].prompt, /gh pr view \d+ -R owner\/name/)
   assert.match(set.agentCalls['ci-0'].prompt, /timeout \d+ gh pr checks \d+ -R owner\/name --watch/)
   assert.doesNotMatch(set.agentCalls['ci-0'].prompt, /cd '\/w'/)
 })
 
 test('the CI watch polls no faster than the contract allows and ends before the Bash call that carries it', async () => {
-  const { agentCalls } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) })
+  const { agentCalls } = await runLane(resumeArgs, resumeReachesTheEnd)
   const watch = agentCalls['ci-0'].prompt.match(/timeout (\d+) gh pr checks [^`]*--watch --interval (\d+)` \(Bash timeout (\d+) ms\)/)
   const [timeoutSeconds, intervalSeconds, bashLimitMilliseconds] = watch.slice(1).map(Number)
   const contractMonitorPollSeconds = 90

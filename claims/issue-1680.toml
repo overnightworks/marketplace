@@ -1,7 +1,0 @@
-claim_id = "116584f382b64f3abc5cf3f138083aac"
-agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
-role = "builder"
-base = "7ced823800b19f49240ca64a84ad4c7651428548"
-branch = "claude/issue-1680-no-word-count-for-spec-rules"
-scope = ["docs/ARCHITECTURE.md", "plugins/atelier/skills/write-docs/references/document-types.md"]
-opened_commit = "63b0d3234611c1eea443b94848bddc9b170570b1"

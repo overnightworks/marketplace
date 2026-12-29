@@ -1,0 +1,8 @@
+claim_id = "c91eecdcd24a4e2ba51b11dbb052d41e"
+agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
+role = "builder"
+base = "81485608b274da4ec4212bc67ec780f3d17b07e3"
+branch = "claude/issue-1678-damaged-state-is-refused-at-the-read"
+scope = ["plugins/atelier/hooks/contract_change.py", "plugins/atelier/hooks/json_value.py", "plugins/atelier/skills/pc-security/scripts/scan_home.py", "plugins/atelier/skills/session-restart/scripts/restart_sessions.py", "tests/test_contract_change_hook.py", "tests/test_json_value.py", "tests/test_pc_security_scan.py", "tests/test_session_restart.py"]
+opened_commit = "827b39ede78f29dea7cad61acfb49ca5848b5f35"
+whole_reason = "One decision, damage is refused where the file is read, applied to the three programs that read stored state."

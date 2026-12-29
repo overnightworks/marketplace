@@ -6,11 +6,16 @@
 #        probe-run -h | --help
 #
 # Waits (up to WAIT seconds, default and at most 3600) until the 1-minute load average is
-# below 1.5 x cores, then runs timeout -k K CAP COMMAND... as its child, inside a network and
-# pid namespace of its own, and waits for it. The command sees its own pid space and /proc,
+# below 1.5 x cores and the run's turn has come, then runs timeout -k K CAP COMMAND... as its child,
+# inside a network and pid namespace of its own, and waits for it. The command sees its own pid space and /proc,
 # so a process id it prints or writes names nothing outside; stop it through probe-run, never
 # by an id it reported.
-# --wait-only takes no command: it runs the same wait alone and exits 0 once the load has room.
+# --wait-only takes no command: it runs the same wait alone and exits 0 once the machine has room.
+# Turns: waiting runs are released one at a time, machine-wide, at least 30 seconds apart, so that
+# the load of one shows before the next starts. Under a lock in the gate, /run/user/<uid>/probe-run/,
+# held only for this check, a run takes its turn when the last release (the modification time of the
+# stamp file there) is at least 30 seconds away from now in either direction and the load, read
+# again, is still below the limit. There is no arrival order.
 # -w WAIT (1 to 3600) shortens the wait, so a caller that runs probe-run under a cap of its own
 # gets exit 75 with the reason before that cap ends it with 124; it never lengthens the wait.
 # K is the seconds a stack gets to tear down after TERM (default 30), CAP the seconds
@@ -60,24 +65,29 @@
 # group) reach the command as one TERM through timeout, so its teardown runs and KILL follows
 # only after K. timeout itself would KILL the command at once on a received INT or HUP.
 #
-# Exit status: 0 with --wait-only once the load has room, 2 bad arguments (a PORT included) or an
-# unreadable load, 75 the load stayed at or above the limit for the whole wait (no command was
-# started), 4 the starting process died before the command started, 69 pasta, pgrep or an unshare
-# with --map-user is missing (no command was started), 130 interrupted during the wait (no command
+# Exit status: 0 with --wait-only once the machine has room, 2 bad arguments (a PORT included), an
+# unreadable load or a gate that cannot be used (a missing flock included), 75 no room within the
+# wait, either the load or the turn, as the reason says (no command was started), 4 the starting
+# process died before the command started, 69 pasta, pgrep or an unshare with --map-user is missing
+# (no command was started), 130 interrupted during the wait (no command
 # was started). After the start the status is the command's, except 130 after a SIGINT, 129 after a
 # SIGHUP and 143 after a SIGTERM to probe-run, so 124 always means the cap expired.
 #
-# The tests inject PROBE_RUN_LOADAVG_FILE (the load source, default /proc/loadavg) and
+# The tests inject PROBE_RUN_LOADAVG_FILE (the load source, default /proc/loadavg),
+# PROBE_RUN_GATE_DIRECTORY (the directory of the turn, default /run/user/<uid>/probe-run) and
 # PROBE_RUN_POLL_SECONDS (default 5). The poll and the wait (-w, default 3600) are positive integers
 # of at most 4 digits, the wait at most 3600.
 
 set -euo pipefail
 
 readonly LOAD_HALVES_PER_CORE=3
+readonly SETTLE_SECONDS=30
+readonly TURN_NOT_COME=10
+readonly LOAD_ROSE=11
 readonly MAXIMUM_TOTAL_SECONDS=1830
 readonly MAXIMUM_PORT=65535
 readonly EXIT_BAD_INPUT=2
-readonly EXIT_LOAD_TIMEOUT=75
+readonly EXIT_NO_ROOM=75
 readonly MAXIMUM_WAIT_SECONDS=3600
 readonly EXIT_PARENT_GONE=4
 readonly EXIT_INTERRUPTED=130
@@ -268,7 +278,7 @@ supervise() {
   exit "${requested_status:-$first_status}"
 }
 
-# The first argument marks the supervisor that probe-run executes itself as once the load has room,
+# The first argument marks the supervisor that probe-run executes itself as once the wait is over,
 # or the relay it starts under it.
 if [[ ${1:-} == "$SUPERVISE_MARKER" ]]; then
   forwarded_ports=$2
@@ -362,6 +372,29 @@ load_is_below_limit() {
   ((${fraction:0:1} < 5))
 }
 
+# The path comes from the uid and never from XDG_RUNTIME_DIR: a caller with a private one would
+# get a gate of its own.
+gate_directory() {
+  echo "${PROBE_RUN_GATE_DIRECTORY-/run/user/$UID/probe-run}"
+}
+
+# The subshell holds the lock only for the check and the stamp, so neither the waiting sleep nor
+# the command inherits it. Status: 0 released, TURN_NOT_COME, LOAD_ROSE, anything else failed.
+take_turn() (
+  gate=$1
+  stamp=$gate/stamp
+  mkdir -p "$gate" || exit
+  exec 9>"$gate/lock" || exit
+  flock --nonblock --conflict-exit-code "$TURN_NOT_COME" 9 || exit
+  if [[ -e $stamp ]]; then
+    released=$(stat -c %Y "$stamp") || exit
+    since_release=$((EPOCHSECONDS - released))
+    ((${since_release#-} >= SETTLE_SECONDS)) || exit "$TURN_NOT_COME"
+  fi
+  load_is_below_limit || exit "$LOAD_ROSE"
+  touch "$stamp" || exit
+)
+
 # setpriv --pdeathsig applies only from the exec, so the wait watches the starter itself. A
 # starter that ended has left probe-run a new parent, which also holds against pid reuse.
 starter_has_ended() {
@@ -380,12 +413,26 @@ end_wait_on_interrupt() {
 }
 trap end_wait_on_interrupt INT
 
+gate=$(gate_directory)
+load_held="the 1-minute load was still at or above $limit_text x $cores cores"
+turn_held="the turn did not come: another run was released within ${SETTLE_SECONDS}s or was taking its turn"
 waited=0
 while true; do
   ! starter_has_ended || fail "$starter_ended_message$no_stack_note" "$EXIT_PARENT_GONE"
-  load_is_below_limit && break
+  held_by=$load_held
+  if load_is_below_limit; then
+    turn_status=0
+    take_turn "$gate" || turn_status=$?
+    case $turn_status in
+      0) break ;;
+      "$TURN_NOT_COME") held_by=$turn_held ;;
+      "$LOAD_ROSE") ;;
+      "$EXIT_INTERRUPTED") end_wait_on_interrupt ;;
+      *) fail "cannot take a turn at the gate $gate$no_stack_note" ;;
+    esac
+  fi
   if ((waited >= wait_seconds)); then
-    fail "the 1-minute load stayed at or above $limit_text x $cores cores for ${wait_seconds}s$no_stack_note" "$EXIT_LOAD_TIMEOUT"
+    fail "no room within ${wait_seconds}s: $held_by$no_stack_note" "$EXIT_NO_ROOM"
   fi
   pause_seconds=$((wait_seconds - waited < poll_seconds ? wait_seconds - waited : poll_seconds))
   sleep "$pause_seconds" &

@@ -73,14 +73,14 @@ export async function settleTest(ci, awaitRetry = true) {
   let e2e = await takePendingTest()
   if (e2e?.verdict === 'failed' && e2e.lockBusy && !lockRetried) {
     lockRetried = true
-    log('the load stayed above the limit; trying the end-to-end test once more')
+    log('the machine had no room within the wait; trying the end-to-end test once more')
     startTest(ci)
     if (!awaitRetry) return
     e2e = await takePendingTest()
   }
   const unusable = unusableTesterReason(e2e)
   if (unusable && e2e?.lockBusy && e2e.verdict === 'failed') {
-    return openResult('awaiting-head', 'test', { reason: `load wait: the load stayed above the limit for both tries, so the end-to-end test did not run; CI of this round: ${ci && !ci.problem && !ci.unreachable ? ci.state : 'not readable'}. Start a new run with pr and tip once the load falls.` })
+    return openResult('awaiting-head', 'test', { reason: `load wait: the machine had no room within the wait in both tries, so the end-to-end test did not run; CI of this round: ${ci && !ci.problem && !ci.unreachable ? ci.state : 'not readable'}. Start a new run with pr and tip once the machine has room.` })
   }
   if (unusable) return openResult('failed', 'test', { reason: unusable })
   recordUsableTest(e2e, await storedRecording(e2e, relay))

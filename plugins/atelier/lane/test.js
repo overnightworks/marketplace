@@ -13,8 +13,8 @@ export const TESTER_CI_PROOF_RULE = `Drive only the cells no named CI test prove
 const testerCiTipRule = (repoApi, tip) => `Read a CI test's result only from the check runs of the tip you test, \`gh api ${repoApi}/commits/${tip}/check-runs --paginate\`, never from an older commit's run; a cell whose CI test has no completed run at ${tip} you drive yourself or mark it not driven, and never mark it failed on another commit's run.`
 // A tester that starts after the CI read has its finished state in the brief and waits on no check.
 const testerCiReadRule = (ciRead, pr, repoFlag) => `${ciRead} Never watch or poll a check: list the checks once with \`gh pr checks ${pr}${repoFlag} --json name,bucket,link\`, never with --watch, and read each log you need once.`
-export const TESTER_PREPARE_RULE = `Prepare and check everything that needs no server or browser first (build the page, install dependencies, start a throwaway database), because a setup that fails inside probe-run spends your turn; wrap only the drive in \`probe-run\`, which waits for the load limit and ends the stack at the cap, both as \`probe-run\` states them.`
-export const TESTER_PROBE_BUSY_RULE = `If probe-run exits 75 (it ends without starting the stack because the load stayed above the limit), return verdict failed with lockBusy true instead of guessing.`
+export const TESTER_PREPARE_RULE = `Prepare and check everything that needs no server or browser first (build the page, install dependencies, start a throwaway database), because a setup that fails inside probe-run spends your turn; wrap only the drive in \`probe-run\`, which waits for room on the machine and ends the stack at the cap, both as \`probe-run\` states them.`
+export const TESTER_PROBE_BUSY_RULE = `If probe-run exits 75 (it ends without starting the stack because the machine had no room within the wait), return verdict failed with lockBusy true instead of guessing.`
 // A fixer edits the lane worktree while the tester runs, so the tester measures a checkout of its own at the tip and removes it after its step.
 const testerTreePrefix = (worktree, tag, n) => `${worktree}-${tag}-e2e-${n}-`
 const testerTreeRule = (worktree, tag, n, tip) => `This overrides the lines above that tell you to run from inside the worktree and never to check out a commit or detach HEAD: never measure ${worktree}, because a fixer may edit it while you run, and the detached tree below is yours to make. Make your own tree first: \`tree=$(mktemp -d ${testerTreePrefix(worktree, tag, n)}XXXXXX) && git -C ${worktree} worktree add --detach "$tree" ${tip}\`, run every command of your drive from $tree, build the repository's environment there with its own sync command, and name every finding's where relative to the repository root. ` +
@@ -102,7 +102,7 @@ function testerSchema(A) {
       refusal: { type: 'string', description: 'why you measured nothing or cannot vouch for it: your tree was not clean at the tip or not at the tip, at the start or when you report' },
       design: DESIGN_RESULT,
       recording: RECORDING_RESULT,
-      lockBusy: { type: 'boolean', description: 'true when probe-run exited 75 without starting the stack because the load stayed above the limit, and the live part could not run' },
+      lockBusy: { type: 'boolean', description: 'true when probe-run exited 75 without starting the stack because the machine had no room within the wait, and the live part could not run' },
     },
   }
 }
@@ -138,7 +138,7 @@ export function unusableTesterReason(e2e) {
   if (e2e?.problem) return `the tester ${e2e.problem}`
   if (e2e?.refusal) return `the tester refused to measure its tree: ${e2e.refusal}`
   if (e2e?.testedTip && !sameCommit(e2e.testedTip, pendingTestTip)) return `the tester measured ${e2e.testedTip}, not the tip ${pendingTestTip} it was given`
-  if (e2e?.verdict === 'failed' && e2e.lockBusy) return 'the load wait kept the tester from running: the load stayed above the limit'
+  if (e2e?.verdict === 'failed' && e2e.lockBusy) return 'the load wait kept the tester from running: the machine had no room within the wait'
   if (!e2e || e2e.verdict === 'failed') return 'the tester returned no usable result'
   if (!e2e.testedTip) return 'the tester did not report the tip it measured'
   return e2e.emptyVerdictReason || ''

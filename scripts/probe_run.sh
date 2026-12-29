@@ -140,7 +140,8 @@ started_namespace_init() {
 # A signal to the process group ends a sleep at any point. That must not end the shell under set -e,
 # and the sleep's stderr is dropped to keep Bash's report of the killed job off probe-run's.
 sleep_a_stop_may_end() {
-  { sleep "$1"; } 2>/dev/null || true
+  local seconds=$1
+  { sleep "$seconds"; } 2>/dev/null || true
 }
 # A stop is translated into one TERM: timeout forwards each TERM it gets, so every further one
 # would reach the command as another.

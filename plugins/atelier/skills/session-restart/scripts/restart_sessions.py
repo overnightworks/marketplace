@@ -36,7 +36,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "hooks"))
 import child_process
 import contract_change
-from json_value import Json, JsonObject, json_int, json_integer, json_object, json_text
+from json_value import Json, JsonObject, coerced_integer, json_integer, json_object, json_text
 
 # A head waiting on the operator can stay silent for hours, so a repository counts as
 # running at the shutdown when its last session wrote within a day of the last write.
@@ -139,7 +139,7 @@ def is_that_session(host: Host, record: JsonObject) -> bool:
     """Whether the pid of the record holds the process that wrote it, in this pid namespace."""
     own_domain = (host.proc_root / "self" / "ns" / "pid").readlink().name
     same_domain = json_text(record["pidDomain"]).split(":", 2)[-1] == own_domain
-    return same_domain and process_start(host, record["pid"]) == json_int(record["procStart"])
+    return same_domain and process_start(host, record["pid"]) == coerced_integer(record["procStart"])
 
 
 def is_repository(host: Host, cwd: Path) -> bool:
@@ -151,7 +151,7 @@ def session_of(host: Host, record: JsonObject) -> LiveSession:
     cwd = Path(json_text(record["cwd"]))
     transcript = host.projects_dir / str(cwd).replace("/", "-") / f"{record['sessionId']}.jsonl"
     return LiveSession(
-        record["pid"], json_int(record["procStart"]), str(record.get("name", "?")), str(record["sessionId"]), cwd, transcript
+        record["pid"], coerced_integer(record["procStart"]), str(record.get("name", "?")), str(record["sessionId"]), cwd, transcript
     )
 
 

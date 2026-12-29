@@ -43,7 +43,7 @@ def json_number(value: Json) -> int | float:
     return value
 
 
-def json_int(value: Json) -> int:
+def coerced_integer(value: Json) -> int:
     """`int(value)`, which reads a number or a numeric string."""
     if value is None or isinstance(value, list | dict):
         raise TypeError(f"expected a JSON number, not {type(value).__name__}")

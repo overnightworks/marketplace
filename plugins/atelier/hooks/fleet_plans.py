@@ -18,7 +18,7 @@ from pathlib import Path
 import child_process
 import contract_change
 from contract_change import UNREADABLE_CONTRACT_ROLE, ContractFailure, Role
-from json_value import Json, json_collection, json_int, json_object, json_text
+from json_value import Json, coerced_integer, json_collection, json_object, json_text
 
 ACO_COMMAND = ("aco", "fleet-plans", "--json")
 LIST_ALL_COMMAND = "aco fleet-plans"
@@ -103,7 +103,7 @@ def read_plan(value: Json) -> Plan:
     item = json_object(value)
     return Plan(
         repository=str(item["repository"]),
-        number=json_int(item["number"]),
+        number=coerced_integer(item["number"]),
         title=str(item["title"]),
         url=None if item["url"] is None else str(item["url"]),
         updated_on=str(item["updated_on"]),

@@ -17,6 +17,12 @@ def json_object(value: Json) -> JsonObject:
     return value
 
 
+def json_list(value: Json) -> list[Json]:
+    if not isinstance(value, list):
+        raise TypeError(f"expected a JSON array, not {type(value).__name__}")
+    return value
+
+
 def json_collection(value: Json) -> list[Json] | JsonObject | str:
     """The value as what can be iterated and counted: a list, an object's keys or a string's characters."""
     if not isinstance(value, list | dict | str):
@@ -38,7 +44,7 @@ def json_text(value: Json) -> str:
 
 
 def json_number(value: Json) -> int | float:
-    if not isinstance(value, int | float):
+    if isinstance(value, bool) or not isinstance(value, int | float):
         raise TypeError(f"expected a JSON number, not {type(value).__name__}")
     return value
 
@@ -51,8 +57,8 @@ def coerced_integer(value: Json) -> int:
 
 
 def json_integer(value: Json) -> int:
-    """The value when it already is an integer; a numeric string is none."""
-    if not isinstance(value, int):
+    """The value when it already is an integer; a numeric string or a boolean is none."""
+    if isinstance(value, bool) or not isinstance(value, int):
         raise TypeError(f"expected a JSON integer, not {type(value).__name__}")
     return value
 

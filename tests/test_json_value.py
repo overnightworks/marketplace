@@ -17,6 +17,9 @@ json_value = load_script("json_value", REPOSITORY_ROOT / "plugins" / "atelier" /
         pytest.param("coerced_integer", {}, id="coerced-refuses-an-object"),
         pytest.param("json_integer", "1", id="integer-refuses-a-numeric-string"),
         pytest.param("json_scalar", [], id="scalar-refuses-a-list"),
+        pytest.param("json_list", {}, id="list-refuses-an-object"),
+        pytest.param("json_number", True, id="number-refuses-a-boolean"),
+        pytest.param("json_integer", True, id="integer-refuses-a-boolean"),
     ],
 )
 def test_a_narrowing_refuses_a_value_of_another_shape_with_a_type_error(narrowing: str, value: Json):

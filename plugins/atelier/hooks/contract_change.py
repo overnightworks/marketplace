@@ -23,7 +23,7 @@ from enum import StrEnum
 from pathlib import Path
 
 import child_process
-from json_value import Json, JsonObject, json_collection, json_object, json_scalar, json_text
+from json_value import Json, JsonObject, json_object, json_text
 
 BASELINE_SOURCES = frozenset({"startup", "resume", "clear", "fork"})
 COMPACTION_SOURCE = "compact"
@@ -47,10 +47,8 @@ UNREADABLE_CONTRACT_ROLE = Role.HEAD
 
 @dataclass(frozen=True)
 class Snapshot:
-    """A stored one holds what its state file held; git's arguments are typed where they are passed."""
-
-    commit: Json
-    blobs: Mapping[str, Json]
+    commit: str
+    blobs: Mapping[str, str]
 
 
 @dataclass(frozen=True)
@@ -129,7 +127,7 @@ def take_snapshot(directory: Path) -> Snapshot:
 
 
 def describe_change(directory: Path, old: Snapshot, new: Snapshot, changed: list[str]) -> str:
-    before, after = json_text(old.commit), json_text(new.commit)
+    before, after = old.commit, new.commit
     lines = [f"The contract in {directory} changed since this session last saw it: {', '.join(changed)}."]
     if git_run(directory, "merge-base", "--is-ancestor", before, after).returncode == 0:
         subjects = git_text(directory, "log", "--format=%s", f"{before}..{after}", "--", *changed)
@@ -151,7 +149,7 @@ def describe_change(directory: Path, old: Snapshot, new: Snapshot, changed: list
 
 def stored_snapshot_exists(directory: Path, snapshot: Snapshot) -> bool:
     identifiers = [snapshot.commit, *snapshot.blobs.values()]
-    return all(git_run(directory, "cat-file", "-e", json_text(identifier)).returncode == 0 for identifier in identifiers)
+    return all(git_run(directory, "cat-file", "-e", identifier).returncode == 0 for identifier in identifiers)
 
 
 def changes_since(directory: Path, old: Snapshot) -> tuple[str | None, Snapshot]:
@@ -216,15 +214,8 @@ def read_state(state_file: Path) -> SessionState | None:
 
 
 def read_snapshot(seen: JsonObject) -> Snapshot:
-    return Snapshot(seen["commit"], read_blobs(seen["blobs"]))
-
-
-def read_blobs(value: Json) -> dict[str, Json]:
-    """What `dict` makes of the stored blobs: an object, or a collection of name and blob pairs."""
-    if isinstance(value, dict):
-        return dict(value)
-    pairs = map(json_collection, json_collection(value))
-    return {str(json_scalar(name)): blob for name, blob in pairs}
+    blobs = {name: json_text(blob) for name, blob in json_object(seen["blobs"]).items()}
+    return Snapshot(json_text(seen["commit"]), blobs)
 
 
 def write_state(state_file: Path, state: Mapping[str, object]) -> None:

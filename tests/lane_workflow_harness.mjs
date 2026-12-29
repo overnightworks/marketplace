@@ -668,14 +668,16 @@ const laneParts = () => {
   return Promise.all(fs.readdirSync(LANE_PARTS).filter(name => name.endsWith('.js') && !['main.js', 'meta.js'].includes(name)).map(name => import(new URL(name, LANE_PARTS))))
 }
 
+// What the one part that declares the name exports under it.
+export const laneExport = async (name) => {
+  const declaring = (await laneParts()).filter(part => name in part)
+  assert.equal(declaring.length, 1, `one part exports ${name}`)
+  return declaring[0][name]
+}
+
 // Asserts that a prompt holds, whole, each sentence the named constants of the parts write.
 export const briefStates = async (prompt, ...names) => {
-  const parts = await laneParts()
-  for (const name of names) {
-    const declaring = parts.filter(part => name in part)
-    assert.equal(declaring.length, 1, `one part exports ${name}`)
-    assert.ok(prompt.includes(declaring[0][name]), `the brief states ${name}`)
-  }
+  for (const name of names) assert.ok(prompt.includes(await laneExport(name)), `the brief states ${name}`)
 }
 
 export const resumeTip = 'c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0'

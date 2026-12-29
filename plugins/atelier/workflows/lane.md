@@ -57,7 +57,11 @@ starts after its look (`land`, below); the result lists `requiredHeadActions`.
    without `testedTip` is unusable. The lane itself removes the tester's trees after every tester step, a null
    answer and the fallback included, and a failed removal stops the run. A tester
    round after a fix is a delta re-check: it gets the fix range and the findings it
-   raised, still drives the real flow in full, and marks a new finding as the
+   raised; on a lane without material risk whose fix range holds no merge commit
+   it drives those findings, what the changed files can have changed and the main
+   flow once, and returns only what it drove, while the earlier round's entry
+   keeps its cells at its tip; every other round after a fix drives the real flow
+   in full. It marks a new finding as the
    contract's Reviews does, against the lane's whole diff rather than the fix
    range. The order is review, tester, CI: the review proves what the
    diff shows, the tester proves what only the drive shows, CI proves the checks.

@@ -11,8 +11,10 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
+from json_value import Json, JsonObject, json_collection, json_object, json_text
 from script_under_test import HOOKS_DIRECTORY
 
 DELEGATED_LINE = "Fixture brief opener: do only this brief."
@@ -79,12 +81,18 @@ class HookMachine:
         link.symlink_to(target or self.contract_directory / "CONTRACT.md")
 
 
-def registered_hooks() -> list[tuple[str, str | None, dict[str, object]]]:
+def registered_hooks() -> list[tuple[str, str | None, JsonObject]]:
     """Every hook the plugin registers with the host, as its event, its group's matcher and its entry."""
     plugin = HOOKS_DIRECTORY.parent
-    manifest = json.loads((plugin / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
-    events = json.loads((plugin / manifest["hooks"]).read_text(encoding="utf-8"))["hooks"]
-    return [(event, group.get("matcher"), hook) for event, groups in events.items() for group in groups for hook in group["hooks"]]
+    manifest: Json = json.loads((plugin / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    declared: Json = json.loads((plugin / json_text(json_object(manifest)["hooks"])).read_text(encoding="utf-8"))
+    events = json_object(json_object(declared)["hooks"])
+    registered: list[tuple[str, str | None, JsonObject]] = []
+    for event, groups in events.items():
+        for group in map(json_object, json_collection(groups)):
+            matcher = json_text(group["matcher"]) if "matcher" in group else None
+            registered.extend((event, matcher, json_object(hook)) for hook in json_collection(group["hooks"]))
+    return registered
 
 
 def age_past_pruning(state_file: Path) -> None:
@@ -95,31 +103,32 @@ def age_past_pruning(state_file: Path) -> None:
 
 def fire_hook(
     hook: ModuleType, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], event: str, session: str, **fields: object
-) -> dict[str, object]:
+) -> JsonObject:
     """Run the hook once as the host does and return the whole output it printed, or an empty dict."""
     payload = {"session_id": session, "hook_event_name": event, **fields}
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(payload)))
     hook.main()
     printed = capsys.readouterr().out
-    return json.loads(printed) if printed else {}
+    output: Json = json.loads(printed) if printed else {}
+    return json_object(output)
 
 
-def permission_answer(output: dict[str, object]) -> tuple[str, str] | None:
+def permission_answer(output: JsonObject) -> tuple[str, str] | None:
     """Return the permission decision and reason a `PreToolUse` hook printed, or None when it printed nothing."""
     if not output:
         return None
-    specific = output["hookSpecificOutput"]
+    specific = json_object(output["hookSpecificOutput"])
     assert specific["hookEventName"] == "PreToolUse"
-    return specific["permissionDecision"], specific["permissionDecisionReason"]
+    return json_text(specific["permissionDecision"]), json_text(specific["permissionDecisionReason"])
 
 
-def injected_context(output: dict[str, object], event: str) -> str:
+def injected_context(output: JsonObject, event: str) -> str:
     """Return the `additionalContext` of a hook's output, or an empty string when it printed nothing."""
     if not output:
         return ""
-    specific = output["hookSpecificOutput"]
+    specific = json_object(output["hookSpecificOutput"])
     assert specific["hookEventName"] == event
-    return specific["additionalContext"]
+    return json_text(specific["additionalContext"])
 
 
 def install_fake(bin_directory: Path, name: str, script: str) -> None:
@@ -163,8 +172,8 @@ def start_returns_once_recorded(monkeypatch: pytest.MonkeyPatch, marker: Path) -
     """A process counts as started only once it has ended or a pid stands in `marker`, so a time limit that begins
     with the start cannot run out before the program has recorded its child."""
 
-    class StartedOnceRecorded(subprocess.Popen):
-        def __init__(self, *args, **kwargs):
+    class StartedOnceRecorded(subprocess.Popen[Any]):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
             super().__init__(*args, **kwargs)
             try:
                 wait_for(

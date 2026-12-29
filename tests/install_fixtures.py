@@ -6,11 +6,16 @@ import json
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from hook_fixtures import install_fake
+from json_value import JsonObject
 from script_under_test import load_script
+
+if TYPE_CHECKING:
+    from install_marketplace import CodexJob
 
 
 install = load_script("install_marketplace")
@@ -37,19 +42,19 @@ if command.endswith("list --json"):
     print(json.dumps(state[command]))
 """
 
-CODEX_ABSENT = {"plugin marketplace list --json": {"marketplaces": []}}
-CODEX_FROM_GITHUB = {
+CODEX_ABSENT: JsonObject = {"plugin marketplace list --json": {"marketplaces": []}}
+CODEX_FROM_GITHUB: JsonObject = {
     "plugin marketplace list --json": {
         "marketplaces": [{"name": "atelier", "marketplaceSource": {"sourceType": "git"}}]
     }
 }
-CODEX_FROM_LOCAL = {
+CODEX_FROM_LOCAL: JsonObject = {
     "plugin marketplace list --json": {
         "marketplaces": [{"name": "atelier", "marketplaceSource": {"sourceType": "local"}}]
     }
 }
-CLAUDE_ABSENT = {"plugin marketplace list --json": [], "plugin list --json": []}
-CLAUDE_PRESENT = {
+CLAUDE_ABSENT: JsonObject = {"plugin marketplace list --json": [], "plugin list --json": []}
+CLAUDE_PRESENT: JsonObject = {
     "plugin marketplace list --json": [{"name": "atelier"}],
     "plugin list --json": [{"id": "atelier@atelier"}],
 }
@@ -67,13 +72,13 @@ class Machine:
         self.drop_in = root / "etc" / "50-marketplace.json"
         monkeypatch.setattr(install, "MANAGED_DROP_IN", self.drop_in)
         self.state_file = root / "state.json"
-        self.state: dict[str, object] = {}
+        self.state: dict[str, JsonObject] = {}
         monkeypatch.setenv("HOME", str(self.home))
         monkeypatch.setenv("PATH", str(self.bin))
         monkeypatch.setenv("FAKE_PROVIDER_STATE", str(self.state_file))
         monkeypatch.setenv("FAKE_PROVIDER_LOG", str(self.log))
 
-    def install_provider(self, name: str, state: dict[str, object]) -> None:
+    def install_provider(self, name: str, state: JsonObject) -> None:
         install_fake(self.bin, name, FAKE_PROVIDER)
         self.state.setdefault(name, {}).update(state)
         self.state_file.write_text(json.dumps(self.state))
@@ -110,7 +115,7 @@ class CodexJobs:
     """Running jobs the script sees in turn (the last list repeats); sleeps are recorded, not slept."""
 
     def __init__(self) -> None:
-        self.polls: list[list[install.CodexJob]] = [[]]
+        self.polls: list[list[CodexJob]] = [[]]
         self.pauses: list[float] = []
         self.commands_at_pause: list[list[str]] = []
         self.read_commands: Callable[[], list[str]] = list
@@ -119,7 +124,7 @@ class CodexJobs:
         self.pauses.append(seconds)
         self.commands_at_pause.append(self.read_commands())
 
-    def find(self) -> list[install.CodexJob]:
+    def find(self) -> list[CodexJob]:
         return self.polls.pop(0) if len(self.polls) > 1 else self.polls[0]
 
 

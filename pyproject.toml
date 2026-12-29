@@ -33,9 +33,13 @@ typeCheckingMode = "strict"
 include = [
     "plugins",
     "scripts",
+    "tests/conftest.py",
+    "tests/hook_fixtures.py",
+    "tests/install_fixtures.py",
     "tests/lane_printer_server.py",
     "tests/probe_run_fixtures.py",
     "tests/quality_fixtures.py",
+    "tests/script_under_test.py",
     "tests/test_atelier_relay.py",
     "tests/test_check_skills.py",
     "tests/test_entry_points.py",
@@ -45,10 +49,13 @@ include = [
 extraPaths = [
     "plugins/atelier/hooks",
     "plugins/atelier/skills/pc-security/scripts",
+    "scripts",
 ]
 
 [tool.pytest.ini_options]
 addopts = ["--durations=0", "--durations-min=1"]
+# The test helpers import the hooks' JSON types and narrowings.
+pythonpath = ["plugins/atelier/hooks"]
 markers = [
     "scanner: runs the installed quality, which CI installs at the gate's release; fails, never skips, when it is missing",
 ]

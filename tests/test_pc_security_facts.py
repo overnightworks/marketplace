@@ -3,11 +3,15 @@ from __future__ import annotations
 import os
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from hook_fixtures import hanging_tool_with_a_child, install_fake, start_returns_once_recorded, wait_until_gone
 from script_under_test import REPOSITORY_ROOT, load_script
+
+if TYPE_CHECKING:
+    from system_facts import Check
 
 scripts = REPOSITORY_ROOT / "plugins" / "atelier" / "skills" / "pc-security" / "scripts"
 system_facts = load_script("system_facts", scripts)
@@ -35,7 +39,7 @@ def fake_tool(name: str, output: str) -> str:
 
 
 @pytest.fixture
-def machine(tmp_path, monkeypatch) -> Path:
+def machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A temporary home and a PATH holding fake tools in front of the real ones."""
     bin_directory = tmp_path / "bin"
     bin_directory.mkdir()
@@ -47,15 +51,15 @@ def machine(tmp_path, monkeypatch) -> Path:
     return home
 
 
-def ss_checks_timing_out_after(timeout: float) -> tuple:
+def ss_checks_timing_out_after(timeout: float) -> tuple[Check, ...]:
     return tuple(system_facts.Check(check.heading, check.argv, timeout, check.summarise) for check in system_facts.CHECKS if check.argv[0] == "ss")
 
 
-def facts_by_heading(home: Path, checks=system_facts.CHECKS) -> dict[str, tuple[str, ...]]:
+def facts_by_heading(home: Path, checks: tuple[Check, ...]=system_facts.CHECKS) -> dict[str, tuple[str, ...]]:
     return {fact.heading: fact.lines for fact in system_facts.collect(home, checks)}
 
 
-def test_every_check_lands_under_its_own_heading_summarised(machine):
+def test_every_check_lands_under_its_own_heading_summarised(machine: Path):
     facts = facts_by_heading(machine)
     assert facts["Listening ports"] == ("tcp 127.0.0.1:631", "udp 0.0.0.0:5353")
     assert facts["Pending updates (apt)"] == ("2 upgradable", "bash", "curl")
@@ -67,7 +71,7 @@ def test_every_check_lands_under_its_own_heading_summarised(machine):
     assert facts["Apps (flatpak)"] == ("org.gimp.GIMP",)
 
 
-def test_a_world_writable_file_in_the_home_is_listed_with_its_mode_and_a_private_one_is_not(machine):
+def test_a_world_writable_file_in_the_home_is_listed_with_its_mode_and_a_private_one_is_not(machine: Path):
     loose, private = machine / "loose.txt", machine / "private.txt"
     loose.write_text("x")
     private.write_text("x")
@@ -77,11 +81,11 @@ def test_a_world_writable_file_in_the_home_is_listed_with_its_mode_and_a_private
     assert rows == (f"666 {loose}",)
 
 
-def test_a_check_that_finds_nothing_says_none(machine):
+def test_a_check_that_finds_nothing_says_none(machine: Path):
     assert facts_by_heading(machine)["Files and folders in the home that anyone may write"] == ("none",)
 
 
-def test_a_missing_tool_reads_not_checked_and_the_other_checks_still_run(machine, monkeypatch, tmp_path):
+def test_a_missing_tool_reads_not_checked_and_the_other_checks_still_run(machine: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     (tmp_path / "bin" / "ss").unlink()
     monkeypatch.setenv("PATH", str(tmp_path / "bin"))
     facts = facts_by_heading(machine)
@@ -94,7 +98,9 @@ def test_a_missing_tool_reads_not_checked_and_the_other_checks_still_run(machine
     [("fail", 30.0, "not checked: ss exited with 3"), ("hang", 0.5, "not checked: ss gave no answer in 0.5 seconds")],
     ids=["a failing tool", "a tool that hangs past its timeout"],
 )
-def test_a_failing_or_hanging_tool_reads_not_checked_with_its_reason_and_shows_none_of_its_output(machine, monkeypatch, mode, timeout, reason):
+def test_a_failing_or_hanging_tool_reads_not_checked_with_its_reason_and_shows_none_of_its_output(
+    machine: Path, monkeypatch: pytest.MonkeyPatch, mode: str, timeout: float, reason: str,
+):
     monkeypatch.setenv("FAKE_MODE", mode)
     short = ss_checks_timing_out_after(timeout)
     facts = facts_by_heading(machine, short)
@@ -102,25 +108,27 @@ def test_a_failing_or_hanging_tool_reads_not_checked_with_its_reason_and_shows_n
     assert "boom" not in str(facts)
 
 
-def test_a_hanging_tool_leaves_no_process_of_its_own_behind(machine, tmp_path, monkeypatch, child_marker):
+def test_a_hanging_tool_leaves_no_process_of_its_own_behind(
+    machine: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, child_marker: Path,
+):
     install_fake(tmp_path / "bin", "ss", hanging_tool_with_a_child(child_marker))
     start_returns_once_recorded(monkeypatch, child_marker)
     facts_by_heading(machine, ss_checks_timing_out_after(0.5))
     wait_until_gone(int(child_marker.read_text()))
 
 
-def test_a_long_list_is_cut_and_says_how_many_lines_are_left(machine, monkeypatch, tmp_path):
+def test_a_long_list_is_cut_and_says_how_many_lines_are_left(machine: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     names = "".join(f"pkg{number}\n" for number in range(system_facts.LINES_CAP + 5))
     install_fake(tmp_path / "bin", "apt-mark", fake_tool("apt-mark", names))
     lines = facts_by_heading(machine)["Apps chosen by hand (apt)"]
     assert (len(lines), lines[-1]) == (system_facts.LINES_CAP + 1, "... and 5 more")
 
 
-def test_the_page_names_what_was_not_checked_for_lack_of_root(machine):
+def test_the_page_names_what_was_not_checked_for_lack_of_root(machine: Path):
     assert facts_by_heading(machine)["Not checked"] == (system_facts.NOT_CHECKED_NEEDS_ROOT,)
 
 
-def drive_scan_with_quality(machine, tmp_path, monkeypatch):
+def drive_scan_with_quality(machine: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     quality = tmp_path / "quality-bin"
     quality.mkdir()
     install_fake(quality, "quality", f"#!{sys.executable}\nimport sys\n"
@@ -131,7 +139,9 @@ def drive_scan_with_quality(machine, tmp_path, monkeypatch):
     return code, state / scan_home.PAGE_FILE
 
 
-def test_the_page_holds_the_facts_beside_the_secrets_sections_and_stays_private(machine, tmp_path, monkeypatch):
+def test_the_page_holds_the_facts_beside_the_secrets_sections_and_stays_private(
+    machine: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
     code, page = drive_scan_with_quality(machine, tmp_path, monkeypatch)
     text = page.read_text()
     assert code == 0
@@ -140,7 +150,7 @@ def test_the_page_holds_the_facts_beside_the_secrets_sections_and_stays_private(
     assert page.stat().st_mode & 0o777 == 0o600
 
 
-def test_a_hostile_file_name_is_escaped_on_the_page(machine, tmp_path, monkeypatch):
+def test_a_hostile_file_name_is_escaped_on_the_page(machine: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     hostile = machine / "k\x1b\u202e.txt"
     hostile.write_text("x")
     hostile.chmod(0o666)
@@ -151,7 +161,9 @@ def test_a_hostile_file_name_is_escaped_on_the_page(machine, tmp_path, monkeypat
     assert "\u202e" not in text
 
 
-def test_a_file_name_that_is_not_valid_utf8_does_not_fail_the_run_and_is_still_listed(machine, tmp_path, monkeypatch):
+def test_a_file_name_that_is_not_valid_utf8_does_not_fail_the_run_and_is_still_listed(
+    machine: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
     odd = Path(os.fsdecode(os.fsencode(machine) + b"/caf\xe9.txt"))
     odd.write_text("x")
     odd.chmod(0o666)

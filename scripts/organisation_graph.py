@@ -19,7 +19,7 @@ from pathlib import Path
 
 from agent_line import AgentFile, Refusal, read_agent_file, read_line_object
 from install_marketplace import CONTRACT, InstallError, read_json_object as read_install_json_object
-from json_value import JsonObject, json_text, text_list
+from json_value import JsonObject, text_list
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -132,7 +132,7 @@ def main(argv: list[str]) -> int:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=json_text(__doc__).splitlines()[0])
+    parser = argparse.ArgumentParser(description=str(__doc__).partition("\n")[0])
     parser.add_argument("--root", type=Path, default=REPO_ROOT, help="The repository to read; defaults to this one.")
     return parser.parse_args(argv)
 

@@ -1,0 +1,7 @@
+claim_id = "ee3898cf56a84e6a998ad151c18b56dd"
+agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
+role = "builder"
+base = "5a4614f21dc8d571d8b6a8c1dbd35afc401eaf59"
+branch = "claude/issue-1603-a-migration-that-loses-data-waits"
+scope = ["docs/contract/CONTRACT.md"]
+opened_commit = "e625c77aa6fb1bdae23c5e2e2bcce11c4d11a18f"

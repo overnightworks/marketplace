@@ -25,9 +25,9 @@ dev = [
     "check-jsonschema>=0.40.0",
 ]
 
-# Without an `include`, pyright checks every Python file of the repository, so a new
-# one needs no entry. `extraPaths` names the script folders that files import from,
-# after putting them on `sys.path` at run time or for types only.
+# Without an `include`, pyright checks every Python file outside hidden folders and
+# `node_modules`, so a new one there needs no entry. `extraPaths` names the script folders
+# that files import from, after putting them on `sys.path` at run time or for types only.
 [tool.pyright]
 typeCheckingMode = "strict"
 extraPaths = [

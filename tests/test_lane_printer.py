@@ -493,7 +493,7 @@ def test_the_judge_step_writes_the_verdict_of_a_clean_envelope(tmp_path: Path, c
     ids=["missing-envelope", "envelope-not-json", "envelope-not-an-object", "envelope-behind-a-byte-order-mark", "missing-schema", "schema-not-json", "schema-without-a-type"],
 )
 def test_the_judge_step_ends_non_zero_and_writes_no_verdict_when_it_cannot_read_the_envelope_or_the_schema(tmp_path: Path, envelope: str | None, schema: str | None) -> None:
-    with pytest.raises((OSError, ValueError, AttributeError, KeyError)):
+    with pytest.raises((OSError, ValueError, TypeError, KeyError)):
         judge(tmp_path, envelope, schema)
 
     assert not (tmp_path / "out.json").exists()
@@ -515,3 +515,19 @@ def test_the_judge_step_refuses_an_envelope_that_is_no_clean_verdict_naming_its_
 
     assert refusal.value.code == f"the envelope is no clean verdict: status={status} denied_actions={denied}"
     assert not (tmp_path / "out.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("narrowing", "value"),
+    [
+        pytest.param("object_of", [], id="object-refuses-an-array"),
+        pytest.param("array_of", {}, id="array-refuses-an-object"),
+        pytest.param("objects_of", 1, id="objects-refuse-a-number"),
+        pytest.param("objects_of", ["a"], id="objects-refuse-an-entry-that-is-none"),
+        pytest.param("text_of", None, id="text-refuses-null"),
+        pytest.param("int_of", "1", id="integer-refuses-a-numeric-string"),
+    ],
+)
+def test_a_narrowing_of_the_printer_refuses_a_value_of_another_shape_with_a_type_error(narrowing: str, value: object) -> None:
+    with pytest.raises(TypeError):
+        getattr(printer, narrowing)(value)

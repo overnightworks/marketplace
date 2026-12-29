@@ -140,6 +140,43 @@ def test_a_term_ends_probe_run_when_pasta_ends_before_it_starts_the_command(
     assert list(temporary.iterdir()) == []
 
 
+RUNS_UNTIL_SIGNALLED = """#!/bin/sh
+echo "$PPID $$" > {processes}
+touch {ready}
+while true; do /bin/sleep 0.05; done
+"""
+
+
+# Bash misses the end only in some runs, about one in three, so the arrangement repeats.
+@pytest.mark.parametrize("attempt", range(25))
+def test_a_term_ends_probe_run_when_pasta_ends_together_with_it(
+    real_machine: dict[str, str], tmp_path: Path, attempt: int
+) -> None:
+    """The stopped relay finds pasta's end and the TERM pending at once when it continues."""
+    stack = Stack(tmp_path, TEARS_DOWN_ON_EXIT_AND_TERM)
+    processes = tmp_path / "relay-and-pasta"
+    temporary = tmp_path / "temporary"
+    temporary.mkdir()
+    machine = with_system_tool_ahead(
+        real_machine, tmp_path, "pasta", RUNS_UNTIL_SIGNALLED.format(processes=processes, ready=stack.ready)
+    )
+    probe = start_stack_under_probe_run({**machine, "TMPDIR": str(temporary)}, stack)
+
+    try:
+        relay, pasta = map(int, processes.read_text().split())
+        os.kill(relay, signal.SIGSTOP)
+        os.killpg(probe.pid, signal.SIGTERM)
+        wait_until_gone(pasta)
+        os.kill(relay, signal.SIGCONT)
+        probe.communicate(timeout=3)
+        wait_for(lambda: not live_session_members(probe.pid), "every process of probe-run to end", DEATH_SIGNAL_WINDOW)
+    finally:
+        end_probe_run(probe)
+
+    assert probe.returncode == TERMINATED_STATUS
+    assert list(temporary.iterdir()) == []
+
+
 def namespace_first_process(session: int) -> int:
     listing = subprocess.run(
         ["ps", "-s", str(session), "-o", "pid=,ppid=,comm="], capture_output=True, text=True, check=False

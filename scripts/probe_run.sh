@@ -131,7 +131,6 @@ requested_status=""
 stop_requested=""
 term_sent=""
 first_finished=""
-first_status=0
 # The namespace's first process once it has started the command, which proves its TERM trap is
 # set.
 started_namespace_init() {
@@ -213,12 +212,15 @@ start_status_reader() {
   status_reader=$!
 }
 
-# wait -n returns early for each trap, so it repeats until one of the children has ended. The
-# ended child's pid and status are left in first_finished and first_status.
+# Returns once one of the children has ended, its pid in first_finished. wait -n only sleeps here:
+# it returns early for each trap, and Bash can miss a child's end around one and then wait for the
+# other child, so each child is tested. A caller collects a status once no child can block it.
 wait_for_first_of() {
-  first_finished=""
-  while [[ -z ${first_finished:-} ]]; do
-    wait -n -p first_finished "$@" && first_status=0 || first_status=$?
+  while true; do
+    for first_finished in "$@"; do
+      kill -0 "$first_finished" 2>/dev/null || return 0
+    done
+    wait -n "$@" || true
   done
 }
 
@@ -235,18 +237,19 @@ command_status() {
 # Reports the command's status once it came through the FIFO, else pasta's own.
 await_command_status() {
   wait_for_first_of "$child" "$status_reader"
-  local pasta_status=$first_status
-  if [[ ${first_finished:-} == "$child" ]]; then
+  local pasta_status
+  if [[ $first_finished == "$child" ]]; then
     # Once the first process has started it holds the FIFO open for writing, so its death ends the
     # reader; before that nothing holds it and the relay opens it itself.
     [[ -e $status_fifo.started ]] || : <>"$status_fifo"
     wait "$status_reader"
+    wait "$child" && pasta_status=0 || pasta_status=$?
     exit "${requested_status:-$(command_status "$pasta_status")}"
   fi
   sleep "$PASTA_GRACE_SECONDS" &
   local grace=$!
   wait_for_first_of "$child" "$grace"
-  if [[ ${first_finished:-} == "$grace" ]]; then
+  if [[ $first_finished == "$grace" ]]; then
     kill -TERM "$child" 2>/dev/null || true
   else
     kill "$grace" 2>/dev/null || true
@@ -265,7 +268,9 @@ supervise() {
   [[ -z $stop_requested ]] || send_term_once
   [[ -z $relay_through_pasta ]] || await_command_status
   wait_for_first_of "$child"
-  exit "${requested_status:-$first_status}"
+  local child_status
+  wait "$child" && child_status=0 || child_status=$?
+  exit "${requested_status:-$child_status}"
 }
 
 # The first argument marks the supervisor that probe-run executes itself as once the load has room,

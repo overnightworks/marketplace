@@ -49,6 +49,6 @@ test('a first round and its lock retry are told to keep to the brief and get no 
   for (const label of ['e2e-0', 'e2e-1']) {
     const { prompt } = agentCalls[label]
     await briefStates(prompt, 'TESTER_DRIVE_BOUND_RULE')
-    assert.doesNotMatch(prompt, /Judge whether the repair holds/)
+    assert.ok(!prompt.includes(fullRetest.split(',')[0]), prompt)
   }
 })

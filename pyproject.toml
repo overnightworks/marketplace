@@ -17,11 +17,38 @@ package = false
 # repository is written against, not which ones a run gets.
 [dependency-groups]
 dev = [
+    "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "pytest-xdist>=3.9.0",
     "pytest-randomly>=5.1.0",
     "check-jsonschema>=0.40.0",
+]
+
+# `include` holds the tracked Python files strict mode finds clean, a folder
+# only when all of its files are. `extraPaths` names the script folders that
+# files import from after putting them on `sys.path` at run time.
+[tool.pyright]
+typeCheckingMode = "strict"
+include = [
+    "plugins/atelier/bin",
+    "plugins/atelier/hooks/command_words.py",
+    "plugins/atelier/hooks/contract_change.py",
+    "plugins/atelier/hooks/fleet_plans.py",
+    "plugins/atelier/hooks/oom_first.py",
+    "plugins/atelier/hooks/pre_tool_use.py",
+    "tests/lane_printer_server.py",
+    "tests/probe_run_fixtures.py",
+    "tests/quality_fixtures.py",
+    "tests/test_atelier_relay.py",
+    "tests/test_check_skills.py",
+    "tests/test_entry_points.py",
+    "tests/test_hook_fixtures.py",
+    "tests/test_organisation_graph.py",
+]
+extraPaths = [
+    "plugins/atelier/hooks",
+    "plugins/atelier/skills/pc-security/scripts",
 ]
 
 [tool.pytest.ini_options]

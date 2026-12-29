@@ -1,0 +1,7 @@
+claim_id = "161c51ac129740e19710e0474472368f"
+agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
+role = "builder"
+base = "cb8e01ee20304d0b7fd98e27d2cddd1387667a97"
+branch = "claude/issue-1675-probe-run-ends-after-an-early-term"
+scope = ["scripts/probe_run.sh", "tests/probe_run_fixtures.py", "tests/test_probe_run_teardown.py"]
+opened_commit = "2e2d51a232d9aefbbe2fe977a634a469fa1490bf"

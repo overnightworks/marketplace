@@ -799,15 +799,25 @@ def test_the_started_command_holds_no_lock(machine: dict[str, str]):
     assert result.returncode == 0, result.stderr
 
 
-def test_an_interrupt_during_the_turn_check_ends_as_interrupted(real_machine: dict[str, str], tmp_path: Path):
+@pytest.mark.parametrize("interrupted", ["the-process-group", "only-the-tool-of-the-check"])
+def test_an_interrupt_during_the_turn_check_ends_as_interrupted(
+    real_machine: dict[str, str], tmp_path: Path, interrupted: str
+):
     announcement = tmp_path / "checking"
-    hanging = with_system_tool_ahead(real_machine, tmp_path, "flock", ANNOUNCES_AND_HANGS.format(announcement=announcement))
+    flock = (
+        ANNOUNCES_AND_HANGS.format(announcement=announcement)
+        if interrupted == "the-process-group"
+        else "#!/bin/sh\nkill -INT $$\n"
+    )
     probe = subprocess.Popen(
-        [str(PROBE_RUN), "--wait-only"], env=hanging, stderr=subprocess.PIPE, text=True, start_new_session=True
+        [str(PROBE_RUN), "--wait-only"],
+        env=with_system_tool_ahead(real_machine, tmp_path, "flock", flock),
+        stderr=subprocess.PIPE, text=True, start_new_session=True,
     )
     try:
-        wait_for(announcement.exists, "probe-run to check for its turn")
-        os.killpg(probe.pid, signal.SIGINT)
+        if interrupted == "the-process-group":
+            wait_for(announcement.exists, "probe-run to check for its turn")
+            os.killpg(probe.pid, signal.SIGINT)
         _, stderr = probe.communicate(timeout=30)
     finally:
         end_probe_run(probe)

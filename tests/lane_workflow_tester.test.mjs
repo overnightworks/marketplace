@@ -1,7 +1,7 @@
 // The explorative tester runs as laneTest inside the lane script; a crash or a malformed answer fails the lane at test naming it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runLane, resumedLane, resumeArgs, resumeFix, APPROVE, PASS, greenCi, partReplaced, briefStates, laneExport } from './lane_workflow_harness.mjs'
+import { runLane, resumedLane, resumeArgs, resumeFix, APPROVE, PASS, greenCi, partReplaced, briefStates, laneExport, materialLane, testerFails } from './lane_workflow_harness.mjs'
 
 const driveTester = (options) => runLane(resumedLane, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumedLane.tip) }, options)
 
@@ -24,16 +24,14 @@ test('every follow-up the lane reports names the stage that raised it', async ()
 const isolatedRetest = (await laneExport('testerIsolatedRetestRule'))(resumeArgs.tip)
 const fullRetest = await laneExport('TESTER_FULL_RETEST_RULE')
 
-const testFailed = { verdict: 'FAIL', blocking: [{ where: 'flow.py:9', kind: 'defect', text: 'the flow loses data', rule: 'no data loss', evidence: 'repro' }], followups: [] }
 const retestedAfterFix = {
-  'r0-review': APPROVE, 'e2e-0': testFailed, 'e2e-1': PASS, 'ci-0': greenCi(resumeArgs.tip),
+  'r0-review': APPROVE, 'e2e-0': testerFails, 'e2e-1': PASS, 'ci-0': greenCi(resumeArgs.tip),
   'fix-1': resumeFix, 'r1-review': APPROVE, 'ci-1': greenCi(resumeFix.head),
 }
-const materialLane = { ...resumeArgs, risk: 'material', productionPaths: ['src/'], routing: { gate: { model: 'opus', effort: 'high' } } }
 
 for (const [lane, args, answers, sentence, absent] of [
   ['without material risk is told to drive the findings, the changed cases and the main flow', resumeArgs, retestedAfterFix, isolatedRetest, fullRetest],
-  ['with material risk is told to drive the real flow in full', materialLane, { ...retestedAfterFix, 'r0-gate': APPROVE }, fullRetest, isolatedRetest],
+  ['with material risk is told to drive the real flow in full', { ...materialLane, routing: { gate: { model: 'opus', effort: 'high' } } }, { ...retestedAfterFix, 'r0-gate': APPROVE }, fullRetest, isolatedRetest],
 ]) {
   test(`a re-test after a fix on a lane ${lane}`, async () => {
     const { result, agentCalls } = await runLane(args, answers)

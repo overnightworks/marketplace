@@ -49,12 +49,10 @@ on and the command that re-measures it; a new release is re-measured, not
 trusted.
 
 A rule states one promise: one trigger and one outcome. It reads alone and names
-no module or function. A rule a change adds or edits holds at most 40 words;
-each table row counts as one rule, and a rule no change touches is not counted.
-What a printed message must tell, where someone relies on it, is a rule with a
-citing test. Its exact wording is a rule only where the product owner decided or
-confirmed it, also afterwards, or another tool matches it; otherwise the wording
-belongs to the code and tests assert the outcome.
+no module or function. What a printed message must tell, where someone relies on
+it, is a rule with a citing test. Its exact wording is a rule only where the
+product owner decided or confirmed it, also afterwards, or another tool matches
+it; otherwise the wording belongs to the code and tests assert the outcome.
 
 Mistakes: opinions, tutorials or rationale inside entries; hand-written copies
 of what a generator or the code already states; incomplete or inconsistent

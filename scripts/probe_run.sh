@@ -146,11 +146,11 @@ send_term_once() {
   local target=$child
   # pasta would end at once on TERM, and the namespace's first process, as the init of its pid
   # namespace, drops a TERM it has no handler for, so the TERM waits until that process has started
-  # the command and goes to it; once pasta or the status has ended there is nothing left to wait
-  # for.
+  # the command and goes to it; once pasta or the status reader has ended there is nothing left to
+  # wait for.
   if [[ -n $relay_through_pasta ]]; then
     until target=$(started_namespace_init); do
-      kill -0 "$child" "$status_reader" 2>/dev/null || return 0
+      kill -0 "$child" 2>/dev/null && kill -0 "$status_reader" 2>/dev/null || return 0
       sleep 0.01
     done
   fi

@@ -4,10 +4,11 @@ import os
 import signal
 import subprocess
 import time
+from pathlib import Path
 
 import pytest
 
-from hook_fixtures import is_running, wait_for, wait_until_gone
+from hook_fixtures import install_fake, is_running, wait_for, wait_until_gone
 from probe_run_fixtures import (
     INTERRUPTED_STATUS,
     PROBE_RUN,
@@ -101,6 +102,42 @@ def test_a_term_before_pasta_has_a_visible_child_still_reaches_the_command(real_
         end_probe_run(probe)
 
     assert stack.torn_down.exists()
+
+
+ENDS_ONCE_ASKED_FOR_ITS_CHILDREN = """#!/bin/sh
+touch {ready}
+while [ ! -e {asked} ]; do /bin/sleep 0.05; done
+"""
+SHOWS_NO_CHILDREN = """#!/bin/sh
+touch {asked}
+exit 1
+"""
+
+
+def test_a_term_ends_probe_run_when_pasta_ends_before_it_starts_the_command(
+    real_machine: dict[str, str], tmp_path: Path
+) -> None:
+    """The stand-in pasta ends only once the relay, which the TERM reached, looks for the command inside it."""
+    stack = Stack(tmp_path, TEARS_DOWN_ON_EXIT_AND_TERM)
+    asked = tmp_path / "relay-asked-for-children"
+    temporary = tmp_path / "temporary"
+    temporary.mkdir()
+    machine = with_system_tool_ahead(
+        real_machine, tmp_path, "pasta", ENDS_ONCE_ASKED_FOR_ITS_CHILDREN.format(ready=stack.ready, asked=asked)
+    )
+    install_fake(tmp_path / "bin", "pgrep", SHOWS_NO_CHILDREN.format(asked=asked))
+    kill_after = str(DEATH_SIGNAL_WINDOW)
+    probe = start_stack_under_probe_run({**machine, "TMPDIR": str(temporary)}, stack, kill_after, LONG_CAP)
+
+    try:
+        probe.send_signal(signal.SIGTERM)
+        probe.communicate(timeout=DEATH_SIGNAL_WINDOW)
+        wait_for(lambda: not live_session_members(probe.pid), "every process of probe-run to end", DEATH_SIGNAL_WINDOW)
+    finally:
+        end_probe_run(probe)
+
+    assert probe.returncode == TERMINATED_STATUS
+    assert list(temporary.iterdir()) == []
 
 
 def namespace_first_process(session: int) -> int:

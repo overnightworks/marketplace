@@ -114,6 +114,39 @@ def test_runs_the_provider_commands_the_situation_needs(
     assert "/reload-plugins" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize(
+    ("provider", "state", "expected"),
+    [
+        pytest.param(
+            "codex", {"plugin marketplace list --json": {"marketplaces": [{"name": ["atelier"]}]}},
+            ["codex plugin marketplace list --json"],
+            id="codex-marketplace-name",
+        ),
+        pytest.param(
+            "claude", {**CLAUDE_ABSENT, "plugin marketplace list --json": [{"name": {"a": 1}}]},
+            ["claude plugin marketplace list --json"],
+            id="claude-marketplace-name",
+        ),
+        pytest.param(
+            "claude", {**CLAUDE_PRESENT, "plugin list --json": [{"id": ["atelier@atelier"]}]},
+            [
+                "claude plugin marketplace list --json",
+                "claude plugin marketplace update atelier",
+                "claude plugin list --json",
+            ],
+            id="claude-plugin-id",
+        ),
+    ],
+)
+def test_stops_before_acting_on_a_listed_name_or_id_that_is_no_scalar(machine, provider, state, expected):
+    machine.install_provider(provider, state)
+
+    with pytest.raises(TypeError):
+        install.main([])
+
+    assert machine.commands() == expected
+
+
 def test_skips_a_provider_that_is_not_on_path(machine, capsys):
     machine.install_provider("claude", CLAUDE_PRESENT)
 

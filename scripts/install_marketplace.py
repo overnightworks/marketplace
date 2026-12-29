@@ -26,7 +26,7 @@ from agent_line import Refusal
 # The plugin's hooks directory owns how a child process starts; the antigravity tree stages it too.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins" / "atelier" / "hooks"))
 import child_process
-from json_value import Json, JsonObject, json_collection, json_object
+from json_value import Json, JsonObject, json_collection, json_object, json_scalar
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -303,7 +303,7 @@ def install_codex(*, from_checkout: bool) -> None:
     wait_for_codex_gap()
     listed = json_object(run_json([codex, "plugin", "marketplace", "list", "--json"]))
     marketplaces = {
-        str(entry["name"]): entry for entry in map(json_object, json_collection(listed["marketplaces"]))
+        json_scalar(entry["name"]): entry for entry in map(json_object, json_collection(listed["marketplaces"]))
     }
     existing = marketplaces.get(MARKETPLACE)
     if existing is None:
@@ -516,13 +516,13 @@ def install_claude(*, from_checkout: bool) -> None:
         print("claude: not on PATH, skipped")
         return
     listed = json_collection(run_json([claude, "plugin", "marketplace", "list", "--json"]))
-    marketplaces = {str(json_object(entry)["name"]) for entry in listed}
+    marketplaces = {json_scalar(json_object(entry)["name"]) for entry in listed}
     if MARKETPLACE in marketplaces:
         run([claude, "plugin", "marketplace", "update", MARKETPLACE])
     else:
         run([claude, "plugin", "marketplace", "add", str(REPO_ROOT) if from_checkout else GITHUB_URL])
     plugins = json_collection(run_json([claude, "plugin", "list", "--json"]))
-    installed = {str(json_object(entry)["id"]) for entry in plugins}
+    installed = {json_scalar(json_object(entry)["id"]) for entry in plugins}
     run([claude, "plugin", "update" if PLUGIN in installed else "install", PLUGIN])
     print(f"claude: {MARKETPLACE} installed or updated")
 

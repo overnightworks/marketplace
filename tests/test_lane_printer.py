@@ -577,30 +577,57 @@ def test_the_aftermath_step_prints_a_parent_that_is_false_as_aco_answered_it(tmp
     assert json.loads(capsys.readouterr().out)["v"]["parent"] is False
 
 
-def test_the_ci_step_passes_on_names_that_gh_answered_without_a_string(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    answers = {
-        "pulls": {"headRefOid": "h", "baseRefName": "main", "baseRepo": "o/r"},
-        "files": [[{"filename": None}]],
-        "list": [{"name": None, "status": "in_progress"}],
-        "checks": [{"name": None, "bucket": "fail"}],
-        "rules": [],
-        "check-runs": [{"check_runs": [{"name": None, "status": "completed", "conclusion": "failure", "completed_at": 1, "id": "1"}]}],
-    }
-    for kind, answer in answers.items():
-        (tmp_path / kind).write_text(json.dumps(answer))
-    fake = tmp_path / "gh"
-    fake.write_text(
-        "#!/bin/sh\n"
-        'case "$*" in\n'
-        f"  *check-runs*) kind=check-runs;; */files*) kind=files;; */rules/*) kind=rules;; *'/pulls/'*) kind=pulls;;\n"
-        "  'run list'*) kind=list;; 'pr checks'*) kind=checks;; *) exit 0;;\n"
-        "esac\n"
-        f'/bin/cat "{tmp_path}/$kind"\n'
+@pytest.fixture
+def answering_gh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[dict[str, object]], None]:
+    """A `gh` that answers each read of the ci step with the given JSON, by the kind of the read."""
+
+    def answering(answers: dict[str, object]) -> None:
+        for kind, answer in answers.items():
+            (tmp_path / kind).write_text(json.dumps(answer))
+        fake = tmp_path / "gh"
+        fake.write_text(
+            "#!/bin/sh\n"
+            'case "$*" in\n'
+            f"  *check-runs*) kind=check-runs;; */files*) kind=files;; */rules/*) kind=rules;; *'/pulls/'*) kind=pulls;;\n"
+            "  'run list'*) kind=list;; 'pr checks'*) kind=checks;; *) exit 0;;\n"
+            "esac\n"
+            f'/bin/cat "{tmp_path}/$kind"\n'
+        )
+        fake.chmod(0o755)
+        monkeypatch.setenv("PATH", str(tmp_path))
+
+    return answering
+
+
+def test_the_ci_step_passes_on_names_that_gh_answered_without_a_string(tmp_path: Path, answering_gh: Callable[[dict[str, object]], None], capsys: pytest.CaptureFixture[str]) -> None:
+    answering_gh(
+        {
+            "pulls": {"headRefOid": "h", "baseRefName": "main", "baseRepo": "o/r"},
+            "files": [[{"filename": None}]],
+            "list": [{"name": None, "status": "in_progress"}],
+            "checks": [{"name": None, "bucket": "fail"}],
+            "rules": [],
+            "check-runs": [{"check_runs": [{"name": None, "status": "completed", "conclusion": "failure", "completed_at": 1, "id": "1"}]}],
+        }
     )
-    fake.chmod(0o755)
-    monkeypatch.setenv("PATH", str(tmp_path))
 
     run_printer(tmp_path, "ci", "1", "o/r", "[]")
 
     printed = json.loads(capsys.readouterr().out)["v"]
     assert (printed["headruns"]["open"], printed["shared"], printed["base_failed"]) == ([None], [None], {"null": []})
+
+
+def test_the_ci_step_fails_on_a_completed_base_run_without_an_id_though_it_is_the_only_one(tmp_path: Path, answering_gh: Callable[[dict[str, object]], None]) -> None:
+    answering_gh(
+        {
+            "pulls": {"headRefOid": "h", "baseRefName": "main", "baseRepo": "o/r"},
+            "files": [[]],
+            "list": [],
+            "checks": [],
+            "rules": [],
+            "check-runs": [{"check_runs": [{"name": "tests", "status": "completed", "conclusion": "failure"}]}],
+        }
+    )
+
+    with pytest.raises(KeyError, match="id"):
+        run_printer(tmp_path, "ci", "1", "o/r", "[]")

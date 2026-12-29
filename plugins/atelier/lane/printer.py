@@ -1027,7 +1027,8 @@ def check_values(ran: Ran, values: dict[str, Json], listing: list[Check] | None)
 def failed_on_base(ran: Ran) -> dict[Scalar, dict[str, Json]]:
     """The latest completed run on the base tip of each check that failed, by check name."""
     runs = (check_run for page in objects_of(parsed(ran, "runs") or []) for check_run in objects_of(page["check_runs"]) if check_run["status"] == "completed")
-    ordered = sorted(runs, key=cmp_to_key(lambda left, right: key_order((left.get("completed_at") or "", left["id"]), (right.get("completed_at") or "", right["id"]))))
+    sort_key = cmp_to_key(key_order)
+    ordered = sorted(runs, key=lambda check_run: sort_key((check_run.get("completed_at") or "", check_run["id"])))
     latest = {scalar_of(check_run["name"]): check_run for check_run in ordered}
     return {name: check_run for name, check_run in latest.items() if check_run["conclusion"] == "failure"}
 

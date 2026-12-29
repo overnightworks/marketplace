@@ -529,7 +529,6 @@ def test_the_judge_step_refuses_an_envelope_that_is_no_clean_verdict_naming_its_
         pytest.param("objects_of", ["a"], id="objects-refuse-an-entry-that-is-none"),
         pytest.param("text_of", None, id="text-refuses-null"),
         pytest.param("int_of", "1", id="integer-refuses-a-numeric-string"),
-        pytest.param("collection_of", 1, id="collection-refuses-a-number"),
         pytest.param("scalar_of", [], id="scalar-refuses-an-array"),
         pytest.param("number_of", None, id="number-refuses-null"),
     ],
@@ -537,6 +536,11 @@ def test_the_judge_step_refuses_an_envelope_that_is_no_clean_verdict_naming_its_
 def test_a_narrowing_of_the_printer_refuses_a_value_of_another_shape_with_a_type_error(narrowing: str, value: object) -> None:
     with pytest.raises(TypeError):
         getattr(printer, narrowing)(value)
+
+
+def test_a_membership_test_of_the_printer_refuses_a_value_that_is_no_collection_with_a_type_error() -> None:
+    with pytest.raises(TypeError):
+        printer.holds(1, "gate")
 
 
 def answered(name: str, answer: object) -> dict[str, object]:

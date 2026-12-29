@@ -177,11 +177,11 @@ def objects_of(value: Json) -> list[dict[str, Json]]:
     return [object_of(item) for item in value]
 
 
-def collection_of(value: Json) -> list[Json] | dict[str, Json] | str:
-    """What a membership test reads: a list, an object's keys or a string's characters."""
+def holds(value: Json, member: str) -> bool:
+    """Whether `member` is an entry of a list, a key of an object or a part of a string."""
     if not isinstance(value, list | dict | str):
         raise TypeError(f"expected a JSON collection, not {type(value).__name__}")
-    return value
+    return member in value
 
 
 def scalar_of(value: Json) -> Scalar:
@@ -492,7 +492,7 @@ def parent_of(ran: Ran) -> Json:
 
 def is_foreign(parent: Json) -> bool:
     """aco names a parent in another repository `OWNER/REPO#<n>` and one in this repository by an id."""
-    return "/" in collection_of(parent)
+    return holds(parent, "/")
 
 
 def aftermath_commands(item: str, _name: str, sentence: str, _foreign_name: str, foreign_sentence: str) -> Plan:
@@ -1117,7 +1117,7 @@ def stored_runs_view(listing: str, run: str) -> dict[str, Json]:
         return {
             "follows": own["follows"],
             "approved": [*dict.fromkeys(scalar_of(verdict["sha"]) for verdict in verdicts if verdict["stage"] == "review" and verdict["verdict"] == "approve")],
-            "gateRan": any("gate" in collection_of(stored["ran"] or []) for stored in others),
+            "gateRan": any(holds(stored["ran"] or [], "gate") for stored in others),
             "lastGate": gates[-1]["verdict"] if gates else None,
             "lost": lost_runs(others),
             "ended": runs[-1]["end_tip"],

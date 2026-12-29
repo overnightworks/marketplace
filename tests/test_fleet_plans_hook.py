@@ -5,10 +5,12 @@ import shutil
 import sys
 import time
 from pathlib import Path
+from typing import TypedDict
 
 import pytest
 
 from hook_fixtures import DELEGATED_LINE, HookMachine, age_past_pruning, fire_hook, injected_context, install_fake, registered_hooks
+from json_value import Json, JsonObject, json_text
 from script_under_test import HOOKS_DIRECTORY, load_script
 
 
@@ -33,7 +35,7 @@ sys.exit(int((here / "status").read_text()))
 """
 
 
-def plan(repository: str = "acme/there", number: int = 2, title: str = "Rename every repository", **fields: object) -> dict:
+def plan(repository: str = "acme/there", number: int = 2, title: str = "Rename every repository", **fields: Json) -> JsonObject:
     return {
         "repository": repository,
         "number": number,
@@ -44,6 +46,15 @@ def plan(repository: str = "acme/there", number: int = 2, title: str = "Rename e
     }
 
 
+class AcoAnswer(TypedDict, total=False):
+    """The parts of the `aco` stand-in's answer a failure case sets."""
+
+    unavailable: int
+    stdout: str
+    status: int
+    stderr: str
+
+
 class Machine(HookMachine):
     """The shared temporary home with an `aco` stand-in as the only executable besides git on the path."""
 
@@ -51,7 +62,9 @@ class Machine(HookMachine):
         super().__init__(root, monkeypatch, capsys)
         self.bin = root / "bin"
         self.bin.mkdir()
-        (self.bin / "git").symlink_to(shutil.which("git"))
+        git = shutil.which("git")
+        assert git is not None
+        (self.bin / "git").symlink_to(git)
         install_fake(self.bin, "aco", ACO_STAND_IN)
         monkeypatch.setenv("PATH", str(self.bin))
         self.aco_says([])
@@ -62,7 +75,7 @@ class Machine(HookMachine):
         return calls.read_text().splitlines() if calls.exists() else []
 
     def aco_says(
-        self, plans: list[dict], unavailable: int = 0, *, stdout: str | None = None, status: int = 0, stderr: str = ""
+        self, plans: list[JsonObject], unavailable: int = 0, *, stdout: str | None = None, status: int = 0, stderr: str = ""
     ) -> None:
         listed = {
             "ok": True,
@@ -256,7 +269,7 @@ def test_each_session_is_shown_the_plans_once(machine: Machine) -> None:
     assert "acme/there#2" in machine.prompt(session="second-session")
 
 
-def failure_cases() -> list[tuple[str, dict[str, object]]]:
+def failure_cases() -> list[tuple[str, AcoAnswer]]:
     return [
         ("exits non-zero", {"status": 2, "stdout": "", "stderr": "usage: aco\naco: error: invalid choice: 'fleet-plans'\n"}),
         ("exits non-zero with a json answer", {"status": 1, "stdout": '{"plans": [], "unavailable": []}'}),
@@ -271,7 +284,7 @@ def failure_cases() -> list[tuple[str, dict[str, object]]]:
 
 @pytest.mark.parametrize(("name", "answer"), failure_cases(), ids=[name for name, _ in failure_cases()])
 def test_a_failed_read_tells_the_head_in_one_line_without_a_traceback(
-    machine: Machine, name: str, answer: dict[str, object]
+    machine: Machine, name: str, answer: AcoAnswer
 ) -> None:
     machine.aco_says([], **answer)
 
@@ -325,7 +338,7 @@ def test_a_read_past_the_hooks_own_time_limit_is_said_and_the_call_is_ended(
 def test_the_hooks_own_time_limit_lies_under_the_host_timeout() -> None:
     timeout = next(
         hook["timeout"] for event, _, hook in registered_hooks()
-        if event == "UserPromptSubmit" and hook["command"].endswith("fleet_plans.py\"")
+        if event == "UserPromptSubmit" and json_text(hook["command"]).endswith("fleet_plans.py\"")
     )
 
     assert fleet_plans.READ_SECONDS < timeout

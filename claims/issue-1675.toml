@@ -1,5 +1,5 @@
 claim_id = "161c51ac129740e19710e0474472368f"
-agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
+agent = "Claude 9b25d528-ec7f-4351-ad67-fb873ba445dd"
 role = "builder"
 base = "cb8e01ee20304d0b7fd98e27d2cddd1387667a97"
 branch = "claude/issue-1675-probe-run-ends-after-an-early-term"

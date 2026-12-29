@@ -29,7 +29,7 @@ import time
 import urllib.parse
 import uuid
 import zlib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cmp_to_key
 from pathlib import Path
@@ -946,12 +946,22 @@ def precedes(left: Json, right: Json) -> bool:
     return number_of(left) < number_of(right)
 
 
-def check_order(left: Check, right: Check) -> int:
-    """By name, then bucket; equal values need no order, so two checks without a name sort by bucket."""
-    for mine, other in ((left.name, right.name), (left.bucket, right.bucket)):
+def key_order(left: Sequence[Json], right: Sequence[Json]) -> int:
+    """The order of two sort keys, part by part; equal parts need no order, so keys that differ only later never compare them."""
+    for mine, other in zip(left, right, strict=True):
         if mine != other:
             return -1 if precedes(mine, other) else 1
     return 0
+
+
+def check_order(left: Check, right: Check) -> int:
+    """By name, then bucket, so two checks without a name sort by bucket."""
+    return key_order((left.name, left.bucket), (right.name, right.bucket))
+
+
+def printed_keys(values: Mapping[Scalar, Json]) -> dict[str, Json]:
+    """The printed line's keys are strings; a name that is none is written as `json.dumps` writes such a key."""
+    return {key if isinstance(key, str) else json.dumps(key): value for key, value in values.items()}
 
 
 def verdict_job_ids(checked: list[Check]) -> list[str]:
@@ -998,8 +1008,7 @@ def required_values(ran: Ran, listing: list[Check] | None) -> dict[str, Json] | 
         for context in objects_of(object_of(rule["parameters"])["required_status_checks"])
     ]
     unmet = {context: buckets.get(context, "missing") for context in contexts if buckets.get(context, "missing") != "pass"}
-    # The printed line's keys are strings; a context that is none is written as `json.dumps` writes such a key.
-    return {"required": {context if isinstance(context, str) else json.dumps(context): bucket for context, bucket in unmet.items()}} if unmet else {}
+    return {"required": printed_keys(unmet)} if unmet else {}
 
 
 def open_values(listing: list[Check] | None) -> dict[str, Json] | None:
@@ -1015,11 +1024,11 @@ def check_values(ran: Ran, values: dict[str, Json], listing: list[Check] | None)
     return {name: {**object_of(values[name]), **value} for name, value in found if value is not None}
 
 
-def failed_on_base(ran: Ran) -> dict[str, dict[str, Json]]:
+def failed_on_base(ran: Ran) -> dict[Scalar, dict[str, Json]]:
     """The latest completed run on the base tip of each check that failed, by check name."""
     runs = (check_run for page in objects_of(parsed(ran, "runs") or []) for check_run in objects_of(page["check_runs"]) if check_run["status"] == "completed")
-    ordered = sorted(runs, key=lambda check_run: (text_of(check_run.get("completed_at") or ""), int_of(check_run["id"])))
-    latest = {text_of(check_run["name"]): check_run for check_run in ordered}
+    ordered = sorted(runs, key=cmp_to_key(lambda left, right: key_order((left.get("completed_at") or "", left["id"]), (right.get("completed_at") or "", right["id"]))))
+    latest = {scalar_of(check_run["name"]): check_run for check_run in ordered}
     return {name: check_run for name, check_run in latest.items() if check_run["conclusion"] == "failure"}
 
 
@@ -1034,10 +1043,10 @@ def failed_tests(log: str) -> list[str]:
     return sorted({trailer.split(found[1], maxsplit=1)[0] for line in lines for pattern, trailer in FAILED_TEST_LINES if (found := pattern.match(line))})
 
 
-def base_failed_tests(shared: list[str], failed: dict[str, dict[str, Json]], repository: str, commands: Commands) -> dict[str, Json]:
+def base_failed_tests(shared: list[Scalar], failed: dict[Scalar, dict[str, Json]], repository: str, commands: Commands) -> dict[str, Json]:
     """Per red shared check, the tests its job on the base tip failed: one log read each, so a branch failing another test shows."""
     reads = {name: commands.run("gh", "run", "view", "--job", str(failed[name]["id"]), *target(repository), "--log") for name in shared}
-    return {name: [*failed_tests(read.stdout)] for name, read in reads.items() if read.returncode == 0}
+    return printed_keys({name: [*failed_tests(read.stdout)] for name, read in reads.items() if read.returncode == 0})
 
 
 def uncovered_paths(ran: Ran) -> str | None:
@@ -1068,15 +1077,16 @@ def aco_check_values(step: str, ran: Ran) -> dict[str, Json]:
     return {}
 
 
-def pull_values(ran: Ran, values: dict[str, Json], paths: list[str], failed: dict[str, dict[str, Json]]) -> dict[str, Json]:
+def pull_values(ran: Ran, values: dict[str, Json], paths: list[str], failed: dict[Scalar, dict[str, Json]]) -> dict[str, Json]:
     listing = sorted_checks(ran)
     found: dict[str, Json] = check_values(ran, values, listing)
-    unfinished = sorted({text_of(check_run["name"]) for check_run in objects_of(parsed(ran, "headruns") or []) if check_run["status"] != "completed"})
+    names = {scalar_of(check_run["name"]) for check_run in objects_of(parsed(ran, "headruns") or []) if check_run["status"] != "completed"}
+    unfinished = sorted(names, key=cmp_to_key(lambda left, right: key_order((left,), (right,))))
     if unfinished:
         found["headruns"] = {**object_of(values["headruns"]), "open": [*unfinished]}
     view = parsed(ran, "view")
     if view:
-        changed = {text_of(file["filename"]) for page in array_of(parsed(ran, "changed") or []) for file in objects_of(page)}
+        changed = {scalar_of(file["filename"]) for page in array_of(parsed(ran, "changed") or []) for file in objects_of(page)}
         found.update(
             head=object_of(view)["headRefOid"],
             changed_index=[index for index, path in enumerate(paths) if path in changed],
@@ -1233,7 +1243,7 @@ def printed_values(step: str, rest: list[str], word: str | None, nonce: str, com
     failed = failed_on_base(ran)
     values.update(pull_values(ran, values, decoded_paths(rest[2]) if step == "ci" else [], failed))
     if step == "ci" and (shared := values.get("shared")):
-        values["base_failed"] = base_failed_tests([*map(text_of, array_of(shared))], failed, rest[1], commands)
+        values["base_failed"] = base_failed_tests([*map(scalar_of, array_of(shared))], failed, rest[1], commands)
     if "lane" in ran and ran["lane"].returncode == 0:
         values["lane"] = {**object_of(values["lane"]), **stored_runs_view(ran["lane"].stdout, rest[1])}
     if "log" in ran:

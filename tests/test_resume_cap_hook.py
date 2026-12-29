@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
 
-from hook_fixtures import fire_hook
+from hook_fixtures import fire_hook, permission_answer
+from json_value import JsonObject
 from script_under_test import HOOKS_DIRECTORY, load_script
 
 
@@ -47,14 +49,14 @@ class Subagents:
         self.capsys = capsys
         self.transcript_path = root / f"{SESSION}.jsonl"
 
-    def arrange(self, lines: list[object] | str | None, meta: object | str | None, agent: str = AGENT) -> None:
+    def arrange(self, lines: Sequence[object] | str | None, meta: object | str | None, agent: str = AGENT) -> None:
         if lines is not None:
             text = lines if isinstance(lines, str) else "\n".join(json.dumps(line) for line in lines)
             (self.directory / f"agent-{agent}.jsonl").write_text(text)
         if meta is not None:
             (self.directory / f"agent-{agent}.meta.json").write_text(meta if isinstance(meta, str) else json.dumps(meta))
 
-    def send(self, to: str, message: str = "Revise the plan.") -> dict[str, object]:
+    def send(self, to: str, message: str = "Revise the plan.") -> JsonObject:
         return fire_hook(
             resume_cap, self.monkeypatch, self.capsys, "PreToolUse", SESSION,
             transcript_path=str(self.transcript_path), tool_name="SendMessage", tool_input={"to": to, "message": message},
@@ -66,10 +68,10 @@ def subagents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.Ca
     return Subagents(tmp_path, monkeypatch, capsys)
 
 
-def decision(output: dict[str, object]) -> str:
-    specific = output["hookSpecificOutput"]
-    assert specific["hookEventName"] == "PreToolUse"
-    return specific["permissionDecision"]
+def decision(output: JsonObject) -> tuple[str, str]:
+    answer = permission_answer(output)
+    assert answer is not None
+    return answer
 
 
 # Each case is (transcript lines, meta file, recipient, message); the recipient defaults to the arranged agent.
@@ -121,8 +123,8 @@ def test_refuses_a_resume_of_a_finished_subagent_that_is_over_or_unreadable(suba
 
     output = subagents.send(recipient, message)
 
-    assert decision(output) == "deny"
-    reason = output["hookSpecificOutput"]["permissionDecisionReason"]
+    verdict, reason = decision(output)
+    assert verdict == "deny"
     assert "HEAD.md, Steps" in reason
     assert "fresh agent" in reason
 

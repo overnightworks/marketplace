@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from hook_fixtures import fire_hook, permission_answer
+from json_value import JsonObject
 from script_under_test import HOOKS_DIRECTORY, load_script
 
 kill_scope = load_script("kill_scope", HOOKS_DIRECTORY)
@@ -83,14 +84,15 @@ def marker(tmp_path: Path) -> Iterator[Marker]:
     for child in process_marker.children:
         child.kill()
         child.wait()
+        assert child.stdin is not None
         child.stdin.close()
 
 
 @pytest.fixture
-def bash(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> Callable[[str], dict[str, object]]:
+def bash(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> Callable[[str], JsonObject]:
     monkeypatch.setenv("CLAUDE_PID", HOOK_SESSION)
 
-    def run(command: str) -> dict[str, object]:
+    def run(command: str) -> JsonObject:
         return fire_hook(
             kill_scope, monkeypatch, capsys, "PreToolUse", SESSION, tool_name="Bash", tool_input={"command": command}
         )
@@ -98,7 +100,7 @@ def bash(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) ->
     return run
 
 
-def denial(output: dict[str, object]) -> str | None:
+def denial(output: JsonObject) -> str | None:
     answer = permission_answer(output)
     if answer is None:
         return None
@@ -108,7 +110,7 @@ def denial(output: dict[str, object]) -> str | None:
 
 @pytest.mark.parametrize("template", REFUSED_FORMS.values(), ids=REFUSED_FORMS.keys())
 @pytest.mark.parametrize("owner", [OTHER_SESSION, None], ids=["another session", "no session"])
-def test_a_pattern_kill_of_a_foreign_process_is_refused_with_its_pid_and_directory(bash, marker, template, owner):
+def test_a_pattern_kill_of_a_foreign_process_is_refused_with_its_pid_and_directory(bash: Callable[[str], JsonObject], marker: Marker, template: str, owner: str | None):
     pid = marker.start(owner)
 
     reason = denial(bash(template.format(marker=marker.name)))
@@ -118,20 +120,20 @@ def test_a_pattern_kill_of_a_foreign_process_is_refused_with_its_pid_and_directo
 
 
 @pytest.mark.parametrize("template", REFUSED_FORMS.values(), ids=REFUSED_FORMS.keys())
-def test_a_pattern_kill_of_the_sessions_own_process_passes(bash, marker, template):
+def test_a_pattern_kill_of_the_sessions_own_process_passes(bash: Callable[[str], JsonObject], marker: Marker, template: str):
     marker.start(HOOK_SESSION)
 
     assert bash(template.format(marker=marker.name)) == {}
 
 
 @pytest.mark.parametrize("template", PASSED_FORMS.values(), ids=PASSED_FORMS.keys())
-def test_a_command_outside_the_listed_forms_passes_although_a_foreign_process_matches(bash, marker, template):
+def test_a_command_outside_the_listed_forms_passes_although_a_foreign_process_matches(bash: Callable[[str], JsonObject], marker: Marker, template: str):
     pid = marker.start(OTHER_SESSION)
 
     assert bash(template.format(marker=marker.name, pid=pid)) == {}
 
 
-def test_a_pattern_kill_passes_when_the_hook_itself_has_no_session(bash, marker, monkeypatch):
+def test_a_pattern_kill_passes_when_the_hook_itself_has_no_session(bash: Callable[[str], JsonObject], marker: Marker, monkeypatch: pytest.MonkeyPatch):
     marker.start(OTHER_SESSION)
     monkeypatch.delenv("CLAUDE_PID")
 
@@ -139,14 +141,14 @@ def test_a_pattern_kill_passes_when_the_hook_itself_has_no_session(bash, marker,
 
 
 @pytest.fixture
-def exited_pid(marker) -> int:
+def exited_pid(marker: Marker) -> int:
     pid = marker.start(OTHER_SESSION)
     marker.children[0].kill()
     marker.children[0].wait()
     return pid
 
 
-def test_a_pattern_kill_passes_for_a_process_of_another_user(bash):
+def test_a_pattern_kill_passes_for_a_process_of_another_user(bash: Callable[[str], JsonObject]):
     init_name = Path("/proc/1/comm").read_text().strip()
     if Path("/proc/1").stat().st_uid == os.getuid():
         pytest.skip("process 1 belongs to the calling user")
@@ -154,9 +156,9 @@ def test_a_pattern_kill_passes_for_a_process_of_another_user(bash):
     assert bash(f"pkill -u 0 -x {init_name}") == {}
 
 
-def test_the_environment_of_an_exited_process_is_unreadable(exited_pid):
+def test_the_environment_of_an_exited_process_is_unreadable(exited_pid: int):
     assert kill_scope.environment_of(exited_pid) is None
 
 
-def test_the_working_directory_of_an_exited_process_is_unknown(exited_pid):
+def test_the_working_directory_of_an_exited_process_is_unknown(exited_pid: int):
     assert kill_scope.working_directory_of(exited_pid) == "?"

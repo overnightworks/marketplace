@@ -1,8 +1,0 @@
-claim_id = "eae2fc9f530d4871807a0cb7417530e7"
-agent = "Claude a83f3224-ed82-492b-847f-9c8ac90721ab"
-role = "builder"
-base = "3ae1d77a5c9a3e1d86ee0a7536011818747b8d92"
-branch = "claude/issue-1676-last-tests-clean-under-pyright"
-scope = ["pyproject.toml", "tests"]
-opened_commit = "928901f98424f9580cb07a0a1d4cbb3a061b7403"
-whole_reason = "The six files share their scene classes, and the list of cleaned paths can only go once all of them are clean."

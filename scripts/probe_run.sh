@@ -212,15 +212,17 @@ start_status_reader() {
   status_reader=$!
 }
 
-# Returns once one of the children has ended, its pid in first_finished. wait -n only sleeps here:
-# it returns early for each trap, and Bash can miss a child's end around one and then wait for the
-# other child, so each child is tested. A caller collects a status once no child can block it.
+# Returns once one of the children has ended, its pid in first_finished. It tests each child and
+# sleeps between the tests: Bash can miss a child's end around a trap and then block on the other
+# child, and in its POSIX mode wait -n discards the status it saw. A caller collects a status once
+# no child can block it. The sleep ignores HUP and TERM, so that a signal to the process group does
+# not make Bash report it on stderr.
 wait_for_first_of() {
   while true; do
     for first_finished in "$@"; do
       kill -0 "$first_finished" 2>/dev/null || return 0
     done
-    wait -n "$@" || true
+    env --ignore-signal=HUP,TERM sleep 0.1 || true
   done
 }
 

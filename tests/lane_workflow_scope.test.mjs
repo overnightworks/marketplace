@@ -82,7 +82,7 @@ test('the CI watcher enters the worktree when repo is unset and names the repo w
 })
 
 test('the CI watch polls no faster than the contract allows and ends before the Bash call that carries it', async () => {
-  const { agentCalls } = await runLane(resumeArgs, { 'r0-review': APPROVE, 'e2e-0': PASS, 'ci-0': greenCi(resumeTip) })
+  const { agentCalls } = await runLane(resumeArgs, resumeReachesTheEnd)
   const watch = agentCalls['ci-0'].prompt.match(/timeout (\d+) gh pr checks [^`]*--watch --interval (\d+)` \(Bash timeout (\d+) ms\)/)
   const [timeoutSeconds, intervalSeconds, bashLimitMilliseconds] = watch.slice(1).map(Number)
   const contractMonitorPollSeconds = 90

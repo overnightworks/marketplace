@@ -209,14 +209,16 @@ Every review finding is marked **blocking** or **follow-up**.
   live check through platform's live-check command. A test that starts a process
   ends it before its worktree is removed.
 - Only a delegated agent reads the operator's live store: through a role that
-  can only read, or, in a store without one, in a read-only transaction once
-  he allowed it in this session. It reads only the rows and columns needed,
-  never secrets, credentials, session data or user content, evidence as
-  counts and identifiers; the role stops a mistaken write, not a breach of
-  this rule. A write to live data is material risk: it waits for his spoken
-  yes to that change, after a backup whose restore path is known. A live
-  check's writes to its test identities and their own data need neither his
-  further yes nor a backup.
+  can only read, or, in a store without one, in a read-only transaction once he
+  allowed it in this session. It reads only the rows and columns needed, never
+  secrets, credentials, session data or user content, evidence as counts and
+  identifiers; the role stops a mistaken write, not a breach of this rule. A
+  write to live data is material risk: it waits for his spoken yes to that
+  change, after a backup whose restore path is known. A release's migration
+  needs both only when it destroys real people's data, his included, that only a
+  backup can restore; in doubt it does. That backup is taken and restore-tested
+  right before the release. A live check's writes to its test identities and
+  their own data need neither his further yes nor a backup.
 - Poll GitHub at 60 seconds or slower, monitors at 90 or more.
 
 # Code policy

@@ -210,17 +210,18 @@ def test_a_record_without_a_process_is_stale(machine: Machine, capsys: pytest.Ca
 
 @pytest.mark.parametrize(
     "stored",
-    [{"pid": "as-text"}, {"pid": 20.0}, {"pid": True}, {}],
+    [lambda pid: {"pid": str(pid)}, lambda pid: {"pid": float(pid)}, lambda _: {"pid": True}, lambda _: {}],
     ids=["text", "a-fraction", "a-boolean", "none"],
 )
 @pytest.mark.parametrize("arguments", [(), ("--apply",), ("--after-reboot", "--apply")], ids=["dry-run", "apply", "after-reboot"])
 @pytest.mark.parametrize("damaged", [KEEPER_PID, 20], ids=["kept-session", "another-session"])
 def test_a_record_without_an_integer_pid_ends_the_run_naming_the_file_before_any_signal_or_tab(
-    machine: Machine, capsys: pytest.CaptureFixture[str], damaged: int, arguments: tuple[str, ...], stored: JsonObject,
+    machine: Machine, capsys: pytest.CaptureFixture[str], damaged: int, arguments: tuple[str, ...],
+    stored: Callable[[int], JsonObject],
 ):
     machine.session(KEEPER_PID, "keeper", machine.checkout("keeper"))
     machine.session(20, "alpha-1", machine.checkout("alpha"))
-    record_file = machine.damage_the_pid(damaged, stored)
+    record_file = machine.damage_the_pid(damaged, stored(damaged))
 
     status, printed = machine.run(*arguments, capsys=capsys)
 
